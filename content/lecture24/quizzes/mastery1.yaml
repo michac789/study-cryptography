@@ -1,0 +1,151 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about qubits, Shor and Grover, with code reviews of a broken Hadamard gate and a classical gcd step, the QFT outcomes for N = 15, simulation memory, Grover in parallel, reading qubit headlines, plus 2 open-ended questions.
+questions:
+  - question: |
+      A teammate's state-vector simulator gives wrong results. After `re[0] = 1; h(0);` on one qubit, the probabilities of 0 and 1 add up to 0.5. What is the bug?
+
+      ```java
+      static void h(int q) {
+          double s = 0.5;
+          for (int i = 0; i < re.length; i++) if ((i >> q & 1) == 0) {
+              int j = i | 1 << q;
+              double ar = re[i], ai = im[i], br = re[j], bi = im[j];
+              re[i] = s * (ar + br); im[i] = s * (ai + bi);
+              re[j] = s * (ar - br); im[j] = s * (ai - bi);
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The partner index should be `i ^ q`, not `i | 1 << q`, because the pair differs in bit q
+        explanation: "`i | 1 << q` sets bit q of i, which is the right partner when bit q of i is 0. `i ^ q` would XOR with the qubit number, not its bit."
+      - text: H must also flip the sign of `im[i]` and `im[j]`, because amplitudes are complex
+        explanation: H has only real entries, so it treats the real and imaginary parts the same way; there is no conjugation.
+      - text: The loop must visit only odd values of `i`, or every pair is updated twice
+        explanation: The loop visits each pair once, from the member with bit q equal to 0; that part is correct.
+      - text: "The scale must be `1 / Math.sqrt(2)`, not 0.5"
+        correct: true
+        explanation: H = (1/√2)·[[1, 1], [1, −1]]. With 0.5 each amplitude is 0.5 and 0.25 + 0.25 = 0.5; with 1/√2 each probability is 0.5 and they add up to 1, as every gate must keep them. Tested on Java 21.
+
+  - question: |
+      This classical half of Shor passes the test with a = 7, r = 4 (it returns [3, 5]). What is wrong with it?
+
+      ```java
+      static BigInteger[] factor(BigInteger n, BigInteger a, int r) {
+          BigInteger half = a.modPow(BigInteger.valueOf(r / 2), n);
+          BigInteger p = half.subtract(BigInteger.ONE).gcd(n);
+          BigInteger q = half.add(BigInteger.ONE).gcd(n);
+          return new BigInteger[] { p, q };
+      }
+      // factor(15, 14, 2) returns [1, 15]
+      ```
+    kind: Code review
+    options:
+      - text: "It never rejects odd r or a^(r/2) = −1 mod n, so a = 14 gives 1 and 15"
+        correct: true
+        explanation: For a = 14, r = 2 and half = 14 = n − 1, so gcd(13, 15) = 1 and gcd(15, 15) = 15. The algorithm must detect this case (and odd r) and retry with another a. Tested on Java 21.
+      - text: It should use `Math.pow` instead of `modPow`, because `modPow` loses precision on large numbers
+        explanation: It's the other way round. `modPow` is exact; `Math.pow` on doubles overflows and rounds for real key sizes.
+      - text: The gcds should be taken with r, not with n, because r is what the quantum part measured
+        explanation: The factors of n come from gcd(h ± 1, n); r is only used for the exponent.
+      - text: BigInteger can't represent numbers as small as 15 without losing their sign
+        explanation: BigInteger handles any size, small or large, and keeps the sign exactly.
+
+  - question: In the toy Shor run for N = 15, a = 7, with a 16-value register, the measurement after the QFT returns y = 8. What should the program do next?
+    kind: Calculation
+    options:
+      - text: Conclude r = 8, because the measured value is the period
+        explanation: The outcome is a multiple of Q/r, not r itself; here Q = 16.
+      - text: Conclude r = 16/gcd(8, 16) = 2, check that 7² = 4 ≠ 1 mod 15, and run the quantum part again
+        correct: true
+        explanation: Outcomes 0, 4, 8 and 12 each come up 25% of the time. Only 4 and 12 give r = 4 directly; 8 gives 2, which fails the check, and 0 says nothing.
+      - text: Use 8 directly as h, so gcd(7, 15) and gcd(9, 15) give the factors
+        explanation: The gcd step uses h = a^(r/2) mod N, not the measured y. Here gcd(7, 15) = 1 and gcd(9, 15) = 3, which only works by luck.
+      - text: Measure again without re-running, because the state still holds the other outcomes
+        explanation: Measurement collapses the state, so you have to run the circuit again to get another sample.
+
+  - question: "A colleague suggests skipping the QFT. Put every x from 0 to 15 in superposition, compute 7ˣ mod 15 alongside, then simply measure. Why doesn't that find the period?"
+    kind: Why not?
+    options:
+      - text: It does find it, just more slowly, because each measurement reveals one more value of the sequence
+        explanation: Measuring returns one x and its value, and the rest of the superposition is gone. Repeating that is just random sampling, as slow as classical guessing for large N.
+      - text: Computing 7ˣ mod 15 for all x in superposition is physically impossible on any quantum computer
+        explanation: Computing a function into a second register in superposition is exactly what Shor's quantum part does.
+      - text: The second register would need 16 qubits to hold the values of 7ˣ mod 15
+        explanation: Values below 15 fit in 4 qubits. Register size isn't the problem; reading out the period is.
+      - text: One measurement gives one random (x, value) pair; only the QFT's interference reveals r
+        correct: true
+        explanation: The period is a global property of all the amplitudes. The QFT turns it into peaks at multiples of 16/r, which a single measurement can then read.
+
+  - question: How much memory does a plain state-vector simulator need for 40 qubits, if each amplitude is two `double` values (16 bytes)?
+    kind: Calculation
+    options:
+      - text: 640 bytes
+        explanation: That is 40 × 16, one amplitude per qubit. The state has one amplitude per 40-bit string.
+      - text: About 17.6 TB (2⁴⁰ × 16 bytes)
+        correct: true
+        explanation: 2⁴⁰ ≈ 1.1 × 10¹², times 16 bytes ≈ 1.76 × 10¹³ bytes. Each extra qubit doubles it, so 50 qubits need about 18 PB.
+      - text: About 26 KB (40² × 16 bytes)
+        explanation: The growth is exponential, 2ⁿ, not quadratic.
+      - text: About 1 GB (2³⁰ bytes)
+        explanation: 2³⁰ × 16 bytes is about 17 GB for 30 qubits; 40 qubits needs 1024 times more than that.
+
+  - question: "True or false: an attacker who runs Grover against AES-128 on a million quantum computers in parallel finishes a million times sooner than with one."
+    kind: True / False
+    options:
+      - text: True, because splitting the key space a million ways is a million times faster, as it is classically
+        explanation: Classically that's right. Grover's rounds are sequential, so each machine still needs √(N/k) rounds.
+      - text: False, because k machines give only a √k speed-up, about 1000× here
+        correct: true
+        explanation: Each machine searches N/k keys in about √(N/k) rounds, so √(2¹²⁸/10⁶) ≈ 2⁶⁴/1000 rounds per machine. That is why Grover is less practical than "64 bits" sounds, though AES-256 is still the recommended fix.
+      - text: False, because Grover can't run on more than one machine
+        explanation: It can be split, by giving each machine part of the key space; the gain is just much smaller.
+      - text: True, because quantum computers share their entanglement across machines
+        explanation: Nothing like that speeds up Grover; the √k limit is the result.
+
+  - question: Your team stores data that must stay secret for 25 years under AES-128-GCM (Lecture 7). A reviewer says Grover's (π/4)·√N rounds make it too weak. Which change addresses the comment?
+    kind: Integrative
+    options:
+      - text: Switch the data keys to AES-256, so Grover still faces about 2¹²⁸ rounds
+        correct: true
+        explanation: Grover takes about 2⁶⁴ rounds against AES-128 and about 2¹²⁸ against AES-256, which leaves a comfortable margin for 25 years.
+      - text: Encrypt the data with RSA-4096 instead, which Grover can't attack
+        explanation: Grover isn't the threat to RSA, Shor is, and it breaks RSA at any practical size. RSA is also far too slow for bulk data (Lecture 10).
+      - text: Nothing; Grover has to run 2¹²⁸ rounds against any 128-bit key
+        explanation: √(2¹²⁸) = 2⁶⁴, so Grover halves the bits, leaving AES-128 with about 64-bit security.
+      - text: Encrypt each record twice with two different AES-128 keys
+        explanation: Double encryption with block ciphers is weakened by meet-in-the-middle attacks, and a single AES-256 key is the standard fix.
+
+  - question: A news headline says a vendor's new chip has "1,121 qubits" and that RSA is "about to fall". Using published estimates, which response is best?
+    kind: Application
+    options:
+      - text: Agree; RSA-2048 needs about 2048 qubits, so the chip is only a factor of two away from it
+        explanation: Published estimates count noisy physical qubits in the hundreds of thousands to millions, for runs of hours to days.
+      - text: Ignore it; Shor's algorithm has been proven impossible to run on real quantum hardware
+        explanation: It has been demonstrated on toy numbers such as 15. Scaling is an engineering problem, not a proven impossibility.
+      - text: Ask if they are physical or logical, and at what error rates; estimates need far more
+        correct: true
+        explanation: The 2019 estimate (Gidney and Ekerå) was about 20 million noisy qubits for about 8 hours; the 2025 one (Gidney) was under a million for under a week. A thousand-odd noisy qubits is far from either, but the falling trend is why migration starts now.
+      - text: Switch every RSA key to RSA-8192 at once, before the vendor's next chip arrives
+        explanation: Shor's work grows only polynomially with key size, so a bigger RSA key barely slows it; the fix is replacing RSA with algorithms Shor doesn't break.
+
+  - question: Walk through Shor's algorithm for N = 15 with a = 7. Say which steps are quantum and which are classical, how the period is found, and how the factors come out. Also say when the algorithm has to retry.
+    kind: Open-ended
+    answer: "Shor turns factoring into period finding. Pick a with gcd(a, N) = 1, here a = 7. The function 7ˣ mod 15 goes 1, 7, 4, 13, 1, 7, 4, 13, …, so its period r is 4; for a big N, finding r classically is as hard as factoring. The quantum part: put a counting register into an equal superposition of every x (here 0 to 15, using H gates), compute 7ˣ mod 15 into a second register, then apply the quantum Fourier transform to the first register. The QFT makes the amplitudes interfere so that only outcomes matching the period survive: measuring gives y = 0, 4, 8 or 12, each with probability 1/4, the multiples of 16/r. From y = 4 or 12, r = 16 / gcd(y, 16) = 4 (in general a continued-fraction step). The classical part: r is even, so compute h = 7^(r/2) mod 15 = 49 mod 15 = 4, then gcd(h − 1, 15) = gcd(3, 15) = 3 and gcd(h + 1, 15) = gcd(5, 15) = 5, so 15 = 3 × 5; in Java that is BigInteger.modPow and gcd. Retry cases: a measurement of 0 gives no information, and 8 gives a candidate r = 2 that fails the check 7² mod 15 = 4 ≠ 1, so run the quantum part again; and if r is odd, or h = −1 mod N (for example a = 14, r = 2, h = 14), pick another a."
+    points:
+      - Factoring reduces to finding the period r of aˣ mod N; here 7ˣ mod 15 = 1, 7, 4, 13, so r = 4
+      - "Quantum part: superposition over x, compute aˣ mod N alongside, QFT, measure"
+      - The QFT's interference leaves outcomes 0, 4, 8, 12 (multiples of 16/r), from which r = 4 is read
+      - "Classical part: h = 7² mod 15 = 4, gcd(3, 15) = 3 and gcd(5, 15) = 5"
+      - Retry when the measurement gives no usable r (0, or 8 giving 2), when r is odd, or when a^(r/2) = −1 mod N (e.g. a = 14)
+
+  - question: 'A manager says: "Today''s quantum computers have about a thousand qubits and have only factored 15, so we can drop our plan to replace RSA and elliptic curves and revisit it in ten years." Explain what is right and wrong about this, using what you know about qubits, Shor, Grover and published estimates.'
+    kind: Open-ended
+    answer: "What's right: today's machines are small and noisy, and Shor has only been demonstrated on toy numbers such as 15 and 21. Breaking RSA-2048 needs error-corrected logical qubits, each built from many (often hundreds or more) noisy physical qubits, and on the order of a thousand or more logical qubits running billions of operations. What's wrong: the gap is closing from both sides. Published estimates have fallen sharply: Gidney and Ekerå (2019) estimated about 20 million noisy physical qubits for about 8 hours, and Gidney (2025) estimated under a million noisy qubits for under a week, while hardware keeps growing and error rates keep improving. Nobody can say when a large machine arrives, and the decision depends on how long data must stay secret plus how long replacing RSA, DH and ECC across a codebase takes (often years); if that sum reaches past the falling estimates, the work is already late. Shor's cost grows only polynomially, so bigger RSA or curve keys don't buy time. Grover is the smaller problem: it only halves symmetric key bits, so AES-256 and SHA-256 stay fine. So: keep the plan going, starting with an inventory of where RSA and elliptic-curve keys are used, move data keys to AES-256, and track new estimates rather than waiting for a headline."
+    points:
+      - "Right: today's machines are small and noisy, and only toy numbers have been factored"
+      - Physical vs logical qubits; RSA-2048 needs about a thousand or more logical qubits from many noisy physical ones
+      - "Published estimates keep falling: about 20 million noisy qubits / 8 hours (2019) to under a million / under a week (2025)"
+      - Data lifetime plus migration time decides urgency; bigger RSA keys don't help against Shor
+      - Grover only halves symmetric bits, so AES-256 is enough; keep the plan going, starting with an inventory of RSA and ECC use

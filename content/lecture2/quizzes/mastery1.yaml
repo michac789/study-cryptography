@@ -1,0 +1,168 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about attackers, entropy and randomness in real Java code, plus 2 open-ended questions.
+questions:
+  - question: |
+      A teammate writes this password reset token generator. The tokens look long and random. What is the problem?
+
+      ```java
+      import java.util.Random;
+
+      public class ResetTokens {
+          private static final Random RNG = new Random();
+
+          static String newResetToken() {
+              StringBuilder sb = new StringBuilder();
+              for (int i = 0; i < 32; i++) {
+                  sb.append(Integer.toHexString(RNG.nextInt(16)));
+              }
+              return sb.toString();   // 32 hex characters
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: 32 hex characters hold only 64 bits, which is too short for a password reset token
+        explanation: 32 hex characters can encode 128 bits. Length isn't the problem; the generator is.
+      - text: The shared static `Random` isn't thread-safe, so two users can get the same token
+        explanation: "`Random` is thread-safe. Sharing one instance is fine; the trouble is what kind of generator it is."
+      - text: "`Random` is predictable, so an attacker can compute other users' tokens"
+        correct: true
+        explanation: "`java.util.Random` has a 48-bit state that its outputs reveal. Use a shared `SecureRandom` (for example 16 or 32 bytes from `nextBytes`)."
+      - text: "`nextInt(16)` is biased towards small digits, so some tokens are more likely"
+        explanation: "`nextInt(bound)` is uniform over 0 to bound − 1. Bias isn't the issue here."
+      - text: Hex output should be Base64 instead, because hex leaks the internal state
+        explanation: The encoding doesn't matter for security; both are just ways to write the same bits.
+
+  - question: |
+      This code creates the secret code in team invite links. What is wrong with it?
+
+      ```java
+      import java.nio.charset.StandardCharsets;
+      import java.util.UUID;
+
+      public class InviteLinks {
+          static String inviteCode(String email) {
+              long now = System.currentTimeMillis() / 1000;
+              String name = email + ":" + now;
+              return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8))
+                         .toString();
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Anyone who knows the email can try the likely seconds and rebuild the code
+        correct: true
+        explanation: A name-based UUID has no randomness; the same input always gives the same UUID. Its entropy is only the attacker's uncertainty about the time. Use `SecureRandom` (or `UUID.randomUUID()`).
+      - text: UUIDs hold only 128 bits, and a secret invite code needs at least 256 bits
+        explanation: 128 random bits would be plenty. The problem is that these bits aren't random at all.
+      - text: Dividing the time by 1000 loses precision, so two invites in the same second collide
+        explanation: Collisions for the same email and second are a side effect. The real flaw is that the value can be computed by anyone.
+      - text: "`getBytes` should use the platform default charset instead of UTF-8"
+        explanation: UTF-8 is the right choice. The charset has nothing to do with the code being guessable.
+
+  - question: A passphrase is made of 6 words, each chosen uniformly at random from a list of 7,776 words. About how much entropy does it have?
+    kind: Calculation
+    options:
+      - text: About 13 bits
+        explanation: That's one word (log₂ 7,776 ≈ 12.9). Six independent words add their entropy.
+      - text: About 78 bits
+        correct: true
+        explanation: Each word adds log₂ 7,776 ≈ 12.9 bits, so 6 × 12.9 ≈ 77.5 bits, more than a random 8-character password from all 94 printable characters (≈ 52 bits).
+      - text: About 39 bits
+        explanation: That's three words' worth. All six words are chosen independently.
+      - text: About 47,000 bits
+        explanation: 6 × 7,776 = 46,656 counts words, not bits. The choices multiply (7,776^6), so the bits add up as 6 × log₂ 7,776.
+      - text: It depends on the total number of letters in the words
+        explanation: Entropy counts how the value was chosen. The attacker guesses words from the list, not letters.
+
+  - question: You need an API key with 128 bits of entropy, written as URL-safe Base64 without padding. How many bytes do you take from `SecureRandom`, and how long is the key?
+    kind: Calculation
+    options:
+      - text: 8 bytes, 11 characters
+        explanation: 8 bytes are only 64 bits.
+      - text: 128 bytes, 171 characters
+        explanation: 128 is the number of bits, not bytes. That would be 1,024 bits.
+      - text: 32 bytes, 43 characters
+        explanation: That's a 256-bit key. Fine, but more than the 128 bits asked for.
+      - text: 16 bytes, 32 characters
+        explanation: 32 characters is the hex length. Base64 packs 6 bits per character, so it's shorter.
+      - text: 16 bytes, 22 characters
+        correct: true
+        explanation: 128 bits ÷ 8 = 16 bytes. Base64 writes 6 bits per character, so 128 ÷ 6 ≈ 21.3, rounded up to 22 characters without padding.
+
+  - question: Your mobile app sends encrypted "transfer $50 to account X" requests. An attacker on the same Wi-Fi can't decrypt them, but she records one and sends it again ten minutes later, and the transfer happens twice. What's the best description?
+    kind: Application
+    options:
+      - text: A passive attack, so stronger encryption would have stopped it
+        explanation: Sending the request again is an active attack. A stronger cipher wouldn't help, because she never needed to read it.
+      - text: A known-plaintext attack that broke the cipher
+        explanation: The cipher wasn't broken; she never learned the contents.
+      - text: Impossible if the cipher is secure, so the key must have leaked
+        explanation: Replay needs no key. She just copies bytes that are already valid.
+      - text: An active replay attack; confidentiality held, but nothing checked that the request was new
+        correct: true
+        explanation: Hiding a message isn't the same as detecting changes or repeats. Mallory can replay, inject, drop or delay messages without reading them.
+
+  - question: Your app stores the username in an encrypted cookie. An attacker registers accounts named `aaaa`, `aaab`, `aaac`, … and studies the cookie she receives for each. Which attack model is this?
+    kind: Application
+    options:
+      - text: Ciphertext only
+        explanation: She knows exactly what was encrypted, because she chose it.
+      - text: Known plaintext
+        explanation: She does know the plaintext, but she also picks it, which is the stronger model.
+      - text: Chosen plaintext
+        correct: true
+        explanation: She makes your system encrypt inputs of her choice. A modern cipher must stay secure against this.
+      - text: Passive eavesdropping
+        explanation: She interacts with your system by creating accounts; she isn't just listening.
+
+  - question: "True or false: A session token written as 32 hex characters always has 128 bits of security."
+    kind: True / False
+    options:
+      - text: True, because 32 hex characters always encode exactly 128 bits of data
+        explanation: They can hold 128 bits, but entropy depends on how the value was chosen, not on its length.
+      - text: False, because entropy depends on how it was generated, not on its length
+        correct: true
+        explanation: A token from the clock has only as many bits as the attacker's uncertainty about the time, and one from `Random` can be predicted. Only 16 bytes from a CSPRNG give 128 bits.
+      - text: False, because hex encoding can only hold 64 bits of entropy
+        explanation: Each hex character holds 4 bits, so 32 of them can hold 128.
+      - text: True, because an attacker would need 16^32 guesses whatever the generator
+        explanation: Only if every value is equally likely. With a predictable generator she needs far fewer guesses.
+
+  - question: Lecture 1's Caesar cipher has 26 possible shifts, and by Kerckhoffs's principle the attacker knows it's a Caesar cipher. What is its security level against brute force?
+    kind: Integrative
+    options:
+      - text: About 4.7 bits
+        correct: true
+        explanation: log₂ 26 ≈ 4.7 bits. Knowing the algorithm, she simply tries all 26 shifts, which takes moments even by hand.
+      - text: 26 bits, one per letter of the alphabet
+        explanation: There are 26 keys, not 2^26. The security level is log₂ of the number of keys.
+      - text: 8 bits per character of the message
+        explanation: The key is one shift for the whole message, so a longer message adds no key bits.
+      - text: Unknown, because the algorithm is secret
+        explanation: Kerckhoffs's principle says to assume the attacker knows the algorithm. Only the shift is secret.
+
+  - question: You're adding "forgot password" to a web app. Describe how you would generate the reset token in Java and the properties it needs. Give at least two properties beyond the random generator.
+    kind: Open-ended
+    answer: |
+      Generate it with one shared `SecureRandom` (a CSPRNG, seeded by the OS): `rng.nextBytes(bytes)` with 16–32 bytes (128–256 bits of entropy), encoded with `Base64.getUrlEncoder().withoutPadding()` so it fits in a URL. Never use `Random`, `Math.random()`, the clock, the user ID or a name-based UUID, because those can be predicted or computed.
+
+      Beyond the generator: the token is a bearer secret, so it should be single-use (invalidated once used, or when a new one is issued), expire quickly (for example within an hour), be tied to one account, and be sent only to the account's email over HTTPS. It shouldn't be logged.
+    points:
+      - Uses `SecureRandom`, not `Random`, the clock or a name-based UUID
+      - At least 128 bits (16 bytes), URL-safe encoding
+      - Single-use and short expiry
+      - "Treated as a bearer secret: tied to one account, not logged, sent only over HTTPS"
+
+  - question: Alice and Bob share one secret key, and every message between them is protected with it, so each can check the other's messages. Bob shows a judge a message protected with that key and claims Alice sent it. Why doesn't this prove that Alice sent it? Which security goal is missing?
+    kind: Open-ended
+    answer: |
+      Both Alice and Bob hold the same key, so anything Alice could produce with it, Bob could produce too. Bob himself (or anyone else with the key) could have created the message, so the judge can't tell who made it. Between the two of them the key gives authenticity: Bob knows a message came from Alice, because he didn't write it himself. But it can't convince a third party.
+
+      The missing goal is non-repudiation: Alice can deny sending it. That needs evidence that only the sender could have made, which a secret shared by both sides can't provide.
+    points:
+      - Both parties hold the same key, so either could have produced the message
+      - The shared key gives authenticity between Alice and Bob, but not proof for a third party
+      - "The missing goal is non-repudiation: it needs something only the sender can produce"

@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: The curve equation, the point at infinity, adding and doubling points, the order of G, double-and-add, the discrete log, and the named curves.
+questions:
+  - question: On an elliptic curve used in crypto, what role does the extra point O (the "point at infinity") play?
+    kind: Definition
+    options:
+      - text: It is the generator G, the point that every public key is a multiple of
+        explanation: The generator is an ordinary point, such as (5, 1) on the toy curve. O is a separate, extra point.
+      - text: It acts as zero, so P + O = P
+        correct: true
+        explanation: "O is the identity element of point addition. P + (−P) gives a vertical line that never meets the curve again, and the sum is defined to be O."
+      - text: It is the private key, kept secret by its owner
+        explanation: A private key is a number d, not a point. The public key is the point d × G.
+      - text: It marks a point that failed validation
+        explanation: O is a normal member of the group. Validation should still reject O as a public key, but O itself isn't an error marker.
+
+  - question: G = (5, 1) is on the toy curve y² = x³ + 2x + 2 mod 17. Which point is −G, the mirror image of G?
+    kind: Application
+    options:
+      - text: (−5, −1)
+        explanation: Coordinates live mod 17, so they are always 0 to 16. Only y changes sign, and −1 is written as 16.
+      - text: (12, 1)
+        explanation: The mirror image keeps x and negates y, not the other way round.
+      - text: (5, 16)
+        correct: true
+        explanation: "−(x, y) = (x, p − y) = (5, 17 − 1). It's also 18G: since G has order 19, 18G + G = O."
+      - text: (1, 5)
+        explanation: Swapping the coordinates gives a different point that isn't on the curve (5² = 25 ≡ 8, but 1³ + 2 + 2 = 5).
+
+  - question: The doubling formula needs to divide by 2 mod 17. What is 2⁻¹ mod 17?
+    kind: Calculation
+    options:
+      - text: "9"
+        correct: true
+        explanation: "2 · 9 = 18 ≡ 1 (mod 17), so multiplying by 9 is the same as dividing by 2. In Java: `BigInteger.TWO.modInverse(BigInteger.valueOf(17))`."
+      - text: "8.5"
+        explanation: Mod p there are no fractions; the inverse is the whole number that multiplies with 2 to give 1.
+      - text: "15"
+        explanation: 15 ≡ −2, the negative of 2, not its inverse. 2 · 15 = 30 ≡ 13.
+      - text: "1"
+        explanation: 2 · 1 = 2, not 1.
+
+  - question: How does the geometric picture of point doubling (P + P) differ from adding two different points?
+    kind: Definition
+    options:
+      - text: Doubling reflects P over the y-axis
+        explanation: Reflection over the x-axis (flipping y) is the last step of both rules; it doesn't replace the line.
+      - text: Doubling always gives O
+        explanation: Only P + (−P) gives O. 2G on the toy curve is (6, 3).
+      - text: Doubling multiplies both coordinates by 2 mod p
+        explanation: Point arithmetic isn't coordinate-wise. 2 · (5, 1) = (10, 2) isn't even on the toy curve.
+      - text: It uses the tangent line at P instead of a line through two points
+        correct: true
+        explanation: "With only one point there's no chord; the tangent's slope comes from the curve equation. For G = (5, 1) it's 77/2 ≡ 13 (mod 17), giving 2G = (6, 3)."
+
+  - question: On the toy curve, G has order 19 and 2G = (6, 3). What is 21G?
+    kind: Calculation
+    options:
+      - text: O
+        explanation: 19G is O. 21G is two steps further.
+      - text: (6, 3)
+        correct: true
+        explanation: "Scalars work mod the order: 21 ≡ 2 (mod 19), so 21G = 19G + 2G = O + 2G = (6, 3)."
+      - text: (5, 1)
+        explanation: That's G, which equals 20G. 21G is one more step.
+      - text: It isn't defined, because 21 is larger than the number of points
+        explanation: Any integer multiple is defined; you just reduce the scalar mod n.
+
+  - question: Double-and-add computes 6G, with 6 = 110 in binary. Which sequence of points does it produce?
+    kind: Application
+    options:
+      - text: G, 2G, 4G, 6G
+        explanation: Doubling 2G gives 4G, but the second bit is 1, so an "add G" comes first, giving 3G, then the final doubling gives 6G.
+      - text: G, 2G, 3G, 4G, 5G, 6G
+        explanation: That's repeated addition, which takes n − 1 steps and is hopeless for 256-bit keys.
+      - text: G, 2G, 3G, 6G
+        correct: true
+        explanation: "Bit 1: start at G. Bit 1: double to 2G, add to 3G. Bit 0: double to 6G. Three operations instead of five."
+      - text: 6G directly, from a lookup table of all multiples
+        explanation: A table of every multiple is impossible for real curves (about 2²⁵⁶ entries).
+
+  - question: What is the elliptic-curve discrete logarithm problem that ECDH and ECDSA rely on?
+    kind: Definition
+    options:
+      - text: Given G and Q = d × G, find d
+        correct: true
+        explanation: Computing d × G is fast with double-and-add; going back from Q to d takes about √n steps with the best known attacks, about 2¹²⁸ for a 256-bit curve.
+      - text: Given d, compute d × G
+        explanation: That's the easy direction, done every time a key pair is generated.
+      - text: Given a point's x coordinate, find its y coordinate
+        explanation: That's easy too (a modular square root); it's how compressed points are decoded.
+      - text: Given the curve equation, count its points
+        explanation: Point counting is an efficient, solved problem; it's how curve designers know the order n.
+
+  - question: Which named curve do Bitcoin and Ethereum use for their signatures?
+    kind: Definition
+    options:
+      - text: P-256 (secp256r1)
+        explanation: P-256 is the NIST curve used for JWT `ES256` and much else, but not by these blockchains.
+      - text: Curve25519
+        explanation: Curve25519 (in Montgomery form) is used for X25519 key exchange.
+      - text: edwards25519
+        explanation: That's the Edwards form behind Ed25519 signatures.
+      - text: secp256k1
+        correct: true
+        explanation: "Both sign transactions with ECDSA on secp256k1. JDK 21's built-in provider doesn't support it; Bouncy Castle does."
+
+  - question: Why does X25519's Montgomery ladder do one point addition and one doubling for every bit of the private key, whatever the bit is?
+    kind: Definition
+    options:
+      - text: Because x-only arithmetic needs twice as many steps as full arithmetic
+        explanation: x-only formulas are actually cheap; the fixed pattern is about not leaking the bits.
+      - text: To make the result different for each run, like a random nonce
+        explanation: The result is deterministic; the same key and point always give the same output.
+      - text: So 0 and 1 bits cost the same, and timing can't reveal them
+        correct: true
+        explanation: "Plain double-and-add only adds for 1 bits, so its timing can leak the key. The ladder's uniform add-plus-double per bit avoids that branch."
+      - text: Because Curve25519 has no point at infinity
+        explanation: It does have one; the ladder simply never needs a special case for it in normal use.
+
+  - question: Curve25519 has a cofactor of 8. What does that mean?
+    kind: Definition
+    options:
+      - text: Its keys are 8 bytes long
+        explanation: X25519 keys are 32 bytes.
+      - text: The number of points on the curve is 8 times the large prime n
+        correct: true
+        explanation: "So the curve has small subgroups (orders dividing 8). X25519 clears the private key's low three bits, making it a multiple of 8, which wipes out any small-order part of a point. P-256, secp256k1 and the toy curve have cofactor 1."
+      - text: The curve's prime p is 8 bits long
+        explanation: The prime is 2²⁵⁵ − 19, a 255-bit number.
+      - text: Every point must be doubled 8 times before use
+        explanation: The cofactor is a count, not a procedure. Clamping the scalar handles it in X25519.

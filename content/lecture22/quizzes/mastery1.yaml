@@ -1,0 +1,165 @@
+title: Mastery 1
+level: mastery
+description: Reviewing comparison and RSA code for leaks, timing statistics, the RSA-CRT fault on toy numbers, cache-safe choices and physical threat models, plus 2 open-ended questions.
+questions:
+  - question: |
+      An internal API authorises calls like this. What should a reviewer flag?
+
+      ```java
+      static boolean authorized(String headerKey) {
+          String expected = System.getenv("API_KEY");
+          return expected != null && expected.equals(headerKey);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`String.equals` exits at the first wrong character, so timing reveals the key piece by piece"
+        correct: true
+        explanation: "Convert both to bytes and use `MessageDigest.isEqual`. The early exit is the same bug as comparing MAC tags with `Arrays.equals` (Lecture 4)."
+      - text: Reading the key from an environment variable leaks it through timing, so it should be hard-coded as a constant
+        explanation: Where the key is stored doesn't change the comparison's timing, and hard-coding secrets in source is worse.
+      - text: "The `null` check runs before the comparison, so it makes the method constant-time already"
+        explanation: The null check only handles a missing configuration. The comparison after it still exits early.
+      - text: "`String.equals` is case-sensitive, so the attacker only has to guess lowercase keys"
+        explanation: Case sensitivity is the correct behaviour for a key. The problem is the early-exit timing.
+
+  - question: |
+      A developer writes their own "constant-time" comparison. What is wrong with it?
+
+      ```java
+      static boolean ctEquals(byte[] a, byte[] b) {
+          if (a.length != b.length) return false;
+          int diff = 0;
+          for (int i = 0; i < a.length; i++) {
+              diff |= a[i] ^ b[i];
+              if (diff != 0) return false;
+          }
+          return true;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The XOR should be an AND; with XOR, equal bytes set bits in `diff`
+        explanation: XOR is right, since equal bytes give 0. The bug is elsewhere.
+      - text: The length check leaks the tag length, which makes the whole tag guessable
+        explanation: Tag lengths are public (HMAC-SHA256 tags are 32 bytes), so this check is acceptable.
+      - text: "The `if (diff != 0) return false` inside the loop brings back the early exit, so the time still reveals the first wrong byte"
+        correct: true
+        explanation: "Test `diff == 0` once, after the loop. Better still, call `MessageDigest.isEqual`, since even correct hand-written loops are best effort on the JVM."
+      - text: "`int` is too small to hold the result for tags longer than 4 bytes"
+        explanation: OR-ing bytes never sets more than the low 8 bits, so an `int` is plenty.
+
+  - question: |
+      A team wants faster RSA signatures and replaces `Signature` with this method. What is the best review comment?
+
+      ```java
+      static BigInteger sign(BigInteger m, RSAPrivateCrtKey k) {
+          BigInteger sp = m.modPow(k.getPrimeExponentP(), k.getPrimeP());
+          BigInteger sq = m.modPow(k.getPrimeExponentQ(), k.getPrimeQ());
+          BigInteger h = k.getCrtCoefficient().multiply(sp.subtract(sq)).mod(k.getPrimeP());
+          return sq.add(h.multiply(k.getPrimeQ()));
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The CRT recombination formula is wrong, so the signatures won't verify
+        explanation: This is Garner's formula, s = sq + q·(qInv·(sp − sq) mod p), and it gives valid textbook signatures.
+      - text: It's fine as long as the key is 3072 bits, because larger keys hide timing differences
+        explanation: A bigger key doesn't stop a value-dependent `BigInteger` from leaking; it only changes the numbers.
+      - text: "It should use `m.modPow(k.getPrivateExponent(), k.getModulus())` instead, which is constant-time"
+        explanation: That's just as value-dependent, and slower. Neither form is constant-time.
+      - text: "Keep `Signature` (RSASSA-PSS): this lacks padding, blinding and a fault check, and leaks timing"
+        correct: true
+        explanation: Textbook RSA (Lecture 10) plus a timing leak plus the RSA-CRT fault attack. A vetted provider handles padding, blinding and the rest.
+
+  - question: |
+      A password-reset handler compares the token from the link like this. What should change?
+
+      ```java
+      static boolean checkReset(byte[] storedToken, String fromLink) {
+          String expectedHex = HexFormat.of().formatHex(storedToken);
+          return expectedHex.equals(fromLink);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Nothing; the token is random, so timing can't reveal anything useful about it
+        explanation: The token is random, but the early exit still reveals how many leading characters of a guess are right, so it can be found piece by piece.
+      - text: "Decode `fromLink` with `HexFormat.of().parseHex` (rejecting bad input), then compare bytes with `MessageDigest.isEqual`"
+        correct: true
+        explanation: "Comparing hex strings with `equals` has the same early exit as comparing bytes with `Arrays.equals`. Store a hash of the token too, as with any credential."
+      - text: Use `equalsIgnoreCase` so that uppercase and lowercase hex both match
+        explanation: That still exits early, and it adds a branch on each character's case.
+      - text: Compare the strings' `hashCode()` values instead, which takes the same time for every input
+        explanation: A 32-bit hash code is easy to collide, so attackers could pass with a different token.
+
+  - question: "A remote timing measurement has a standard deviation of σ = 30 ns per sample, and the secret-dependent gap is δ = 3 ns. To make the standard error of the mean about a tenth of the gap (0.3 ns), roughly how many samples per guess does the attacker need?"
+    kind: Calculation
+    options:
+      - text: About 100
+        explanation: "With n = 100, σ/√n = 30/10 = 3 ns, which is as big as the gap itself."
+      - text: About 1,000
+        explanation: "σ/√1000 ≈ 0.95 ns, which is about a third of the gap, not a tenth."
+      - text: About 10,000
+        correct: true
+        explanation: "σ/√n = 0.3 gives √n = 100, so n = 10,000. That's a lot of requests, but it's a number, not a wall."
+      - text: About 1,000,000
+        explanation: "That gives σ/√n = 0.03 ns, a hundredth of the gap; more than needed for this target."
+
+  - question: "Toy RSA (Lecture 10): n = 55, e = 3. The correct signature on m = 7 is 28, since 28³ mod 55 = 7. A glitch during CRT signing makes the device output s′ = 13 instead. What does the attacker compute, and what do they learn?"
+    kind: Calculation
+    options:
+      - text: "13³ mod 55 = 52; gcd(52 − 7, 55) = gcd(45, 55) = 5, so p = 5 and q = 11"
+        correct: true
+        explanation: "s′ is still right modulo 5 but wrong modulo 11, so s′³ − m is divisible by 5 only. With p and q, φ(n) = 40 and d = 27 follow."
+      - text: "13 − 28 = −15; gcd(15, 55) = 5, so p = 5 and q = 11"
+        explanation: The attacker doesn't know the correct signature 28 (they'd need the key). The attack uses only s′, m and the public key.
+      - text: "13³ mod 55 = 52, which isn't 7, so the attacker learns only that a fault happened"
+        explanation: "The mismatch carries information: gcd(s′ᵉ − m, n) exposes the prime for which s′ is still correct."
+      - text: "gcd(13, 55) = 1, so the fault leaks nothing about the key"
+        explanation: "The gcd that matters is of s′ᵉ − m with n, not of s′ itself."
+
+  - question: "A teammate runs the course's single-call timing demo once and gets 250 ns for a guess wrong at byte 0 and 84 ns for a guess wrong at byte 31. They conclude that the early-exit comparison is safe because \"the earlier mismatch was slower\". What's the right response?"
+    kind: Why not?
+    options:
+      - text: They're right; the JIT reorders the loop, so early-exit comparisons don't leak on modern JVMs
+        explanation: With a million samples per guess the same demo shows byte 31 consistently about 3 ns slower. The leak is real.
+      - text: The numbers show the leak is reversed, so attackers should guess from the last byte instead
+        explanation: One sample can't show any ordering. Its value is noise.
+      - text: The result means the laptop is too fast to measure; on a slower server the leak would appear in one sample
+        explanation: A slower machine doesn't make one sample reliable; the timer tick and other noise still dominate.
+      - text: One sample is mostly noise at a 42 ns timer tick; compare means and standard errors over many samples
+        correct: true
+        explanation: "Measured on the course laptop: at 1,000 samples there's a hint, and at 1,000,000 the means are 6.57 ± 0.03 ns and 9.49 ± 0.03 ns."
+
+  - question: A multi-tenant service encrypts customer records in pure-Java code that uses a home-made, table-based AES. Other customers' code can run on the same physical CPUs. Which change best removes the cache-timing risk?
+    kind: Application
+    options:
+      - text: Add a random delay of 0–5 ms after each encryption so timings look uniform
+        explanation: Random delays average out over many samples, and a cache attacker measures their own memory accesses, not your response time.
+      - text: Use the JDK's `AES/GCM/NoPadding` (hardware AES where available) or ChaCha20-Poly1305
+        correct: true
+        explanation: Hardware AES has no secret-indexed tables, and ChaCha20's add-rotate-XOR rounds use none either. Both are vetted AEADs (Lecture 7).
+      - text: Switch the home-made code from AES-128 to AES-256 so each key byte is harder to recover
+        explanation: More rounds and key bytes don't change the secret-indexed table lookups that leak.
+      - text: Rate-limit each customer to 100 encryptions per second
+        explanation: Rate limits slow an attack down; they don't remove the leak, and a co-located attacker observes the cache, not your API.
+
+  - question: "A product team says their webhook verification is \"protected against timing attacks because we add a random sleep of 0 to 50 ms before responding\". Explain why that doesn't fix the leak, and what does."
+    kind: Open-ended
+    answer: "A random delay is noise that's independent of the secret. The attacker averages many samples per guess, so the noise shrinks as σ/√n (100 times the samples make it 10 times smaller), while the secret-dependent gap from the early-exit comparison stays the same. The sleep only raises the number of requests needed; with enough samples the gap appears again, and remote timing attacks over a network have been shown to work. The fix is to remove the dependence: compute the HMAC over the raw body, decode the received tag to bytes, and compare with MessageDigest.isEqual, which reads every byte regardless of where they differ. Rate limiting and replay checks can reduce how many samples an attacker gets, but they're defence in depth, not the fix."
+    points:
+      - Random delay is independent noise; it averages out over many samples
+      - "Standard error falls as σ/√n, while the secret-dependent gap stays fixed"
+      - It only raises the sample count; remote timing attacks are feasible
+      - Fix the cause with `MessageDigest.isEqual` on decoded bytes
+      - Rate limits help but don't remove the leak
+
+  - question: "Your company is choosing between storing a signing key in a server process and in a smart card or HSM. The attacker in the threat model may steal the device. Explain which side channels matter for the stolen device that don't matter much for a remote attacker, and what defences you would expect from the hardware and the software."
+    kind: Open-ended
+    answer: "A remote attacker can mostly only measure timing (and cache, if they share the CPU). Someone holding the device can also measure power consumption and electromagnetic emissions and can inject faults. Simple power analysis can read the square-and-multiply pattern of an RSA exponent from one trace; differential power analysis correlates thousands of traces with guesses of key bytes; EM probes pick up the same information without contact. Fault injection (voltage or clock glitches, lasers) can make a computation wrong: with RSA-CRT, one faulty signature s′ gives a prime factor as gcd(s′^e − m, n). So you'd expect hardware designed and evaluated against these attacks (noise and masking, sensors that detect glitches, tamper resistance) and software that is constant-time, blinds RSA operations, and verifies each signature before releasing it. That's a reason to keep keys in such hardware rather than in an ordinary process or a general-purpose device."
+    points:
+      - "Physical access adds power analysis (SPA, DPA) and EM leakage"
+      - Fault injection, e.g. the RSA-CRT gcd(s′ᵉ − m, n) attack
+      - Hardware countermeasures such as noise, masking, glitch sensors and tamper resistance
+      - "Software: constant-time code, blinding, verify-before-output"

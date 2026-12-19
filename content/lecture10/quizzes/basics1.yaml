@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of RSA (the key pair, a toy key by hand, factoring and key sizes, textbook RSA's flaws, OAEP, hybrid encryption and the Java cipher name).
+questions:
+  - question: Alice wants to send Bob a message that only Bob can read, using RSA encryption. Which key does she encrypt with?
+    kind: Definition
+    options:
+      - text: Her own private key
+        explanation: Anyone with Alice's public key could undo that, so it hides nothing. Encryption is done to the recipient.
+      - text: Bob's public key
+        correct: true
+        explanation: Anyone may hold Bob's public key, so anyone can encrypt to him; only Bob's private key decrypts.
+      - text: Bob's private key, which he sends her first
+        explanation: A private key never leaves its owner. If Bob sent it, it would no longer be private.
+      - text: A shared secret key that they agreed on in person
+        explanation: That is symmetric encryption. The point of public-key encryption is that no shared secret is needed in advance.
+
+  - question: In a toy RSA key, p = 3 and q = 11. What are n and φ(n)?
+    kind: Calculation
+    options:
+      - text: n = 14, φ(n) = 13
+        explanation: n is the product p × q, not the sum.
+      - text: n = 33, φ(n) = 33
+        explanation: φ(n) is (p − 1)(q − 1), which is smaller than n.
+      - text: n = 33, φ(n) = 32
+        explanation: That would be n − 1. For n = p × q, φ(n) = (p − 1)(q − 1).
+      - text: n = 33, φ(n) = 20
+        correct: true
+        explanation: n = 3 × 11 = 33 is public; φ(n) = 2 × 10 = 20 stays secret and is used to find d.
+
+  - question: A toy RSA public key is (n, e) = (33, 3). What is the ciphertext of the message m = 4?
+    kind: Calculation
+    options:
+      - text: "31"
+        correct: true
+        explanation: c = mᵉ mod n = 4³ mod 33 = 64 mod 33 = 31. (With d = 7, 31⁷ mod 33 gives back 4.)
+      - text: "12"
+        explanation: That is 4 × 3. RSA raises m to the power e; it doesn't multiply.
+      - text: "64"
+        explanation: 4³ = 64 is right, but the result must be reduced mod 33.
+      - text: "4"
+        explanation: RSA encryption changes the value (here to 31); only m = 0 or 1 would map to itself.
+
+  - question: What does the security of RSA rest on?
+    kind: Definition
+    options:
+      - text: Keeping the public exponent e secret
+        explanation: e is part of the public key and is usually 65537 for everyone.
+      - text: The difficulty of the discrete logarithm problem
+        explanation: That is the basis of Diffie–Hellman (Lecture 9). RSA rests on factoring.
+      - text: The difficulty of factoring n into its secret primes p and q
+        correct: true
+        explanation: With p and q you get φ(n) and then d. For n = 55 that's instant; for a 2048-bit n no known method is anywhere near fast enough.
+      - text: The length of the messages being encrypted
+        explanation: Message length has nothing to do with it; RSA messages are short anyway.
+
+  - question: Why is textbook RSA (c = mᵉ mod n, with no padding) called deterministic?
+    kind: Definition
+    options:
+      - text: The same message under the same public key always gives the same ciphertext
+        correct: true
+        explanation: So an attacker who can guess the possible messages (yes/no, a small number) encrypts each guess with the public key and compares.
+      - text: It always decrypts to the right message, with no chance of error
+        explanation: Any cipher must decrypt reliably. "Deterministic" here is about encryption having no randomness.
+      - text: The private key d can be computed directly from e
+        explanation: Computing d needs φ(n), which needs p and q.
+      - text: The ciphertext reveals the length of the key
+        explanation: The size of n is public anyway; that isn't what deterministic means.
+
+  - question: What does OAEP padding add to RSA encryption?
+    kind: Definition
+    options:
+      - text: A MAC tag, computed with a key only the sender holds, that proves who sent the message
+        explanation: OAEP has no sender key. Anyone with the public key can produce a valid OAEP ciphertext.
+      - text: Compression, so longer messages fit in one block
+        explanation: OAEP takes space (66 bytes with SHA-256); it doesn't compress.
+      - text: A second, larger modulus for extra security
+        explanation: OAEP doesn't change the key; it changes what is fed into the RSA operation.
+      - text: A fresh random seed mixed into the message through a hash-based mask before the RSA step
+        correct: true
+        explanation: The same message now encrypts differently each time, and a tampered ciphertext fails the padding check on decrypt (RFC 8017).
+
+  - question: You are generating a new RSA key pair for encryption. Which size fits today's guidance for 128-bit security?
+    kind: Application
+    options:
+      - text: 1024 bits
+        explanation: 1024-bit RSA gives only about 80-bit security and is retired.
+      - text: 3072 bits
+        correct: true
+        explanation: 3072-bit RSA is rated at about 128-bit security (NIST SP 800-57). 2048 bits (112-bit security) is the minimum.
+      - text: 256 bits, the same as an AES-256 key
+        explanation: RSA and AES key sizes aren't comparable. A 256-bit RSA modulus can be factored easily.
+      - text: 128 bits, to match 128-bit security
+        explanation: An RSA modulus needs about 3072 bits to reach 128-bit security.
+
+  - question: What is hybrid encryption?
+    kind: Definition
+    options:
+      - text: Encrypting the data twice, once with RSA and once with AES
+        explanation: The data is encrypted only once, with AES. RSA only touches the key.
+      - text: Splitting the file into 318-byte pieces and encrypting every piece separately with the recipient's RSA-OAEP public key
+        explanation: That would be very slow, and nothing would stop pieces from being reordered or dropped.
+      - text: Sealing the data with a fresh AES-GCM key, and encrypting only that key with the recipient's RSA public key
+        correct: true
+        explanation: This is the KEM/DEM pattern. RSA wraps a 32-byte key; the fast AEAD handles data of any size.
+      - text: Using RSA during the day and AES at night to balance load
+        explanation: Not a thing. Hybrid means the two work together on every message.
+
+  - question: Why not encrypt a 10 MB file directly with RSA-OAEP?
+    kind: Why not?
+    options:
+      - text: RSA-OAEP only takes a small input (318 bytes for RSA-3072 with SHA-256), and it is orders of magnitude slower than AES
+        correct: true
+        explanation: The JDK throws `IllegalBlockSizeException` for longer input. Use hybrid encryption.
+      - text: RSA can only encrypt printable text, so a binary file would first have to be Base64-encoded, which makes it too large
+        explanation: RSA works on numbers, and any bytes can be turned into a number.
+      - text: RSA output is too short to hold 10 MB
+        explanation: Each RSA output is exactly the size of n; the problem is the input limit and the speed.
+      - text: RSA ciphertexts can't be stored on disk
+        explanation: They are ordinary bytes and can be stored anywhere.
+
+  - question: In the JCA name `"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`, what does "ECB" mean?
+    kind: Definition
+    options:
+      - text: The data is split into blocks and each block is encrypted separately, exactly like AES in ECB mode from Lecture 5
+        explanation: The RSA `Cipher` processes a single block; it won't chain or split blocks.
+      - text: It enables an "encrypted checksum block" for integrity
+        explanation: There is no such feature. OAEP's padding check is what detects tampering.
+      - text: It selects elliptic-curve crypto instead of factoring
+        explanation: Elliptic curves aren't involved; the cipher is RSA.
+      - text: A historical placeholder; RSA handles one block, and there's no ECB mode
+        correct: true
+        explanation: The JCA's "algorithm/mode/padding" format needs a mode, so RSA's names say ECB. The ECB weakness from Lecture 5 doesn't apply.

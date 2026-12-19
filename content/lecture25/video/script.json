@@ -1,0 +1,319 @@
+{
+  "title": "Post-Quantum Cryptography",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "The quantum threat",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "threat",
+      "title": "Break or weaken?",
+      "color": "#f08a4b",
+      "music": "fault"
+    },
+    {
+      "id": "nist",
+      "title": "The new standards",
+      "color": "#f0b349"
+    },
+    {
+      "id": "java",
+      "title": "Post-quantum in Java",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "migrate",
+      "title": "Hybrid TLS and migration",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "A large quantum computer would break most of today's public-key crypto. Here's what breaks, what survives, and what replaces it."
+        }
+      ]
+    },
+    {
+      "id": "machine",
+      "chapter": "intro",
+      "title": "Not a faster laptop",
+      "beats": [
+        {
+          "text": "A quantum computer isn't a faster laptop. It runs a few special algorithms far better, and two matter to us."
+        },
+        {
+          "text": "Breaking real keys needs a large, error-corrected machine. Today's are far too small, and nobody knows when, or whether, one will exist."
+        }
+      ]
+    },
+    {
+      "id": "shor",
+      "chapter": "threat",
+      "title": "Shor's algorithm",
+      "beats": [
+        {
+          "text": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently.",
+          "tts": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently."
+        },
+        {
+          "text": "Those are exactly the hard problems behind RSA, Diffie–Hellman and elliptic curves: X25519, ECDSA and Ed25519.",
+          "tts": "Those are exactly the hard problems behind R S A, Diffie Hellman and elliptic curves: X twenty-five five nineteen, E C D S A and Ed twenty-five five nineteen."
+        },
+        {
+          "text": "Bigger keys barely help, so these schemes are broken, not just weakened."
+        }
+      ]
+    },
+    {
+      "id": "grover",
+      "chapter": "threat",
+      "title": "Grover's algorithm",
+      "beats": [
+        {
+          "text": "The second is Grover's algorithm: a quantum brute-force search. 2¹²⁸ keys take about 2⁶⁴ steps.",
+          "tts": "The second is Grover's algorithm: a quantum brute-force search. Two to the one twenty-eight keys take about two to the sixty-four steps."
+        },
+        {
+          "text": "A square root halves the security bits: AES-128 drops to about 64.",
+          "tts": "A square root halves the security bits: A E S one twenty-eight drops to about 64."
+        },
+        {
+          "text": "So double the key length. AES-256 keeps about 128 bits, and SHA-256 stays fine too.",
+          "tts": "So double the key length. A E S two fifty-six keeps about 128 bits, and S H A two fifty-six stays fine too."
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "chapter": "threat",
+      "title": "The threat map",
+      "beats": [
+        {
+          "text": "The threat map. Broken: every public-key scheme in this course, for key exchange, encryption and signatures."
+        },
+        {
+          "text": "Weakened: 128-bit symmetric keys. Fine: AES-256, ChaCha20, SHA-256, HMAC and Argon2.",
+          "tts": "Weakened: 128-bit symmetric keys. Fine: A E S two fifty-six, Cha Cha twenty, S H A two fifty-six, H MAC and Argon two."
+        }
+      ]
+    },
+    {
+      "id": "harvest",
+      "chapter": "threat",
+      "title": "Harvest now, decrypt later",
+      "beats": [
+        {
+          "text": "Why act now? Harvest now, decrypt later: an attacker records encrypted traffic today and stores it."
+        },
+        {
+          "text": "If a quantum computer arrives later, they break the recorded X25519 exchange, and every session key falls with it.",
+          "tts": "If a quantum computer arrives later, they break the recorded X twenty-five five nineteen exchange, and every session key falls with it."
+        },
+        {
+          "text": "So what matters is how long your secrets must stay secret. Signatures are different: forging one needs the machine at the time."
+        }
+      ]
+    },
+    {
+      "id": "standards",
+      "chapter": "nist",
+      "title": "FIPS 203, 204 and 205",
+      "beats": [
+        {
+          "text": "After an open, multi-year competition, NIST published three standards in 2024.",
+          "tts": "After an open, multi-year competition, nist published three standards in 2024."
+        },
+        {
+          "text": "FIPS 203 is ML-KEM, from Kyber, for key establishment.",
+          "tts": "Fips two oh three is M L KEM, from Kyber, for key establishment."
+        },
+        {
+          "text": "FIPS 204 is ML-DSA, from Dilithium, the main signature scheme.",
+          "tts": "Fips two oh four is M L D S A, from Dilithium, the main signature scheme."
+        },
+        {
+          "text": "FIPS 205 is SLH-DSA, from SPHINCS+, a backup signature built only from hashes.",
+          "tts": "Fips two oh five is S L H D S A, from sphinks plus, a backup signature built only from hashes."
+        }
+      ]
+    },
+    {
+      "id": "lattice",
+      "chapter": "nist",
+      "title": "Noisy equations",
+      "beats": [
+        {
+          "text": "ML-KEM and ML-DSA rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once.",
+          "tts": "M L KEM and M L D S A rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once."
+        },
+        {
+          "text": "Add a small random error to each, and recovering s becomes hard: as far as anyone knows, even for quantum computers.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "kem",
+      "chapter": "nist",
+      "title": "A KEM, not Diffie–Hellman",
+      "beats": [
+        {
+          "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 10. Bob publishes a public key.",
+          "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 10. Bob publishes a public key."
+        },
+        {
+          "text": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob."
+        },
+        {
+          "text": "Bob decapsulates with his private key and gets the same secret. Then AES-GCM takes over.",
+          "tts": "Bob decapsulates with his private key and gets the same secret. Then A E S G C M takes over."
+        }
+      ]
+    },
+    {
+      "id": "sizes",
+      "chapter": "nist",
+      "title": "Bigger keys and signatures",
+      "beats": [
+        {
+          "text": "The catch is size. An X25519 public key is 32 bytes; ML-KEM-768's is 1184, plus a 1088-byte ciphertext.",
+          "tts": "The catch is size. An X twenty-five five nineteen public key is 32 bytes; M L KEM seven sixty-eight's is eleven eighty-four, plus a ten eighty-eight byte ciphertext."
+        },
+        {
+          "text": "An Ed25519 signature is 64 bytes; an ML-DSA-65 signature is 3309.",
+          "tts": "An Ed twenty-five five nineteen signature is 64 bytes; an M L D S A sixty-five signature is thirty-three oh nine."
+        },
+        {
+          "text": "SLH-DSA signatures start at about 7.8 kilobytes. Speed is fine; bytes are the cost.",
+          "tts": "S L H D S A signatures start at about seven point eight kilobytes. Speed is fine; bytes are the cost."
+        }
+      ]
+    },
+    {
+      "id": "javakem",
+      "chapter": "java",
+      "title": "ML-KEM in Java",
+      "beats": [
+        {
+          "text": "Java 21 has the KEM API, but you can't count on ML-KEM inside. So register Bouncy Castle, ask for it by name, and generate an ML-KEM-768 key pair.",
+          "tts": "Java 21 has the KEM API, but you can't count on M L KEM inside. So register Bouncy Castle, ask for it by name, and generate an M L KEM seven sixty-eight key pair."
+        },
+        {
+          "text": "Alice's encapsulator returns the key and the 1088-byte encapsulation. Bob's decapsulator recovers the same 32-byte AES key.",
+          "tts": "Alice's encapsulator returns the key and the ten eighty-eight byte encapsulation. Bob's decapsulator recovers the same 32-byte A E S key."
+        },
+        {
+          "text": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the AEAD check fails next.",
+          "tts": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the A E A D check fails next."
+        }
+      ]
+    },
+    {
+      "id": "javadsa",
+      "chapter": "java",
+      "title": "ML-DSA in Java",
+      "beats": [
+        {
+          "text": "Signing uses the Signature class from Lecture 11. Only the names change: ML-DSA, with the ML-DSA-65 parameter set.",
+          "tts": "Signing uses the Signature class from Lecture 11. Only the names change: M L D S A, with the M L D S A sixty-five parameter set."
+        },
+        {
+          "text": "Sign, verify, check the boolean: 3309 bytes instead of 64. Newer JDKs build in ML-KEM and ML-DSA behind these same APIs.",
+          "tts": "Sign, verify, check the boolean: thirty-three oh nine bytes instead of 64. Newer J D Ks build in M L KEM and M L D S A behind these same APIs."
+        }
+      ]
+    },
+    {
+      "id": "hybrid",
+      "chapter": "migrate",
+      "title": "Hybrid key exchange",
+      "beats": [
+        {
+          "text": "The new schemes are young, so TLS hedges with a hybrid: X25519 plus ML-KEM-768, in one key share.",
+          "tts": "The new schemes are young, so T L S hedges with a hybrid: X twenty-five five nineteen plus M L KEM seven sixty-eight, in one key share."
+        },
+        {
+          "text": "Both shared secrets feed the key schedule, so an attacker would have to break both."
+        },
+        {
+          "text": "It adds about a kilobyte in each direction, and major browsers and TLS libraries already use it.",
+          "tts": "It adds about a kilobyte in each direction, and major browsers and T L S libraries already use it."
+        }
+      ]
+    },
+    {
+      "id": "migrate",
+      "chapter": "migrate",
+      "title": "Migrating",
+      "beats": [
+        {
+          "text": "Migration starts with an inventory: where do you use RSA and elliptic curves, in code, certificates and stored data?",
+          "tts": "Migration starts with an inventory: where do you use R S A and elliptic curves, in code, certificates and stored data?"
+        },
+        {
+          "text": "Then crypto agility, from Lecture 23, so you can swap algorithms without a rewrite."
+        },
+        {
+          "text": "Start with key exchange, since harvested traffic is today's risk: upgrade TLS libraries and turn hybrid on.",
+          "tts": "Start with key exchange, since harvested traffic is today's risk: upgrade T L S libraries and turn hybrid on."
+        },
+        {
+          "text": "Signatures and certificates follow as tools mature. And use 256-bit symmetric keys for long-lived data."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this in TLS libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups.",
+          "tts": "You'll meet this in T L S libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups."
+        },
+        {
+          "text": "And in migration planning: inventories, library upgrades, and room for bigger keys and signatures."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Shor breaks RSA, Diffie–Hellman and elliptic curves; Grover halves symmetric strength, so use AES-256. Deploy ML-KEM in hybrid now; ML-DSA and SLH-DSA follow.",
+          "tts": "Shor breaks R S A, Diffie Hellman and elliptic curves; Grover halves symmetric strength, so use A E S two fifty-six. Deploy M L KEM in hybrid now; M L D S A and S L H D S A follow.",
+          "hold": 1.0
+        }
+      ]
+    },
+    {
+      "id": "farewell",
+      "chapter": "wrap",
+      "title": "Course wrap-up",
+      "beats": [
+        {
+          "text": "That's the journey: from Caesar's shift, through hashes, MACs, AEADs and public keys, to post-quantum.",
+          "tts": "That's the journey: from Caesar's shift, through hashes, MACs, A E A Ds and public keys, to post-quantum."
+        },
+        {
+          "text": "The lesson held throughout: a vetted primitive, from a good library, with the right parameters, ready to change. Thanks for watching.",
+          "hold": 1.5
+        }
+      ]
+    }
+  ]
+}

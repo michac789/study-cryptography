@@ -1,0 +1,335 @@
+{
+  "title": "Crypto in Production: Keys & Secrets",
+  "chapters": [
+    {
+      "id": "keys",
+      "title": "Keys in production",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "env",
+      "title": "Envelope encryption",
+      "color": "#f0b349"
+    },
+    {
+      "id": "rot",
+      "title": "Rotation and agility",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "sec",
+      "title": "Secrets out of code",
+      "color": "#a99bf5",
+      "music": "fault"
+    },
+    {
+      "id": "tools",
+      "title": "Choosing the tools",
+      "color": "#7aa7f5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "keys",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "You can pick the perfect algorithm and still lose everything through one leaked key. Today: keys and secrets in production."
+        }
+      ]
+    },
+    {
+      "id": "lifecycle",
+      "chapter": "keys",
+      "title": "The key lifecycle",
+      "beats": [
+        {
+          "text": "Kerckhoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key.",
+          "tts": "Kirk hoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key."
+        },
+        {
+          "text": "Generate it from a secure random source. Store it somewhere safer than the data it protects."
+        },
+        {
+          "text": "Use it for one purpose, from as few services as possible."
+        },
+        {
+          "text": "Rotate it on a schedule. Retire it, then destroy it, once no data needs it."
+        }
+      ]
+    },
+    {
+      "id": "kms",
+      "chapter": "keys",
+      "title": "KMS and HSM",
+      "beats": [
+        {
+          "text": "A hardware security module, or HSM, is a tamper-resistant device that makes and uses keys inside. The key never comes out.",
+          "tts": "A hardware security module, or H S M, is a tamper-resistant device that makes and uses keys inside. The key never comes out."
+        },
+        {
+          "text": "A key management service, a KMS, puts this behind an API: AWS KMS, Google Cloud KMS, Azure Key Vault, HashiCorp Vault. Every call is checked and logged.",
+          "tts": "A key management service, a K M S, puts this behind an A P I: A W S K M S, Google Cloud K M S, Azure Key Vault, Hashi Corp Vault. Every call is checked and logged."
+        },
+        {
+          "text": "The catch: each call is a network round trip, with small size limits. You can't push a terabyte through it."
+        }
+      ]
+    },
+    {
+      "id": "envelope",
+      "chapter": "env",
+      "title": "Envelope encryption",
+      "beats": [
+        {
+          "text": "The answer is envelope encryption. Generate a fresh data key, a DEK, locally, and seal the data with AES-GCM from Lecture 7.",
+          "tts": "The answer is envelope encryption. Generate a fresh data key, a dek, locally, and seal the data with A E S G C M from Lecture 7."
+        },
+        {
+          "text": "Send only that 32-byte key to the KMS. It wraps it under a key-encryption key, the KEK, which never leaves.",
+          "tts": "Send only that 32 byte key to the K M S. It wraps it under a key-encryption key, the kek, which never leaves."
+        },
+        {
+          "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key."
+        },
+        {
+          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 10, with a KMS key in place of RSA.",
+          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 10, with a K M S key in place of R S A."
+        }
+      ]
+    },
+    {
+      "id": "javaenv",
+      "chapter": "env",
+      "title": "Envelope encryption in Java",
+      "beats": [
+        {
+          "text": "In Java, hide the KMS behind a small interface: wrap and unwrap, with a key ID.",
+          "tts": "In Java, hide the K M S behind a small interface: wrap and unwrap, with a key I D."
+        },
+        {
+          "text": "Seal makes a 256-bit AES key and a nonce, and encrypts with GCM, binding the record ID as associated data.",
+          "tts": "Seal makes a 256 bit A E S key and a nonce, and encrypts with G C M, binding the record I D as associated data."
+        },
+        {
+          "text": "Only the key goes to the KMS. A test stand-in can wrap it with AES key wrap, in 40 bytes.",
+          "tts": "Only the key goes to the K M S. A test stand-in can wrap it with A E S key wrap, in 40 bytes."
+        }
+      ]
+    },
+    {
+      "id": "shred",
+      "chapter": "env",
+      "title": "Why envelopes win",
+      "beats": [
+        {
+          "text": "Three wins. Bulk data never crosses the network; only small keys do."
+        },
+        {
+          "text": "Each object has its own data key, so one leaked key exposes one object, not the database."
+        },
+        {
+          "text": "And deleting a key deletes data: destroy one customer's KEK, and their data is unreadable, even in backups. That's crypto-shredding.",
+          "tts": "And deleting a key deletes data: destroy one customer's kek, and their data is unreadable, even in backups. That's crypto shredding."
+        }
+      ]
+    },
+    {
+      "id": "rotate",
+      "chapter": "rot",
+      "title": "Rotation",
+      "beats": [
+        {
+          "text": "Rotate keys on a schedule, after a suspected leak, or before a limit like GCM's 2^32 random nonces.",
+          "tts": "Rotate keys on a schedule, after a suspected leak, or before a limit like G C M's two to the thirty-two random nonces."
+        },
+        {
+          "text": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts."
+        },
+        {
+          "text": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed."
+        },
+        {
+          "text": "Rotating a KEK just rewraps data keys. A leaked data key means re-encrypting its data.",
+          "tts": "Rotating a kek just rewraps data keys. A leaked data key means re-encrypting its data."
+        }
+      ]
+    },
+    {
+      "id": "javarot",
+      "chapter": "rot",
+      "title": "A key ID in every ciphertext",
+      "beats": [
+        {
+          "text": "So every ciphertext must say which key made it: a format byte, then a four-byte key ID.",
+          "tts": "So every ciphertext must say which key made it: a format byte, then a four-byte key I D."
+        },
+        {
+          "text": "Encrypt uses the primary key. Decrypt reads the ID and looks that key up.",
+          "tts": "Encrypt uses the primary key. Decrypt reads the I D and looks that key up."
+        },
+        {
+          "text": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix."
+        }
+      ]
+    },
+    {
+      "id": "agility",
+      "chapter": "rot",
+      "title": "Crypto agility",
+      "beats": [
+        {
+          "text": "That format byte buys crypto agility: changing algorithms without breaking stored data."
+        },
+        {
+          "text": "Format 1 means AES-GCM. Format 2 can mean something new, and readers accept both while data migrates.",
+          "tts": "Format 1 means A E S G C M. Format 2 can mean something new, and readers accept both while data migrates."
+        },
+        {
+          "text": "Algorithms age: MD5, SHA-1, DES and RC4 all had to go, and today's algorithms won't be the last.",
+          "tts": "Algorithms age: M D 5, Shah 1, D E S and R C 4 all had to go, and today's algorithms won't be the last."
+        }
+      ]
+    },
+    {
+      "id": "secrets",
+      "chapter": "sec",
+      "title": "Where secrets leak",
+      "beats": [
+        {
+          "text": "Passwords and API tokens are secrets too, and they leak in the same places.",
+          "tts": "Passwords and A P I tokens are secrets too, and they leak in the same places."
+        },
+        {
+          "text": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header."
+        },
+        {
+          "text": "Images: a file deleted in a later layer is still in the earlier one. And CI output and crash dumps.",
+          "tts": "Images: a file deleted in a later layer is still in the earlier one. And C I output and crash dumps."
+        },
+        {
+          "text": "If a secret leaks, rotate it. Deleting the commit isn't enough."
+        }
+      ]
+    },
+    {
+      "id": "keystore",
+      "chapter": "sec",
+      "title": "Load keys at runtime",
+      "beats": [
+        {
+          "text": "Instead, inject secrets at runtime, from a secret manager or a mounted file."
+        },
+        {
+          "text": "In Java, a KeyStore holds keys in a password-protected PKCS 12 file, made by keytool outside the repository.",
+          "tts": "In Java, a Key Store holds keys in a password-protected P K C S 12 file, made by key tool outside the repository."
+        },
+        {
+          "text": "The code reads the password from the environment, and the key by its alias. No key in the source."
+        },
+        {
+          "text": "An HSM plugs in the same way, as a PKCS 11 KeyStore.",
+          "tts": "An H S M plugs in the same way, as a P K C S 11 Key Store."
+        }
+      ]
+    },
+    {
+      "id": "rollown",
+      "chapter": "tools",
+      "title": "Don't roll your own",
+      "beats": [
+        {
+          "text": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols."
+        },
+        {
+          "text": "This course was a list of traps: ECB, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
+          "tts": "This course was a list of traps: E C B, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests."
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "chapter": "tools",
+      "title": "Choosing a library",
+      "beats": [
+        {
+          "text": "Use a high-level library. Google's Tink hands you an Aead with just encrypt and decrypt.",
+          "tts": "Use a high-level library. Google's Tink hands you an A E A D with just encrypt and decrypt."
+        },
+        {
+          "text": "It picks nonces, adds key IDs, and keeps a KeysetHandle: keys with one primary, ready to rotate.",
+          "tts": "It picks nonces, adds key I Ds, and keeps a Keyset Handle: keys with one primary, ready to rotate."
+        },
+        {
+          "text": "libsodium does the same for C and many languages.",
+          "tts": "lib sodium does the same for C and many languages."
+        },
+        {
+          "text": "With plain JCA, keep the safe choices in one small class.",
+          "tts": "With plain J C A, keep the safe choices in one small class."
+        }
+      ]
+    },
+    {
+      "id": "cheat",
+      "chapter": "tools",
+      "title": "Which primitive?",
+      "beats": [
+        {
+          "text": "The course as a cheat sheet. Tokens: SecureRandom. Fingerprints: SHA-256. Shared-key tags: HMAC.",
+          "tts": "The course as a cheat sheet. Tokens: Secure Random. Fingerprints: Shah 256. Shared-key tags: H mack."
+        },
+        {
+          "text": "Data: AES-GCM or ChaCha20-Poly1305. Passwords: Argon2id, bcrypt or PBKDF2.",
+          "tts": "Data: A E S G C M, or Cha Cha 20 Poly 1305. Passwords: Argon 2 I D, B crypt, or P B K D F 2."
+        },
+        {
+          "text": "Agreeing a key: X25519, then HKDF. To a recipient: RSA-OAEP hybrid. Signing: Ed25519.",
+          "tts": "Agreeing a key: X twenty-five five nineteen, then H K D F. To a recipient: R S A O A E P hybrid. Signing: Ed twenty-five five nineteen."
+        },
+        {
+          "text": "Connections: TLS 1.3. Lots of data under a KMS key: envelopes.",
+          "tts": "Connections: T L S one point three. Lots of data under a K M S key: envelopes."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this in cloud KMSs and secret managers.",
+          "tts": "You'll meet this in cloud K M Ss and secret managers."
+        },
+        {
+          "text": "In CI pipelines, where secrets should be masked, scoped and short-lived.",
+          "tts": "In C I pipelines, where secrets should be masked, scoped and short-lived."
+        },
+        {
+          "text": "And in encrypted config files that only the KMS can open.",
+          "tts": "And in encrypted config files that only the K M S can open."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Keep the KEK in a KMS, seal data with local data keys, put a key ID in every ciphertext, keep secrets out of code, and don't roll your own.",
+          "tts": "Keep the kek in a K M S, seal data with local data keys, put a key I D in every ciphertext, keep secrets out of code, and don't roll your own.",
+          "hold": 1.0
+        }
+      ]
+    }
+  ]
+}

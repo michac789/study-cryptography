@@ -1,0 +1,135 @@
+title: Basics 1
+level: basics
+description: Definitions and core facts about hash functions.
+questions:
+  - question: What does a cryptographic hash function such as SHA-256 produce from its input?
+    kind: Definition
+    options:
+      - text: A ciphertext as long as the input, which the key holder can decrypt
+        explanation: A hash takes no key and has no decryption. Its output is a short fixed-size digest, whatever the input length.
+      - text: A fixed-size digest, computed without a key, that is always the same for the same input
+        correct: true
+        explanation: "SHA-256 always outputs 256 bits (64 hex characters). It's deterministic and public: anyone hashing the same bytes gets the same digest."
+      - text: A fresh random value on every call, so equal inputs give different outputs
+        explanation: A hash is deterministic. That's what makes checksums, Git IDs and cache keys work.
+      - text: A compressed copy of the input that can be decompressed to get the data back
+        explanation: A 256-bit digest can't hold a gigabyte of data. It's a fingerprint, not a container.
+
+  - question: Which statement defines **preimage resistance**?
+    kind: Definition
+    options:
+      - text: Given an input m, it's infeasible to find a different input with the same digest
+        explanation: That's second-preimage resistance, where the attacker starts from an input, not from a digest.
+      - text: It's infeasible to find any two inputs that share a digest
+        explanation: That's collision resistance, where the attacker may choose both inputs.
+      - text: The digest reveals the length of the input but nothing else
+        explanation: The digest has the same fixed size for every input, so it doesn't reveal the length either; but that isn't what preimage resistance means.
+      - text: Given a digest h, it's infeasible to find any input m with H(m) = h
+        correct: true
+        explanation: The hash is one-way. For an ideal n-bit hash this takes about 2^n guesses.
+
+  - question: An attacker may choose **both** inputs freely; they only need the two inputs to have the same digest. Which property stops them?
+    kind: Application
+    options:
+      - text: Collision resistance
+        correct: true
+        explanation: A collision is any pair of distinct inputs with the same digest. Because the attacker picks both, the birthday bound applies and it's the easiest of the three attacks.
+      - text: Preimage resistance
+        explanation: A preimage attack starts from a fixed digest that the attacker didn't choose.
+      - text: Second-preimage resistance
+        explanation: A second-preimage attack starts from a fixed input that the attacker didn't choose.
+      - text: The avalanche effect
+        explanation: The avalanche effect describes how one changed bit changes about half the digest; it isn't one of the three resistance properties.
+
+  - question: You flip a single bit in a 1 MB file and hash it again with SHA-256. What do you expect?
+    kind: Application
+    options:
+      - text: Exactly one bit of the digest flips, in the matching position
+        explanation: A good hash has no such link between input and output bits.
+      - text: Only the last few hex characters change, because only a small part of the file changed
+        explanation: Every output bit depends on every input bit; the change spreads through the whole digest.
+      - text: About half of the 256 digest bits flip, with no visible pattern
+        correct: true
+        explanation: That's the avalanche effect. "Hello" and "hello" differ in one bit, and their SHA-256 digests differ in 125 of 256 bits.
+      - text: The digest stays the same, since hashes ignore changes this small
+        explanation: Then the hash would be useless as a checksum. Any change gives an unrelated digest.
+
+  - question: About how many random inputs must you hash before you expect a collision in an ideal 256-bit hash?
+    kind: Calculation
+    options:
+      - text: About 2^256
+        explanation: That's the cost of a preimage. A collision only needs any two of the inputs to match.
+      - text: About 2^64
+        explanation: That's the collision cost for a 128-bit digest such as MD5's size.
+      - text: About 2^32
+        explanation: That's the collision cost for a 64-bit digest.
+      - text: About 2^255
+        explanation: Half of 2^256 would be the average for a preimage search, not a collision.
+      - text: About 2^128
+        correct: true
+        explanation: "The birthday bound: with k digests there are about k²/2 pairs, so a collision appears around √(2^256) = 2^128 inputs."
+
+  - question: A transparency log keeps its entries in a Merkle tree with about a million (≈ 2²⁰) leaves. How many hashes does an inclusion proof for one entry contain?
+    kind: Calculation
+    options:
+      - text: About a million, one per leaf
+        explanation: That would mean sending the whole log. The proof needs only what's on the path from the leaf to the root.
+      - text: About 1,000, the square root of the leaf count
+        explanation: The tree halves at every level, so the proof grows with log₂(n), not √n.
+      - text: About 20, one sibling hash per level
+        correct: true
+        explanation: "A balanced tree over 2²⁰ leaves has 20 levels; the verifier combines the entry's hash with one sibling per level and compares the result with the root (20 × 32 = 640 bytes with SHA-256)."
+      - text: Just 1, the root hash
+        explanation: The verifier already has the root; on its own it can't show that this particular entry is under it.
+
+  - question: Which of these hashes is vulnerable to **length extension**?
+    kind: Definition
+    options:
+      - text: SHA3-256
+        explanation: SHA-3 is a sponge that keeps part of its state hidden, so its digest isn't the full internal state.
+      - text: BLAKE2b
+        explanation: BLAKE2 marks the last block specially, so you can't continue hashing from a digest.
+      - text: BLAKE3
+        explanation: BLAKE3 isn't a plain Merkle–Damgård chain and doesn't allow length extension.
+      - text: SHA-256
+        correct: true
+        explanation: SHA-256 is Merkle–Damgård and its digest is the final state, so from H(m) and the length of m anyone can compute H(m ‖ padding ‖ m′).
+
+  - question: Which Java expression gives the 64-character hex SHA-256 digest of a String `s`?
+    kind: Application
+    options:
+      - text: "`HexFormat.of().formatHex(MessageDigest.getInstance(\"SHA-256\").digest(s.getBytes(StandardCharsets.UTF_8)))`"
+        correct: true
+        explanation: Encode the text to bytes, digest them, then format the 32 bytes as 64 lowercase hex characters.
+      - text: "`MessageDigest.getInstance(\"SHA-256\").digest(s.getBytes(StandardCharsets.UTF_8)).toString()`"
+        explanation: "`toString()` on a byte array prints its type and identity, like `[B@626b2d4a`, not the bytes."
+      - text: "`Integer.toHexString(s.hashCode())`"
+        explanation: "`hashCode()` is a 32-bit hash for hash tables, not a cryptographic hash; collisions are trivial to find."
+      - text: "`Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8))`"
+        explanation: Base64 is an encoding of the input itself, not a digest, and anyone can decode it.
+
+  - question: "True or false: A server that stores the SHA-256 digest of a file can get the file back from the digest if it knows the right key."
+    kind: True / False
+    options:
+      - text: True, because SHA-256 is a cipher and the key is chosen when the digest is computed
+        explanation: SHA-256 takes no key at all.
+      - text: True, because the digest stores a compressed copy of the file
+        explanation: A 256-bit digest can't hold the content of an arbitrary file; infinitely many files share each digest.
+      - text: False, because a hash has no key and keeps only a fixed-size fingerprint, so nothing can be decrypted
+        correct: true
+        explanation: A hash isn't encryption. The only way back is guessing inputs, which works only when the input is guessable.
+      - text: False, because only the person who computed the digest holds the key
+        explanation: There's no key to hold; anyone can compute SHA-256 of anything.
+
+  - question: Git names each file version (a blob) by a hash of its content. You change one character in a tracked file and commit. What happens to that blob's ID?
+    kind: Application
+    options:
+      - text: It stays the same, because Git identifies blobs by file name
+        explanation: Blobs are content-addressed; the name is stored separately, in the tree.
+      - text: It becomes a completely different ID, because the ID is a hash of the new content
+        correct: true
+        explanation: The avalanche effect makes the new ID unrelated to the old one. Unchanged files keep their IDs, so Git stores them only once.
+      - text: Only the last characters of the ID change, because only one character changed
+        explanation: A one-character change flips about half the digest bits, all over the ID.
+      - text: It stays the same until you push, when the server recomputes it
+        explanation: The ID is computed locally, from the content, the moment the blob is created.

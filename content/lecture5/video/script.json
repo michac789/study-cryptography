@@ -1,0 +1,299 @@
+{
+  "title": "Symmetric Encryption: Block & Stream Ciphers",
+  "chapters": [
+    {
+      "id": "kinds",
+      "title": "Two kinds of cipher",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "ciphers",
+      "title": "The ciphers",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "modes",
+      "title": "Modes of operation",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "attacks",
+      "title": "What encryption doesn't give you",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "wrap",
+      "title": "Java & where you'll meet it",
+      "color": "#5fd08a"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "kinds",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "One shared key, and a lot of data to hide. Today: block ciphers, stream ciphers, and the modes that make or break them."
+        }
+      ]
+    },
+    {
+      "id": "symmetric",
+      "chapter": "kinds",
+      "title": "Symmetric encryption",
+      "beats": [
+        {
+          "text": "Symmetric encryption means the same secret key encrypts and decrypts."
+        },
+        {
+          "text": "Alice encrypts with the key, Bob decrypts with the same key, and Eve sees only ciphertext."
+        },
+        {
+          "text": "As Kerckhoffs said in Lecture 1, the algorithm is public. Only the key is secret."
+        }
+      ]
+    },
+    {
+      "id": "blockstream",
+      "chapter": "kinds",
+      "title": "Block vs stream",
+      "beats": [
+        {
+          "text": "A block cipher scrambles one fixed-size block. For AES, 16 bytes in, 16 bytes out, mixed by the key."
+        },
+        {
+          "text": "Change one input bit, and the whole output block changes. Only the key undoes it.",
+          "tts": "Change one input bit, and the whole output block changes. Only the key undoes it."
+        },
+        {
+          "text": "A stream cipher turns the key and a nonce into a long keystream, and XORs it with the data.",
+          "tts": "A stream cipher turns the key and a nonce into a long keystream, and ex-ors it with the data."
+        },
+        {
+          "text": "That's the one-time pad from Lecture 1, with a generated pad. So the same rule holds: never reuse the keystream."
+        }
+      ]
+    },
+    {
+      "id": "des",
+      "chapter": "ciphers",
+      "title": "DES to AES",
+      "beats": [
+        {
+          "text": "The first standard block cipher was DES, from the 1970s, with a 56-bit key.",
+          "tts": "The first standard block cipher was D E S, from the nineteen seventies, with a fifty-six bit key."
+        },
+        {
+          "text": "2⁵⁶ keys at a trillion guesses a second: under a day. By the late 1990s, special hardware did it in days.",
+          "tts": "Two to the fifty-six keys at a trillion guesses a second: under a day. By the late nineteen nineties, special hardware did it in days."
+        },
+        {
+          "text": "Triple DES runs DES three times, for about 112 bits of security. But it's slow, and its blocks are only 64 bits.",
+          "tts": "Triple D E S runs D E S three times, for about a hundred and twelve bits of security. But it's slow, and its blocks are only sixty-four bits."
+        },
+        {
+          "text": "AES replaced it: 128-bit blocks, and 128, 192 or 256-bit keys. CPUs even have instructions for it.",
+          "tts": "A E S replaced it: one twenty-eight bit blocks, and one twenty-eight, one ninety-two or two fifty-six bit keys. C P Us even have instructions for it."
+        },
+        {
+          "text": "AES is the default block cipher today.",
+          "tts": "A E S is the default block cipher today."
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "chapter": "ciphers",
+      "title": "RC4 to ChaCha20",
+      "beats": [
+        {
+          "text": "The famous stream cipher was RC4: tiny, fast, and everywhere, from WEP Wi-Fi to early TLS.",
+          "tts": "The famous stream cipher was R C four: tiny, fast, and everywhere, from wep Wi-Fi to early T L S."
+        },
+        {
+          "text": "But its keystream is biased. Some bytes show up more often, so a secret sent many times leaks. TLS now forbids it.",
+          "tts": "But its keystream is biased. Some bytes show up more often, so a secret sent many times leaks. T L S now forbids it."
+        },
+        {
+          "text": "Its modern replacement is ChaCha20: a 256-bit key, a 96-bit nonce, and a block counter.",
+          "tts": "Its modern replacement is Cha Cha twenty: a two fifty-six bit key, a ninety-six bit nonce, and a block counter."
+        },
+        {
+          "text": "It's fast in plain software, so it shines on phones and devices without AES hardware.",
+          "tts": "It's fast in plain software, so it shines on phones and devices without A E S hardware."
+        }
+      ]
+    },
+    {
+      "id": "ecb",
+      "chapter": "modes",
+      "title": "ECB",
+      "beats": [
+        {
+          "text": "A block cipher only handles 16 bytes. A mode of operation says how to encrypt a whole file."
+        },
+        {
+          "text": "The naive mode is ECB: cut the data into blocks, and encrypt each block on its own.",
+          "tts": "The naive mode is E C B: cut the data into blocks, and encrypt each block on its own."
+        },
+        {
+          "text": "Then equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin."
+        },
+        {
+          "text": "Never use ECB. And watch out: in Java, asking for plain AES gives you ECB.",
+          "tts": "Never use E C B. And watch out: in Java, asking for plain A E S gives you E C B."
+        }
+      ]
+    },
+    {
+      "id": "cbc",
+      "chapter": "modes",
+      "title": "CBC",
+      "beats": [
+        {
+          "text": "CBC chains the blocks. Each plaintext block is XORed with the previous ciphertext block, then encrypted.",
+          "tts": "C B C chains the blocks. Each plaintext block is ex-ord with the previous ciphertext block, then encrypted."
+        },
+        {
+          "text": "The first block has no previous one, so it uses an IV: 16 random bytes, new for every message.",
+          "tts": "The first block has no previous one, so it uses an I V: sixteen random bytes, new for every message."
+        },
+        {
+          "text": "The IV isn't secret. It's stored in front of the ciphertext. But it must be unpredictable.",
+          "tts": "The I V isn't secret. It's stored in front of the ciphertext. But it must be unpredictable."
+        },
+        {
+          "text": "Now the penguin is gone: equal blocks no longer look equal."
+        },
+        {
+          "text": "CBC needs whole blocks, so it pads. 20 bytes get 12 bytes of value 12, making 32.",
+          "tts": "C B C needs whole blocks, so it pads. Twenty bytes get twelve bytes of value twelve, making thirty-two."
+        }
+      ]
+    },
+    {
+      "id": "ctr",
+      "chapter": "modes",
+      "title": "CTR",
+      "beats": [
+        {
+          "text": "Counter mode turns a block cipher into a stream cipher. Encrypt nonce plus 0, nonce plus 1, nonce plus 2, and so on.",
+          "tts": "Counter mode turns a block cipher into a stream cipher. Encrypt nonce plus zero, nonce plus one, nonce plus two, and so on."
+        },
+        {
+          "text": "That makes a keystream. XOR it with the data, and you're done.",
+          "tts": "That makes a keystream. Ex-or it with the data, and you're done."
+        },
+        {
+          "text": "No padding, every block in parallel, and you can decrypt block 5000 without touching the rest.",
+          "tts": "No padding, every block in parallel, and you can decrypt block five thousand without touching the rest."
+        },
+        {
+          "text": "A 1 MB file is 65,536 blocks, so 65,536 counter values.",
+          "tts": "A one megabyte file is sixty-five thousand five hundred and thirty-six blocks, so that many counter values."
+        },
+        {
+          "text": "The rule: a nonce and counter must never repeat under one key. A repeat reuses the keystream, the two-time pad."
+        }
+      ]
+    },
+    {
+      "id": "oracle",
+      "chapter": "attacks",
+      "title": "Padding oracle",
+      "beats": [
+        {
+          "text": "Now the attacks. A server decrypts CBC data, and answers bad padding or bad data, depending on what went wrong."
+        },
+        {
+          "text": "That one difference is an oracle. The attacker changes the last byte of the previous block, and asks again."
+        },
+        {
+          "text": "When the padding comes out valid, she learns one plaintext byte. At most 256 tries per byte, and no key needed.",
+          "tts": "When the padding comes out valid, she learns one plaintext byte. At most two hundred and fifty-six tries per byte, and no key needed."
+        },
+        {
+          "text": "Byte by byte, she decrypts everything. This broke SSL 3.0 in the POODLE attack.",
+          "tts": "Byte by byte, she decrypts everything. This broke S S L three in the poodle attack."
+        },
+        {
+          "text": "Equal error messages help. The real fix is to reject tampered data before you decrypt it."
+        }
+      ]
+    },
+    {
+      "id": "malleable",
+      "chapter": "attacks",
+      "title": "Malleability",
+      "beats": [
+        {
+          "text": "Even with no oracle, encryption is malleable. Here's pay 100, encrypted with CTR."
+        },
+        {
+          "text": "Mallory knows the format. She XORs one ciphertext byte with the difference between 1 and 9.",
+          "tts": "Mallory knows the format. She ex-ors one ciphertext byte with the difference between one and nine."
+        },
+        {
+          "text": "Bob decrypts it without any error, and reads pay 900."
+        },
+        {
+          "text": "Encryption hides data, but doesn't prove it wasn't changed. That needs an integrity check too, like the MACs of Lecture 4.",
+          "tts": "Encryption hides data, but doesn't prove it wasn't changed. That needs an integrity check too, like the macs of Lecture 4."
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "chapter": "wrap",
+      "title": "Java",
+      "beats": [
+        {
+          "text": "In Java, KeyGenerator makes a random 256-bit AES key. Never derive it from a string.",
+          "tts": "In Java, KeyGenerator makes a random two fifty-six bit A E S key. Never derive it from a string."
+        },
+        {
+          "text": "SecureRandom fills a fresh 16-byte IV, wrapped in an IvParameterSpec.",
+          "tts": "SecureRandom fills a fresh sixteen byte I V, wrapped in an I V Parameter Spec."
+        },
+        {
+          "text": "Cipher.getInstance always names algorithm, mode and padding. Then doFinal, and store the IV with the result.",
+          "tts": "Cipher dot get instance always names algorithm, mode and padding. Then do final, and store the I V with the result."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "Where you'll meet this: full-disk and file encryption, database encryption, and encrypted backups."
+        },
+        {
+          "text": "And legacy CBC code. Look for plain AES, a fixed or zero IV, a key from a string, and no integrity check.",
+          "tts": "And legacy C B C code. Look for plain A E S, a fixed or zero I V, a key from a string, and no integrity check."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Recap. Use AES or ChaCha20. DES, triple DES and RC4 are retired.",
+          "tts": "Recap. Use A E S or Cha Cha twenty. D E S, triple D E S and R C four are retired."
+        },
+        {
+          "text": "Never ECB. CBC needs a random IV and padding, CTR a nonce that never repeats.",
+          "tts": "Never E C B. C B C needs a random I V and padding, C T R a nonce that never repeats."
+        },
+        {
+          "text": "And encryption alone doesn't prove integrity."
+        }
+      ]
+    }
+  ]
+}

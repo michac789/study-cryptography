@@ -1,0 +1,188 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about AEAD in real code, with Java code reviews of nonces, AAD and decrypt order, a nonce-limit calculation, choosing an AEAD, plus 2 open-ended questions.
+questions:
+  - question: |
+      A web app stores the session in an encrypted cookie. `key` is a random 256-bit AES key. What is the most serious problem?
+
+      ```java
+      private static final byte[] NONCE = new byte[12];
+
+      static String sealCookie(SecretKey key, String session) throws Exception {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, NONCE));
+          byte[] ct = c.doFinal(session.getBytes(StandardCharsets.UTF_8));
+          return Base64.getUrlEncoder().encodeToString(ct);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: GCM needs padding, so sessions that aren't a multiple of 16 bytes fail to encrypt
+        explanation: GCM encrypts in counter mode and takes any length; `NoPadding` is the right choice.
+      - text: The cookie should be hex-encoded, because Base64 is reversible
+        explanation: Hex is just as reversible. Encodings aren't the issue; the ciphertext is what protects the data.
+      - text: Every cookie reuses the same nonce, which breaks both secrecy and integrity
+        correct: true
+        explanation: Cookies then leak p₁ ⊕ p₂, and an attacker can recover GCM's hash key and forge cookies. A new `Cipher` per call means the JDK's same-object check never fires. Use a fresh 12-byte `SecureRandom` nonce per cookie and put it in front of the ciphertext.
+      - text: A 128-bit tag is too short for cookies; it should be 256 bits
+        explanation: GCM's tag is at most 128 bits, and 128 is the recommended length.
+
+  - question: |
+      A service encrypts each user's tax ID before writing it to `users.tax_id`. Users can upload a CSV that writes their own `tax_id` column, and can later view their decrypted tax ID. What is the weakness?
+
+      ```java
+      static byte[] encryptTaxId(SecretKey key, long userId, String taxId) throws Exception {
+          byte[] nonce = new byte[12];
+          RNG.nextBytes(nonce);   // RNG is a SecureRandom
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          byte[] ct = c.doFinal(taxId.getBytes(StandardCharsets.UTF_8));
+          return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Nothing binds the ciphertext to its row, so ciphertexts can be swapped between rows
+        correct: true
+        explanation: "A user can paste someone else's ciphertext into their own row and see it decrypted. `userId` is never used. Call `c.updateAAD(...)` with the table, row ID and column (e.g. `users/42/tax_id`) when encrypting and decrypting, so a moved ciphertext fails the tag check."
+      - text: The random nonce should be kept secret, but here it is stored in the clear next to the tax ID
+        explanation: Nonces are public. Storing it with the ciphertext is correct.
+      - text: "`SecureRandom` repeats 12-byte values too often for this use"
+        explanation: Random 96-bit nonces are fine up to about 2^32 messages per key, far more than a user table.
+      - text: Tax IDs are short, so GCM leaks them through the tag
+        explanation: The tag reveals nothing useful about the plaintext. The problem is what the tag doesn't cover.
+
+  - question: An API gateway seals 10,000 messages per second under one AES-GCM key with random 96-bit nonces. Roughly when does it reach NIST's 2^32-message limit for that key?
+    kind: Calculation
+    options:
+      - text: After about 5 hours
+        explanation: 5 hours is 18,000 s, which is only 1.8 × 10^8 messages.
+      - text: After about 13 years
+        explanation: That would be the time at 10 messages per second.
+      - text: Never, because 96-bit nonces have 2^96 values
+        explanation: The limit comes from the birthday bound on random values, not from the size of the space.
+      - text: After about 5 days
+        correct: true
+        explanation: 2^32 ≈ 4.3 × 10^9 messages ÷ 10^4 per second ≈ 4.3 × 10^5 s, about 5 days. Rotate the key well before then (or use counter nonces with persistent, unshared state).
+
+  - question: Two servers behind a load balancer share one AES-GCM key. Each builds its nonce from an in-memory counter that starts at 0 when the process starts. What goes wrong?
+    kind: Application
+    options:
+      - text: Nothing; counters never repeat, so the nonces are unique
+        explanation: Each counter is unique only within one process run.
+      - text: Restarts and the second server repeat nonces 0, 1, 2, … under the same key
+        correct: true
+        explanation: That is nonce reuse, which costs both secrecy and authenticity. Use random nonces, a per-server key, or a server ID in the nonce plus a counter that survives restarts.
+      - text: The load balancer sees the counter values in transit and can use them to decrypt the traffic
+        explanation: Seeing nonces doesn't help decrypt; they're public anyway. Repeating them is the problem.
+      - text: GCM rejects counter nonces; nonces must come from `SecureRandom`
+        explanation: GCM accepts any 96-bit nonce. Counters are a legitimate strategy if they never repeat.
+
+  - question: You are adding encrypted local storage to an app that runs on low-end devices without AES hardware instructions. Which choice fits best?
+    kind: Application
+    options:
+      - text: ChaCha20-Poly1305
+        correct: true
+        explanation: It is fast and constant-time in plain software, and just as safe as AES-GCM. On CPUs with AES instructions, AES-GCM is usually faster.
+      - text: "AES-CBC with PKCS #7 padding, which needs no hardware support"
+        explanation: CBC alone has no integrity check and invites padding oracles (Lecture 5).
+      - text: ChaCha20 without Poly1305, to save the 16-byte tag
+        explanation: Without the MAC, the ciphertext is malleable like any stream cipher.
+      - text: HMAC-SHA256 over the plaintext, stored next to it
+        explanation: That proves integrity but hides nothing.
+
+  - question: "True or false: because AES-GCM's tag catches any change, reusing a nonce only risks forged messages, not the secrecy of the ones already sent."
+    kind: True / False
+    options:
+      - text: True, because the tag check stops attackers before they see any plaintext
+        explanation: The tag check stops tampering, but a passive attacker can still XOR two recorded ciphertexts.
+      - text: True, because GCM mixes the AAD into the keystream
+        explanation: The keystream comes from the key and nonce only. AAD only enters the tag.
+      - text: False, because a reused nonce repeats the counter-mode keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂
+        correct: true
+        explanation: "Nonce reuse breaks both promises at once: the two-time pad leaks plaintext, and the repeated tags expose the hash key for forgeries."
+      - text: False, because a reused nonce reveals the AES key directly
+        explanation: The AES key stays hidden. What leaks is the keystream relation and GCM's hash key H.
+
+  - question: |
+      A legacy service uses encrypt-then-MAC. Which change matters most?
+
+      ```java
+      static byte[] open(byte[] iv, byte[] ct, byte[] tag) throws Exception {
+          Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+          c.init(Cipher.DECRYPT_MODE, encKey, new IvParameterSpec(iv));
+          byte[] plain = c.doFinal(ct);              // may throw BadPaddingException
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(macKey);
+          mac.update(iv);
+          byte[] expected = mac.doFinal(ct);
+          if (!MessageDigest.isEqual(expected, tag)) throw new SecurityException("bad tag");
+          return plain;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Replace `MessageDigest.isEqual` with `Arrays.equals`, which is faster
+        explanation: "`MessageDigest.isEqual` is the constant-time comparison (Lecture 4); `Arrays.equals` would add a timing leak."
+      - text: Verify the tag before decrypting, so tampered data never reaches the padding check
+        correct: true
+        explanation: Here a forged ciphertext is decrypted first, and a padding error can surface before the tag check, which can rebuild a padding oracle. Check the HMAC, then decrypt (or switch to AES-GCM).
+      - text: Use the same key for `encKey` and `macKey`, to simplify key management and rotation
+        explanation: Encrypt-then-MAC should use two independent keys.
+      - text: Stop including the IV in the MAC, since the IV is public
+        explanation: The IV must be covered; otherwise an attacker can change it and flip bits in the first plaintext block.
+
+  - question: |
+      Messages are stored as `nonce || ciphertext || tag`. This decrypt throws `AEADBadTagException` for every message, even untouched ones. Why?
+
+      ```java
+      static byte[] open(SecretKey key, byte[] box, byte[] aad) throws Exception {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, box, 0, 12));
+          c.updateAAD(aad);
+          return c.doFinal(box);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`GCMParameterSpec` can't read the nonce from inside a larger array"
+        explanation: The `(tLen, src, offset, len)` constructor does exactly that.
+      - text: AAD must be supplied after `doFinal`, not before
+        explanation: AAD goes in before the ciphertext; that part is right.
+      - text: Decryption needs a fresh random nonce, not the stored one
+        explanation: Decryption must use the same nonce the sender used.
+      - text: "`doFinal(box)` also feeds the 12 nonce bytes in as ciphertext, so the tag never matches"
+        correct: true
+        explanation: "Pass only the ciphertext and tag: `c.doFinal(box, 12, box.length - 12)`."
+
+  - question: Your team wants to keep session data in a cookie so the servers stay stateless. Design the protection. Say which primitive you'd use, how you'd handle the nonce, what you'd put in the associated data, what the server does when decryption fails, and why AEAD is better than encrypting with AES-CTR alone.
+    kind: Open-ended
+    answer: "Use an AEAD such as AES-GCM (or ChaCha20-Poly1305) with a random 256-bit key held only by the servers. For every cookie, generate a fresh 12-byte nonce from SecureRandom and send base64(nonce || ciphertext || tag); the nonce is public but must never repeat under the key, and random nonces are fine up to about 2^32 cookies per key, after which (or on a schedule) the key is rotated. Put context in the AAD, such as the cookie name, a format or key version, and perhaps the user ID it was issued for, so a cookie can't be replayed as a different cookie type or moved to another context. On decrypt, if AEADBadTagException is thrown, treat the cookie as tampered: discard it, start a fresh session (or log the user out), log the event, and never use partial data. AES-CTR alone hides the data but is malleable: an attacker can flip bits (e.g. turn a role or user ID into another value) without any error. AEAD detects any change to the ciphertext, nonce or AAD, so the client can store the data but can neither read nor change it. It replaces a hand-built encrypt-then-MAC with one well-tested primitive and one key."
+    points:
+      - AES-GCM or ChaCha20-Poly1305 with a random server-side key
+      - A fresh random 12-byte nonce per cookie, stored with it; rotate before about 2^32 cookies per key
+      - AAD with context (cookie name, version, user), so cookies can't be moved or swapped
+      - On a tag failure, reject the cookie and start over; never use the data
+      - CTR alone is malleable; AEAD makes any change fail and replaces a hand-built encrypt-then-MAC
+
+  - question: |
+      This helper encrypts records in a service that runs on three servers sharing one key. List every problem you can find, explain why each one matters, and say how you'd fix it.
+
+      ```java
+      private static final AtomicLong counter = new AtomicLong();   // starts at 0
+
+      static byte[] seal(SecretKey key, byte[] plain) throws Exception {
+          byte[] nonce = ByteBuffer.allocate(12).putLong(4, counter.getAndIncrement()).array();
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          return c.doFinal(plain);
+      }
+      ```
+    kind: Open-ended
+    answer: "(1) Nonce reuse: the counter lives in memory, so it restarts at 0 on every restart, and all three servers count 0, 1, 2, … under the same key. Repeated (key, nonce) pairs repeat the keystream (c1 xor c2 = p1 xor p2) and let an attacker recover GCM's hash key and forge tags, so both secrecy and authenticity are lost. Fix: use a fresh random 12-byte nonce from SecureRandom (and rotate the key before about 2^32 messages), or give each server its own key or a unique server prefix in the nonce plus a counter persisted across restarts. (2) The nonce is not returned or stored, so nothing can be decrypted unless the reader can rebuild it; store nonce || ciphertext || tag. (3) No associated data: a record's ciphertext can be moved to another row or record type and still decrypt. Add updateAAD with context such as table, record ID and column (and supply the same bytes when decrypting). The transformation, AES/GCM/NoPadding with a 128-bit tag, is otherwise right."
+    points:
+      - The in-memory counter restarts at 0 and is shared by three servers, so (key, nonce) pairs repeat
+      - Reuse leaks p₁ ⊕ p₂ and exposes GCM's hash key, so tags can be forged
+      - Fix with random nonces (rotate before about 2^32 per key) or per-server keys/prefixes with a persisted counter
+      - The nonce isn't stored with the ciphertext; prepend it
+      - No AAD, so ciphertexts can be moved between records; bind context with updateAAD

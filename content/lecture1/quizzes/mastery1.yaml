@@ -1,0 +1,150 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about classical ciphers, key spaces, repeating keys and Kerckhoffs's principle, plus 2 open-ended questions.
+questions:
+  - question: A Vigenère keyword is chosen as any 5 letters (A–Z, repeats allowed). How many keys are there, and what does that mean for brute force by computer?
+    kind: Calculation
+    options:
+      - text: 26 × 5 = 130 keys, so it can be brute-forced by hand
+        explanation: Each of the 5 positions independently takes one of 26 letters, so the counts multiply, not add.
+      - text: 5^26 ≈ 1.5 × 10^18 keys, so brute force is out of reach
+        explanation: The exponent is the key length. It is 26 choices per position, 5 positions, so 26^5.
+      - text: 26^5 = 11,881,376 keys, which a computer tries quickly
+        correct: true
+        explanation: About 12 million keys takes a computer moments. And even with a long keyword, the repeating key still leaks through column-by-column frequency analysis.
+      - text: 26! ≈ 4 × 10^26 keys, the same as a substitution cipher
+        explanation: 26! counts orderings of the whole alphabet. A 5-letter keyword is just 5 shifts.
+
+  - question: |
+      A service "protects" session data before putting it in a cookie. The data always starts with `{"user":`. What is the most serious problem?
+
+      ```java
+      private static final byte[] KEY = "k3y!".getBytes(StandardCharsets.UTF_8);
+
+      static String protect(String sessionData) {
+          byte[] in = sessionData.getBytes(StandardCharsets.UTF_8);
+          byte[] out = new byte[in.length];
+          for (int i = 0; i < in.length; i++) {
+              out[i] = (byte) (in[i] ^ KEY[i % KEY.length]);
+          }
+          return Base64.getEncoder().encodeToString(out);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The 4-byte key repeats, so XOR-ing the known start `{"us` with the cookie reveals the whole key
+        correct: true
+        explanation: Ciphertext ⊕ known plaintext = key, and the key repeats every 4 bytes, so every cookie can then be read and forged. The key also sits in the source code.
+      - text: Base64 should be applied before the XOR, not after, or the cookie can be decoded
+        explanation: The order doesn't matter for security. Base64 only makes the bytes cookie-safe; the weakness is the short, repeating, hard-coded XOR key.
+      - text: The loop has an off-by-one error and leaves the last byte unencrypted
+        explanation: "`i < in.length` covers every index from 0 to length − 1."
+      - text: XOR is too slow for cookies, so the service will time out under load
+        explanation: XOR is about as fast as code gets. Speed isn't the problem; the scheme is breakable.
+
+  - question: A teammate proposes a custom substitution cipher for internal messages, arguing that with 26! ≈ 2^88 keys, nobody can break it. Why is the argument wrong?
+    kind: Why not?
+    options:
+      - text: Computers can now try 2^88 keys in a few hours
+        explanation: At a billion keys a second, 26! keys still take about 13 billion years. Brute force isn't the threat.
+      - text: The 26! count is wrong, because most of those orderings repeat letters
+        explanation: An ordering uses each letter exactly once; there really are 26! of them.
+      - text: Substitution ciphers can only be used with uppercase English text
+        explanation: The alphabet doesn't matter; any substitution keeps the same pattern problem.
+      - text: Frequency analysis recovers the key without trying keys
+        correct: true
+        explanation: Each plaintext letter always maps to the same ciphertext letter, so letter and pair frequencies survive. A large key space is necessary, not sufficient.
+
+  - question: Two messages were encrypted with the same one-time pad. At one position, the first ciphertext byte is `0x17`, the second is `0x05`, and you know the first message has `'H'` (`0x48`) there. What is the second message's byte at that position?
+    kind: Calculation
+    options:
+      - text: "`0x12`, the XOR of the two ciphertext bytes"
+        explanation: That is P₁ ⊕ P₂. XOR it with the known P₁ to get P₂.
+      - text: "`0x5A`, which is `'Z'`"
+        correct: true
+        explanation: C₁ ⊕ C₂ = P₁ ⊕ P₂ = 0x17 ⊕ 0x05 = 0x12, and 0x12 ⊕ 0x48 = 0x5A = 'Z'. The pad cancels out, so it never needs to be known.
+      - text: "`0x48`, because a reused pad gives the same plaintext"
+        explanation: The two messages are different; only the pad is the same.
+      - text: It can't be determined, because the one-time pad has perfect secrecy
+        explanation: Perfect secrecy holds only if each pad is used once. A reused pad loses it.
+
+  - question: |
+      Two parties exchanged 1 KB of truly random bytes in person and now send messages like this. What is wrong?
+
+      ```java
+      static void sendTwo(byte[] message1, byte[] message2) {
+          byte[] pad = loadPad();   // 1 KB of truly random bytes, shared in person
+          byte[] c1 = xor(message1, pad);
+          byte[] c2 = xor(message2, pad);
+          send(c1);
+          send(c2);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The pad must be longer than 1 KB, or XOR loses the high bits of each byte
+        explanation: XOR works byte by byte, so any byte length works. The length only has to cover the message.
+      - text: Truly random bytes are unnecessary; any fixed bytes would do as well
+        explanation: The opposite. Perfect secrecy needs a truly random pad.
+      - text: Both messages use the same pad, so c1 ⊕ c2 = message1 ⊕ message2
+        correct: true
+        explanation: A one-time pad must never be reused. Guessing a word in one message reveals the matching part of the other, as in the Venona project.
+      - text: The pad was shared in person, which makes it insecure
+        explanation: Sharing in advance through a safe channel is exactly what the one-time pad requires; it is also why it is impractical.
+
+  - question: "True or false: A cipher whose algorithm is kept secret is more secure than a published cipher with the same key size."
+    kind: True / False
+    options:
+      - text: True, because an attacker who doesn't know the algorithm can't even begin to attack it
+        explanation: Algorithms leak through reverse engineering, captured devices or insiders. Kerckhoffs's principle says to assume the enemy knows the system.
+      - text: False, because security must rest only on the key; a hidden algorithm just hides its flaws
+        correct: true
+        explanation: Published algorithms are attacked by many experts for years, and a leaked key can be replaced while a leaked design cannot. Secrecy of the design adds nothing you can rely on.
+      - text: True, as long as the secret algorithm has been tested by its own authors
+        explanation: Authors rarely find their own flaws; public scrutiny is what builds confidence.
+      - text: False, because published ciphers always have larger key spaces than secret ones
+        explanation: The statement fixes the key size, so that isn't the difference. The point is Kerckhoffs's principle.
+
+  - question: You are breaking a long Vigenère ciphertext and have found that the key length is 4. What is the most effective next step?
+    kind: Integrative
+    options:
+      - text: Try every 4-letter key and stop at the one that gives English
+        explanation: That works (26^4 ≈ 457,000 keys) but the column method finds each letter directly and also scales to long keys.
+      - text: Run frequency analysis on the whole ciphertext at once
+        explanation: The four shifts mix four different letter distributions, which is exactly what flattens the counts.
+      - text: Give up, because a polyalphabetic cipher hides the letter frequencies
+        explanation: It hides them only in the overall counts; within each column they are still there.
+      - text: Split it into 4 columns and solve each as a Caesar cipher
+        correct: true
+        explanation: Every 4th letter was shifted by the same key letter. In each column, the most common letter is probably E, which gives that key letter.
+
+  - question: A Caesar ciphertext is long, and its most common letter is `H`. Assuming the plaintext is English, what is the likely shift, and how does `WKLV LV ILQH` decrypt?
+    kind: Calculation
+    options:
+      - text: Shift 3; it decrypts to `THIS IS FINE`
+        correct: true
+        explanation: E is the most common English letter, and E + 3 = H. Shifting back by 3 gives THIS IS FINE.
+      - text: Shift 4; it decrypts to `SGHR HR EHMD`
+        explanation: H is the 8th letter and E the 5th, a distance of 3, not 4.
+      - text: Shift 7; it decrypts to `PDEO EO BEJA`
+        explanation: 7 is H's index (A = 0). The shift is the distance from E (4) to H (7), which is 3.
+      - text: Shift 3; it decrypts to `ZNOY OY LOTK`
+        explanation: This shifts forward by 3 again. Decrypting undoes the shift, so shift back by 3 (the same as forward by 23).
+
+  - question: The one-time pad has perfect secrecy. Explain what that means and why it works, and give two reasons why it isn't used to protect, say, the traffic between a browser and a website.
+    kind: Open-ended
+    answer: "Perfect secrecy (Shannon) means the ciphertext reveals nothing about the message except its length. It works because the pad is truly random, as long as the message, and used once: for any ciphertext and any candidate message of the same length there is exactly one pad that maps one to the other, and every pad is equally likely, so every message is equally possible. It is impractical because (1) the key must be as long as all the data ever sent, (2) it must be shared securely in advance, which for a website means meeting every visitor beforehand, and (3) it can never be reused, so fresh key material is needed for every message; reuse gives C₁ ⊕ C₂ = P₁ ⊕ P₂ and breaks it."
+    points:
+      - The ciphertext reveals nothing except the length; every message of that length is equally possible
+      - Requires a truly random key, as long as the message, used once
+      - "Impractical: key as long as the data and shared in advance"
+      - Never reusable (a reused pad leaks P₁ ⊕ P₂)
+
+  - question: "In a code review you find database credentials stored as `Base64(ROT13(password))` in a config file in the repository. The author says: \"It's safe, because nobody outside the team knows the scheme.\" Explain what is wrong, citing the relevant principle, and say what a real solution must have."
+    kind: Open-ended
+    answer: "There is no key at all: ROT13 is a fixed Caesar shift of 13 and Base64 is a public encoding, so anyone who reads the file can decode it in one line, and recognising Base64 and trying the 25 shifts is trivial. The argument relies on the algorithm being secret, which Kerckhoffs's principle rejects: a system must stay secure even if the enemy knows everything except the key, because designs leak (repository access, ex-employees, decompiling) and a leaked design can't be changed. This is obfuscation, not security. A real solution uses a published, well-studied cipher with a secret key that is not stored with the code or the data, so knowing the method doesn't help without the key."
+    points:
+      - ROT13 and Base64 have no key; anyone can reverse them (obfuscation, not encryption)
+      - "Kerckhoffs: assume the attacker knows the scheme; only the key may be secret"
+      - Secret schemes leak and can't be changed like a key
+      - Use a published cipher with a secret key kept outside the code and the repository

@@ -1,0 +1,135 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of PCI DSS data rules, EMV cryptograms, PIN blocks, DUKPT, HSMs, key blocks and tokens.
+questions:
+  - question: Under PCI DSS, which of these may a merchant never keep after a payment has been authorised, even encrypted?
+    kind: Definition
+    options:
+      - text: The PAN, the long card number
+        explanation: The PAN may be stored if it's rendered unreadable (strong encryption with managed keys, truncation, a token or a keyed hash).
+      - text: The cardholder's name
+        explanation: The name may be stored, protected along with the PAN.
+      - text: The card's CVV2 code
+        correct: true
+        explanation: The CVV2 is sensitive authentication data, which must not be stored after authorisation in any form.
+      - text: The card's expiry date
+        explanation: The expiry date may be stored, protected along with the PAN.
+
+  - question: What is the ARQC that an EMV chip card produces during a purchase?
+    kind: Definition
+    options:
+      - text: A digital signature over the PAN, made with the cardholder's own private key
+        explanation: The ARQC is symmetric. It's a MAC computed with a secret key the card shares with its issuer.
+      - text: A MAC over the transaction data, under a session key from the card's key
+        correct: true
+        explanation: "The data covers the amount, currency, date, the card's counter and the terminal's unpredictable number. The issuer re-derives the session key, recomputes the MAC and so knows a genuine chip took part."
+      - text: The PIN block, encrypted under the terminal's key
+        explanation: PIN blocks are a separate thing. The ARQC authenticates the card and the transaction.
+      - text: A static code written on the chip when the card is made
+        explanation: A static code could be copied like the magnetic stripe. The ARQC changes every transaction.
+
+  - question: Why is a skimmed EMV chip transaction much less useful to a fraudster than a skimmed magnetic stripe?
+    kind: Why not?
+    options:
+      - text: The chip encrypts the PAN, so the skimmer never sees the actual card number at all
+        explanation: The PAN is readable from many chip cards. The protection comes from the cryptogram, not from hiding the PAN.
+      - text: Chip cards can only be used with a PIN, so stolen chip data is useless without it
+        explanation: Many chip transactions (contactless, signature, online) don't use a PIN at all.
+      - text: The terminal deletes the chip data after each transaction
+        explanation: What the terminal does doesn't matter to a skimmer who copies the data in transit.
+      - text: Each transaction needs a fresh cryptogram from a key that never leaves the chip
+        correct: true
+        explanation: The stripe sends the same data every time and can be cloned. A replayed ARQC fails because the counter and unpredictable number change, and the card key can't be read out.
+
+  - question: In an ISO 9564 format 0 PIN block, which PAN digits go into the PAN field?
+    kind: Definition
+    options:
+      - text: The rightmost 12 digits, excluding the check digit, after four zero digits
+        correct: true
+        explanation: For PAN 43219876543210987 the 12 digits are 987654321098, so the PAN field is 0000987654321098.
+      - text: The first 12 digits, which identify the issuer
+        explanation: Format 0 uses the right end of the PAN, which is more specific to the account.
+      - text: The last 12 digits, including the check digit
+        explanation: The check digit is excluded, because it's computed from the other digits and adds nothing.
+      - text: All of the PAN's digits, hashed down to 8 bytes
+        explanation: Nothing is hashed. The PAN field is just 16 hex digits taken straight from the PAN.
+
+  - question: What is the format 0 PIN field for the 5-digit PIN 90210?
+    kind: Calculation
+    options:
+      - text: "`90210FFFFFFFFFFF`"
+        explanation: The field starts with the format digit 0 and the PIN length.
+      - text: "`0590210FFFFFFFFF`"
+        correct: true
+        explanation: Format digit 0, length 5, the five PIN digits, then F fill to 16 hex digits.
+      - text: "`0090210FFFFFFFFF`"
+        explanation: The second digit is the PIN length (5), not another zero.
+      - text: "`0590210000000000`"
+        explanation: The fill digit in format 0 is F, not 0.
+
+  - question: In DUKPT, what does a payment terminal receive when its keys are injected?
+    kind: Definition
+    options:
+      - text: The base derivation key (BDK), so it can derive keys on its own
+        explanation: The BDK never leaves the host's HSM. A terminal holding it would expose every terminal's keys.
+      - text: One fixed key it uses for every transaction until it's replaced
+        explanation: That's the static-key design DUKPT replaces. A stolen terminal would reveal every past transaction.
+      - text: The issuer's master key
+        explanation: Issuer master keys are for cards (EMV) and stay in the issuer's HSM.
+      - text: A list of one-time keys, one per future transaction, generated by the host
+        explanation: The terminal derives its keys itself, by one-way steps, from a single injected initial key.
+      - text: An initial key derived from the BDK and its serial number
+        correct: true
+        explanation: From that key the terminal derives a new key per transaction and erases used ones; the host re-derives each from the BDK and the key serial number.
+
+  - question: What does "PIN translation" in a payment HSM mean?
+    kind: Definition
+    options:
+      - text: Decrypting a PIN block and re-encrypting it under another key, inside the HSM
+        correct: true
+        explanation: Each hop (terminal, acquirer, network, issuer) uses its own key, and the clear PIN never leaves the HSM.
+      - text: Converting the PIN from decimal digits to hex for storage in a database
+        explanation: PINs and PIN blocks must never be stored after authorisation.
+      - text: Translating a PIN block from format 0 to a plain PIN so the issuer can compare it
+        explanation: The issuer's HSM verifies the PIN internally and only answers yes or no.
+      - text: Replacing the PIN with a token that the merchant can keep
+        explanation: That describes tokenisation of the PAN, not PIN handling.
+
+  - question: What does the MAC in a TR-31 key block protect?
+    kind: Definition
+    options:
+      - text: Only the key's check value, so custodians can confirm it loaded
+        explanation: The check value is separate. The key block's MAC covers the header and the encrypted key.
+      - text: The PIN blocks the key will later encrypt
+        explanation: The key block protects the key itself while it's stored or exchanged.
+      - text: Nothing; the MAC is only a checksum against transmission errors
+        explanation: It's keyed, so an attacker can't recompute it after a change.
+      - text: The header, including key usage, and the encrypted key
+        correct: true
+        explanation: Binding the header stops a key from being imported as a different type, such as a PIN key used as a data-decryption key.
+
+  - question: A key is loaded into an HSM as three components, combined by XOR, each held by a different custodian. What does this give?
+    kind: Application
+    options:
+      - text: Three times the key length, so 3DES becomes as strong as AES-256
+        explanation: XOR of three components gives a key of the same length as each component.
+      - text: Faster encryption, because the HSM can use the components in parallel
+        explanation: The components are combined once, at load time, into a single key.
+      - text: "Split knowledge and dual control: no custodian knows or loads the key"
+        correct: true
+        explanation: Like a one-time pad, any component without the others reveals nothing about the key.
+      - text: Forward secrecy, because each component is deleted after one transaction
+        explanation: Components are about how the key is entered and held, not about per-transaction keys.
+
+  - question: How does a network token differ from a vault token?
+    kind: Definition
+    options:
+      - text: A network token is the PAN encrypted with AES; a vault token is the PAN hashed
+        explanation: Both are surrogate values, not encryptions or hashes of the PAN.
+      - text: The card network issues it, and it works across the payment chain, tied to one merchant or device
+        correct: true
+        explanation: It's used with a per-transaction cryptogram. A vault token only means something to the provider or service that keeps the mapping.
+      - text: A vault token can be used at any merchant; a network token only at one bank
+        explanation: It's the other way round. A vault token is only useful with its own provider.
+      - text: There's no difference; both names describe the same EMVCo specification
+        explanation: Vault tokens are a provider's or merchant's own scheme; network tokens are issued by the card networks.

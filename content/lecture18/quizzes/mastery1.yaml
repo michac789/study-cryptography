@@ -1,0 +1,155 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about file, email and disk encryption, with Java reviews of chunked AES-GCM, threat-model scenarios, picking the right tool, plus 2 open-ended questions.
+questions:
+  - question: |
+      A backup tool encrypts large files in 64 KiB chunks. `key` is a fresh random AES-256 key per file and `RNG` is a `SecureRandom`. The reader rebuilds the same AAD for each chunk. What is the weakness?
+
+      ```java
+      for (int i = 0; i < n; i++) {
+          byte[] nonce = new byte[12];
+          RNG.nextBytes(nonce);
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          c.updateAAD(ByteBuffer.allocate(8).putLong(i).array());
+          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
+          out.write(nonce);
+          out.write(c.doFinal(data, from, len));
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Chunks can be reordered, because the index isn't authenticated
+        explanation: The index is in the AAD, so a chunk moved to another position fails its tag check.
+      - text: The nonces repeat, because each chunk gets only 12 random bytes
+        explanation: Random 12-byte nonces are fine far beyond the number of chunks in a file (Lecture 7).
+      - text: Chunks cut off the end go unnoticed, because nothing marks the last chunk
+        correct: true
+        explanation: A file shortened by whole chunks still decrypts, chunk by chunk, as if it were complete. Add a final-chunk flag to the AAD (as age does in its nonce), so the chunk that ends up last fails.
+      - text: Writing the nonce into the output leaks the key
+        explanation: Nonces are public and must be stored for decryption.
+
+  - question: |
+      A colleague "fixes" the per-chunk randomness to make files smaller. `key` is the same long-lived AES key for every file, and `aad(...)` returns the file ID, the chunk index and a final flag. What is the most serious problem?
+
+      ```java
+      byte[] nonce = new byte[12];
+      RNG.nextBytes(nonce);                          // fresh for each file
+      out.write(nonce);
+      for (int i = 0; i < n; i++) {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          c.updateAAD(aad(fileId, i, i == n - 1));
+          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
+          out.write(c.doFinal(data, from, len));
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Every chunk of a file reuses one (key, nonce) pair, so secrecy and integrity both break
+        correct: true
+        explanation: XORing two chunks' ciphertexts gives the XOR of their plaintexts, and two tags under one nonce let an attacker forge GCM tags (Lecture 7). The JDK's same-object check never fires because each chunk gets a new `Cipher`. Use a fresh nonce per chunk, or derive per-chunk nonces from a counter under a per-file key, as age does.
+      - text: The AAD makes the tag too long for 64 KiB chunks
+        explanation: The tag is always 16 bytes; AAD length doesn't change it.
+      - text: The final flag should be in the nonce, not the AAD, or truncation goes undetected
+        explanation: Either place works; both are authenticated. age uses the nonce, this code uses AAD.
+      - text: The nonce should be secret, so it must not be written to the file
+        explanation: Nonces are public. Writing it is correct; reusing it is not.
+
+  - question: Your team stores customer exports in a cloud storage bucket with the provider's encryption at rest turned on. A developer's access key leaks on a public code site, and someone downloads the exports. Which statement is right?
+    kind: Application
+    options:
+      - text: The attacker gets only ciphertext, because the bucket is encrypted at rest
+        explanation: The service decrypts for any authorised request, and the leaked key is authorised.
+      - text: The attacker gets ciphertext unless they also steal the provider's disks
+        explanation: Physical disks are what at-rest encryption protects; API access bypasses that entirely.
+      - text: Encryption at rest prevents downloads from unknown IP addresses
+        explanation: Encryption doesn't control access; network policy might, but that's a different control.
+      - text: "They get plaintext: at-rest encryption guards drives, not service access"
+        correct: true
+        explanation: To keep exports secret from anyone with bucket access, encrypt client-side before upload (for example with age to an offline recipient key) and rotate the leaked credential.
+
+  - question: Your mail server sends to a partner's server, which advertises STARTTLS. An attacker on the network path edits the partner's reply to remove the STARTTLS line. What happens with a default, opportunistic configuration?
+    kind: Application
+    options:
+      - text: The sender refuses to deliver and retries later
+        explanation: That is what a policy such as MTA-STS or DANE enforces; plain opportunistic TLS falls back instead.
+      - text: The sender delivers in plaintext, and the attacker reads the message
+        correct: true
+        explanation: This is a STARTTLS stripping attack. Publishing an MTA-STS policy (RFC 8461) or DANE records tells senders that TLS is required.
+      - text: The message is still safe, because SMTP encrypts the body by default
+        explanation: SMTP without TLS sends everything in the clear.
+      - text: The sender switches to S/MIME automatically
+        explanation: S/MIME is end-to-end and needs certificates set up by the users; servers don't switch to it.
+
+  - question: An attacker can copy a laptop's encrypted XTS disk image twice, a week apart, without knowing the key. What can they learn or do?
+    kind: Application
+    options:
+      - text: See which blocks changed, and put back old or garbled blocks undetected
+        correct: true
+        explanation: XTS is deterministic per position and has no integrity, so unchanged data gives unchanged ciphertext, and modified or replayed blocks aren't detected on read (they decrypt to garbage or old data).
+      - text: Nothing at all, because XTS is authenticated like AES-GCM
+        explanation: XTS has no tag; there is no room for one in a sector.
+      - text: Recover the plaintext of any sector that changed, by XORing the two copies
+        explanation: XTS isn't a stream cipher; XORing two ciphertexts of a block doesn't give the plaintext XOR.
+      - text: Recover the disk key from the sector numbers, which are used as tweaks
+        explanation: The tweak is public by design; knowing it reveals nothing about the key.
+
+  - question: You must send a 40 GB database export to a partner every week. The partner gives you a public key and keeps the matching private key offline. Which approach fits best?
+    kind: Application
+    options:
+      - text: Encrypt the export with RSA-OAEP using the partner's public key
+        explanation: RSA-OAEP takes only a few hundred bytes (Lecture 10); it is meant to wrap a key, not encrypt 40 GB.
+      - text: A ZIP file with a password sent in the same email
+        explanation: A password sent alongside the file protects nothing, and legacy ZIP encryption is weak.
+      - text: "age to the partner's X25519 key: a wrapped file key plus chunked AEAD"
+        correct: true
+        explanation: Hybrid encryption with authenticated, truncation-safe chunks, and no shared secret to exchange. Signing the export as well proves it came from you.
+      - text: Upload it to a bucket with encryption at rest and share a download link
+        explanation: Anyone with the link, or with access to the bucket, gets plaintext.
+
+  - question: An employee leaves an encrypted, powered-off laptop in a hotel room for a day, and finds it untouched. The disk unlocks with a password typed at boot, and the boot code is not verified. What is the risk?
+    kind: Application
+    options:
+      - text: None; the disk was encrypted and the laptop was off
+        explanation: That protects data against theft, but not against tampering followed by the owner typing the password.
+      - text: "An evil maid: altered boot code captures the password next time"
+        correct: true
+        explanation: The boot code isn't encrypted, so it can be changed. Verified boot and a key held in a TPM that is released only to an unmodified boot defend against it.
+      - text: The hotel Wi-Fi can read the disk because the laptop was in range
+        explanation: A powered-off laptop isn't on any network.
+      - text: XTS keys expire after a day, so the disk must be re-encrypted
+        explanation: Disk keys don't expire on a timer.
+
+  - question: "True or false: once an S/MIME email is sent, the receiving mail server can read it, just as with STARTTLS."
+    kind: True / False
+    options:
+      - text: True, because the mail server terminates TLS and sees the plaintext
+        explanation: That is true of STARTTLS, which protects each hop. S/MIME is encrypted to the recipient.
+      - text: True, because S/MIME encrypts with the mail server's certificate
+        explanation: S/MIME encrypts to the recipient's own certificate, not the server's.
+      - text: False, because mail servers delete S/MIME messages they cannot read
+        explanation: Servers store and forward S/MIME messages normally; they just can't read the body.
+      - text: "False, because S/MIME is end to end: servers carry only ciphertext"
+        correct: true
+        explanation: Only the holder of the recipient certificate's private key can decrypt the body. Headers such as the subject usually stay readable.
+
+  - question: You are writing an internal guide on encrypting the nightly database backups that a service uploads to cloud storage. The storage already has the provider's encryption at rest. Describe what you would add and why. Cover which tool or primitive, how keys are handled, how large files are protected against tampering and truncation, and what the provider's encryption at rest does and doesn't already give you.
+    kind: Open-ended
+    answer: "The provider's encryption at rest only protects the physical media (stolen or discarded drives); anyone the service lets in, such as a leaked access key, a too-broad bucket policy or an insider with API access, gets plaintext. So add client-side encryption before upload. Use a well-tested tool such as age, encrypting to an X25519 recipient public key whose private key is kept offline or in a separate, tightly controlled place, so the backup service can encrypt but cannot decrypt. age wraps a fresh random file key per file for the recipient (hybrid encryption) and encrypts the payload with ChaCha20-Poly1305 in 64 KiB chunks. If you write it yourself, use a fresh key or file ID per file, an AEAD per chunk with a unique nonce, and bind the chunk index and a final-chunk flag (in the AAD or nonce), so reordering, splicing and truncation all fail the tag check; never release a restored backup as good unless the final chunk verified. Avoid a single AEAD call over the whole dump, which needs everything in memory. Test restores regularly, protect and back up the private key (losing it loses every backup), and consider signing the backups so a restore can prove where they came from."
+    points:
+      - Encryption at rest covers lost or stolen media only; access through the service still sees plaintext
+      - Client-side encryption before upload, e.g. age to a recipient public key held offline
+      - Hybrid encryption, a fresh file key per file; the uploader can encrypt but not decrypt
+      - Chunked AEAD with the chunk index and a final flag bound in, so truncation and reordering fail
+      - Key safekeeping and regular test restores (and optionally signatures)
+
+  - question: A law firm wants to email sensitive contracts to clients. One partner says "our mail provider uses TLS, so it's encrypted". Another wants everyone to use PGP. Compare the options (TLS in transit, S/MIME and PGP), say what each protects against and what it costs in usability, and recommend an approach.
+    kind: Open-ended
+    answer: "TLS in transit (STARTTLS between servers, TLS to the client) encrypts each hop, so eavesdroppers on the network can't read the mail, but every mail server on the way, and both providers' storage, see the plaintext. Plain STARTTLS is opportunistic and can be stripped by an active attacker unless the domains publish MTA-STS or DANE policies. End-to-end encryption protects the content from the mail servers too. PGP is hybrid encryption (a session key per message wrapped for each recipient's public key) with a web of trust: users must create and protect keys, check fingerprints and handle expiry, which is known to be hard for non-experts; it also gives no forward secrecy, and subject lines usually stay readable. S/MIME does the same job with X.509 certificates from a CA, so trust follows certificate chains and it is built into many corporate mail clients, but every client needs a certificate too. A reasonable recommendation: require TLS for all mail (MTA-STS) as the baseline; for the contracts themselves, use S/MIME where clients can get certificates, or avoid email for the content and share an encrypted file (for example with age) or a secure portal, sending only a notification by email. Whatever is chosen, never call TLS-only mail end-to-end."
+    points:
+      - TLS/STARTTLS protects each hop only; servers see plaintext, and opportunistic TLS can be stripped (MTA-STS/DANE fix that)
+      - PGP is end to end with hybrid encryption and a web of trust, but key management is hard for users
+      - S/MIME is end to end with X.509 certificates from a CA; easier in managed clients, still needs certificates
+      - Headers and subjects usually stay unencrypted; PGP has no forward secrecy
+      - A clear recommendation, e.g. required TLS plus S/MIME, or an encrypted file or portal instead of mail

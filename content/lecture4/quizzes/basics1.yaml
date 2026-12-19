@@ -1,0 +1,137 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of MACs, HMAC, Poly1305 and constant-time comparison.
+questions:
+  - question: What does a message authentication code (MAC) give you?
+    kind: Definition
+    options:
+      - text: Confidentiality, because the tag hides the message from anyone without the key
+        explanation: The message travels in the clear next to its tag. A MAC detects changes; it hides nothing.
+      - text: Integrity and authenticity, between parties who share a secret key
+        correct: true
+        explanation: Only a key holder can make a valid tag, so a matching tag shows the message is unchanged and came from someone with the key.
+      - text: Non-repudiation, because only the sender can produce the tag
+        explanation: The receiver has the same key and could have produced the tag too, so a MAC can't prove to a third party who sent it.
+      - text: Integrity only; anyone can check the tag, but nobody can tell who made it
+        explanation: Checking needs the key, and the tag shows it came from a key holder, which is authenticity.
+
+  - question: An API attaches `SHA-256(body)` to every request so the server can detect tampering. Why doesn't this stop an active attacker?
+    kind: Why not?
+    options:
+      - text: SHA-256 has known collisions, so the attacker can find another body with the same digest
+        explanation: No practical SHA-256 collisions are known. The attacker doesn't need one.
+      - text: The digest is too short; a 512-bit hash would stop the attack
+        explanation: Length isn't the issue. Any unkeyed hash can be recomputed by anyone.
+      - text: The digest reveals the body, so the attacker can read the request
+        explanation: A hash doesn't reveal its input in general, and reading isn't the threat here; changing is.
+      - text: There's no key, so the attacker changes the body and simply recomputes the hash
+        correct: true
+        explanation: A hash is public. To detect deliberate changes the check must need a secret, which is what a MAC adds.
+
+  - question: Which JDK 21 call gives you an object that computes HMAC-SHA256?
+    kind: Definition
+    options:
+      - text: "`MessageDigest.getInstance(\"HmacSHA256\")`"
+        explanation: "`MessageDigest` is for unkeyed hashes such as \"SHA-256\"; there is no HMAC algorithm there."
+      - text: "`Cipher.getInstance(\"HmacSHA256\")`"
+        explanation: "`Cipher` is for encryption. HMAC doesn't encrypt."
+      - text: "`Mac.getInstance(\"HmacSHA256\")`"
+        correct: true
+        explanation: "Then `init` it with a `SecretKeySpec(keyBytes, \"HmacSHA256\")` and call `doFinal(bytes)` for the 32-byte tag."
+      - text: "`Signature.getInstance(\"HmacSHA256\")`"
+        explanation: "`Signature` is for schemes with a private and a public key; an HMAC uses one shared secret."
+
+  - question: Why is `tag = SHA-256(key ‖ message)` not a safe MAC?
+    kind: Why not?
+    options:
+      - text: Length extension lets an attacker compute a valid tag for message ‖ padding ‖ extra without the key
+        correct: true
+        explanation: The SHA-256 digest is its final internal state, so hashing can be continued from it. HMAC was designed to prevent this.
+      - text: The key can be read back out of the digest by running SHA-256 in reverse
+        explanation: SHA-256 is one-way; the key isn't recovered. The tag is forged without knowing it.
+      - text: Putting the key first makes the hash slower than HMAC
+        explanation: Speed isn't the problem, and HMAC actually does two hashes.
+      - text: It only works for messages shorter than one 64-byte block
+        explanation: It works for any length. That's exactly what lets an attacker append more data.
+
+  - question: Which description of HMAC (RFC 2104) is correct?
+    kind: Definition
+    options:
+      - text: It encrypts the message with the key and then hashes the ciphertext
+        explanation: HMAC never encrypts. It only hashes, with the key mixed in.
+      - text: It hashes the message, then XORs the digest with the key
+        explanation: That would be easy to undo; XOR the tag with the digest and you get the key.
+      - text: It hashes the key and the message once, with the key at both ends
+        explanation: HMAC hashes twice, nested, with two differently padded copies of the key.
+      - text: It is a new hash function designed to replace SHA-256 for authentication
+        explanation: HMAC isn't a hash function. It is a construction around one (SHA-256, SHA-512, SHA3-256...).
+      - text: "It hashes (key ⊕ ipad) ‖ message, then hashes (key ⊕ opad) ‖ that inner digest"
+        correct: true
+        explanation: ipad is the byte 0x36 repeated and opad is 0x5c repeated. The outer hash needs the key again, which defeats length extension.
+
+  - question: How long is an HMAC-SHA256 tag?
+    kind: Definition
+    options:
+      - text: 16 bytes (128 bits)
+        explanation: That is the size of a Poly1305 tag.
+      - text: 32 bytes (256 bits)
+        correct: true
+        explanation: HMAC's output has the size of the underlying hash's digest, and SHA-256 gives 32 bytes (64 hex characters).
+      - text: 64 bytes (512 bits)
+        explanation: 64 bytes is SHA-256's block size, used for ipad and opad, not the tag size.
+      - text: The same length as the message
+        explanation: Like a hash, a MAC gives a fixed-size output for any input length.
+
+  - question: Your code computes the expected tag and must compare it with the tag from the request. Which comparison should you use?
+    kind: Application
+    options:
+      - text: "`Arrays.equals(expected, received)`"
+        explanation: It returns at the first differing byte, so the time taken leaks how many leading bytes are right.
+      - text: "`HexFormat.of().formatHex(expected).equals(receivedHex)`"
+        explanation: "`String.equals` also stops at the first difference, so it leaks timing in the same way."
+      - text: "`expected == received`"
+        explanation: That compares array references, so it is false even for equal tags.
+      - text: "`MessageDigest.isEqual(expected, received)`"
+        correct: true
+        explanation: It takes the same time wherever the bytes differ, so timing reveals nothing about the correct tag.
+
+  - question: What is the key rule for Poly1305?
+    kind: Definition
+    options:
+      - text: The key must be at least 4096 bits long
+        explanation: A Poly1305 key is always 32 bytes (256 bits).
+      - text: The key may be reused, but the messages must be padded to 16 bytes
+        explanation: Padding is handled inside the algorithm. Reusing the key is what's dangerous.
+      - text: A key must authenticate only one message; protocols derive a fresh key per message
+        correct: true
+        explanation: Two tags under the same key let an attacker solve for the key and forge tags. TLS derives a new Poly1305 key for every record.
+      - text: The key must be a password typed by the user
+        explanation: Keys should be random bytes, and for Poly1305 a fresh one for each message.
+
+  - question: "True or false: If Bob receives a message with a valid HMAC tag under the key he shares with Alice, he can prove to a judge that Alice sent it."
+    kind: True / False
+    options:
+      - text: False, because Bob has the same key and could have made the tag himself
+        correct: true
+        explanation: A MAC convinces Bob, who knows he didn't make it, but not a third party. Proof that only one party could have signed needs a private key that only the sender holds.
+      - text: True, because the tag can only be produced with the secret key
+        explanation: Both Alice and Bob have the secret key, so the tag could come from either.
+      - text: False, because HMAC tags can be forged by anyone who sees the message
+        explanation: Without the key, forging an HMAC tag is infeasible. The limit is who holds the key.
+      - text: True, as long as the tag is compared in constant time
+        explanation: Constant-time comparison stops timing attacks. It has nothing to do with proving who sent the message.
+
+  - question: GitHub signs each webhook delivery with your webhook secret. What does the `X-Hub-Signature-256` header contain?
+    kind: Application
+    options:
+      - text: The webhook secret itself, Base64-encoded
+        explanation: The secret is never sent. Sending it would let anyone who sees one delivery forge others.
+      - text: A SHA-256 hash of the body, with no key involved
+        explanation: An unkeyed hash could be recomputed by an attacker who changes the body.
+      - text: The body encrypted with the secret
+        explanation: The body is sent in the clear; the header only lets you check it.
+      - text: A signature made with a private key, so anyone can verify it
+        explanation: GitHub uses the shared webhook secret here, so it is a MAC, not a private-key signature.
+      - text: "`sha256=` followed by the hex HMAC-SHA256 of the raw body"
+        correct: true
+        explanation: Recompute HMAC-SHA256 over the exact raw body with your secret and compare it in constant time.

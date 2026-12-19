@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of AEAD, encrypt-then-MAC, AES-GCM, ChaCha20-Poly1305, associated data, the nonce rules and the Java API.
+questions:
+  - question: What does an AEAD (authenticated encryption with associated data) give you in one primitive?
+    kind: Definition
+    options:
+      - text: Encryption that hides the message length as well as its content
+        explanation: AEAD ciphertext is as long as the plaintext plus a fixed tag, so the length still shows.
+      - text: Confidentiality plus integrity and authenticity, with one key
+        correct: true
+        explanation: It encrypts and computes a tag together; decryption checks the tag and either returns the exact plaintext or fails.
+      - text: A digital signature that anyone can verify without the key
+        explanation: AEAD is symmetric. Only holders of the shared key can decrypt or check the tag.
+      - text: Encryption that needs no nonce, because the tag replaces it
+        explanation: AEADs such as AES-GCM need a nonce that is unique for every message under a key.
+
+  - question: An attacker flips one bit of an AES-GCM ciphertext in transit. What does the receiver's decryption return?
+    kind: Application
+    options:
+      - text: The plaintext with the same single bit flipped, as in CTR mode
+        explanation: That is what plain CTR does (Lecture 5). GCM's tag check catches the change first.
+      - text: The plaintext with one 16-byte block garbled and every other block intact
+        explanation: That describes CBC tampering. GCM releases no plaintext at all when the tag fails.
+      - text: The correct plaintext, because GCM corrects single-bit errors
+        explanation: GCM detects changes; it doesn't correct them.
+      - text: An error and no plaintext, because the recomputed tag doesn't match
+        correct: true
+        explanation: Any change to the ciphertext, nonce, AAD or tag makes the tag check fail, and decryption returns nothing.
+
+  - question: What is true of the associated data (AAD) in an AEAD?
+    kind: Definition
+    options:
+      - text: It is authenticated by the tag but not encrypted
+        correct: true
+        explanation: The AAD travels or is stored in the clear, but any change to it makes decryption fail. It binds the ciphertext to its context.
+      - text: It is encrypted along with the plaintext, so it can hold secrets
+        explanation: AAD is never encrypted. Don't put secrets in it.
+      - text: It is the random nonce, renamed
+        explanation: The nonce is a separate input. AAD is context such as a row ID or header.
+      - text: It is ignored on decryption unless the sender sets a flag
+        explanation: The receiver must supply exactly the same AAD bytes, or the tag check fails.
+
+  - question: Which statement about an AES-GCM nonce is correct?
+    kind: Definition
+    options:
+      - text: It must be kept secret, like the key
+        explanation: The nonce is public. It is usually stored right in front of the ciphertext.
+      - text: It can be reused safely as long as the AAD is different each time
+        explanation: The keystream depends on the key and nonce only, so a reused nonce repeats it whatever the AAD.
+      - text: It must never repeat under the same key, but it may be public
+        correct: true
+        explanation: Uniqueness per key is the one hard rule. Secrecy isn't required.
+      - text: It must be derived from the plaintext so the receiver can recompute it
+        explanation: A nonce derived from the plaintext repeats whenever the plaintext repeats, and it would leak equality.
+
+  - question: What nonce and tag sizes do AES-GCM and ChaCha20-Poly1305 normally use?
+    kind: Definition
+    options:
+      - text: A 64-bit nonce and a 64-bit tag
+        explanation: Both standard AEADs use a 96-bit nonce and a 128-bit tag.
+      - text: A 96-bit (12-byte) nonce and a 128-bit (16-byte) tag
+        correct: true
+        explanation: Per NIST SP 800-38D (GCM) and RFC 8439 (ChaCha20-Poly1305).
+      - text: A 128-bit nonce and a 256-bit tag
+        explanation: The tag is 128 bits, and the standard nonce is 96 bits.
+      - text: A 256-bit nonce and no tag
+        explanation: An AEAD always produces a tag; that is what authenticates the message.
+
+  - question: Which Java setup encrypts with AES-GCM correctly?
+    kind: Application
+    options:
+      - text: '`Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)` and a fresh 12-byte nonce'
+        correct: true
+        explanation: GCM is a stream-style mode, so no padding; the spec carries the tag length in bits and the nonce.
+      - text: '`Cipher.getInstance("AES")` with `new IvParameterSpec(nonce)`'
+        explanation: '`"AES"` alone means ECB (Lecture 5), and ECB takes no IV at all.'
+      - text: '`Cipher.getInstance("AES/GCM/PKCS5Padding")` with `new GCMParameterSpec(16, nonce)`'
+        explanation: GCM uses no padding, and the tag length is given in bits (128), not bytes.
+      - text: '`Cipher.getInstance("AES/CBC/PKCS5Padding")` followed by `updateAAD(aad)`'
+        explanation: CBC is not an AEAD mode, so it has no tag to authenticate AAD with.
+
+  - question: In JDK 21, what happens when AES-GCM or ChaCha20-Poly1305 decryption finds a wrong tag?
+    kind: Definition
+    options:
+      - text: "`doFinal` returns an empty array"
+        explanation: It doesn't return at all; it throws.
+      - text: "`doFinal` returns the plaintext and logs a warning"
+        explanation: No plaintext is released when the tag check fails.
+      - text: The Cipher retries with the previous nonce
+        explanation: There is no retry. The caller gets an exception.
+      - text: "`doFinal` throws `AEADBadTagException`"
+        correct: true
+        explanation: It is a subclass of `BadPaddingException`. Treat it as tampering, not as a glitch to retry.
+
+  - question: In the older encrypt-then-MAC recipe, what does the receiver do first?
+    kind: Definition
+    options:
+      - text: Decrypts the ciphertext, then checks that the plaintext looks valid
+        explanation: Decrypting before checking is how padding oracles happen (Lecture 5).
+      - text: Computes a MAC over the decrypted plaintext and compares it
+        explanation: That is MAC-then-encrypt, the fragile order.
+      - text: Recomputes the HMAC of IV and ciphertext, compares in constant time
+        correct: true
+        explanation: Only if the tag matches does it decrypt, with a separate encryption key. Tampered data never reaches the decryptor.
+      - text: Uses the encryption key to verify the tag, so only one key is needed
+        explanation: Encrypt-then-MAC uses two independent keys, one for each job.
+
+  - question: For random 96-bit nonces, how many messages per key does NIST SP 800-38D allow?
+    kind: Definition
+    options:
+      - text: 2^32 messages, then a new key
+        correct: true
+        explanation: That keeps the chance of a random nonce repeating below about one in 4 billion.
+      - text: 2^96 messages, one for every possible nonce
+        explanation: Random nonces collide long before the space is used up, by the birthday bound.
+      - text: 2^48 messages, the birthday bound itself
+        explanation: Around 2^48, a repeat is already likely. The limit sits far below that.
+      - text: No limit, because random nonces never repeat
+        explanation: Random values can repeat; the birthday bound (Lecture 3) says when that becomes likely.
+
+  - question: Where does almost every developer already rely on an AEAD, often without noticing?
+    kind: Application
+    options:
+      - text: In Git object IDs
+        explanation: Git object IDs are hashes (Lecture 3). Nothing is encrypted.
+      - text: In TLS 1.3, which seals each record with AES-GCM or ChaCha20-Poly1305
+        correct: true
+        explanation: RFC 8446 allows only AEAD cipher suites, so every HTTPS connection over TLS 1.3 uses one.
+      - text: In Base64-encoded configuration files that hold passwords and keys
+        explanation: Base64 is an encoding, not encryption (Lecture 1).
+      - text: In `UUID.randomUUID()`
+        explanation: That produces random identifiers (Lecture 2). It encrypts nothing.

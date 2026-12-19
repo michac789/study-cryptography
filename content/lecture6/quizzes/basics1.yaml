@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of AES's state, round steps, xtime and key schedule, AES hardware and cache timing, and ChaCha20's state and quarter-round.
+questions:
+  - question: What does AES work on inside each round?
+    kind: Definition
+    options:
+      - text: A 4×4 grid of 32-bit words (64 bytes)
+        explanation: That's ChaCha20's state. AES works on bytes, one 16-byte block at a time.
+      - text: A 4×4 grid of bytes (16 bytes, one block)
+        correct: true
+        explanation: The 16-byte block fills the 4×4 state column by column, and every round transforms that state.
+      - text: An 8×8 grid of bits (8 bytes)
+        explanation: 8 bytes is a DES block (Lecture 5). AES blocks are 128 bits = 16 bytes.
+      - text: A single 128-bit integer that is multiplied by the key
+        explanation: AES never multiplies the block by the key as one big number. It runs byte-level steps on a 4×4 state.
+
+  - question: Which AES step provides the non-linearity (the confusion)?
+    kind: Definition
+    options:
+      - text: ShiftRows
+        explanation: ShiftRows only moves bytes between columns. Moving bytes is linear.
+      - text: AddRoundKey
+        explanation: XORing in the round key brings in the key, but XOR is linear.
+      - text: SubBytes, which replaces each byte using the S-box
+        correct: true
+        explanation: The S-box (built from inversion in GF(2⁸) plus a fixed bit mix) is the only non-linear step. Every other step is XOR or a fixed linear mix.
+      - text: MixColumns
+        explanation: MixColumns spreads bytes within a column (diffusion), but it's a linear matrix over bytes.
+
+  - question: How many rounds does AES-256 run?
+    kind: Definition
+    options:
+      - text: "10"
+        explanation: That's AES-128.
+      - text: "12"
+        explanation: That's AES-192.
+      - text: "20"
+        explanation: That's ChaCha20, which runs 20 rounds (10 double rounds).
+      - text: "14"
+        correct: true
+        explanation: AES-128, AES-192 and AES-256 run 10, 12 and 14 rounds, with one more round key than rounds.
+
+  - question: What does ShiftRows do to the AES state?
+    kind: Definition
+    options:
+      - text: Rotates row r to the left by r places, so row 0 stays put
+        correct: true
+        explanation: Row 1 moves by one, row 2 by two, row 3 by three. Bytes from one column end up in four different columns.
+      - text: Swaps the first and last rows
+        explanation: No rows are swapped. Each row is rotated within itself.
+      - text: Shifts every byte one bit to the left
+        explanation: That's closer to xtime, which works on one byte's bits. ShiftRows moves whole bytes.
+      - text: Rotates each column down by one place
+        explanation: ShiftRows works on rows, not columns, and the amount depends on the row number.
+
+  - question: In GF(2⁸), xtime(x) multiplies a byte by 2. What is xtime(`0x57`)?
+    kind: Calculation
+    options:
+      - text: "`0x2b`"
+        explanation: That's 0x57 shifted right. xtime shifts left.
+      - text: "`0x47`"
+        explanation: That's xtime applied twice (0x57 × 4). One xtime gives 0xae.
+      - text: "`0x4c`"
+        explanation: XORing 0x1b only happens when a bit falls off the top. 0x57's top bit is 0, so nothing is XORed.
+      - text: "`0xae`"
+        correct: true
+        explanation: 0x57 = 0101 0111; shifted left it is 1010 1110 = 0xae. The top bit of 0x57 was 0, so no XOR with 0x1b is needed.
+
+  - question: In the ChaCha20 state (RFC 8439), what do words 13–15 hold?
+    kind: Definition
+    options:
+      - text: The 256-bit key
+        explanation: The key takes 8 words, words 4–11.
+      - text: The 96-bit nonce
+        correct: true
+        explanation: Three 32-bit words make the 96-bit nonce. Word 12 is the block counter and words 0–3 are constants.
+      - text: The constants that spell "expand 32-byte k"
+        explanation: The constants are words 0–3, the top row.
+      - text: The output of the previous block, chained in like CBC
+        explanation: ChaCha20 doesn't chain blocks. Each block uses the same key and nonce with the next counter value.
+
+  - question: What does "ARX", the design of ChaCha20's quarter-round, stand for?
+    kind: Definition
+    options:
+      - text: Add (mod 2³²), Rotate, XOR on 32-bit words
+        correct: true
+        explanation: The quarter-round uses only these three cheap operations. Addition with carries gives the non-linearity.
+      - text: AES Round eXtension, a faster AES round
+        explanation: ChaCha20 has nothing to do with AES rounds. Its rounds are built only from add, rotate and XOR.
+      - text: Array, Row, eXchange, a byte-shuffling step
+        explanation: ChaCha20 doesn't shuffle bytes through tables or arrays. It adds, rotates and XORs whole words.
+      - text: Add Round key, XOR, then substitute
+        explanation: ChaCha20 has no round keys and no substitution table.
+
+  - question: What is AES-NI?
+    kind: Definition
+    options:
+      - text: A newer version of AES with a larger block size
+        explanation: AES has one block size (128 bits). AES-NI doesn't change the cipher.
+      - text: A Java library that speeds up `Cipher`
+        explanation: It's a CPU feature, not a library. The JDK uses it automatically when the CPU has it.
+      - text: CPU instructions (x86) that run a whole AES round in hardware
+        correct: true
+        explanation: One instruction does a round, so AES is very fast and constant-time. ARMv8 has similar crypto extensions.
+      - text: A mode of operation, like CBC or CTR
+        explanation: Modes (Lecture 5) say how to use a block cipher on long messages. AES-NI is a hardware speed-up for the block cipher itself.
+
+  - question: Why can table-based software AES leak the key?
+    kind: Why not?
+    options:
+      - text: The tables are stored in the program, so anyone can read the key from them
+        explanation: The tables are public constants. They don't contain the key.
+      - text: Its lookups are indexed by key-dependent bytes, and cache hits and misses change the timing
+        correct: true
+        explanation: Which table entries are cached depends on key ⊕ data bytes. An attacker who times many encryptions can learn key bytes.
+      - text: Tables make AES deterministic, so equal blocks encrypt the same
+        explanation: That's an ECB problem (Lecture 5), and it's about the mode, not the implementation.
+      - text: Table-based AES uses fewer rounds than hardware AES
+        explanation: Both run the full 10, 12 or 14 rounds. The leak is through timing, not a weaker cipher.
+
+  - question: What does the AES key schedule produce for AES-128?
+    kind: Definition
+    options:
+      - text: 11 round keys of 16 bytes, one for each of the 10 rounds plus one used before round 1
+        correct: true
+        explanation: Each round ends with AddRoundKey, and the extra round key is XORed in before round 1.
+      - text: 10 random keys, generated fresh with `SecureRandom` for each block
+        explanation: The schedule is deterministic. It derives the round keys from the one AES key, so both sides get the same ones.
+      - text: A single 128-bit key, used unchanged in every round
+        explanation: Each round uses a different round key derived from the key.
+      - text: The S-box, which is different for every key
+        explanation: The S-box is a fixed public table. The key schedule makes round keys.

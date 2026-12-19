@@ -1,0 +1,149 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about VPNs in real systems, with Java code reviews of WireGuard key export and a toy tunnel's nonces, an MTU calculation, AllowedIPs and PSK scenarios, forward secrecy after a key theft, simplicity versus agility, plus 2 open-ended questions.
+questions:
+  - question: |
+      A provisioning tool generates WireGuard keys in Java. `wg` rejects the key file and the printed public key. Why?
+
+      ```java
+      KeyPair kp = KeyPairGenerator.getInstance("X25519").generateKeyPair();
+      String priv = Base64.getEncoder().encodeToString(kp.getPrivate().getEncoded());
+      String pub  = Base64.getEncoder().encodeToString(kp.getPublic().getEncoded());
+      Files.writeString(Path.of("wg0.key"), priv);
+      System.out.println("PublicKey = " + pub);
+      ```
+    kind: Code review
+    options:
+      - text: X25519 keys from the JCA use a different curve encoding from WireGuard's, so they can never be converted for use
+        explanation: JCA's X25519 is the same Curve25519 function as WireGuard's (RFC 7748); only the encoding differs.
+      - text: WireGuard keys must use the URL-safe Base64 alphabet, so `getUrlEncoder()` is needed
+        explanation: WireGuard uses standard Base64 with "+", "/" and "=" padding.
+      - text: "`getEncoded()` keeps the X.509 and PKCS #8 headers; WireGuard wants only the raw 32 bytes"
+        correct: true
+        explanation: The public encoding is 44 bytes (12-byte header + key) and the private one 48 bytes (16-byte header + key), so the strings are 60 and 64 characters instead of 44. Slice off the last 32 bytes before encoding.
+      - text: The private key must be clamped by hand before Base64 encoding, or WireGuard refuses to load the key file
+        explanation: X25519 clamps the scalar when it uses it (RFC 7748), so any 32 random bytes work as a private key. The problem is the length.
+
+  - question: |
+      A team writes a small tunnel of its own. Each packet is sealed like this, with a key read from a config file. What is the serious flaw?
+
+      ```java
+      static final SecretKey KEY = loadKeyFromConfig();   // same key on every start
+      private long counter = 0;                           // starts at 0 when the process starts
+
+      byte[] seal(byte[] packet) throws Exception {
+          byte[] nonce = ByteBuffer.allocate(12).putLong(4, counter++).array();
+          Cipher c = Cipher.getInstance("ChaCha20-Poly1305");
+          c.init(Cipher.ENCRYPT_MODE, KEY, new IvParameterSpec(nonce));
+          return c.doFinal(packet);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: A restart resets the counter to 0 under the same key, so nonces repeat
+        correct: true
+        explanation: Both secrecy and integrity break; the same key + nonce gives the same keystream and Poly1305 key (Lecture 7). WireGuard avoids this by deriving fresh session keys from every handshake, with the counter as the nonce only within one session.
+      - text: A counter is predictable, so an attacker can guess the nonce and decrypt the packets
+        explanation: AEAD nonces may be public and predictable; they only need to be unique per key.
+      - text: ChaCha20-Poly1305 needs a 24-byte nonce, so the 12-byte buffer throws an exception
+        explanation: The JCA's ChaCha20-Poly1305 uses a 12-byte nonce, as in RFC 8439. The code compiles and runs.
+      - text: The packet header isn't passed as associated data, which is the only problem here
+        explanation: Binding a header with updateAAD is good practice, but the nonce reuse after a restart is far worse.
+
+  - question: A WireGuard tunnel runs over IPv4 on a path with an MTU of 1500 bytes. Each data packet adds an outer IPv4 header (20 bytes), a UDP header (8), WireGuard's data header (16 bytes for the type, receiver index and 64-bit counter) and the Poly1305 tag (16). Ignoring padding, what is the largest inner packet that fits without fragmentation?
+    kind: Calculation
+    options:
+      - text: 1420 bytes
+        explanation: That subtracts 80 bytes, the overhead with an IPv6 outer header (40 bytes instead of 20). It is a common default because it fits both.
+      - text: 1440 bytes
+        correct: true
+        explanation: 20 + 8 + 16 + 16 = 60 bytes of overhead, and 1500 − 60 = 1440.
+      - text: 1456 bytes
+        explanation: That subtracts only 44 bytes; it forgets the WireGuard header or the tag.
+      - text: 1484 bytes
+        explanation: That subtracts only the 16-byte tag. The outer IP, UDP and WireGuard headers also take space.
+
+  - question: "A WireGuard server has ten peers. To \"make routing easier\", one laptop peer's entry on the server is given `AllowedIPs = 0.0.0.0/0`. What is the main risk?"
+    kind: Application
+    options:
+      - text: The laptop's handshake messages can now be captured and replayed by anyone on the internet to open new sessions
+        explanation: Replays are stopped by the encrypted timestamp and counters, whatever AllowedIPs says.
+      - text: The server stops encrypting traffic to that peer, because 0.0.0.0/0 means "any network"
+        explanation: AllowedIPs never turns encryption off; every packet to a peer is encrypted for its key.
+      - text: Nothing, because AllowedIPs only affects which packets the server sends, not which it accepts
+        explanation: AllowedIPs works in both directions; it also filters the inner source address of packets received.
+      - text: The laptop can now send packets from any inner address, and unmatched traffic is routed to it
+        correct: true
+        explanation: Cryptokey routing uses AllowedIPs both ways. Here the laptop can impersonate any address in the inner network, and unmatched traffic (even other destinations) goes to it. Give it only its own /32.
+
+  - question: An IPsec site-to-site tunnel to a cloud network is configured with the PSK `Summer2026!`. Your security review flags it. Why?
+    kind: Why not?
+    options:
+      - text: A guessable PSK can be cracked offline from an intercepted handshake; use a long random PSK or certificates
+        correct: true
+        explanation: The AUTH payload is a MAC keyed with the PSK, so an attacker who obtains one (for example by posing as the other gateway) can check guesses against it offline. RFC 7296 warns against PSKs derived from passwords; a random 32-byte value or certificate authentication avoids the problem.
+      - text: A PSK replaces the Diffie–Hellman exchange in IKE_SA_INIT, so the tunnel loses its forward secrecy entirely
+        explanation: IKEv2 always runs (EC)DH in IKE_SA_INIT; the PSK only authenticates the exchange.
+      - text: PSKs are sent in the clear in IKE_SA_INIT, so anyone on the network path between the sites can read it
+        explanation: The PSK itself is never sent; only a MAC computed with it appears, inside the encrypted IKE_AUTH exchange.
+      - text: Cloud VPN gateways only support certificate authentication, so the tunnel will never come up
+        explanation: Many gateways support PSKs. The problem is this PSK's strength, not compatibility.
+
+  - question: "A colleague says: \"Our app's traffic goes through the corporate VPN, so the internal service can drop TLS and the Java client can use a trust-all TrustManager.\" Which reply is right?"
+    kind: Integrative
+    options:
+      - text: Agreed, because the VPN's AEAD already gives confidentiality and integrity from the laptop to the service
+        explanation: The tunnel ends at the VPN gateway, not at the service. Past it, traffic crosses the internal network unprotected.
+      - text: Agreed, as long as the VPN uses IKEv2 with certificates rather than a PSK
+        explanation: How the tunnel authenticates doesn't change where it ends.
+      - text: Only the trust-all TrustManager is a problem; dropping TLS is fine inside a VPN
+        explanation: Both are problems. Without TLS, anyone on the internal path can read and change the traffic.
+      - text: No; the tunnel ends at the VPN gateway, so keep TLS with normal validation end to end
+        correct: true
+        explanation: The VPN authenticates devices, not the service; it is a network-level control. TLS (Lecture 13) authenticates the actual service and protects every hop, including those inside the company network.
+
+  - question: Why doesn't WireGuard let peers that have AES hardware choose AES-GCM instead of ChaCha20-Poly1305?
+    kind: Why not?
+    options:
+      - text: AES-GCM can't encrypt UDP packets, because it needs a reliable, ordered byte stream like TCP to keep its counter in sync
+        explanation: AES-GCM works per message; ESP uses it for IP packets every day.
+      - text: ChaCha20-Poly1305 is the only AEAD whose security has been proven
+        explanation: Both are well-analysed standard AEADs (Lecture 7). The choice was about design, not security.
+      - text: One fixed suite and no negotiation means less code and no downgrade; a broken primitive means a new version
+        correct: true
+        explanation: This is the simplicity-versus-agility trade-off. IPsec and TLS can switch algorithms by configuration, but their negotiation adds complexity and room for weak choices.
+      - text: AES-GCM would need certificates, which WireGuard doesn't use
+        explanation: The cipher and the authentication method are independent; AES-GCM needs only a key and a nonce.
+
+  - question: An attacker records a month of WireGuard traffic between a laptop and a server, then a year later steals the server's static private key. What can they do?
+    kind: Integrative
+    options:
+      - text: Decrypt the recorded month, because the session keys were derived from the static keys
+        explanation: The session keys also depend on ephemeral X25519 keys that were deleted after each handshake, so the static key alone can't rebuild them.
+      - text: Not decrypt the recorded traffic, but impersonate the server to its peers until its key is replaced
+        correct: true
+        explanation: Forward secrecy protects past sessions (Lecture 9). The static key is the server's identity, though, so with it the attacker can answer new handshakes as the server; rotate the key and update every peer.
+      - text: Nothing at all, because WireGuard rekeys every two minutes
+        explanation: Rekeying protects old traffic; it doesn't protect the identity key. A stolen static key still allows impersonation.
+      - text: Decrypt only the last two minutes of the recording, the current session
+        explanation: Even the last session's keys depended on ephemeral keys that are gone. No recorded session can be decrypted.
+
+  - question: You must connect an office network to a cloud network over the internet, using IPsec with IKEv2. Describe your design, covering the mode, how the gateways authenticate, the algorithms, rekeying and forward secrecy, and what the tunnel does and doesn't protect for the applications that use it.
+    kind: Open-ended
+    answer: "Use ESP in tunnel mode between the two gateways, so every inner IP packet (including its addresses) is encrypted and authenticated, and hosts behind the gateways need no changes. Negotiate IKEv2 (UDP 500, or 4500 through NAT) with a strong, short list of proposals only: an AEAD for ESP and IKE (AES-GCM, or ChaCha20-Poly1305), a modern DH group such as X25519 or a NIST curve, SHA-2-based PRFs; remove legacy options so negotiation can't pick something weak. Authenticate the gateways with certificates (a private CA, signature in the AUTH payload, checked identities); if a PSK must be used, make it a long random value from a CSPRNG, stored as a secret, never a password, since a guessable PSK can be attacked offline. Rekey by policy (time and data volume) with CREATE_CHILD_SA, including a fresh DH so each Child SA has forward secrecy; sequence numbers and anti-replay windows protect against replays, and keys are replaced before counters could wrap. Monitor tunnel state and certificate expiry. The tunnel protects traffic only between the two gateways: it doesn't authenticate individual services or users, so applications keep TLS with normal validation, and access control still applies inside both networks."
+    points:
+      - ESP in tunnel mode between gateways, protecting the whole inner packet
+      - IKEv2 with a short list of strong algorithms (AEAD, modern DH group), no legacy options
+      - Certificate authentication preferred; a PSK only if long and random, because weak PSKs can be guessed offline
+      - Rekeying with CREATE_CHILD_SA and a fresh DH for forward secrecy; anti-replay and counter limits
+      - The tunnel only covers gateway to gateway; keep TLS and access control for applications
+
+  - question: A consumer VPN advertises "military-grade encryption", "total anonymity" and "safe banking on any Wi-Fi". As the engineer a friend asks for advice, explain what a VPN like this really does protect, what it doesn't, and what the claims hide.
+    kind: Open-ended
+    answer: "It builds an encrypted, authenticated tunnel (for example WireGuard or IPsec, with an AEAD such as ChaCha20-Poly1305 or AES-GCM) from the device to the provider's gateway, so the local Wi-Fi operator and the ISP can no longer read or change traffic and see only that a VPN is used, the gateway's address, and the size and timing of packets. 'Military-grade encryption' just means standard algorithms; the same AEADs protect ordinary HTTPS. The tunnel ends at the provider, which decrypts everything and sees all destinations and any unencrypted content, so trust moves from the ISP to the VPN provider: their logging policy and honesty matter. It isn't anonymity: websites still see logins, cookies and browser fingerprints, and DNS can leak if it isn't routed into the tunnel. Banking was already protected end to end by TLS with certificate validation (Lecture 13); the VPN adds little there and doesn't stop phishing or malware. It is useful on hostile networks and to hide your activity from the local network or ISP, not as a privacy cure-all."
+    points:
+      - The tunnel protects the device-to-gateway leg from the local network and ISP; they still see VPN use, the gateway, sizes and timing
+      - '"Military-grade" means standard AEADs that HTTPS also uses'
+      - The provider decrypts everything, so trust moves to the provider
+      - Not anonymity; logins, cookies, fingerprints and DNS leaks still identify you
+      - Banking already relies on TLS end to end; a VPN doesn't stop phishing or malware

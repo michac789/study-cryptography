@@ -1,0 +1,332 @@
+{
+  "title": "Passwords & Key Derivation",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Why fast hashes fail",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "salt",
+      "title": "Salt, pepper, no encryption",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "slow",
+      "title": "Slow, memory-hard hashes",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "java",
+      "title": "Password hashing in Java",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "hkdf",
+      "title": "Keys from secrets: HKDF",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Passwords are the weakest secrets we handle. Today: how to store them, and how to turn secrets into keys."
+        }
+      ]
+    },
+    {
+      "id": "breach",
+      "chapter": "intro",
+      "title": "The table leaks",
+      "beats": [
+        {
+          "text": "Sooner or later, a user table leaks: a backup, a SQL injection, a misplaced dump.",
+          "tts": "Sooner or later, a user table leaks: a backup, a sequel injection, a misplaced dump."
+        },
+        {
+          "text": "The attacker now has every stored hash, offline. No login page, no rate limit, no lockout."
+        },
+        {
+          "text": "So the real question is how fast the attacker can test guesses."
+        }
+      ]
+    },
+    {
+      "id": "gpu",
+      "chapter": "intro",
+      "title": "Guesses per second",
+      "beats": [
+        {
+          "text": "Take a password of eight lowercase letters. That's 26 to the 8, about 200 billion possibilities.",
+          "tts": "Take a password of eight lowercase letters. That's 26 to the eighth, about 200 billion possibilities."
+        },
+        {
+          "text": "A single graphics card computes around ten billion SHA-256 hashes a second.",
+          "tts": "A single graphics card computes around ten billion S H A two fifty-six hashes a second."
+        },
+        {
+          "text": "So every one of those passwords falls in about 21 seconds. For passwords, a fast hash is exactly the wrong tool: speed helps the attacker.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "salt",
+      "chapter": "salt",
+      "title": "Salt",
+      "beats": [
+        {
+          "text": "Without salt, the same password always gives the same hash. Alice and Carol both chose sunshine, and it shows."
+        },
+        {
+          "text": "Worse, attackers precompute tables of common passwords and their hashes once, then look up every leaked hash instantly."
+        },
+        {
+          "text": "A salt is 16 random bytes per user, from SecureRandom, stored next to the hash. Now equal passwords give different hashes.",
+          "tts": "A salt is 16 random bytes per user, from Secure Random, stored next to the hash. Now equal passwords give different hashes."
+        },
+        {
+          "text": "Precomputed tables become useless, and each user must be attacked separately. The salt isn't secret, and it doesn't slow down a single guess."
+        }
+      ]
+    },
+    {
+      "id": "pepper",
+      "chapter": "salt",
+      "title": "Pepper",
+      "beats": [
+        {
+          "text": "A pepper is a secret key kept outside the database, in a secrets manager or a hardware module."
+        },
+        {
+          "text": "Mix it in with an HMAC before the slow hash. A stolen database alone can't even be tested against guesses.",
+          "tts": "Mix it in with an H mack before the slow hash. A stolen database alone can't even be tested against guesses."
+        },
+        {
+          "text": "It's an extra layer, not a replacement. If the pepper leaks too, you're back to salted hashes, and rotating a pepper is hard."
+        }
+      ]
+    },
+    {
+      "id": "noencrypt",
+      "chapter": "salt",
+      "title": "Never encrypt passwords",
+      "beats": [
+        {
+          "text": "Why not just encrypt the passwords? Because encryption is reversible by design."
+        },
+        {
+          "text": "Whoever gets the key, an attacker or an insider, reads every password at once. And users reuse passwords on other sites."
+        },
+        {
+          "text": "Login only needs to check a guess, never to recover the password. So store a one-way, slow, salted hash."
+        }
+      ]
+    },
+    {
+      "id": "cost",
+      "chapter": "slow",
+      "title": "A work factor",
+      "beats": [
+        {
+          "text": "The fix is a deliberately slow hash, with a work factor you can tune."
+        },
+        {
+          "text": "Make each guess cost a hundred thousand times more, and those 21 seconds become about 24 days, for one user's hash."
+        },
+        {
+          "text": "Your server pays that cost once per login, a fraction of a second. The attacker pays it for every single guess."
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "chapter": "slow",
+      "title": "Memory-hard",
+      "beats": [
+        {
+          "text": "Graphics cards win by running thousands of small cores in parallel. Each core has very little memory of its own."
+        },
+        {
+          "text": "A memory-hard hash needs, say, 19 megabytes for every single guess. Thousands of parallel guesses would need tens of gigabytes."
+        },
+        {
+          "text": "Memory is expensive to multiply, so the attacker's hardware advantage shrinks."
+        }
+      ]
+    },
+    {
+      "id": "choices",
+      "chapter": "slow",
+      "title": "The four password hashes",
+      "beats": [
+        {
+          "text": "Four password hashes are worth knowing. Argon2id, winner of the Password Hashing Competition, is OWASP's first choice.",
+          "tts": "Four password hashes are worth knowing. Argon two I D, winner of the Password Hashing Competition, is oh wasp's first choice."
+        },
+        {
+          "text": "scrypt is also memory-hard, and a solid second choice.",
+          "tts": "S crypt is also memory-hard, and a solid second choice."
+        },
+        {
+          "text": "bcrypt is older and not memory-hard, but still acceptable. Watch out: it only uses the first 72 bytes of the password.",
+          "tts": "B crypt is older and not memory-hard, but still acceptable. Watch out: it only uses the first 72 bytes of the password."
+        },
+        {
+          "text": "PBKDF2 is HMAC repeated many times. It isn't memory-hard, but it's the one for FIPS environments. OWASP suggests 600,000 iterations with SHA-256.",
+          "tts": "P B K D F two is H mack repeated many times. It isn't memory-hard, but it's the one for fips environments. Oh wasp suggests 600,000 iterations with S H A two fifty-six."
+        }
+      ]
+    },
+    {
+      "id": "stored",
+      "chapter": "slow",
+      "title": "Store the parameters",
+      "beats": [
+        {
+          "text": "Store the parameters with the hash. The standard string holds the algorithm, the settings, the salt and the hash."
+        },
+        {
+          "text": "To verify, parse the string, rerun the hash with the same salt and parameters, and compare in constant time."
+        },
+        {
+          "text": "Hardware keeps getting faster, so raise the settings over time. When an old hash verifies at login, rehash the password with the new settings."
+        }
+      ]
+    },
+    {
+      "id": "pbkdf2java",
+      "chapter": "java",
+      "title": "PBKDF2 in Java",
+      "beats": [
+        {
+          "text": "PBKDF2 is built into the JDK. Ask SecretKeyFactory for PBKDF2WithHmacSHA256.",
+          "tts": "P B K D F two is built into the J D K. Ask Secret Key Factory for P B K D F two, with H mack S H A two fifty-six."
+        },
+        {
+          "text": "A PBEKeySpec takes the password as a char array, the salt, the iteration count, and the output length in bits.",
+          "tts": "A P B E Key Spec takes the password as a char array, the salt, the iteration count, and the output length in bits."
+        },
+        {
+          "text": "Verify by recomputing with the stored salt, and compare with MessageDigest.isEqual. Then clear the password from memory.",
+          "tts": "Verify by recomputing with the stored salt, and compare with Message Digest dot is Equal. Then clear the password from memory."
+        }
+      ]
+    },
+    {
+      "id": "argon2java",
+      "chapter": "java",
+      "title": "Argon2id in Java",
+      "beats": [
+        {
+          "text": "Argon2 isn't in the JDK. On Java 21, use Bouncy Castle's Argon2BytesGenerator, or a library that wraps it, such as Spring Security.",
+          "tts": "Argon two isn't in the J D K. On Java 21, use Bouncy Castle's Argon two Bytes Generator, or a library that wraps it, such as Spring Security."
+        },
+        {
+          "text": "Pick Argon2id, a fresh salt, 19 megabytes of memory, two iterations and one lane. Those are OWASP's minimum settings.",
+          "tts": "Pick Argon two I D, a fresh salt, 19 megabytes of memory, two iterations and one lane. Those are oh wasp's minimum settings."
+        },
+        {
+          "text": "Then tune upward: as much memory and time as your login traffic can afford, measured on your own servers."
+        }
+      ]
+    },
+    {
+      "id": "hkdf",
+      "chapter": "hkdf",
+      "title": "Extract and expand",
+      "beats": [
+        {
+          "text": "Sometimes the input is already a strong secret, like a random master key, and you need several keys from it."
+        },
+        {
+          "text": "HKDF does it in two steps. Extract: an HMAC keyed with a salt concentrates the input into one pseudorandom key.",
+          "tts": "H K D F does it in two steps. Extract: an H mack keyed with a salt concentrates the input into one pseudorandom key."
+        },
+        {
+          "text": "Expand: more HMACs, each with a label called info, stretch that key into as much output as you need.",
+          "tts": "Expand: more H macks, each with a label called info, stretch that key into as much output as you need."
+        },
+        {
+          "text": "Different labels give independent keys: one for encryption, one for MACs, one per tenant. One secret, many keys.",
+          "tts": "Different labels give independent keys: one for encryption, one for macks, one per tenant. One secret, many keys."
+        }
+      ]
+    },
+    {
+      "id": "hkdfjava",
+      "chapter": "hkdf",
+      "title": "HKDF in Java",
+      "beats": [
+        {
+          "text": "JDK 21 has no HKDF class. Here it is built on the JDK's Mac class, following RFC 5869. Bouncy Castle's HKDFBytesGenerator does the same.",
+          "tts": "J D K 21 has no H K D F class. Here it is built on the J D K's Mac class, following R F C 5869. Bouncy Castle's H K D F Bytes Generator does the same."
+        },
+        {
+          "text": "Check any version you write against the RFC's test vectors. Newer JDKs add a built-in key derivation API.",
+          "tts": "Check any version you write against the R F C's test vectors. Newer J D Ks add a built-in key derivation A P I."
+        }
+      ]
+    },
+    {
+      "id": "kdfvs",
+      "chapter": "hkdf",
+      "title": "Two kinds of KDF",
+      "beats": [
+        {
+          "text": "HKDF is fast on purpose. It's for inputs that are already high-entropy. Never use it to hash passwords.",
+          "tts": "H K D F is fast on purpose. It's for inputs that are already high-entropy. Never use it to hash passwords."
+        },
+        {
+          "text": "Password KDFs are slow on purpose, for low-entropy human secrets.",
+          "tts": "Password K D Fs are slow on purpose, for low-entropy human secrets."
+        },
+        {
+          "text": "To encrypt with a password, run it through Argon2id or PBKDF2 with a random salt to get an AES key, then use AES-GCM. Store the salt and settings with the ciphertext.",
+          "tts": "To encrypt with a password, run it through Argon two I D or P B K D F two with a random salt to get an A E S key, then use A E S G C M. Store the salt and settings with the ciphertext."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this in every login system: Argon2id or bcrypt strings in the users table, rehashed as the settings rise.",
+          "tts": "You'll meet this in every login system: Argon two I D or B crypt strings in the users table, rehashed as the settings rise."
+        },
+        {
+          "text": "In encrypt-with-a-password features: password managers and encrypted backups."
+        },
+        {
+          "text": "And in key derivation: TLS 1.3 derives its traffic keys with HKDF, and apps derive separate keys from one master secret.",
+          "tts": "And in key derivation: T L S one point three derives its traffic keys with H K D F, and apps derive separate keys from one master secret."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "No fast hashes, no encryption. Salt every hash, add a pepper if you can, use Argon2id or PBKDF2, and keep HKDF for strong secrets.",
+          "tts": "No fast hashes, no encryption. Salt every hash, add a pepper if you can, use Argon two I D or P B K D F two, and keep H K D F for strong secrets.",
+          "hold": 1.5
+        }
+      ]
+    }
+  ]
+}

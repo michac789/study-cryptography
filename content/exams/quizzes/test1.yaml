@@ -1,0 +1,358 @@
+title: "Test 1: Foundations"
+level: exam
+description: "Lectures 1–4 in one sitting (about 45 minutes): classical ciphers, security goals, attackers and randomness, hash functions, and MACs. 15 multiple-choice and true/false questions, 2 Java code reviews, a sealed-bid commitment puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+questions:
+  - question: Your build downloads libraries from a public mirror and checks each file's SHA-256 against a value in a lockfile. The lockfile lives in your repository and only changes through code review. An attacker takes over the mirror and replaces one library with a backdoored copy. What happens?
+    lecture: 3
+    kind: Application
+    options:
+      - text: The attacker also replaces the `.sha256` files on the mirror, so the build accepts the backdoored copy
+        explanation: The build never reads digests from the mirror; it compares against the lockfile in your own repository, which the attacker can't change.
+      - text: The build fails, because the attacker would need a second preimage for the pinned digest
+        correct: true
+        explanation: A hash proves integrity only when the digest arrives over a trusted channel, and here it does (the reviewed repository). Matching a given file's SHA-256 with a different file is a second-preimage attack, about 2^256 work.
+      - text: The build accepts it, because SHA-256 has no key and the attacker can simply recompute the digest
+        explanation: Recomputing gives the digest of the backdoored file, which doesn't match the pinned value. Being unkeyed only hurts when the attacker can also replace the digest you compare with.
+      - text: The attacker succeeds after about 2^128 tries, the birthday bound for SHA-256
+        explanation: 2^128 is the cost of finding any two inputs that collide. Here the target digest is fixed, so the attacker needs a second preimage, which costs about 2^256.
+
+  - question: "A legacy desktop app \"encrypts\" each customer's license file by XOR with the same 4 KB block of truly random bytes, kept secret on the vendor's server. A customer can read their own license text in the app's About box (\"Licensed to: Acme, seats: 5\") and has the encrypted file. What can they do?"
+    lecture: 1
+    kind: Application
+    options:
+      - text: Nothing, because XOR with truly random bytes is a one-time pad and has perfect secrecy
+        explanation: Perfect secrecy needs the pad to be used once. Here every license reuses it, so it's a "many-time pad".
+      - text: Only learn how long other customers' licenses are, since the pad still hides their content
+        explanation: "They learn much more: reuse lets the key cancel out, so the pad itself is exposed."
+      - text: XOR their license with its ciphertext to get the pad, then forge or read other licenses
+        correct: true
+        explanation: "Since c = p XOR k, p XOR c = k. With the pad bytes in hand they can encrypt \"seats: 500\" or decrypt another customer's file, the same failure as reused Soviet pads (Venona)."
+      - text: Brute-force the pad, which needs about 2^32768 guesses and is therefore safe
+        explanation: "Nobody needs to guess: one known plaintext hands over the pad bytes directly."
+
+  - question: A software-as-a-service product sends webhooks to its 500 customers and signs every delivery with HMAC-SHA256 under one secret that all 500 customers are given, so they can verify. What is the most serious problem?
+    lecture: 4
+    kind: Application
+    options:
+      - text: Any customer can forge webhooks that the other 499 customers will accept
+        correct: true
+        explanation: With a MAC, whoever can verify can also create tags. Every customer holds the key, so any of them can send a valid "payment succeeded" to someone else's endpoint. Give each customer its own random secret.
+      - text: HMAC keys wear out, so one key used for millions of messages becomes guessable
+        explanation: HMAC-SHA256 has no such per-key message limit in practice; the problem is who holds the key, not how often it's used.
+      - text: With 500 customers, the birthday bound makes two equal tags likely
+        explanation: Tags are 256 bits; 500 customers or millions of messages are nowhere near 2^128. Equal tags wouldn't help a forger anyway.
+      - text: Customers can recover each other's webhook payloads from the tags
+        explanation: A tag doesn't encrypt anything and can't be run backwards. (The payloads aren't encrypted in the first place; a MAC gives no confidentiality.)
+
+  - question: A Vigenère message (A = 0, B = 1, …, Z = 25) is known to begin with the word `ORDERS`, and its ciphertext begins `QRIITS`. What does this crib tell you about the key?
+    lecture: 1
+    kind: Calculation
+    options:
+      - text: The key is `ORDERS`, because the crib and the key line up letter by letter
+        explanation: The crib is plaintext, not key. The key is what was added to it, so you get it by subtracting the crib from the ciphertext.
+      - text: Its first letters are `YAVWYA`, found as plaintext minus ciphertext
+        explanation: That subtracts the wrong way round. Encryption adds the key (C = P + K), so K = C − P, and Q − O = 2 gives C, not Y.
+      - text: Nothing, because Vigenère's changing shifts flatten the letter counts
+        explanation: Flatter counts slow down frequency analysis, but a known plaintext gives the key letters directly by subtraction.
+      - text: It starts `CAFECA`, so the key is probably `CAFE`, repeating every 4 letters
+        correct: true
+        explanation: "K = C − P letter by letter: Q − O = 2 (C), R − R = 0 (A), I − D = 5 (F), I − E = 4 (E), T − R = 2 (C), S − S = 0 (A). The pattern repeats after 4 letters, so the keyword is most likely CAFE, and the rest of the message decrypts at once."
+
+  - question: A "magic link" login token is 6 characters, each chosen uniformly by `SecureRandom` from A–Z and 0–9 (36 symbols). About how much entropy does it have?
+    lecture: 2
+    kind: Calculation
+    options:
+      - text: About 36 bits, because each character takes 6 bits to store
+        explanation: Entropy counts the choices, not storage bits. 6 bits could hold 64 symbols, but only 36 are possible.
+      - text: About 31 bits, because 36^6 ≈ 2.2 × 10^9 ≈ 2^31
+        correct: true
+        explanation: Each character adds log₂(36) ≈ 5.17 bits, and 6 × 5.17 ≈ 31. That's far below the 128 bits you'd want for a long-lived secret, so a token like this must expire fast and be rate-limited.
+      - text: About 48 bits, because 6 characters are 6 bytes
+        explanation: The bytes in memory don't matter; only how many equally likely values the generator could have produced.
+      - text: About 128 bits, because `SecureRandom` is a CSPRNG
+        explanation: A good generator makes each choice unpredictable, but it can't add entropy beyond the number of possible tokens.
+
+  - question: A developer makes 128-bit session IDs from two calls to `ThreadLocalRandom.current().nextLong()`, because it's fast and threads don't wait for each other. Why not?
+    lecture: 2
+    kind: Why not?
+    options:
+      - text: 128 bits is below OWASP's floor for session IDs
+        explanation: OWASP's floor is 64 bits of entropy, and 128 bits is the usual target. The length is fine; the bits just aren't unpredictable.
+      - text: "`ThreadLocalRandom` isn't thread-safe, so two threads can hand out the same ID"
+        explanation: It's built for concurrent use, with one generator per thread. Thread safety isn't the problem.
+      - text: It's a PRNG, so the IDs an attacker sees let her predict the ones that follow
+        correct: true
+        explanation: "`ThreadLocalRandom` is in the same family as `Random`: a small internal state with outputs that follow from it, so a few observed IDs reveal the state and the IDs issued next. Use one shared `SecureRandom` and 16 or 32 bytes from `nextBytes`."
+      - text: "`nextLong` can return negative numbers, which can't be put safely in a cookie"
+        explanation: The sign only matters when formatting; hex or Base64 of the bytes is fine. What matters is that the values are predictable.
+
+  - question: |
+      A partner calls your payout API with form fields `accountId`, `amountCents` and `sig` (hex). Your service pays out whenever this check passes. `KEY` is 32 random bytes from a secrets manager.
+
+      ```java
+      static boolean verify(String accountId, String amountCents, String sigHex) throws GeneralSecurityException {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(KEY, "HmacSHA256"));
+          byte[] tag = mac.doFinal((accountId + amountCents).getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(tag).equals(sigHex);
+      }
+      ```
+
+      HMAC-SHA256 and a fresh `Mac` per call are fine. List the problems you can find, show how an attacker who sees one valid request would exploit each, and say how you'd fix them.
+    lecture: 4
+    kind: Code review
+    answer: |
+      **1. Ambiguous input.** The MAC covers `accountId + amountCents` glued together, so different field values give the same bytes: `("1", "2500")` and `("12", "500")` both MAC the string `12500`. A tag seen for "pay account 1 $25.00" is also valid for "pay account 12 $5.00" (or `("125", "00")`). **Fix:** MAC an unambiguous encoding, e.g. fields joined with a separator that can't occur in them (`accountId + "\n" + amountCents + ...` with both validated as digits), or length-prefixed fields.
+
+      **2. Replay.** Nothing inside the MACed data changes between requests, and a tag never expires, so an attacker who records one payout request can send it again and be paid again. **Fix:** include a timestamp and a unique request ID in the MACed data; reject old timestamps (say, more than 5 minutes) and IDs already seen.
+
+      **3. Timing leak in the comparison.** `String.equals` stops at the first differing character, so response times reveal how much of a guessed tag is right; an attacker can recover a valid tag byte by byte (about 256 tries per byte instead of 2^256 in total). **Fix:** decode with `HexFormat.of().parseHex(sigHex)` (reject bad input), then compare the raw bytes with `MessageDigest.isEqual`. This also removes the minor upper/lower-case hex mismatch.
+    points:
+      - "Concatenation without separators is ambiguous: (\"1\",\"2500\") and (\"12\",\"500\") share a tag; MAC an unambiguous encoding"
+      - No timestamp or request ID, so a recorded request can be replayed; MAC both and reject old or repeated ones
+      - String.equals leaks timing; parse the hex and compare bytes with MessageDigest.isEqual
+
+  - question: A client downloads one chunk of a large file from an untrusted mirror. The same response carries the chunk, an inclusion proof and the Merkle root. The client checks that the proof hashes the chunk up to that root, and it does. What has the client learned?
+    lecture: 3
+    kind: Application
+    options:
+      - text: That the chunk is genuine, because faking it would need a second preimage of SHA-256
+        explanation: That holds only against a root you already trust. Here the mirror can build a whole new tree over chunks of its own, with no second preimage needed.
+      - text: That the chunk is genuine, as long as the proof holds log₂(n) hashes
+        explanation: The proof's length only reflects the tree's size. A tree the mirror built itself has proofs of the right length too.
+      - text: Nothing yet, until it has downloaded every chunk and rebuilt the whole tree
+        explanation: An inclusion proof exists to avoid exactly that. Its log₂(n) hashes check one chunk, provided the root is trusted.
+      - text: Little, because the root came from the mirror too; it must match a root from a trusted source
+        correct: true
+        explanation: "A proof ties the chunk to *that* root. Like any hash, it proves integrity only when the value you compare with arrives over a trusted channel: a root from your own server, pinned in the app, or published in a transparency log."
+
+  - question: Enigma never encrypted a letter to itself. Codebreakers expect the crib `WETTER` (German for "weather") in the first eight letters of a message whose ciphertext begins `WTETRWQZ`. At which starting positions (0, 1 or 2) can the crib sit?
+    lecture: 1
+    kind: Calculation
+    options:
+      - text: At any of them, because a rotor machine changes its substitution with every letter
+        explanation: The changing substitution is why the crib can't simply be decoded, but the never-itself flaw holds at every position, so it rules placements out.
+      - text: Only at position 0, where the first letters already match
+        explanation: A match is exactly what's impossible. At position 0, W lines up with W (and the fourth letter, T, with T).
+      - text: Only at position 2, the one where no letter lines up with itself
+        correct: true
+        explanation: "At 0, W sits over W and T over T; at 1, E sits over E and T over T. At 2 (`ETRWQZ` against `WETTER`), nothing matches, so only that placement survives. Ruling placements out like this cut down the settings that had to be tried."
+      - text: At positions 1 and 2, because the clash at position 0 is only one letter
+        explanation: Position 1 also lines up E with E and T with T, and a single clash is enough to rule a placement out.
+
+  - question: A payments API uses the first 16 hex characters (64 bits) of SHA-256 of the request body as an idempotency key, and drops any request whose key it has seen before. About how many distinct requests before two different ones are likely to share a key, so a real payment is wrongly dropped?
+    lecture: 3
+    kind: Calculation
+    options:
+      - text: About 2^16 = 65,536
+        explanation: That would be the bound for a 32-bit key. With 64 bits it's 2^(64/2).
+      - text: About 2^32 ≈ 4 billion
+        correct: true
+        explanation: By the birthday bound, an n-bit value collides after about 2^(n/2) random inputs, so 2^32. That's reachable for a busy API; keep the full 256-bit digest (or use a random request ID).
+      - text: About 2^64 ≈ 1.8 × 10^19
+        explanation: That's the cost of matching one particular key. Any two requests colliding is the birthday problem, at about the square root.
+      - text: Never, because SHA-256 is collision-resistant
+        explanation: SHA-256's collision resistance covers its full 256-bit output. Cutting it to 64 bits leaves only 32 bits of collision security.
+
+  - question: |
+      What is wrong with this API key generator?
+
+      ```java
+      static String newApiKey(String email) {
+          String seed = email + ":" + Instant.now().getEpochSecond();
+          return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
+      }
+      ```
+    lecture: 2
+    kind: Code review
+    options:
+      - text: Anyone who knows the email and roughly when it was made can recompute it
+        correct: true
+        explanation: A name-based UUID is computed from its input, so the same input always gives the same UUID; nothing in it is random. Its only unknown is the creation second, a few thousand candidates even for a rough guess. Use `SecureRandom` with 32 bytes, Base64url-encoded.
+      - text: A UUID is only 36 characters, while API keys must be at least 64
+        explanation: Length isn't entropy. A truly random 128-bit key is fine at any length; this one isn't random at all.
+      - text: Two users who sign up in the same second get the same key
+        explanation: Their emails differ, so the inputs differ and so do the UUIDs. The real problem is that each key is predictable.
+      - text: "`Instant.now()` isn't thread-safe, so keys made at the same time get mixed up"
+        explanation: "`Instant.now()` is thread-safe. The issue is what goes into the key, not concurrency."
+
+  - question: After login, a web app sets the cookie `uid=42;role=user.<tag>`, where the tag is the HMAC-SHA256 of `uid=42;role=user` under a random server key. Which statement is true?
+    lecture: 4
+    kind: Application
+    options:
+      - text: The user can't read `role`, because a value with a MAC is hidden
+        explanation: A MAC gives no confidentiality; the value travels in the clear for anyone to read. Never put secrets in a signed cookie.
+      - text: The user can switch to `role=admin` by recomputing the tag with SHA-256
+        explanation: That would work if the tag were a bare hash. A valid HMAC tag needs the server's key.
+      - text: A stolen cookie stops working after logout, because the tag expires
+        explanation: A tag never expires; it stays valid for that exact value. To limit replay, put an expiry or session ID inside the MACed data and check it on the server.
+      - text: The user can read the value but can't change it without failing the tag check
+        correct: true
+        explanation: That's what a signed cookie gives, integrity and authenticity but no secrecy. The server recomputes the tag over the exact cookie value and compares with `MessageDigest.isEqual`.
+
+  - question: |
+      A file-sharing service deduplicates uploads, so identical files are stored once. The link that `upload` returns is how users share a file: anyone with the link can download it. Uploads arrive on many threads at once.
+
+      ```java
+      class BlobStore {
+          private static final MessageDigest SHA256 = newSha256();
+          private final Map<String, byte[]> blobs = new ConcurrentHashMap<>();
+
+          private static MessageDigest newSha256() {
+              try { return MessageDigest.getInstance("SHA-256"); }
+              catch (NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
+          }
+
+          /** Stores an upload once and returns its share link. */
+          String upload(byte[] content) {
+              byte[] digest = SHA256.digest(content);
+              String id = HexFormat.of().formatHex(digest).substring(0, 8);
+              blobs.putIfAbsent(id, content);
+              return "https://files.example.com/b/" + id;
+          }
+      }
+      ```
+
+      SHA-256 is a fine hash. List the problems you can find, explain how each goes wrong (with an attacker, where there is one), and give the fix.
+    lecture: 3
+    kind: Code review
+    answer: |
+      **1. One `MessageDigest` is shared by every thread.** A `MessageDigest` is stateful and not thread-safe, so concurrent uploads mix their data into one state. Files get the wrong ID, and are then stored under, or deduplicated against, another file's ID (depending on the provider, some calls may throw instead). **Fix:** a fresh `MessageDigest.getInstance("SHA-256")` per call; it's cheap.
+
+      **2. The ID is cut to 8 hex characters, 32 bits.** By the birthday bound, two different files share an ID after about 77,000 uploads, and `putIfAbsent` keeps the first one, so the second user's link serves someone else's file. Users choose the content, so it gets worse: to hijack a file someone is about to upload (a public installer, a shared template), an attacker only needs a different file with the same 32-bit ID, about 2^32 hashes (easily within reach of one GPU), and uploads it first. **Fix:** key the store by the full 256-bit digest.
+
+      **3. The link is the content hash, so it isn't a secret.** Anyone who has, or can guess, a file can compute its link. A filled-in standard form with a few possible values (a name, a date, an amount) is found by hashing the candidates, and the link then downloads the victim's copy, or proves they uploaded it. A hash doesn't hide a guessable input. **Fix:** deduplicate by digest internally, but give each upload its own share link with a random token (at least 128 bits from `SecureRandom`, Lecture 2) that maps to the stored file.
+    points:
+      - A shared static MessageDigest isn't thread-safe, so concurrent uploads get wrong IDs (or errors); create one per call
+      - 32-bit IDs collide after about 77,000 files, and an attacker can match a known file's ID in about 2^32 work and upload first; use the full digest
+      - A content hash is computable by anyone who can guess the file, so it can't be the share secret; use a random SecureRandom token per share
+
+  - question: At a trillion (10^12) guesses a second, trying every 64-bit key takes about 7 months. An attacker rents 1,000 such machines to attack a 72-bit key. About how long does trying every key take?
+    lecture: 2
+    kind: Calculation
+    options:
+      - text: About 5 hours, since 1,000 machines divide 7 months by 1,000
+        explanation: That's the time for a 64-bit key. Eight more bits multiply the work by 2^8 = 256.
+      - text: About 150 years, since 72 bits is 256 times the work
+        explanation: That's for one machine. A thousand of them divide it by 1,000.
+      - text: "About 55 days: 7 months × 256 ÷ 1,000"
+        correct: true
+        explanation: 2^72 ≈ 4.7 × 10^21 guesses at 10^15 a second is about 4.7 × 10^6 seconds, or 55 days. Each extra bit doubles the work, but money buys parallel machines, which is why 72 bits is far short of the 128-bit target.
+      - text: About 7 months, since the extra machines and the extra bits cancel out
+        explanation: 1,000 machines are about 2^10 of speed-up and 8 bits are 2^8 of extra work, so they don't cancel; the attacker comes out about 4 times faster than one machine on a 64-bit key.
+
+  - question: An IoT firmware stores a 2 KB JSON config XORed with a repeating 4-byte key. You have only the encrypted file. What is the most effective way to recover the config?
+    lecture: 1
+    kind: Application
+    options:
+      - text: Break each of the 4 byte columns as a single-byte XOR, as with Vigenère
+        correct: true
+        explanation: Every 4th byte is XORed with the same key byte, so each column is a single-byte XOR. About 4 × 256 = 1,024 tries, picking the byte that gives JSON-like text, break it; known JSON text such as `{"` at the start helps too.
+      - text: Try all 2^32 possible 4-byte keys and check which result parses as JSON
+        explanation: That would work on a computer, but splitting the key into columns needs about 1,024 tries instead of 4 billion.
+      - text: It can't be done, because XOR with a secret key is perfectly secret
+        explanation: Only a truly random key as long as the message, used once, gives perfect secrecy. A repeating 4-byte key leaks.
+      - text: Count the most common ciphertext byte across the file and assume it's `e`
+        explanation: Plain frequency analysis fails on the whole file, because each column has a different shift. It works once you split the file into columns.
+
+  - question: "True or false: a Vigenère cipher whose keyword is truly random, as long as the message and never used again has perfect secrecy, just like the one-time pad."
+    lecture: 1
+    kind: True / False
+    options:
+      - text: False, because Vigenère adds letters mod 26 instead of XOR-ing bits
+        explanation: The operation doesn't matter. Adding a uniformly random shift mod 26 hides a letter just as XOR with a random bit hides a bit.
+      - text: False, because Kasiski's method still finds the length of the key
+        explanation: Kasiski looks for fragments repeated a multiple of the key length apart. A key as long as the message never repeats.
+      - text: False, because frequency analysis still works on each column
+        explanation: Each "column" now holds a single letter with its own random shift, so there are no letter counts to analyse.
+      - text: True, because each letter gets its own random shift, used only once
+        correct: true
+        explanation: "That's a one-time pad over letters: given the ciphertext, every plaintext of that length is equally likely. It has the pad's costs too: a key as long as the data, shared in advance and never reused."
+
+  - question: "True or false: a service can use Poly1305 with one fixed 32-byte key as its long-term MAC for API requests, because its 16-byte tags are as safe as HMAC's if they're compared in constant time."
+    lecture: 4
+    kind: True / False
+    options:
+      - text: True, because a 16-byte tag gives 128-bit protection against forgery
+        explanation: The tag length isn't the weak point. The key is meant for one message only.
+      - text: False, because a Poly1305 key may tag only one message
+        correct: true
+        explanation: Two messages tagged under the same Poly1305 key let an attacker solve for the key and forge tags. Protocols derive a fresh Poly1305 key for every message; for a long-term key, use HMAC-SHA256.
+      - text: True, because Poly1305 is much faster than HMAC, which matters for a busy API
+        explanation: Speed is real, but it doesn't make a reused one-time key safe.
+      - text: False, because 16-byte tags are short enough for the birthday bound to break them
+        explanation: Two requests happening to share a tag doesn't let anyone forge one. The problem is reusing the key.
+
+  - question: |
+      A procurement tool runs sealed bids. Before the deadline, each supplier posts `SHA-256(bid)` on a shared board, with the bid as a decimal string in whole dollars (e.g. SHA-256 of `"48250"`). After the deadline, each supplier reveals their bid and everyone checks it against the posted digest. Bids range from 1,000 to 100,000 dollars.
+
+      (a) What can a competitor learn before the deadline, and how?
+      (b) Which hash property stops a supplier from changing their bid after seeing the others, and is SHA-256 strong enough for it?
+      (c) Fix the scheme.
+    lecture: 3
+    kind: Open-ended
+    answer: |
+      **(a)** Every bid. There are only about 99,000 possible bids, so a competitor hashes each candidate (a few milliseconds of work) and matches the posted digests. A hash can't be run backwards, but a **guessable input** is found by hashing guesses: a hash isn't encryption.
+
+      **(b)** To cheat, a supplier needs **two different bids with the same digest**, and since they choose both inputs this is a **collision**, so the property is **collision resistance**. SHA-256 gives about 2^128 collision security, far out of reach. A hash with broken collision resistance, such as MD5, would not do: once suppliers add bytes of their own, as in (c), a cheater could prepare two colliding inputs for two different bids.
+
+      **(c)** Commit to `SHA-256(r || bid)`, where `r` is 32 fresh random bytes from `SecureRandom` for each bid (fixed length, so the boundary with the bid is unambiguous). Post the digest; after the deadline, reveal `r` and the bid. With 256 bits of unknown randomness, guessing the input is hopeless, while collision resistance still stops a supplier from opening the commitment to a different bid.
+    points:
+      - The bid space is tiny, so hashing all ~99,000 candidates reveals every bid; a hash hides only unguessable inputs
+      - Changing a bid needs two inputs with one digest, i.e. collision resistance; SHA-256 (2^128) is fine, MD5 isn't
+      - "Fix: hash 32 random bytes with the bid (r || bid), reveal both after the deadline"
+
+  - scenario: |
+      **Design case: share links for a document app.** Users upload documents and click **Share** to get a link such as `https://docs.example.com/s/<token>`. Anyone with the link can view the document until the owner revokes it.
+      - Documents live on separate **storage servers**, which serve them in 1 MB chunks. Many users upload the same files, so each distinct document is stored once.
+      - When someone opens a share link, the app server checks the token and redirects the browser to a **download URL** on a storage server that is valid for 10 minutes. The storage servers check these URLs without calling the app's database.
+
+      Java 21, no extra libraries.
+    questions:
+      - question: |
+          (a) Design the share-link token: how you generate it in Java, how many bits it has and why, and how it's encoded. Name three tempting alternatives you'd reject, with the reason for each.
+        lecture: 2
+        kind: Integrative
+        answer: |
+          - **Generate:** one shared `SecureRandom` (thread-safe, seeds itself; no `setSeed`), `rng.nextBytes(new byte[32])`.
+          - **Size:** 256 bits (at least 128). The token is a **bearer secret**: whoever has or guesses it reads the document, and attackers can try links as fast as the site answers. With 2^128 or more possibilities, guessing is hopeless even if rate limiting fails.
+          - **Encoding:** `Base64.getUrlEncoder().withoutPadding()`, 43 URL-safe characters (or 64 hex). The encoding changes the length, not the entropy.
+          - **Lifecycle:** store each token with its document and owner, so **revoking** deletes it, and an optional expiry.
+          - **Reject:** `Random`, `Math.random()` or `ThreadLocalRandom` (a PRNG; a few seen tokens reveal its state and predict the rest); `UUID.nameUUIDFromBytes(docId + time)` (deterministic, so anyone who knows the inputs recomputes it); the document ID, a counter or the clock (enumerable or guessable). `UUID.randomUUID()` (122 random bits) would be acceptable, but 32 bytes from `SecureRandom` is simpler to reason about.
+        points:
+          - SecureRandom (one shared instance), 32 bytes, Base64url without padding
+          - At least 128 bits, because the token is a bearer secret that attackers can try online
+          - Store per share so it can be revoked (and optionally expire)
+          - Reject Random/ThreadLocalRandom (predictable), name-based UUIDs (deterministic) and IDs, counters or timestamps (guessable)
+
+      - question: |
+          (b) The storage servers name each document by its SHA-256 digest, so equal uploads are stored once, and the app's database keeps each document's digest. (1) Why the full SHA-256, and not MD5 or the first 8 hex characters? (2) How can a client check a whole download, and also a single 1 MB chunk, when the storage servers aren't trusted? (3) A colleague says storing `SHA-256(token)` in the database instead of the share token is pointless, because "hashes of guessable values are reversed in seconds". Is that right here?
+        lecture: 3
+        kind: Integrative
+        answer: |
+          **(1)** Users choose the content, so this needs **collision resistance**. MD5 collisions take seconds, so an attacker can prepare two files with one digest, get the harmless one shared, and have the store hand out the other. 8 hex characters are 32 bits: random collisions after about 77,000 files, and a match for a given file in about 2^32 work. Full SHA-256 gives 128-bit collision security.
+
+          **(2)** The expected value must come from a **trusted place**: the app's database, not the storage server. For a whole file, hash it after download and compare. For single chunks, build a **Merkle tree** over the chunk hashes and keep its root in the database. The storage server sends each chunk with its **inclusion proof**, the sibling hash at each level (10 hashes, 320 bytes, for a 1 GB document of 1,024 chunks), and the client rehashes up to the trusted root.
+
+          **(3)** The colleague is wrong **here**. That warning is about guessable inputs (emails, phone numbers, PINs). A share token is 256 random bits, so hashing guesses gets nowhere (a preimage costs about 2^256). Storing only `SHA-256(token)` means a leaked database or backup doesn't hand out working links; the app hashes the presented token and looks that up. A fast hash is fine because the input has full entropy.
+        points:
+          - User-chosen content needs collision resistance; MD5 collisions and 32-bit IDs are both practical to exploit; full SHA-256 gives 128 bits
+          - Check against digests from the trusted database, never from the storage server
+          - A Merkle root in the database lets each chunk be checked with log₂(n) sibling hashes
+          - Hashing a 256-bit random token is safe (no guessing possible), so storing SHA-256(token) protects links if the database leaks
+
+      - question: |
+          (c) Design the 10-minute download URL: what the app server puts in it, how it's protected, and exactly how a storage server checks it. Why won't `SHA-256(secret + url)` do, and what can every storage server do with its key that you might not expect?
+        lecture: 4
+        kind: Integrative
+        answer: |
+          - **Contents:** the document digest (or ID), an **expiry time** (now + 10 minutes) and a version, plus `tag = HMAC-SHA256(K, data)` over an **unambiguous encoding** of those fields, e.g. `"v1\n" + digest + "\n" + expires`, so no two field values give the same bytes.
+          - **Key:** K is 32 random bytes in a secrets manager, shared by the app servers and the storage servers.
+          - **Check:** parse the fields; reject an expiry in the past (or more than 10 minutes ahead); rebuild the same bytes and compute the HMAC with a fresh `Mac` (it isn't thread-safe); decode the received tag from hex or Base64 first, rejecting bad input; compare the raw bytes with `MessageDigest.isEqual`, never `equals`, which leaks timing. The expiry inside the MACed data is what stops old URLs being replayed; reuse within the 10 minutes is intended.
+          - **Why not `SHA-256(secret + url)`:** length extension. From one URL and its digest, an attacker computes a valid digest for the URL plus padding plus `&expires=9999999999`, without the secret. HMAC's outer hash with the key stops this.
+          - **The surprise:** a MAC's verifiers can also create tags, so every storage server can mint valid download URLs for any document (and a compromised one hands that power to an attacker). That's acceptable for your own servers, which hold the documents anyway; otherwise use separate keys per storage cluster. A MAC also hides nothing, so the URL's fields are readable.
+        points:
+          - HMAC-SHA256 with a shared random key over an unambiguous encoding of document, expiry and version
+          - Storage servers check the expiry, recompute the HMAC with a fresh Mac, decode the tag and compare with MessageDigest.isEqual
+          - SHA-256(secret + url) falls to length extension (e.g. appending a later expiry); HMAC doesn't
+          - Every key holder can create valid URLs, not just check them; the URL contents aren't secret

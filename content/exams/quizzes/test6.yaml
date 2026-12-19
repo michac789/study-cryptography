@@ -1,0 +1,355 @@
+title: "Test 6: Attacks & Production"
+level: exam
+description: "Lectures 21–23 in one sitting (about 45 minutes): breaking things with classic attacks, side channels and constant-time code, and keys and secrets in production. 15 multiple-choice and true/false questions, 2 Java code reviews, a padding-oracle puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+questions:
+  - question: A service accidentally seals two different messages with AES-GCM under the same key and the same 12-byte nonce, and an attacker records both. What has the service lost?
+    lecture: 21
+    kind: Integrative
+    options:
+      - text: Both confidentiality and authenticity, since H can be recovered to forge tags
+        correct: true
+        explanation: "The repeated keystream gives c₁ ⊕ c₂ = p₁ ⊕ p₂, which crib-dragging turns into plaintext; and two messages under one nonce let the attacker solve for GCM's hash key H and forge valid tags under that key. Rotate the key, not just the nonce."
+      - text: Only confidentiality, because the GCM tag still stops any forgery
+        explanation: That's the trap. GCM's authenticity also depends on the nonce never repeating; one repeat exposes H.
+      - text: Only authenticity, because AES itself is still secure, so the contents stay hidden
+        explanation: AES is fine, but CTR mode XORs the same keystream into both messages, so their XOR leaks without any key.
+      - text: Nothing, because GCM is an AEAD and AEADs tolerate a repeated nonce
+        explanation: Standard GCM doesn't; nonce-misuse-resistant modes exist, but plain AES-GCM fails badly on reuse (Lecture 7).
+
+  - question: Your service envelope-encrypts customer files. Each file has its own AES-256 data key (DEK), wrapped by a key-encryption key (KEK) in an HSM-backed cloud KMS. A database administrator who had permission to ask the KMS to unwrap DEKs leaves the company. What is the right response?
+    lecture: 23
+    kind: Application
+    options:
+      - text: Re-encrypt every file under new DEKs today, because the administrator may have copied the KEK
+        explanation: The KEK never leaves the HSM, not even for administrators, so there was nothing to copy. What they could have taken is unwrapped DEKs, and the audit log shows whether they did.
+      - text: Revoke their KMS access and credentials, and audit what they unwrapped
+        correct: true
+        explanation: Their access was the risk, so revoke it first, with any credentials or API keys they could use to call the KMS. The KMS logs every unwrap call, so you can see whether they unwrapped DEKs they had no reason to; only those files would need re-encrypting under new DEKs. The KEK never left the HSM, so they never had it to take.
+      - text: Nothing, because a KMS key can only be used by the service it was created for
+        explanation: A KMS key is used by whoever has permission. While the administrator had it, they could unwrap DEKs and keep the plaintext keys.
+      - text: Destroy the KEK, so anything they copied becomes useless
+        explanation: That crypto-shreds your own customers' files, because every wrapped DEK becomes unreadable. And a plaintext DEK they had already copied would still decrypt its file.
+
+  - question: "A smart card computes RSA with left-to-right square-and-multiply: after the leading 1 bit, it squares for every bit and also multiplies for each 1 bit. A power trace of one operation reads S S M S M S. What is the private exponent d?"
+    lecture: 22
+    kind: Calculation
+    options:
+      - text: "13 (1101 in binary)"
+        explanation: "13 = 1101₂ would give S M S S M, one multiply right after the first square."
+      - text: "27 (11011 in binary)"
+        explanation: "27 = 11011₂ gives S M S S M S M, the lecture's example, with three multiplies."
+      - text: "11 (1011 in binary)"
+        explanation: That reads only the first three pairs and drops the final S, which is another 0 bit.
+      - text: "22 (10110 in binary)"
+        correct: true
+        explanation: "After the leading 1: S → 0, S M → 1, S M → 1, S → 0, so d = 10110₂ = 22. That's simple power analysis; the defences are a Montgomery ladder or other uniform code, blinding, and keys in hardware tested against such attacks."
+
+  - question: A scan finds that an old server's SSH host key appears in a public list of about 32,768 known keys for its key type and size. Which documented failure best explains it?
+    lecture: 21
+    kind: Application
+    options:
+      - text: Dual_EC_DRBG, whose constants may hide a backdoor for whoever chose them in secret
+        explanation: Dual_EC's suspected backdoor helps whoever knows the secret behind the constants; it wouldn't put keys in a small public list.
+      - text: A Bleichenbacher attack, which recovers private keys from padding errors
+        explanation: "Bleichenbacher's attack decrypts PKCS #1 v1.5 ciphertexts; it doesn't recover keys, let alone put them in a list."
+      - text: The Debian OpenSSL bug (2008), which left the process ID as the main entropy
+        correct: true
+        explanation: "Process IDs went up to 32,768, so for each key type and size there were only that many possible keys, and all were enumerated and published. Affected keys had to be regenerated, not just the library patched."
+      - text: A downgrade attack that forced the server onto export-grade keys
+        explanation: A downgrade steers a handshake to weak options; it doesn't change how the server's long-term key was generated.
+
+  - question: "A remote attacker times a password-reset token check over the internet. One measurement has a standard deviation of about σ = 20 µs (20,000 ns), and the early-exit gap between a right and a wrong first byte is δ = 100 ns. Roughly how many samples per guess bring the standard error of the mean down to 10 ns, a tenth of the gap?"
+    lecture: 22
+    kind: Calculation
+    options:
+      - text: About 4 million
+        correct: true
+        explanation: "The standard error is σ/√n, so √n = 20,000 / 10 = 2,000 and n = 2,000² = 4,000,000. That's a lot of requests, but it's only a cost: noise slows a remote timing attack without stopping it (Brumley and Boneh extracted an RSA key from an OpenSSL server over a local network). The fix is a comparison with no gap at all."
+      - text: About 2,000
+        explanation: "That's √n. The standard error falls with the square root of the sample count, so n = 2,000² = 4 million."
+      - text: About 200, since the jitter is 200 times the gap
+        explanation: "σ/δ = 200 says how deeply the gap is buried, but the error falls only as 1/√n, so you need the square of the ratio you want: (20,000 / 10)² = 4 million."
+      - text: None, because jitter 200 times the gap hides it for good
+        explanation: Noise only raises the number of samples needed. Averaging shrinks the error as σ/√n until the gap shows.
+
+  - question: A Dockerfile copies `cloud-credentials.json` into the image, uses it in one `RUN` step to download private packages, and deletes it with `RUN rm cloud-credentials.json` in the next step. The image is then pushed to a public registry. What should the reviewer say?
+    lecture: 23
+    kind: Application
+    options:
+      - text: Nothing, since the final image no longer contains the file
+        explanation: The last layer hides the file, but every earlier layer ships with the image. Anyone who pulls it can extract the layer that still holds it.
+      - text: Nothing, as long as the registry is made private today
+        explanation: The image was public, so anyone may already have pulled it. Making it private now doesn't take back a copy.
+      - text: Rebuild with the copy and the delete in a single layer; that fixes it
+        explanation: A `COPY` always makes its own layer, so the real way to keep the file out of future images is a build-time secret mount, which never lands in a layer. And the credential in the published image has already leaked, so it must be rotated as well.
+      - text: Rotate the credential now, then keep secrets out of image layers
+        correct: true
+        explanation: "A file deleted in a later layer is still in the earlier one, and the image was public. If it leaked, rotate it: issue a new credential and revoke the old one. Then keep secrets out of layers (a build-time secret mount, or a secret manager at runtime) and run a secret scanner in CI."
+
+  - question: "A legacy payments gateway receives session keys wrapped with RSA PKCS #1 v1.5 encryption. When a decrypted block doesn't start with `00 02`, it replies \"decryption error\"; otherwise it carries on and fails later with \"bad request\". An attacker recorded one wrapped key last year. What can she do?"
+    lecture: 21
+    kind: Application
+    options:
+      - text: Recover the gateway's RSA private key d after a few thousand queries, then decrypt everything
+        explanation: "Bleichenbacher's attack never learns d. It decrypts one chosen ciphertext; for another, she must start again."
+      - text: Decrypt that recorded key by sending many modified ciphertexts, with no private key
+        correct: true
+        explanation: "Multiplying the ciphertext by sᵉ multiplies the hidden plaintext by s (RSA is malleable). Each \"bad request\" means s·m starts with `00 02`, which narrows the range of m, until one value is left: the \"million-message attack\". The fixes are OAEP for new code, and identical errors and timing for every failure."
+      - text: Nothing, because a 2048-bit RSA key can't be factored
+        explanation: "The attack doesn't factor n. It uses the server's answers about the padding, which work whatever the key size."
+      - text: Only decrypt keys sent after she starts querying, not the recorded one
+        explanation: "It's the other way round: the attack targets a ciphertext she already has, such as one recorded a year ago."
+
+  - question: A service seals 50 million records a day under one AES-256-GCM key, with a fresh random 12-byte nonce for each. Following the usual limit of 2^32 messages per key for random nonces, about how often must it switch to a new key version?
+    lecture: 23
+    kind: Calculation
+    options:
+      - text: About every 86 days
+        correct: true
+        explanation: "2^32 ≈ 4.29 × 10^9, and 4.29 × 10^9 / (5 × 10^7 per day) ≈ 86 days. The limit (NIST SP 800-38D) keeps the chance of two random 96-bit nonces colliding negligible. Rotation adds a new primary version for writes; old versions stay decrypt-only, so existing records needn't be re-encrypted at once. In practice you'd rotate well before, say monthly."
+      - text: Never, because a 256-bit key can't be brute-forced
+        explanation: Key strength isn't the issue; nonce collisions are. A repeated nonce under one key leaks the XOR of two plaintexts and lets an attacker forge tags.
+      - text: After about 2^48 records, the birthday bound for 96-bit nonces, so roughly 15,000 years
+        explanation: 2^48 is where a nonce collision becomes likely. The 2^32 limit sits far below it on purpose, so the chance stays negligible.
+      - text: Every day, because NIST requires GCM keys to be rotated daily
+        explanation: There's no such rule. The limit depends on how many messages a key seals, not on the calendar.
+
+  - question: "True or false: a comparison loop that ORs every `a[i] ^ b[i]` into `diff` and tests `diff == 0` once, at the end, is guaranteed to run in constant time on the JVM."
+    lecture: 22
+    kind: True / False
+    options:
+      - text: True, because with no early exit every call reads every byte
+        explanation: That's how the source reads, and it's the right pattern. But the JVM doesn't promise to run it as written.
+      - text: True, because the JIT never changes loops over byte arrays
+        explanation: The JIT compiles hot methods several times and may add or remove branches or vectorise a loop; what you wrote isn't necessarily what runs.
+      - text: False, because the JIT may rewrite it; it's best effort only
+        correct: true
+        explanation: "The OR loop is the right idea, and far better than an early exit, but on the JVM your own loop is best effort. Call a vetted primitive such as `MessageDigest.isEqual` for tags and tokens (after decoding both to bytes), and keep crypto arithmetic out of hand-written code."
+      - text: False, because XOR takes longer for some byte values than others
+        explanation: XOR on bytes takes the same time whatever the values. The risk is in what the compiler does with the loop, not in the instruction.
+
+  - question: |
+      A service has these two helpers. Reset tokens are 32 random bytes from `SecureRandom`, stored hex-encoded; `signReceipt` signs a SHA-256 hash of each receipt with the service's RSA private key.
+
+      ```java
+      static boolean checkResetToken(String userId, String presented) {
+          String expected = tokens.get(userId);              // 32 random bytes, hex-encoded
+          if (expected == null) return false;
+          for (int i = 0; i < expected.length(); i++) {
+              if (expected.charAt(i) != presented.charAt(i)) return false;
+          }
+          return true;
+      }
+
+      static BigInteger signReceipt(BigInteger receiptHash, BigInteger d, BigInteger n) {
+          return receiptHash.modPow(d, n);                   // our own RSA signing, "for speed"
+      }
+      ```
+
+      List the problems you can find, explain how an attacker would use each, and give the fix.
+    lecture: 22
+    kind: Code review
+    answer: |
+      **1. The token comparison exits early.** It returns at the first wrong character, so the response time grows with the length of the correct prefix; with enough requests and statistics (the standard error falls as σ/√n) an attacker recovers the token character by character, 16 guesses per hex digit instead of 2^256 in total. **Fix:** decode both to bytes (rejecting malformed input) and compare with `MessageDigest.isEqual`, whose time doesn't depend on where they differ.
+
+      **2. It accepts any string that starts with the token.** The loop runs over `expected` only, so `presented` = token + anything passes, and a shorter one throws `StringIndexOutOfBoundsException` (another distinguishable response). **Fix:** the byte comparison above, which checks lengths too; and make every failure look the same.
+
+      **3. Hand-rolled RSA signing with `BigInteger.modPow`.** `modPow` isn't constant-time: its timing depends on the private exponent d (the square-and-multiply pattern) and on the values, so repeated signing can leak d, and there's no blinding. It's also textbook RSA with no padding, so signatures are malleable (two signatures multiply into a signature on the product) and there's no PSS or PKCS #1 encoding; and nothing checks the result, so a fault (RSA-CRT, if added for speed) could leak a factor of n. **Fix:** `Signature.getInstance("RSASSA-PSS")` (or Ed25519) from the JDK's provider, ideally with the key in an HSM or KMS.
+    points:
+      - Early-exit comparison leaks the token prefix by timing; decode to bytes and use MessageDigest.isEqual
+      - The loop ignores extra characters, so token + anything is accepted (and short input throws); compare full byte arrays, uniform failures
+      - "BigInteger.modPow on d isn't constant-time and is unblinded textbook RSA (malleable, no padding, no fault check); use Signature (RSASSA-PSS or Ed25519), keys in an HSM/KMS"
+
+  - question: "Two messages were encrypted with AES-CTR under the same key and nonce. The first ciphertext byte of message 1 is `0x74`, and that of message 2 is `0x55`. The attacker guesses (crib-drags) that message 1 starts with `H` (`0x48`). What is the first byte of message 2?"
+    lecture: 21
+    kind: Calculation
+    options:
+      - text: "`0x21` (`!`), the XOR of the two ciphertext bytes"
+        explanation: "0x74 ⊕ 0x55 = 0x21 is p₁ ⊕ p₂, the two plaintext bytes XORed together. One more XOR, with the guess, is needed."
+      - text: "`0x3C` (`<`), found by XORing `0x74` with the guess"
+        explanation: "0x74 ⊕ 0x48 = 0x3C is the keystream byte, not a plaintext byte. XOR it into message 2's ciphertext byte to read message 2."
+      - text: Nothing, because the keystream depends on the key
+        explanation: "The key isn't needed: the shared keystream cancels out of c₁ ⊕ c₂, and a guess for one message reveals the other."
+      - text: "`0x69` (`i`), since `0x74 ⊕ 0x55 ⊕ 0x48 = 0x69`"
+        correct: true
+        explanation: "c₁ ⊕ c₂ = p₁ ⊕ p₂ = 0x21, and 0x21 ⊕ 0x48 = 0x69, the letter `i`. (Or: the keystream byte is 0x74 ⊕ 0x48 = 0x3C, and 0x55 ⊕ 0x3C = 0x69.) A readable result is how crib-dragging spots a good guess, which is why a (key, nonce) pair must never be used twice."
+
+  - question: "A Java team wants authenticated encryption that's hard to misuse: no nonce handling in application code, a versioned set of keys it can rotate, and keys that a cloud KMS can wrap. Which library from the course fits best?"
+    lecture: 23
+    kind: Application
+    options:
+      - text: Bouncy Castle, because it adds algorithms the JDK lacks
+        explanation: It does, but it plugs in behind the same low-level `Cipher` API, so nonces, formats and key IDs are still up to you.
+      - text: BoringSSL, Google's fork of OpenSSL
+        explanation: It's a C library built for Google's own products, such as Chrome and Android, not a Java API you'd call.
+      - text: Google Tink, through its `Aead` and `KeysetHandle`
+        correct: true
+        explanation: "`Aead.encrypt(plaintext, associatedData)` handles the nonce and writes a key-ID prefix for you, and a `KeysetHandle` holds versioned keys that a KMS can wrap. It's the \"one small class with the safe choices\" idea, already built and reviewed."
+      - text: "The JDK's SunJCE provider, calling `Cipher.getInstance(\"AES/GCM/NoPadding\")` wherever it's needed"
+        explanation: "The algorithm is right, but `Cipher` calls all over the code leave every caller to manage nonces and key versions, which is how nonce reuse creeps in. At the very least, wrap it in one small class."
+
+  - question: "A site's session cookie is AES-ECB encryption of `email=<email>&role=user`, with 16-byte blocks and PKCS #7 padding. To cut and paste, an attacker wants `user` to start exactly at a block boundary, so the last block holds only `user` plus padding. What is the shortest email length that does it?"
+    lecture: 21
+    kind: Calculation
+    options:
+      - text: "16 characters"
+        explanation: With 16, `user` starts at byte 6 + 16 + 6 = 28, in the middle of the second block.
+      - text: "4 characters"
+        correct: true
+        explanation: "`email=` (6) + the email + `&role=` (6) puts `user` at byte 12 + length, so a 4-character email puts it at byte 16, the start of block 2. The attacker then swaps in a block that encrypts `admin` plus padding, harvested from another cookie, and no key is needed."
+      - text: "10 characters"
+        explanation: That puts `user` at byte 22. The prefix `email=` plus `&role=` is 12 bytes, so the email needs 4 (or 20, 36, …).
+      - text: There's none, because ECB encrypts the whole cookie as one unit
+        explanation: ECB encrypts each 16-byte block on its own, which is exactly why blocks can be moved between ciphertexts.
+
+  - question: A password-reset endpoint compares the reset token with `String.equals`. Instead of changing the code, the team adds a rate limit of 10 attempts per minute per IP address. How should a reviewer judge this?
+    lecture: 22
+    kind: Application
+    options:
+      - text: It slows the attack but leaves the leak; fix the comparison too
+        correct: true
+        explanation: "Rate limits and lockouts make a timing attack slower (an attacker with many IP addresses less so), but the early exit is still there. The fix is a comparison whose time doesn't depend on where the bytes differ; keep the rate limit as an extra layer."
+      - text: It fixes the problem, because a timing attack needs millions of samples
+        explanation: Remote timing attacks do need many samples, but a rate limit per IP can be spread across many addresses and lots of time; the leak remains.
+      - text: It's unnecessary, because network jitter hides nanosecond differences completely
+        explanation: Jitter adds noise, and noise only raises the number of samples needed (the standard error falls as σ/√n); it doesn't hide the gap.
+      - text: It's worse than before, because rate limits themselves leak the token through timing
+        explanation: The rate limit doesn't look at the token's bytes, so it doesn't leak them; it's just not a fix.
+
+  - question: "True or false: once a KEK has been rotated so that version 2 is the primary, version 1 can be destroyed straight away, since new writes no longer use it."
+    lecture: 23
+    kind: True / False
+    options:
+      - text: True, because rotation means the old version is no longer needed
+        explanation: Rotation moves new writes to version 2. Data wrapped under version 1 still needs it to be read.
+      - text: True, because the KMS rewraps every DEK automatically when it rotates
+        explanation: A KMS rotation adds a version; it doesn't touch the wrapped DEKs stored in your database. Rewrapping is a job you run, and it takes time.
+      - text: False, because KMS keys can never be destroyed
+        explanation: They can be, and destroying one on purpose is how crypto-shredding works. That's exactly why destroying version 1 too early is dangerous.
+      - text: False, because data wrapped under version 1 still needs it
+        correct: true
+        explanation: "Every DEK wrapped under version 1 needs it to unwrap. Keep it decrypt-only while a background job rewraps those DEKs under version 2, and until backups made before then have aged out; only then retire and destroy it. Destroying it early crypto-shreds your own data."
+
+  - question: "A hardware token signs with RSA using the CRT speed-up. A lab shows that a voltage glitch during signing makes it output a faulty signature s′, and that gcd(s′ᵉ − m, n) then reveals a prime factor of n. Which change stops this attack?"
+    lecture: 22
+    kind: Application
+    options:
+      - text: RSA blinding, so the input to the private-key step is random
+        explanation: "Blinding stops timing and power traces from correlating with the real input. But a faulty half still gives a result that's right mod one prime and wrong mod the other, so the gcd still works."
+      - text: "`MessageDigest.isEqual` when the token compares the signature with the expected one"
+        explanation: Nothing compares a signature with a secret here. The problem is releasing a wrong result at all.
+      - text: Verifying each signature with the public key before releasing it
+        correct: true
+        explanation: "A faulty s′ fails the check s′ᵉ ≡ m (mod n), so it's never sent, and the attacker has nothing to take a gcd of. Tokens, smart cards and HSMs also add glitch sensors and are tested against fault injection."
+      - text: A 4096-bit key, so the factor is too large to compute
+        explanation: The gcd takes microseconds at any key size. The fault, not the size of n, is what leaks p.
+
+  - question: |
+      A payments service starts with this code. `db.properties` lives in `src/main/resources`, so it is committed to Git and packaged into the jar and the container image. The IBAN key is used to seal customers' bank account numbers with AES-GCM (fresh random nonces, AAD) before they are stored.
+
+      ```java
+      record DbConfig(String url, String user, String password) {}
+
+      static DbConfig load() throws IOException {
+          Properties p = new Properties();
+          try (InputStream in = AppConfig.class.getResourceAsStream("/db.properties")) {
+              p.load(in);
+          }
+          DbConfig cfg = new DbConfig(p.getProperty("url"), p.getProperty("user"), p.getProperty("password"));
+          LOG.info("database config loaded: " + cfg);
+          return cfg;
+      }
+
+      static SecretKey ibanKey(DbConfig cfg) throws GeneralSecurityException {
+          byte[] k = MessageDigest.getInstance("SHA-256").digest(cfg.password().getBytes(StandardCharsets.UTF_8));
+          return new SecretKeySpec(k, "AES");
+      }
+      ```
+
+      AES-GCM itself is used correctly. List the problems you can find, explain why each matters, and say how you'd fix them.
+    lecture: 23
+    kind: Code review
+    answer: |
+      **1. The database password is in the repository, the jar and the image.** Anyone who can read the repo, the artifact registry or a pulled image has it, and it stays in Git history and in the image layers even after the file is deleted. **Fix:** inject it at runtime from a secret manager or a mounted secret file, run a secret scanner in CI, and **rotate the current password**, because it has already leaked to everyone with repo access.
+
+      **2. The password goes into the log.** A Java record's generated `toString()` prints every component, so the log line reads `DbConfig[url=…, user=app, password=…]`, and logs are copied to many systems and people. **Fix:** don't log secrets; log only non-secret fields, or override `toString()` to redact the password.
+
+      **3. The IBAN key is derived from the database password.** That's one secret doing two jobs, so whoever has the password (see 1) also has the IBAN key; a human-chosen password run through one fast SHA-256 is guessable, not a random 256-bit key. Worse, it **can't be rotated**: changing the database password, which you now must do, silently changes the key, and every stored IBAN fails to decrypt. And nothing in the ciphertext says which key sealed it. **Fix:** a random AES-256 key that has nothing to do with the password, ideally envelope encryption (a DEK per record or batch, wrapped by a KEK in a KMS), with a format byte and key ID in front of each ciphertext. Then re-encrypt the existing IBANs under it.
+    points:
+      - The password is committed and packaged into the jar and image, so it's in Git history and image layers; inject it at runtime from a secret manager, scan in CI, and rotate it now
+      - The record's toString() logs the password; never log secrets, redact toString()
+      - The IBAN key is SHA-256 of the DB password, so one guessable secret has two jobs and rotating the password breaks every IBAN; use a separate random key (KMS envelope) with a key ID, then re-encrypt
+
+  - question: |
+      A web app keeps its session data in a cookie encrypted with AES-CBC (16-byte blocks, PKCS #7 padding) and no MAC. When a cookie comes back, the app answers `403 bad session` if the padding is invalid, and `401 expired` if the padding is fine but the contents aren't. Mallory has a recorded cookie C₀ ‖ C₁ ‖ C₂ (C₀ is the IV) and targets the last byte of plaintext block P₂. Byte 15 of C₁ is `0x5C`. She submits C₁′ ‖ C₂, where C₁′ is random except for its last byte, and tries all 256 values of that byte; only C₁′[15] = `0x3A` gets `401 expired`.
+
+      (a) What does that answer tell her? Compute D(C₂)[15], the block cipher's output before the XOR, and the plaintext byte P₂[15]. (In CBC, Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁.)
+      (b) To attack byte 14 next, what must she set C₁′[15] to, and at most how many queries does the whole 16-byte block take?
+      (c) Why didn't she need the key, and what two changes to the app defeat the attack?
+    lecture: 21
+    kind: Open-ended
+    answer: |
+      **(a)** `401` means the padding was valid. Since byte 15 is the only byte she set on purpose, that almost certainly means the decrypted last byte is `01`: D(C₂)[15] ⊕ 0x3A = 0x01, so **D(C₂)[15] = 0x3A ⊕ 0x01 = 0x3B**. The real plaintext uses the real C₁: **P₂[15] = 0x3B ⊕ 0x5C = 0x67**, the letter `g`. (Rarely, a valid answer means `02 02` instead, because byte 14 happened to decrypt to 02; changing C₁′[14] and asking again rules that out.)
+
+      **(b)** For the padding `02 02`, the last byte must now decrypt to 02: **C₁′[15] = 0x3B ⊕ 0x02 = 0x39**. Then she tries all 256 values of C₁′[14] until one is valid, and so on along the block. Each byte costs **at most 256 queries**, so the 16-byte block takes at most **16 × 256 = 4,096**, and every block of the cookie falls the same way (for C₁ she modifies the IV C₀).
+
+      **(c)** The app decrypts before any integrity check, and its two answers leak one bit about a ciphertext she chose: "was the padding valid?". With CBC's XOR structure, that bit is all she needs; the key is never involved. **Fixes:** authenticate before decrypting (AES-GCM, or encrypt-then-MAC with the MAC checked first, Lecture 7), so a modified cookie is rejected before anyone looks at the padding; and return one identical error, with the same timing, for every bad cookie.
+    points:
+      - "401 means valid padding (01): D(C₂)[15] = 0x3A ⊕ 0x01 = 0x3B, so P₂[15] = 0x3B ⊕ 0x5C = 0x67 ('g')"
+      - "Next, C₁′[15] = 0x3B ⊕ 0x02 = 0x39 for the padding 02 02; at most 256 queries per byte, 4,096 per block"
+      - No key is needed, because the oracle's one bit and CBC's XOR structure give the plaintext
+      - "Fix: authenticate before decrypting (AES-GCM or encrypt-then-MAC), and one identical error and timing for every failure"
+
+  - scenario: |
+      **Design case: a medical-imaging exchange.** Clinics upload scans (50 to 500 MB each) to your Java 21 cloud service, and specialists at partner hospitals download them.
+      - About 40 clinics each run a small **upload agent** that you build and ship.
+      - Scans must stay **confidential for at least 25 years**, and a clinic that leaves can demand that **all its scans be erased**, backups included.
+      - Every download produces a **signed receipt** (who downloaded which scan, and when) that a clinic can show to an auditor.
+
+      You have an HSM-backed cloud KMS, and you can run your own private CA.
+    questions:
+      - question: |
+          (a) A penetration test reports two findings. (1) A legacy upload endpoint, kept for clinics running old agents, accepts scans encrypted with AES-CBC and PKCS #7 padding under a key shared with each clinic, with no MAC, and it answers "invalid padding" with HTTP 400 but "invalid scan format" with HTTP 422. (2) The old agents still accept TLS 1.0 and export-grade cipher suites if a server offers them. Explain the attack each finding enables, what the attacker needs, and the fix.
+        lecture: 21
+        kind: Integrative
+        answer: |
+          **(1) A CBC padding oracle.** The two status codes tell anyone who can send requests whether a decrypted upload had valid padding: one bit per query. An attacker who has recorded an encrypted scan (or any ciphertext under that clinic's key) sends modified versions, tweaking bytes of the block before the target block, and from the 400/422 answers solves for the plaintext **one byte at a time, at most 256 queries per byte**, with no key. **Fix:** retire the endpoint, or at least authenticate before decrypting: move the old agents to AES-GCM (or encrypt-then-MAC with a separate key, checking the MAC first), and in the meantime return one identical error (and timing) for every failure.
+
+          **(2) A downgrade.** An active attacker on the agent's network path (a man in the middle) can tamper with the handshake to steer an old agent to TLS 1.0 or an export cipher, then break the weak keys (as in FREAK and Logjam) and read or alter uploads. A negotiation is only as strong as its weakest enabled option. **Fix:** remove TLS 1.0 and export suites on both sides, require TLS 1.2 or, better, TLS 1.3 (which fixes the version and signs the transcript), and update or block agents that can't.
+        points:
+          - "(1) Distinct padding errors form a CBC padding oracle: chosen ciphertexts reveal the plaintext byte by byte (≤256 queries per byte), no key needed"
+          - "Fix (1): authenticate before decrypting (AES-GCM or encrypt-then-MAC), identical errors meanwhile, retire the endpoint"
+          - "(2) Old versions and export suites allow a downgrade by an active attacker to breakable keys (FREAK, Logjam)"
+          - "Fix (2): remove obsolete versions and suites, require TLS 1.3 (or 1.2), upgrade or block old agents"
+
+      - question: |
+          (b) Design how the scans and the receipt-signing key are stored: which keys exist and where they live, what's stored with each scan, how keys are rotated, and how you erase a departing clinic's scans, including from backups.
+        lecture: 23
+        kind: Integrative
+        answer: |
+          - **Envelope encryption:** each scan gets its own random **AES-256** DEK, generated locally. The scan is sealed with AES-GCM in chunks (so 500 MB needn't sit in memory), with the clinic ID, scan ID, chunk number and a last-chunk flag in the AAD, and a fresh nonce per chunk.
+          - **KEKs:** one KEK **per clinic** in the KMS, never leaving the HSM; the service asks the KMS to wrap each DEK and keeps only the wrapped DEK. Access to the KMS key is limited to the service's own identity, and every call is audited.
+          - **Stored with each scan:** a format byte (the algorithm, for crypto agility), the KEK ID and version, the wrapped DEK, then nonce, ciphertext and tag per chunk.
+          - **Rotation:** rotate each KEK yearly (or when someone with access leaves) by adding a new version; old versions stay decrypt-only, and a background job **rewraps** the small DEKs, never touching the scans. A leaked DEK means re-encrypting just that scan.
+          - **Erasure:** destroy the departing clinic's KEK. Every wrapped DEK of theirs, in the database and in every backup, becomes unreadable: crypto-shredding.
+          - **Receipt key:** an asymmetric signing key (Ed25519 or ECDSA P-256, whichever the KMS offers) created **inside the KMS**; the service sends the receipt to be signed and never sees the private key. Receipts carry a unique ID, the scan ID, the downloader's identity (from the mTLS certificate) and a timestamp, and the public key is published to clinics and auditors.
+          - No keys or KMS credentials in code or images: the service authenticates to the KMS with its platform identity.
+        points:
+          - A random AES-256 DEK per scan, AES-GCM in chunks with clinic, scan and chunk in the AAD
+          - A KEK per clinic inside the KMS wraps the DEKs; store format byte, KEK ID and version, wrapped DEK, nonce, ciphertext and tag
+          - Rotate KEKs by adding versions and rewrapping DEKs; erase a clinic by destroying its KEK (crypto-shredding, backups included)
+          - The receipt-signing key is created and used inside the KMS; receipts sign an ID, scan, downloader and time
+
+
+      - question: |
+          (c) Before launch, three changes are proposed. (1) Download links carry an HMAC-SHA256 tag, and the download API checks it with `Arrays.equals(expectedTag, presentedTag)`. (2) The upload agent, which runs on shared PCs at the clinics, swaps the JDK's AES-GCM for a faster table-based AES the team wrote, "because some PCs lack AES instructions". (3) To make receipts faster, they would be signed inside the service by the team's own RSA-CRT code using `BigInteger.modPow`, with the private key loaded into memory. For each, name the side channel, who could exploit it, and what you'd do instead.
+        lecture: 22
+        kind: Integrative
+        answer: |
+          - **(1) Timing, from anywhere.** `Arrays.equals` stops at the first wrong byte, so a link whose tag is right for longer takes slightly longer to reject. Anyone on the internet can send forged links for the scan they want, average many timings per guess (the error falls as σ/√n), recover a valid tag byte by byte, and download the scan. **Fix:** `MessageDigest.isEqual` on the decoded bytes. Rate limits slow the attack but don't remove the leak.
+          - **(2) Cache timing, by code on the same machine.** Table lookups at indexes derived from key ⊕ data leave a footprint in the shared cache, so another user's process or malware on the clinic PC can recover the key (Prime+Probe, Flush+Reload). **Fix:** keep the JDK's AES, which uses the CPU's AES instructions where they exist; on PCs without them, use ChaCha20-Poly1305 (`Cipher.getInstance("ChaCha20-Poly1305")`), whose add-rotate-XOR rounds use no tables.
+          - **(3) Timing and faults, against the signing key.** `BigInteger.modPow` isn't constant-time and this code isn't blinded, so signing time depends on d and can leak it to anyone who asks for many receipts. A CRT fault (a glitch or a hardware error) that's released unchecked gives a factor of n through gcd(s′ᵉ − m, n). And a key in process memory is exposed to memory and heap dumps. **Fix:** keep the private key in an HSM, which is built and tested to resist these attacks and never puts the key in process memory; the extra latency is the price. In the service itself, use the JDK's `Signature` (Ed25519, or RSA-PSS, which the provider blinds), never `modPow`, and verify each signature before releasing it.
+        points:
+          - "(1) The early-exit tag check leaks timing to any remote client, who forges a tag byte by byte; use MessageDigest.isEqual"
+          - "(2) Table-based AES leaks the key through the shared cache to other code on the PC; use hardware AES or ChaCha20-Poly1305"
+          - "(3) modPow is variable-time and unblinded, an unchecked CRT fault reveals a factor, and the key sits in memory; keep the key in an HSM, use a vetted Signature, and verify before release"

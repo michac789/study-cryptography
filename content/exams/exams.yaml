@@ -1,0 +1,4 @@
+# Tests: seven shorter tests, one per part of the course. Listed in the sidebar under "Tests".
+title: Tests
+description: "Seven shorter tests, one per part of the course. **Test 1** covers Lectures 1–4, **Test 2** Lectures 5–8, **Test 3** Lectures 9–12, **Test 4** Lectures 13–16, **Test 5** Lectures 17–20, **Test 6** Lectures 21–23 and **Test 7** Lectures 24–26. Try one in one sitting (about 45 minutes), then read the explanations."
+quizzes: [test1, test2, test3, test4, test5, test6, test7]

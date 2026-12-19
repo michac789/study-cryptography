@@ -1,0 +1,145 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about xtime, diffusion, the S-box, ChaCha20's counter and feed-forward, AES hardware versus software, with Java code reviews, plus 2 open-ended questions.
+questions:
+  - question: Using the xtime rule (shift left one bit; if a bit fell off the top, XOR `0x1b`), what is xtime(`0xae`)?
+    kind: Calculation
+    options:
+      - text: "`0x47`"
+        correct: true
+        explanation: 0xae = 1010 1110. Shifted left it is 1 0101 1100; the top bit fell off, so keep 0101 1100 = 0x5c and XOR 0x1b, giving 0x47. FIPS 197 uses this same example.
+      - text: "`0x5c`"
+        explanation: That's the shift without the reduction. A bit fell off the top, so 0x1b must be XORed in.
+      - text: "`0x15c`"
+        explanation: That's 9 bits, which isn't a byte. The overflow bit is dropped and replaced by XORing 0x1b.
+      - text: "`0xae`"
+        explanation: That's the input. xtime always changes a non-zero byte.
+
+  - question: |
+      A developer writes the ChaCha20 quarter-round by hand. It compiles, but the RFC 8439 §2.1.1 test vector fails. What's the bug?
+
+      ```java
+      static int[] quarterRound(int a, int b, int c, int d) {
+          a += b; d ^= a; d = (d << 16) | (d >> 16);
+          c += d; b ^= c; b = (b << 12) | (b >> 20);
+          a += b; d ^= a; d = (d << 8)  | (d >> 24);
+          c += d; b ^= c; b = (b << 7)  | (b >> 25);
+          return new int[] { a, b, c, d };
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`a += b` can overflow a 32-bit `int`, so all four words should be declared `long`"
+        explanation: ChaCha20 adds mod 2³², and Java `int` addition wraps mod 2³² already. That's exactly what's wanted.
+      - text: The rotation amounts should all be 8, one per byte
+        explanation: The RFC's amounts are 16, 12, 8 and 7, as written here.
+      - text: "`>>` copies the sign bit; use `>>>` or `Integer.rotateLeft`"
+        correct: true
+        explanation: A rotation needs a logical shift. With `>>`, a negative `int` fills the top with 1s, which ORs in garbage. `Integer.rotateLeft(d, 16)` avoids the problem.
+      - text: Each XOR must come before the addition, not after
+        explanation: The order add, XOR, rotate is the RFC's order. The bug is in the shift.
+
+  - question: A small sensor board has no AES instructions. The firmware needs fast symmetric encryption written in software, and an attacker may be able to time it. Which choice fits best?
+    kind: Application
+    options:
+      - text: AES with the classic lookup tables, because tables are the fastest software AES
+        explanation: Fast, but the key-dependent table lookups can leak the key through cache timing.
+      - text: RC4, because it's tiny and needs no tables of its own
+        explanation: RC4's keystream is biased, and TLS forbids it (Lecture 5).
+      - text: 3DES, because it's an older, well-studied standard
+        explanation: 3DES is slow, has 64-bit blocks and is retired (Lecture 5).
+      - text: ChaCha20, because add, rotate and XOR are fast and constant-time on any CPU
+        correct: true
+        explanation: ChaCha20 needs no tables and no special hardware. That's why devices without AES instructions often prefer it.
+
+  - question: "True or false: if the S-box were removed from AES (all other steps and all 10 rounds kept), it would still be secure, because a round key is XORed in every round."
+    kind: True / False
+    options:
+      - text: True, because ten different round keys, one per round, hide the plaintext completely
+        explanation: Round keys only help if something non-linear sits between them. Without the S-box, they all combine into one linear expression.
+      - text: False, because what is left is linear, so known pairs give solvable equations
+        correct: true
+        explanation: ShiftRows, MixColumns and AddRoundKey are XORs and fixed linear mixes. The whole cipher becomes linear, and confusion is gone.
+      - text: True, because MixColumns already gives the cipher its diffusion
+        explanation: Diffusion spreads changes, but without confusion the cipher is still a solvable linear system.
+      - text: False, because ShiftRows can't work without S-box outputs
+        explanation: ShiftRows moves any bytes. The real problem is that nothing non-linear is left.
+
+  - question: You change one byte of the plaintext and run a single full AES round (SubBytes, ShiftRows, MixColumns, AddRoundKey). At most how many of the 16 state bytes differ from the original run?
+    kind: Calculation
+    options:
+      - text: "1"
+        explanation: SubBytes and ShiftRows keep it to one byte, but MixColumns then spreads it across its column.
+      - text: "16"
+        explanation: That takes two rounds. After one, the change is still within one column.
+      - text: "4"
+        correct: true
+        explanation: SubBytes changes 1 byte, ShiftRows moves it, MixColumns spreads it to the 4 bytes of its column, and the round key is the same in both runs. In round 2, ShiftRows sends those 4 to 4 columns, so all 16 can differ.
+      - text: "8"
+        explanation: MixColumns mixes within one column (4 bytes). Nothing in one round reaches a second column.
+
+  - question: |
+      A toy AES uses this helper. Encrypting the FIPS 197 test vector throws `ArrayIndexOutOfBoundsException` from `SBOX[...]`. Why?
+
+      ```java
+      static final int[] SBOX = new int[256];   // filled elsewhere
+
+      static int xtime(int b) {
+          return (b << 1) ^ ((b & 0x80) != 0 ? 0x1b : 0);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The reduction constant should be `0x63`, the AES field's constant, instead of `0x1b`
+        explanation: 0x63 is the constant added in the S-box's final bit-mixing step, not the field reduction. xtime reduces with 0x1b (the low byte of 0x11b), as written. The real gap is that bit 8 is never cleared.
+      - text: Nothing masks the result with `& 0xff`, so it can exceed 255
+        correct: true
+        explanation: For 0xae this returns 0x147, not 0x47. Those values break the arithmetic and index past the 256-entry table. Return `((b << 1) ^ ...) & 0xff`.
+      - text: "`b & 0x80` should be `b & 0x01`"
+        explanation: The test is whether the top bit (0x80) is about to fall off. Testing bit 0 would be wrong.
+      - text: An `int` array can't hold bytes; the S-box must be a `byte[]`
+        explanation: An `int[]` holding 0–255 is fine (and avoids Java's signed bytes). The index is what's out of range.
+
+  - question: ChaCha20 has a 32-bit block counter and makes 64-byte keystream blocks. Starting from counter 0, roughly how much data can one key + nonce encrypt before the counter would wrap?
+    kind: Calculation
+    options:
+      - text: About 4 GB (2³² bytes)
+        explanation: 2³² counts blocks, not bytes. Each block is 64 bytes.
+      - text: About 64 KB
+        explanation: That would be a 10-bit counter. The counter is 32 bits.
+      - text: Unlimited, because the nonce changes automatically
+        explanation: The nonce is fixed for one message. Only the counter goes up, and it must never wrap and repeat keystream.
+      - text: About 256 GB (2³² × 64 = 2³⁸ bytes)
+        correct: true
+        explanation: 2³² blocks × 2⁶ bytes = 2³⁸ bytes ≈ 256 GB per key + nonce. Past that, keystream would repeat (Lecture 5's two-time pad).
+
+  - question: After its 20 rounds, ChaCha20 adds the original input state back in, word by word. Why?
+    kind: Why not?
+    options:
+      - text: Without it, anyone could run the rounds backwards from a keystream block and recover the key
+        correct: true
+        explanation: Each round is invertible. Adding the secret input back makes the block function one-way, even for someone who knows the output.
+      - text: To make the keystream block twice as long
+        explanation: The output stays 16 words (64 bytes). Adding doesn't change its length.
+      - text: To put the nonce in a second time, so repeated nonces stay safe
+        explanation: Nothing makes a repeated key + nonce safe. The same inputs still give the same keystream.
+      - text: Because the 20 rounds use only XOR, so an addition is needed somewhere
+        explanation: The rounds already contain additions (the A in ARX). The final addition has a different job.
+
+  - question: Your team's TLS servers have AES-NI, but many users are on older phones without AES instructions. Explain why the phones may prefer ChaCha20 while the servers prefer AES, and why table-based software AES is a poor answer for the phones.
+    kind: Open-ended
+    answer: "With AES-NI (or ARMv8's crypto extensions) one CPU instruction runs a whole AES round, so AES is very fast and constant-time, and the JDK uses it automatically. Without those instructions AES must be done in software. Fast software AES uses lookup tables indexed by bytes that depend on the key and data; which table entries are in the cache changes the timing, so an attacker who times many encryptions can learn key bytes. Constant-time software AES (e.g. bitsliced) avoids that but is slower. ChaCha20 is built only from 32-bit add, rotate and XOR (ARX), which every CPU does quickly, needs no tables, and is naturally constant-time, so on phones without AES hardware it is both faster and safer. Clients often list ChaCha20 first when they lack AES hardware, and servers with AES-NI prefer AES."
+    points:
+      - AES instructions run a whole round in hardware, fast and constant-time
+      - Table-based software AES has key-dependent lookups and leaks through cache timing
+      - ChaCha20's ARX operations are cheap everywhere, need no tables, and are constant-time
+      - So clients without AES hardware prefer ChaCha20, and servers with AES-NI prefer AES
+
+  - question: A colleague wrote a toy AES-128 to learn how it works. Describe what one round does to the state (each step and what it contributes), how many rounds and round keys AES-128 uses, and how you would check the toy is correct in Java.
+    kind: Open-ended
+    answer: "The state is 4×4 bytes, filled column by column from the 16-byte block, and XORed with round key 0 before round 1. Each round: SubBytes replaces every byte using the S-box (inversion in GF(2⁸) plus a fixed bit mix), the only non-linear step (confusion); ShiftRows rotates row r left by r places, spreading bytes across columns; MixColumns mixes the 4 bytes of each column with a fixed matrix built from ×1, ×2 (xtime) and ×3 (diffusion; after two rounds every byte depends on every input byte); AddRoundKey XORs in that round's 16-byte key. AES-128 runs 10 rounds, the last without MixColumns, and the key schedule makes 11 round keys. To check it, encrypt the FIPS 197 Appendix C.1 vector (key 000102…0f, plaintext 00112233…ff) and compare with 69c4e0d86a7b0430d8cdb78070b4c55a, and with Cipher.getInstance(\"AES/ECB/NoPadding\") on that one block. ECB is only for the single test block, never for data, and real code should use the JDK's Cipher, not the toy."
+    points:
+      - SubBytes (S-box, non-linear), ShiftRows (rows rotate), MixColumns (mix each column), AddRoundKey (XOR round key)
+      - 10 rounds for AES-128, last without MixColumns; 11 round keys including the one before round 1
+      - Check against the FIPS 197 test vector and `AES/ECB/NoPadding` on one block
+      - ECB only for the test, and real code uses `Cipher`, not the toy

@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of end-to-end encryption, prekeys and X3DH, the double ratchet, forward and post-compromise security, safety numbers, metadata, and group messaging with sender keys and MLS.
+questions:
+  - question: In an end-to-end encrypted messenger, what is the messaging server trusted to do?
+    kind: Definition
+    options:
+      - text: Decrypt messages to scan them, then re-encrypt them for the recipient
+        explanation: That's TLS to the server, where the server sees every message. End-to-end encryption exists to stop exactly this.
+      - text: Hold a copy of every user's private keys so that it can restore them on a new phone
+        explanation: A server holding private keys can read everything, so the encryption would no longer be end to end.
+      - text: Relay ciphertext and public keys, without reading message content
+        correct: true
+        explanation: The server is treated as untrusted for content. It queues ciphertext and hands out public keys, which is why key verification (safety numbers) still matters.
+      - text: Nothing at all; end-to-end messengers work without any server
+        explanation: Phones are often offline and behind NAT, so a server still relays messages and stores prekeys. It just can't read them.
+
+  - question: Why does Bob upload prekeys to the server before anyone writes to him?
+    kind: Why not?
+    options:
+      - text: So that the server can decrypt Bob's first message and check it for spam
+        explanation: Prekeys are public keys. The server can't decrypt anything with them.
+      - text: So that Alice can run a key agreement with Bob while he is offline
+        correct: true
+        explanation: A live exchange needs both sides online. With Bob's identity key, signed prekey and a one-time prekey on the server, Alice computes the shared key alone and sends her first message straight away.
+      - text: Because X25519 public keys expire after one hour
+        explanation: X25519 keys don't expire. Signed prekeys are replaced now and then as good hygiene, not because of a built-in expiry.
+      - text: To replace TLS between the phone and the server
+        explanation: The connection to the server still uses TLS. Prekeys are for the end-to-end layer on top.
+
+  - question: In X3DH, what is Bob's signed prekey signed with?
+    kind: Definition
+    options:
+      - text: The server's TLS certificate key
+        explanation: The server isn't trusted to vouch for keys in an end-to-end design.
+      - text: Alice's identity key
+        explanation: Alice hasn't even contacted Bob when he uploads his prekeys.
+      - text: A one-time prekey
+        explanation: One-time prekeys are used once in a key exchange; they don't sign anything.
+      - text: Bob's long-term identity key
+        correct: true
+        explanation: Alice checks that signature (Lecture 11) with Bob's identity key, so the server can't swap in a signed prekey of its own without the identity key changing too.
+
+  - question: In the double ratchet's symmetric KDF chain, how is each message key produced?
+    kind: Definition
+    options:
+      - text: HMAC of the chain key with one constant; another gives the next chain key
+        correct: true
+        explanation: Message key = HMAC(chain key, 0x01), next chain key = HMAC(chain key, 0x02). Because HMAC is one-way, old keys can't be recomputed from new ones.
+      - text: By encrypting the message counter under the sender's long-term identity key
+        explanation: Identity keys are X25519/signing keys used in the handshake, not to make per-message keys.
+      - text: With a fresh `SecureRandom` value that the sender includes in the message header
+        explanation: Sending the key in the header would hand it to the server. The keys come from a chain both sides can compute.
+      - text: By hashing the previous message's plaintext with SHA-256
+        explanation: Plaintext is no secret from an attacker who can guess it; keys must come from secret key material.
+
+  - question: True or false. Once a message key has decrypted its message, the app should delete it.
+    kind: True / False
+    options:
+      - text: True, because a deleted key can't be stolen later, giving forward secrecy
+        correct: true
+        explanation: Deleting used message keys and old chain keys means a phone compromised later has nothing that decrypts recorded ciphertext.
+      - text: False, because the key is needed again to decrypt the message each time it's shown
+        explanation: The app decrypts once and keeps the plaintext in its local (device-encrypted) store. It doesn't keep the message key.
+      - text: True, because AES-GCM refuses to use a key twice
+        explanation: AES-GCM allows many messages per key with unique nonces (Lecture 7). Deletion is about forward secrecy, not a cipher rule.
+      - text: False, because the next chain key is computed from the message key
+        explanation: The next chain key comes from the chain key (with a different constant), not from the message key.
+
+  - question: When does the Diffie–Hellman ratchet turn?
+    kind: Definition
+    options:
+      - text: Once per message, together with the symmetric chain
+        explanation: The symmetric chain turns per message. A fresh X25519 exchange for every message isn't how the double ratchet works.
+      - text: Only when a user taps "verify safety number"
+        explanation: Verification compares fingerprints; it doesn't change keys.
+      - text: When the conversation changes direction
+        correct: true
+        explanation: The new sender makes a fresh ratchet key pair; its public key rides in the message header, and the new DH output is mixed into the root key to start new chains.
+      - text: Once a year, when the identity key is renewed
+        explanation: Identity keys are long-term and usually stay the same for the life of the install.
+
+  - question: An attacker copies all the keys off Alice's phone once, then loses access. Alice and Bob keep chatting. Which property means their later messages become safe again?
+    kind: Application
+    options:
+      - text: Forward secrecy
+        explanation: Forward secrecy protects messages from before the theft. This question is about messages after it.
+      - text: Post-compromise security
+        correct: true
+        explanation: Within about a round trip, Alice's phone starts using a fresh ratchet key the attacker never saw, so the new chains are out of their reach. This "self-healing" needs the attacker to be gone.
+      - text: Non-repudiation
+        explanation: That's about proving who signed something (Lecture 11), not recovering from a key theft.
+      - text: Metadata protection
+        explanation: Metadata is about who talks to whom and when. It doesn't heal a key compromise.
+
+  - question: What do safety numbers let two users check?
+    kind: Definition
+    options:
+      - text: That their messages were delivered in order
+        explanation: Message numbers in the headers handle ordering.
+      - text: That the server deleted their messages
+        explanation: Nothing on the client can prove what a server did with its storage.
+      - text: That each holds the real identity key of the other, so no one sits in the middle
+        correct: true
+        explanation: A safety number is a fingerprint of both identity keys. If the numbers match on both phones, the server didn't substitute a key.
+      - text: That their phones run the same app version
+        explanation: Safety numbers are computed from keys, not software versions.
+
+  - question: Which of these does end-to-end encryption on its own NOT hide from the messaging server?
+    kind: Definition
+    options:
+      - text: The text of the messages
+        explanation: Content is exactly what end-to-end encryption hides.
+      - text: The attached photos
+        explanation: Attachments are encrypted end to end too (typically with their own key, sent inside the encrypted message).
+      - text: Who messaged whom, and when
+        correct: true
+        explanation: This is metadata. The server has to route messages, so it typically sees senders, recipients, times, sizes and IP addresses unless extra measures (such as sealed sender) reduce it.
+      - text: The message keys
+        explanation: Message keys never leave the devices.
+
+  - question: What does MLS (RFC 9420) use to make group key changes cheap in large groups?
+    kind: Definition
+    options:
+      - text: A single shared password per group
+        explanation: A static shared secret would give neither forward secrecy nor any way to remove a member.
+      - text: A binary tree of key pairs, with members at the leaves
+        correct: true
+        explanation: This is TreeKEM. A change re-keys one leaf-to-root path, which touches about log₂(n) nodes, so adding, removing or healing costs about log₂(n) encryptions instead of n.
+      - text: Pairwise 1:1 sessions between every two members
+        explanation: That's the simple approach for small groups; each message is then encrypted n − 1 times.
+      - text: The server holds the group key and re-encrypts messages for each member
+        explanation: Then the server could read the group. MLS keeps the delivery service untrusted.

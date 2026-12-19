@@ -1,0 +1,293 @@
+{
+  "title": "File, Disk & Email Encryption",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Data at rest",
+      "color": "#5cc8e0",
+      "music": "intro"
+    },
+    {
+      "id": "files",
+      "title": "Encrypting files",
+      "color": "#f08a4b",
+      "music": "spark"
+    },
+    {
+      "id": "email",
+      "title": "Email",
+      "color": "#f0b349",
+      "music": "time"
+    },
+    {
+      "id": "disk",
+      "title": "Disks & storage",
+      "color": "#ee86b4",
+      "music": "fault"
+    },
+    {
+      "id": "java",
+      "title": "Chunked AEAD in Java",
+      "color": "#a99bf5",
+      "music": "flink"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Files, emails and whole disks: the building blocks you know, under real-world constraints."
+        }
+      ]
+    },
+    {
+      "id": "three",
+      "chapter": "intro",
+      "title": "Three jobs, three constraints",
+      "beats": [
+        {
+          "text": "A file can be gigabytes long, so it must be encrypted as a stream."
+        },
+        {
+          "text": "An email passes through servers you don't control, on its way to people you may never have met."
+        },
+        {
+          "text": "And a disk sector must stay exactly the same size, with no room for anything extra."
+        }
+      ]
+    },
+    {
+      "id": "age",
+      "chapter": "files",
+      "title": "age",
+      "beats": [
+        {
+          "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 10: a fresh random file key for every file."
+        },
+        {
+          "text": "For each recipient, the header wraps the file key with an X25519 exchange, using the recipient's public key.",
+          "tts": "For each recipient, the header wraps the file key with an X twenty-five five nineteen exchange, using the recipient's public key."
+        },
+        {
+          "text": "Or, for a passphrase, with a key from scrypt, the slow password KDF from Lecture 8.",
+          "tts": "Or, for a passphrase, with a key from S crypt, the slow password K D F from Lecture 8."
+        },
+        {
+          "text": "The body is then sealed with ChaCha20-Poly1305, in chunks of 64 kibibytes.",
+          "tts": "The body is then sealed with Cha Cha twenty Poly thirteen oh five, in chunks of 64 kibibytes."
+        }
+      ]
+    },
+    {
+      "id": "chunks",
+      "chapter": "files",
+      "title": "Why chunks, and the danger",
+      "beats": [
+        {
+          "text": "Why chunks? One AEAD call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out.",
+          "tts": "Why chunks? One A E A D call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out."
+        },
+        {
+          "text": "So seal each chunk on its own. But independent chunks can be swapped around, and each one still decrypts.",
+          "hold": 0.4
+        },
+        {
+          "text": "Worse, an attacker can cut the last chunk off. Every remaining chunk is valid, and the short file looks complete.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "stream",
+      "chapter": "files",
+      "title": "Index and final flag",
+      "beats": [
+        {
+          "text": "The fix: bind each chunk to its position. The chunk index goes into the authenticated data, or into the nonce, as age does."
+        },
+        {
+          "text": "And the last chunk carries a final flag. Now swap two chunks, and their tags fail.",
+          "hold": 0.4
+        },
+        {
+          "text": "Drop the last chunk, and the new last one was sealed as not final. Its tag fails too, and truncation is caught.",
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "pgp",
+      "chapter": "email",
+      "title": "PGP",
+      "beats": [
+        {
+          "text": "For email, the classic tool is PGP, with GnuPG as its common implementation.",
+          "tts": "For email, the classic tool is P G P, with G N U P G as its common implementation."
+        },
+        {
+          "text": "It's hybrid too: a random session key encrypts the message once, and that key is encrypted to each recipient's public key."
+        },
+        {
+          "text": "Instead of certificate authorities, PGP has a web of trust: users sign each other's keys after checking fingerprints.",
+          "tts": "Instead of certificate authorities, P G P has a web of trust: users sign each other's keys after checking fingerprints."
+        },
+        {
+          "text": "It's famously hard to use. Users manage keys by hand, there's no forward secrecy, and subject lines usually aren't encrypted."
+        }
+      ]
+    },
+    {
+      "id": "smime",
+      "chapter": "email",
+      "title": "Signing and S/MIME",
+      "beats": [
+        {
+          "text": "Where PGP signatures are still everywhere is software: Linux package repositories and signed Git tags and commits.",
+          "tts": "Where P G P signatures are still everywhere is software: Linux package repositories and signed Git tags and commits."
+        },
+        {
+          "text": "S/MIME does the same job as PGP, but with X.509 certificates from a CA, the same trust model as TLS in Lecture 13.",
+          "tts": "S MIME does the same job as P G P, but with X 509 certificates from a C A, the same trust model as T L S in Lecture 13."
+        }
+      ]
+    },
+    {
+      "id": "transit",
+      "chapter": "email",
+      "title": "In transit vs end to end",
+      "beats": [
+        {
+          "text": "Most email is protected only in transit. Mail servers upgrade each hop with STARTTLS.",
+          "tts": "Most email is protected only in transit. Mail servers upgrade each hop with start T L S."
+        },
+        {
+          "text": "But it's opportunistic: an attacker who deletes the STARTTLS offer gets plaintext. Policies like MTA-STS make TLS required.",
+          "tts": "But it's opportunistic: an attacker who deletes the start T L S offer gets plaintext. Policies like M T A S T S make T L S required."
+        },
+        {
+          "text": "And every server on the way still sees the message. Only end-to-end encryption, PGP or S/MIME, hides it from the servers.",
+          "tts": "And every server on the way still sees the message. Only end-to-end encryption, P G P or S MIME, hides it from the servers."
+        }
+      ]
+    },
+    {
+      "id": "xts",
+      "chapter": "disk",
+      "title": "XTS",
+      "beats": [
+        {
+          "text": "A disk reads and writes fixed sectors, say 4096 bytes. An encrypted sector must be exactly 4096 bytes too."
+        },
+        {
+          "text": "There's no room for a nonce, and no room for a tag. So disks use XTS, a tweakable mode.",
+          "tts": "There's no room for a nonce, and no room for a tag. So disks use X T S, a tweakable mode."
+        },
+        {
+          "text": "The tweak is the sector number. The same data in two different sectors encrypts differently."
+        },
+        {
+          "text": "The price: no integrity. A changed block decrypts to garbage with no error, and the same data in the same sector always looks the same.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "unlock",
+      "chapter": "disk",
+      "title": "Unlocking and the evil maid",
+      "beats": [
+        {
+          "text": "The disk key is random. A password, through a slow KDF, or a key held in hardware, like a TPM, unlocks it.",
+          "tts": "The disk key is random. A password, through a slow K D F, or a key held in hardware, like a T P M, unlocks it."
+        },
+        {
+          "text": "The hardware can release the key only to an unmodified boot, and limit password guesses."
+        },
+        {
+          "text": "Why that matters: the evil maid. Someone with an hour alone with your laptop alters the unencrypted boot code to record your password.",
+          "hold": 0.3
+        },
+        {
+          "text": "Verified boot and hardware-held keys defend against it. And remember: a running, unlocked laptop shows plaintext to any malware."
+        }
+      ]
+    },
+    {
+      "id": "cloud",
+      "chapter": "disk",
+      "title": "Encryption at rest",
+      "beats": [
+        {
+          "text": "Cloud storage offers encryption at rest: the provider encrypts its disks with keys it manages."
+        },
+        {
+          "text": "That protects against stolen or discarded drives."
+        },
+        {
+          "text": "But the service decrypts for every authorised request. A leaked access key gets plaintext. For more, encrypt on the client before you upload."
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "chapter": "java",
+      "title": "Chunked AES-GCM in Java",
+      "beats": [
+        {
+          "text": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own AES-GCM call.",
+          "tts": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own A E S G C M call."
+        },
+        {
+          "text": "The AAD is the file ID, the chunk index, and a final flag that's set only on the last chunk.",
+          "tts": "The A A D is the file I D, the chunk index, and a final flag that's set only on the last chunk."
+        },
+        {
+          "text": "The reader rebuilds the same AAD. Drop the last chunk, and decrypt throws AEADBadTagException.",
+          "tts": "The reader rebuilds the same A A D. Drop the last chunk, and decrypt throws an A E A D Bad Tag Exception.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this when encrypting backups and exports, ideally to a recipient key kept offline."
+        },
+        {
+          "text": "In laptop encryption policy: full-disk encryption, hardware keys, and locked screens."
+        },
+        {
+          "text": "And in signed releases, when you check a package or a Git tag before trusting it."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Chunk big files, and bind the index and a final flag. Email TLS is hop by hop; PGP and S/MIME are end to end.",
+          "tts": "Chunk big files, and bind the index and a final flag. Email T L S is hop by hop; P G P and S MIME are end to end."
+        },
+        {
+          "text": "XTS fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
+          "tts": "X T S fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
+          "hold": 1.5
+        }
+      ]
+    }
+  ]
+}

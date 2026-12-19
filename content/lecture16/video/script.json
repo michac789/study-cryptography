@@ -1,0 +1,290 @@
+{
+  "title": "Secure Messaging: Signal & MLS",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "The threat model",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "x3dh",
+      "title": "Starting a conversation",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "ratchet",
+      "title": "The double ratchet",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "trust",
+      "title": "Trust and leaks",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "groups",
+      "title": "Groups",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "A chat app relays your messages through its servers. Today: how messengers keep those servers from reading them, even years later."
+        }
+      ]
+    },
+    {
+      "id": "threat",
+      "chapter": "intro",
+      "title": "The threat model",
+      "beats": [
+        {
+          "text": "With plain TLS, a message is encrypted to the server. The server decrypts it, stores it, and could read it.",
+          "tts": "With plain T L S, a message is encrypted to the server. The server decrypts it, stores it, and could read it."
+        },
+        {
+          "text": "End-to-end encryption treats the server as untrusted. Only the two phones hold the keys; the server just relays ciphertext."
+        },
+        {
+          "text": "And we want more than secrecy: old messages stay safe if a phone is stolen later, and new ones become safe again after a break-in."
+        }
+      ]
+    },
+    {
+      "id": "prekeys",
+      "chapter": "x3dh",
+      "title": "Prekeys",
+      "beats": [
+        {
+          "text": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie–Hellman exchange is impossible.",
+          "tts": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie Hellman exchange is impossible."
+        },
+        {
+          "text": "So Bob uploads prekeys in advance: a long-term identity key, a signed prekey, and a batch of one-time prekeys."
+        },
+        {
+          "text": "Alice fetches Bob's bundle, checks the signature with his identity key, and can start right away."
+        }
+      ]
+    },
+    {
+      "id": "x3dh",
+      "chapter": "x3dh",
+      "title": "X3DH",
+      "beats": [
+        {
+          "text": "This handshake is X3DH. Alice makes a fresh ephemeral key, and runs up to four X25519 exchanges.",
+          "tts": "This handshake is X 3 D H. Alice makes a fresh ephemeral key, and runs up to four X twenty-five five nineteen exchanges."
+        },
+        {
+          "text": "Her identity key with Bob's signed prekey, and her ephemeral key with Bob's identity key: together they authenticate both sides."
+        },
+        {
+          "text": "Her ephemeral key with the signed prekey, and with a one-time prekey: those add forward secrecy."
+        },
+        {
+          "text": "A KDF over all four outputs gives the shared key. Bob computes the same one when he comes online.",
+          "tts": "A K D F over all four outputs gives the shared key. Bob computes the same one when he comes online."
+        }
+      ]
+    },
+    {
+      "id": "chain",
+      "chapter": "ratchet",
+      "title": "The KDF chain",
+      "beats": [
+        {
+          "text": "Now the double ratchet. The first ratchet is a symmetric KDF chain, one step per message.",
+          "tts": "Now the double ratchet. The first ratchet is a symmetric K D F chain, one step per message."
+        },
+        {
+          "text": "From the chain key, HMAC with the byte 1 gives a message key. HMAC with the byte 2 gives the next chain key.",
+          "tts": "From the chain key, H mack with the byte 1 gives a message key. H mack with the byte 2 gives the next chain key."
+        },
+        {
+          "text": "The message key encrypts one message, then it's deleted. So is the old chain key."
+        },
+        {
+          "text": "HMAC is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
+          "tts": "H mack is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "chapter": "ratchet",
+      "title": "A toy chain in Java",
+      "beats": [
+        {
+          "text": "In Java, it's two calls to an HmacSHA256 Mac, with different constants.",
+          "tts": "In Java, it's two calls to an H mack S H A two fifty-six Mac, with different constants."
+        },
+        {
+          "text": "Wipe the old chain key, keep the new one, and return the message key. On the JVM, wiping is best effort.",
+          "tts": "Wipe the old chain key, keep the new one, and return the message key. On the J V M, wiping is best effort."
+        },
+        {
+          "text": "Run it on both sides from the same start key, and both derive the same keys, message after message."
+        }
+      ]
+    },
+    {
+      "id": "dhratchet",
+      "chapter": "ratchet",
+      "title": "The DH ratchet",
+      "beats": [
+        {
+          "text": "The second ratchet uses Diffie–Hellman. Every message header carries the sender's current ratchet public key.",
+          "tts": "The second ratchet uses Diffie Hellman. Every message header carries the sender's current ratchet public key."
+        },
+        {
+          "text": "When the conversation changes direction, the new sender makes a fresh ratchet key pair."
+        },
+        {
+          "text": "The new DH output is mixed into a root key, which starts fresh sending and receiving chains.",
+          "tts": "The new D H output is mixed into a root key, which starts fresh sending and receiving chains."
+        },
+        {
+          "text": "So the symmetric ratchet turns per message, and the DH ratchet turns per round trip.",
+          "tts": "So the symmetric ratchet turns per message, and the D H ratchet turns per round trip."
+        }
+      ]
+    },
+    {
+      "id": "healing",
+      "chapter": "ratchet",
+      "title": "Forward secrecy and healing",
+      "beats": [
+        {
+          "text": "Suppose an attacker copies the keys off Alice's phone once, then leaves."
+        },
+        {
+          "text": "Earlier messages stay safe: their keys were deleted. That's forward secrecy."
+        },
+        {
+          "text": "For a short while, the attacker can follow along: the rest of the current chain, and Bob's reply."
+        },
+        {
+          "text": "Then Alice's phone makes a fresh ratchet key the attacker never saw, and the session heals. That's post-compromise security."
+        },
+        {
+          "text": "Healing needs the attacker to be gone. Malware that stays on the phone keeps reading."
+        }
+      ]
+    },
+    {
+      "id": "order",
+      "chapter": "ratchet",
+      "title": "Out-of-order messages",
+      "beats": [
+        {
+          "text": "Networks reorder messages. Each header carries a message number, so Bob knows message 5 arrived before 3 and 4."
+        },
+        {
+          "text": "He steps the chain forward, and stores the skipped keys for 3 and 4, up to a fixed limit."
+        },
+        {
+          "text": "When they arrive, he uses each stored key once and deletes it."
+        }
+      ]
+    },
+    {
+      "id": "safety",
+      "chapter": "trust",
+      "title": "Safety numbers",
+      "beats": [
+        {
+          "text": "The server hands out identity keys. A malicious server could give Alice its own key instead of Bob's: a man in the middle."
+        },
+        {
+          "text": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a QR code.",
+          "tts": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a Q R code."
+        },
+        {
+          "text": "If a contact's key changes, the app warns you. Usually it's a new phone, but that's also exactly what an attack looks like."
+        }
+      ]
+    },
+    {
+      "id": "leaks",
+      "chapter": "trust",
+      "title": "What isn't hidden",
+      "beats": [
+        {
+          "text": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which IP address.",
+          "tts": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which I P address."
+        },
+        {
+          "text": "Every device has its own keys, and senders encrypt to each one. A forgotten linked laptop is another reader."
+        },
+        {
+          "text": "And a cloud backup encrypted with the provider's key hands the whole history back to the provider."
+        }
+      ]
+    },
+    {
+      "id": "groups",
+      "chapter": "groups",
+      "title": "Sender keys and MLS",
+      "beats": [
+        {
+          "text": "Groups. With sender keys, each member sends a chain key to everyone once, then encrypts each message only once."
+        },
+        {
+          "text": "But sender keys only ratchet forward, so they heal poorly, and removing a member means everyone sends new keys to everyone."
+        },
+        {
+          "text": "MLS, RFC 9420, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch.",
+          "tts": "M L S, R F C ninety-four twenty, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch."
+        },
+        {
+          "text": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the DH ratchet.",
+          "tts": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the D H ratchet.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this when judging 'end-to-end encrypted' claims: ask who holds the keys, and what happens to backups and linked devices."
+        },
+        {
+          "text": "In messengers built on the Signal protocol, and in MLS, the IETF standard for groups.",
+          "tts": "In messengers built on the Signal protocol, and in M L S, the I E T F standard for groups."
+        },
+        {
+          "text": "And when you build chat features: use a vetted library, and keep the server blind."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Prekeys and X3DH start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
+          "tts": "Prekeys and X 3 D H start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
+          "hold": 1.5
+        }
+      ]
+    }
+  ]
+}

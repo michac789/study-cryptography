@@ -1,0 +1,37 @@
+# Lecture list: title, one-line summary, ready (true once cards, video and quizzes are written).
+# Parts: shown as headings in the sidebar and on the home page, before lecture `from`.
+parts:
+  - { part: 1, from: 1, to: 4, title: "Foundations" }
+  - { part: 2, from: 5, to: 8, title: "Symmetric Crypto" }
+  - { part: 3, from: 9, to: 12, title: "Public-Key Crypto" }
+  - { part: 4, from: 13, to: 16, title: "Secure Channels" }
+  - { part: 5, from: 17, to: 20, title: "Crypto in the Wild" }
+  - { part: 6, from: 21, to: 23, title: "Attacks & Production" }
+  - { part: 7, from: 24, to: 26, title: "The Quantum Era" }
+lectures:
+  - { lecture: 1, ready: true, title: "Secrets Before Computers: Classical Ciphers", summary: "Caesar, substitution and Vigenère, frequency analysis, the one-time pad, a little Enigma history, and Kerckhoffs's principle." }
+  - { lecture: 2, ready: true, title: "Security Goals, Attackers & Randomness", summary: "Confidentiality, integrity, authenticity; what attackers can do; entropy and why SecureRandom, not Random." }
+  - { lecture: 3, ready: true, title: "Hash Functions", summary: "Preimage and collision resistance, the birthday bound, SHA-2, SHA-3 and BLAKE, broken MD5/SHA-1 and length extension." }
+  - { lecture: 4, ready: true, title: "MACs: Proving a Message Wasn't Changed", summary: "Why a hash isn't a MAC, HMAC and Poly1305, constant-time comparison, and webhook and request signing." }
+  - { lecture: 5, ready: true, title: "Symmetric Encryption: Block & Stream Ciphers", summary: "From DES to AES and RC4 to ChaCha20, the modes ECB, CBC and CTR, IVs, and padding oracles." }
+  - { lecture: 6, ready: true, title: "Inside AES & ChaCha20", summary: "Deep dive: AES's rounds and key schedule, ChaCha20's quarter-round, and a toy AES checked against the JDK." }
+  - { lecture: 7, ready: true, title: "Authenticated Encryption (AEAD)", summary: "AES-GCM and ChaCha20-Poly1305, associated data, and the nonce rules that keep them safe." }
+  - { lecture: 8, ready: true, title: "Passwords & Key Derivation", summary: "Why fast hashes fail for passwords: bcrypt, scrypt, Argon2id and PBKDF2, salt and pepper, and HKDF." }
+  - { lecture: 9, ready: true, title: "Public-Key Crypto I: Key Exchange", summary: "The key-distribution problem, Diffie–Hellman with small numbers, elliptic curves and X25519, and forward secrecy." }
+  - { lecture: 10, ready: true, title: "Public-Key Crypto II: RSA & Hybrid Encryption", summary: "A toy RSA, why textbook RSA is broken, OAEP, key sizes, and encrypting a key instead of the data." }
+  - { lecture: 11, ready: true, title: "Digital Signatures", summary: "RSA-PSS, ECDSA and Ed25519, signing versus MACs, nonce-reuse disasters, and JWT pitfalls." }
+  - { lecture: 12, ready: true, title: "Elliptic Curves for Real", summary: "Deep dive: point addition on a tiny curve, X25519, Ed25519 and secp256k1, and recovering a key from ECDSA nonce reuse." }
+  - { lecture: 13, ready: true, title: "Certificates, PKI & TLS", summary: "X.509 and chains of trust, CAs and revocation, the TLS 1.3 handshake, mTLS and pinning." }
+  - { lecture: 14, ready: true, title: "How SSH Works", summary: "Applied: SSH's key exchange, host keys and trust on first use, public-key login, the agent, and SSH certificates." }
+  - { lecture: 15, ready: true, title: "How VPNs Work: IPsec & WireGuard", summary: "Applied: tunnels, IPsec's ESP and IKEv2, WireGuard's Noise handshake, and what a VPN doesn't protect." }
+  - { lecture: 16, ready: true, title: "Secure Messaging: Signal & MLS", summary: "Applied: end-to-end encryption's threat model, X3DH, the double ratchet, forward and post-compromise secrecy, and group messaging with MLS." }
+  - { lecture: 17, ready: true, title: "Tokens, Identity & Passkeys", summary: "Applied: JWS, JWE and PASETO, the crypto inside OAuth 2 and OIDC, sender-constrained tokens, and WebAuthn passkeys." }
+  - { lecture: 18, ready: true, title: "File, Disk & Email Encryption", summary: "Applied: age and chunked AEAD, PGP and S/MIME, email in transit versus end to end, and XTS disk encryption." }
+  - { lecture: 19, ready: true, title: "Payments & Banking Crypto", summary: "Applied: EMV cryptograms, PIN blocks and DUKPT, payment HSMs and key blocks, tokenization and 3-D Secure." }
+  - { lecture: 20, ready: true, title: "Blockchain & Cryptocurrency", summary: "Applied: hash chains and proof of work, Merkle roots, secp256k1 signatures, addresses, seed phrases and HD wallets, and key custody." }
+  - { lecture: 21, ready: true, title: "Breaking Things", summary: "Deep dive: a padding-oracle attack and Bleichenbacher by hand, nonce reuse, downgrades, and famous randomness failures." }
+  - { lecture: 22, ready: true, title: "Side Channels & Constant-Time Code", summary: "Deep dive: timing, cache, power and fault attacks, why constant-time is hard on the JVM, and how to defend." }
+  - { lecture: 23, ready: true, title: "Crypto in Production: Keys & Secrets", summary: "Key lifecycles, KMS and HSMs, envelope encryption, rotation, crypto agility and choosing a library." }
+  - { lecture: 24, ready: true, title: "Inside the Quantum Threat: Qubits, Shor & Grover", summary: "Deep dive: qubits and gates, interference, Shor's period finding worked for 15, Grover's square-root search, and how far real machines are from breaking RSA." }
+  - { lecture: 25, ready: true, title: "Post-Quantum Cryptography", summary: "What quantum computers break, harvest now decrypt later, ML-KEM, ML-DSA and SLH-DSA, hybrid TLS and migration." }
+  - { lecture: 26, ready: true, title: "Lattice Crypto Hands-On", summary: "Deep dive: lattices and hard problems, a toy learning-with-errors scheme in Java, from the toy to ML-KEM and ML-DSA, and lattice-reduction attacks." }

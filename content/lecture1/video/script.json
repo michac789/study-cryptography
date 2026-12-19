@@ -1,0 +1,309 @@
+{
+  "title": "Secrets Before Computers: Classical Ciphers",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Secret writing",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "shift",
+      "title": "Shifts & substitutions",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "vig",
+      "title": "Vigenère's repeating key",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "otp",
+      "title": "The one-time pad",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "hist",
+      "title": "Enigma & Kerckhoffs",
+      "color": "#7aa7f5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "For thousands of years, people hid messages with nothing but pencil and paper."
+        },
+        {
+          "text": "Nearly all of those ciphers were broken, and each break taught a rule we still use today."
+        }
+      ]
+    },
+    {
+      "id": "vocab",
+      "chapter": "intro",
+      "title": "Plaintext, key, ciphertext",
+      "beats": [
+        {
+          "text": "A cipher turns readable plaintext into scrambled ciphertext, using a key."
+        },
+        {
+          "text": "Anyone with the key can decrypt it back."
+        },
+        {
+          "text": "The attacker sees only the ciphertext, and wants the message, or better, the key."
+        }
+      ]
+    },
+    {
+      "id": "caesar",
+      "chapter": "shift",
+      "title": "The Caesar shift",
+      "beats": [
+        {
+          "text": "Julius Caesar's cipher shifts every letter a fixed number of places along the alphabet."
+        },
+        {
+          "text": "With a shift of three, A becomes D, B becomes E, and at the end, Z wraps around to C."
+        },
+        {
+          "text": "So HELLO becomes KHOOR. To decrypt, shift back by three.",
+          "tts": "So HELLO becomes K H O O R. To decrypt, shift back by three."
+        }
+      ]
+    },
+    {
+      "id": "brute",
+      "chapter": "shift",
+      "title": "Brute force",
+      "beats": [
+        {
+          "text": "But there are only 26 shifts, and a shift of zero does nothing."
+        },
+        {
+          "text": "An attacker simply tries all 25, and reads the one that makes sense."
+        },
+        {
+          "text": "In Java, that attack is a three-line loop."
+        },
+        {
+          "text": "Lesson one: the key space must be far too big to search."
+        }
+      ]
+    },
+    {
+      "id": "subst",
+      "chapter": "shift",
+      "title": "Substitution",
+      "beats": [
+        {
+          "text": "A substitution cipher scrambles the whole alphabet instead: the key is any ordering of the 26 letters."
+        },
+        {
+          "text": "That's 26 factorial keys: about four times ten to the twenty-six, or roughly two to the eighty-eight.",
+          "tts": "That's twenty-six factorial keys: about four times ten to the twenty-six, or roughly two to the eighty-eight."
+        },
+        {
+          "text": "Far too many to try. So is it safe?"
+        }
+      ]
+    },
+    {
+      "id": "freq",
+      "chapter": "shift",
+      "title": "Frequency analysis",
+      "beats": [
+        {
+          "text": "No. In the ninth century, the scholar al-Kindi described frequency analysis.",
+          "tts": "No. In the ninth century, the scholar al Kindee described frequency analysis."
+        },
+        {
+          "text": "In English text, E is the most common letter, then T, A and O."
+        },
+        {
+          "text": "Count the ciphertext letters: the most common one is probably E, the next probably T."
+        },
+        {
+          "text": "Lesson two: a huge key space isn't enough. If the ciphertext keeps the plaintext's patterns, it leaks."
+        }
+      ]
+    },
+    {
+      "id": "vigenere",
+      "chapter": "vig",
+      "title": "The Vigenère cipher",
+      "beats": [
+        {
+          "text": "The Vigenère cipher uses a keyword, so each letter gets its own shift.",
+          "tts": "The Veezhenair cipher uses a keyword, so each letter gets its own shift."
+        },
+        {
+          "text": "With the key LEMON, ATTACK AT DAWN becomes LXFOPVEFRNHR.",
+          "tts": "With the key lemon, attack at dawn becomes L X F O P V E F R N H R."
+        },
+        {
+          "text": "The four A's come out as L, O, E and N, so the letter counts flatten out."
+        }
+      ]
+    },
+    {
+      "id": "vigbreak",
+      "chapter": "vig",
+      "title": "Why the repeating key leaks",
+      "beats": [
+        {
+          "text": "But the key repeats every five letters."
+        },
+        {
+          "text": "Take every fifth letter: that column was shifted by the same key letter. It's just a Caesar cipher."
+        },
+        {
+          "text": "Find the key length, then break each column with frequency analysis. Codebreakers did exactly this in the eighteen hundreds."
+        },
+        {
+          "text": "Lesson three: a repeating key leaks. Never reuse key material."
+        }
+      ]
+    },
+    {
+      "id": "xor",
+      "chapter": "otp",
+      "title": "XOR",
+      "beats": [
+        {
+          "text": "Computers work with bits, and their favourite way to mix in a key is XOR: one if the bits differ, zero if they match.",
+          "tts": "Computers work with bits, and their favourite way to mix in a key is ex-or: one if the bits differ, zero if they match."
+        },
+        {
+          "text": "XOR the letter H with the key byte K, and you get three.",
+          "tts": "Ex-or the letter H with the key byte K, and you get three."
+        },
+        {
+          "text": "XOR with the same key again, and the H comes back. Encrypting and decrypting are the same operation.",
+          "tts": "Ex-or with the same key again, and the H comes back. Encrypting and decrypting are the same operation."
+        }
+      ]
+    },
+    {
+      "id": "otp",
+      "chapter": "otp",
+      "title": "Perfect secrecy",
+      "beats": [
+        {
+          "text": "The one-time pad XORs the message with a truly random key, as long as the message.",
+          "tts": "The one-time pad ex-ors the message with a truly random key, as long as the message."
+        },
+        {
+          "text": "Claude Shannon proved it has perfect secrecy: the ciphertext reveals nothing about the message except its length."
+        },
+        {
+          "text": "Any message of that length is possible: with the right pad, the same ciphertext decrypts to anything."
+        },
+        {
+          "text": "The catch: the key is as long as the message, must be shared in advance, and must never be used twice."
+        }
+      ]
+    },
+    {
+      "id": "reuse",
+      "chapter": "otp",
+      "title": "Never reuse the pad",
+      "beats": [
+        {
+          "text": "Reuse a pad, and the key cancels out: C one XOR C two equals P one XOR P two.",
+          "tts": "Reuse a pad, and the key cancels out: C one ex-or C two equals P one ex-or P two."
+        },
+        {
+          "text": "Guess a word in one message, and the matching part of the other appears."
+        },
+        {
+          "text": "Reused Soviet pads were read this way, in the Venona project."
+        }
+      ]
+    },
+    {
+      "id": "enigma",
+      "chapter": "hist",
+      "title": "Enigma",
+      "beats": [
+        {
+          "text": "Enigma, the German rotor machine of the Second World War, changed its substitution with every key press."
+        },
+        {
+          "text": "It had an enormous number of settings, yet Polish mathematicians, then Alan Turing and the codebreakers at Bletchley Park, broke it."
+        },
+        {
+          "text": "They used guessed plaintext, called cribs, operator mistakes, and a design flaw: a letter never encrypted to itself."
+        },
+        {
+          "text": "Lesson four: complexity is not security. Known plaintext and sloppy procedures break ciphers."
+        }
+      ]
+    },
+    {
+      "id": "kerckhoffs",
+      "chapter": "hist",
+      "title": "Kerckhoffs's principle",
+      "beats": [
+        {
+          "text": "In 1883, Auguste Kerckhoffs stated the rule that still governs cryptography.",
+          "tts": "In eighteen eighty-three, Auguste Kerkoffs stated the rule that still governs cryptography."
+        },
+        {
+          "text": "A system must stay secure even if the enemy knows everything about it, except the key."
+        },
+        {
+          "text": "So use public, well-studied algorithms, and keep only the key secret. A secret algorithm just hides its flaws."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "Where will you meet this? In code that hides secrets with Base64 or XOR.",
+          "tts": "Where will you meet this? In code that hides secrets with base sixty-four or ex-or."
+        },
+        {
+          "text": "Base64 is an encoding, not encryption: there's no key, and anyone can decode it.",
+          "tts": "Base sixty-four is an encoding, not encryption: there's no key, and anyone can decode it."
+        },
+        {
+          "text": "XOR with a short fixed key is Vigenère in bytes, and it breaks the same way.",
+          "tts": "Ex-or with a short fixed key is Veezhenair in bytes, and it breaks the same way."
+        },
+        {
+          "text": "ROT13, home-made ciphers and keys hard-coded in the source are obfuscation, not security.",
+          "tts": "Rot thirteen, home-made ciphers and keys hard-coded in the source are obfuscation, not security."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Four lessons from the classics: make the key space huge, hide the patterns, never reuse key material, and don't trust complexity."
+        },
+        {
+          "text": "And Kerckhoffs: only the key is secret."
+        },
+        {
+          "text": "That's classical cryptography.",
+          "hold": 3.5
+        }
+      ]
+    }
+  ]
+}

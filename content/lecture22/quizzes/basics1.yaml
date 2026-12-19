@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of side channels, timing statistics, cache and power leaks, faults and constant-time defences.
+questions:
+  - question: What is a side-channel attack?
+    kind: Definition
+    options:
+      - text: An attack that finds a mathematical weakness in the algorithm itself, such as a shortcut for factoring
+        explanation: That's cryptanalysis of the algorithm. A side channel attacks an implementation of a sound algorithm.
+      - text: An attack that learns a secret from how the code runs, such as its timing, cache use or power draw
+        correct: true
+        explanation: The output can be perfectly correct while the time, memory access pattern or power trace still depends on the key.
+      - text: An attack that intercepts traffic on a second network path that the developers forgot to encrypt
+        explanation: That's a missing-encryption problem. A side channel leaks through physical or timing behaviour of the computation.
+      - text: An attack that tricks a user into revealing a password through a fake login page
+        explanation: That's phishing, a social-engineering attack, not a leak from the computation.
+
+  - question: A Java service checks the `X-Api-Key` header against a secret API key. Which comparison should it use?
+    kind: Application
+    options:
+      - text: "`expected.equals(received)`, because `String.equals` is implemented natively and is fast"
+        explanation: "`String.equals` returns at the first differing character, so its timing reveals how much of the key is right (Lecture 4)."
+      - text: "`Arrays.equals(expectedBytes, receivedBytes)`, because comparing bytes rather than strings removes the leak"
+        explanation: "`Arrays.equals` exits early too. Bytes are the right input, but the comparison must not stop at the first difference."
+      - text: "`expected.hashCode() == received.hashCode()`, so no secret characters are compared directly"
+        explanation: A 32-bit hash code collides easily, so other keys would be accepted. That is a forgery problem, not a fix.
+      - text: "`MessageDigest.isEqual(expectedBytes, receivedBytes)`, after decoding both to bytes"
+        correct: true
+        explanation: "`MessageDigest.isEqual` reads every byte whatever the content, so its time doesn't depend on where the inputs differ."
+
+  - question: "A textbook RSA implementation uses left-to-right square-and-multiply: for each exponent bit after the leading 1, it squares, and it also multiplies if the bit is 1. For Lecture 10's toy private exponent d = 27 = 11011 in binary, how many multiplies does a power trace show after the leading bit?"
+    kind: Calculation
+    options:
+      - text: "2"
+        explanation: "After the leading 1, the bits are 1, 0, 1, 1, which contain three 1s."
+      - text: "3"
+        correct: true
+        explanation: "The bits after the leading 1 are 1, 0, 1, 1, so the trace is S M, S, S M, S M: four squares and three multiplies, which spells out d."
+      - text: "4"
+        explanation: "There are four squares (one per bit after the leading 1), but only the 1 bits add a multiply."
+      - text: "5"
+        explanation: "d has five bits, but the leading 1 sets up the start value and the 0 bit adds no multiply."
+
+  - question: An attacker averages n timing samples per guess. By how much must n grow to make the standard error of the mean 10 times smaller?
+    kind: Calculation
+    options:
+      - text: 10 times as many samples
+        explanation: "The standard error is σ/√n, so 10 times the samples only reduces it by √10, about 3.2 times."
+      - text: 20 times as many samples
+        explanation: "The error falls with √n, so doubling-style rules don't apply: 20 times gives about 4.5 times smaller."
+      - text: 100 times as many samples
+        correct: true
+        explanation: "σ/√(100n) = (σ/√n)/10. Noise costs the attacker more samples, but doesn't stop them."
+      - text: Noise can't be averaged away, so no number of samples helps
+        explanation: Random noise averages out; a fixed, secret-dependent difference doesn't, so it emerges with enough samples.
+
+  - question: Why can a software AES that uses lookup tables leak its key through cache timing?
+    kind: Why not?
+    options:
+      - text: Its table indexes are derived from key and plaintext bytes, so which cache lines it touches depends on the key
+        correct: true
+        explanation: Another process on the same CPU can prime or flush the cache and time its own accesses to learn which lines were used.
+      - text: The tables are stored in the cache in plaintext, so another process can read the key from them directly
+        explanation: The tables are public constants. The leak is which entries are accessed, measured through timing, not their contents.
+      - text: Its lookup tables make each round take longer, so the total time reveals the key length
+        explanation: The key length is public anyway (128, 192 or 256 bits). The leak is per key byte, through cache-line access patterns.
+      - text: Lookup tables force AES into ECB mode, whose repeated blocks are visible in the cache
+        explanation: The mode is unrelated. Even AES-GCM leaks if the underlying block cipher uses secret-indexed tables.
+
+  - question: A smart card signs with RSA using the CRT speed-up. A glitch makes one half of the computation wrong, and the card outputs the faulty signature s′. What can an attacker do with s′, the message m and the public key (n, e)?
+    kind: Application
+    options:
+      - text: Nothing useful; a wrong signature fails verification and is simply discarded
+        explanation: It fails verification, but s′ is still right modulo one prime and wrong modulo the other, and that difference is the leak.
+      - text: "Factor n: gcd(s′ᵉ − m, n) is one of the secret primes"
+        correct: true
+        explanation: "s′ᵉ − m is divisible by p but not by q, so the gcd with n gives p, and the whole private key follows. The defence is to verify before output."
+      - text: Forge signatures on new messages without factoring n, by multiplying s′ by other signatures
+        explanation: The fault attack goes further than that; one faulty signature reveals a prime factor of n, and so the whole key.
+      - text: Learn only the hash function the card uses, which narrows down later attacks
+        explanation: The hash is public. The attack recovers a prime factor of n.
+
+  - question: Which attacker can most realistically carry out differential power analysis?
+    kind: Application
+    options:
+      - text: Someone on the internet sending many requests to a public HTTPS API
+        explanation: That attacker can time responses, but can't measure the server CPU's power draw.
+      - text: A passive eavesdropper recording TLS traffic on the network
+        explanation: Traffic shows sizes and timings of packets, not the power consumed by the computation.
+      - text: Another tenant's virtual machine on a different physical host in the same cloud region
+        explanation: A different host shares no CPU, cache or power supply with the victim.
+      - text: Someone holding the device, such as a stolen smart card or hardware wallet, with a probe on its power supply
+        correct: true
+        explanation: DPA (Kocher, Jaffe and Jun, 1999) needs power traces of many operations, so it targets devices the attacker can physically measure.
+
+  - question: "True or false: Java's `BigInteger.modPow` runs in constant time, so a private-key RSA operation written with it doesn't leak through timing."
+    kind: True / False
+    options:
+      - text: True, because `BigInteger` methods are intrinsics that the JIT compiles to fixed-time machine code
+        explanation: Some methods have intrinsics for speed, not for constant time. Their running time still depends on the values.
+      - text: True, because the exponent's bit length is fixed for a given key size
+        explanation: Even with a fixed length, the work per bit and the size of intermediate values depend on the secret data.
+      - text: False, because `BigInteger` arithmetic takes time that depends on the values and their bit lengths
+        correct: true
+        explanation: "`BigInteger` isn't designed to be constant-time. Use `Signature` or `Cipher` from a vetted provider, which applies countermeasures such as blinding."
+      - text: False, because `modPow` is only slow for exponents above 2048 bits
+        explanation: The problem isn't overall speed; it's that the time varies with secret values at any size.
+
+  - question: What does RSA blinding do?
+    kind: Definition
+    options:
+      - text: Multiplies the input by rᵉ for a fresh random r before the private-key step, then removes r from the result
+        correct: true
+        explanation: The private-key operation then works on a random-looking value, so its timing and power trace don't correlate with the real input.
+      - text: Encrypts the private key with AES while it sits in memory, so a memory dump can't read it
+        explanation: That protects the key at rest. Blinding randomises the value being exponentiated.
+      - text: Adds a random sleep after each signature so response times look uniform
+        explanation: A random delay is noise that averages out. Blinding removes the correlation instead.
+      - text: Hides which RSA key size the server uses by padding every response to 4096 bits
+        explanation: The key size is public. Blinding randomises the input to each private-key operation.
+
+  - question: What did the Spectre attacks (2018) show?
+    kind: Definition
+    options:
+      - text: That RSA keys below 2048 bits can be factored on ordinary laptops
+        explanation: Spectre has nothing to do with factoring; it's about how CPUs execute code.
+      - text: That AES has a mathematical weakness when the same key encrypts too many blocks
+        explanation: Spectre isn't an attack on AES. It leaks memory through CPU behaviour.
+      - text: That browser timers are accurate enough to break TLS 1.3 handshakes remotely
+        explanation: Browsers coarsened their timers in response, but Spectre isn't an attack on TLS.
+      - text: That a CPU's speculative execution of code it later discards still leaves traces in the cache, which can leak secrets
+        correct: true
+        explanation: Even code that checks bounds correctly can leak, because the speculated work changes the cache, and cache timing reads it.

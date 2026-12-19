@@ -1,0 +1,338 @@
+{
+  "title": "Tokens, Identity & Passkeys",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Logging in is crypto",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "jose",
+      "title": "JWS, JWE and PASETO",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "oauth",
+      "title": "OAuth 2 and OpenID Connect",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "bound",
+      "title": "Bearer vs bound tokens",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "passkey",
+      "title": "WebAuthn and passkeys",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Every login hands out tokens: signed tickets that say who you are and what you may do."
+        },
+        {
+          "text": "This lecture follows them: how they're signed, encrypted, bound to a key, and replaced by passkeys."
+        }
+      ]
+    },
+    {
+      "id": "jws",
+      "chapter": "jose",
+      "title": "JWS and the ES256 gotcha",
+      "beats": [
+        {
+          "text": "Lecture 11 showed the JWT: header, payload and signature, base64url-encoded and joined by dots.",
+          "tts": "Lecture 11 showed the J W T: header, payload and signature, base64 U R L encoded, and joined by dots."
+        },
+        {
+          "text": "Its general form is JWS. With ES256, the signature is 64 bytes: r, then s, 32 bytes each.",
+          "tts": "Its general form is J W S. With E S two fifty-six, the signature is 64 bytes: r, then s, 32 bytes each."
+        },
+        {
+          "text": "Java's SHA256withECDSA expects DER instead: a 71-byte structure with tags and lengths.",
+          "tts": "Java's S H A two fifty-six with E C D S A expects D E R instead: a 71-byte structure with tags and lengths."
+        },
+        {
+          "text": "Feed it the raw 64 bytes and it throws. Use the P1363 format, which takes r and s as they are.",
+          "tts": "Feed it the raw 64 bytes and it throws. Use the P thirteen sixty-three format, which takes r and s as they are."
+        }
+      ]
+    },
+    {
+      "id": "jwscode",
+      "chapter": "jose",
+      "title": "Verifying a JWS by hand",
+      "beats": [
+        {
+          "text": "By hand: split on the dots, and check that the header says the algorithm you pinned."
+        },
+        {
+          "text": "The signing input is the first two parts, exactly as received, joined by a dot."
+        },
+        {
+          "text": "Decode the signature, verify with the issuer's P-256 key, and act on the boolean.",
+          "tts": "Decode the signature, verify with the issuer's P two fifty-six key, and act on the boolean."
+        },
+        {
+          "text": "On the RFC 7515 example, it prints true.",
+          "tts": "On the R F C seventy-five fifteen example, it prints true."
+        }
+      ]
+    },
+    {
+      "id": "jwe",
+      "chapter": "jose",
+      "title": "JWE: encrypted tokens",
+      "beats": [
+        {
+          "text": "A signed token is readable. When claims must stay secret, use JWE: five parts, not three.",
+          "tts": "A signed token is readable. When claims must stay secret, use J W E: five parts, not three."
+        },
+        {
+          "text": "It's hybrid encryption from Lecture 10: a fresh content key, wrapped for the recipient, here with RSA-OAEP.",
+          "tts": "It's hybrid encryption from Lecture 10: a fresh content key, wrapped for the recipient, here with R S A O A E P."
+        },
+        {
+          "text": "The content key encrypts the claims with an AEAD such as AES-GCM, with the header as associated data.",
+          "tts": "The content key encrypts the claims with an A E A D such as A E S G C M, with the header as associated data."
+        },
+        {
+          "text": "alg names the key wrapping, enc the content cipher. Allow only the pairs you expect.",
+          "tts": "alg names the key wrapping, ENC the content cipher. Allow only the pairs you expect."
+        }
+      ]
+    },
+    {
+      "id": "jwks",
+      "chapter": "jose",
+      "title": "kid, JWKS and rotation",
+      "beats": [
+        {
+          "text": "Issuers publish their public keys as a JWKS, a JSON list of keys, each with a key ID, kid.",
+          "tts": "Issuers publish their public keys as a J W K S, a JSON list of keys, each with a key I D, kid."
+        },
+        {
+          "text": "The token's kid picks a key from that trusted list. It never brings its own key or a URL to fetch one.",
+          "tts": "The token's kid picks a key from that trusted list. It never brings its own key, or a U R L to fetch one."
+        },
+        {
+          "text": "Rotation: publish the new key first, then sign with it, and drop the old one once its tokens have expired."
+        }
+      ]
+    },
+    {
+      "id": "paseto",
+      "chapter": "jose",
+      "title": "PASETO",
+      "beats": [
+        {
+          "text": "PASETO removes the algorithm choice. The prefix v4 dot public means Ed25519, always.",
+          "tts": "Pa-seto removes the algorithm choice. The prefix v4 dot public means Ed twenty-five five nineteen, always."
+        },
+        {
+          "text": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge.",
+          "tts": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge."
+        }
+      ]
+    },
+    {
+      "id": "oauth",
+      "chapter": "oauth",
+      "title": "The authorization code flow",
+      "beats": [
+        {
+          "text": "OAuth 2 lets an app act for a user. The app sends the browser to the identity provider.",
+          "tts": "O Auth 2 lets an app act for a user. The app sends the browser to the identity provider."
+        },
+        {
+          "text": "The user signs in there, and the provider redirects back with a short-lived code."
+        },
+        {
+          "text": "The app trades the code for tokens: an access token for the API, and with OpenID Connect, an ID token.",
+          "tts": "The app trades the code for tokens: an access token for the A P I, and with Open I D Connect, an I D token."
+        },
+        {
+          "text": "The ID token is the signed part: a JWS about the user, for the app. Verify it like any JWS, then check issuer, audience and expiry.",
+          "tts": "The I D token is the signed part: a J W S about the user, for the app. Verify it like any J W S, then check issuer, audience and expiry."
+        }
+      ]
+    },
+    {
+      "id": "pkce",
+      "chapter": "oauth",
+      "title": "PKCE",
+      "beats": [
+        {
+          "text": "What if malware grabs the code on its way back? PKCE makes a stolen code useless.",
+          "tts": "What if malware grabs the code on its way back? Pixie makes a stolen code useless."
+        },
+        {
+          "text": "The app picks a random verifier, and sends only its SHA-256 hash, base64url, as the challenge.",
+          "tts": "The app picks a random verifier, and sends only its S H A two fifty-six hash, base64 U R L, as the challenge."
+        },
+        {
+          "text": "At the token step it reveals the verifier. The provider hashes it and compares. A thief has the code, but not the verifier."
+        },
+        {
+          "text": "That's method S256, shown here with the RFC 7636 test vector. Never use the plain method.",
+          "tts": "That's method S two fifty-six, shown here with the R F C seventy-six thirty-six test vector. Never use the plain method."
+        }
+      ]
+    },
+    {
+      "id": "statenonce",
+      "chapter": "oauth",
+      "title": "state and nonce",
+      "beats": [
+        {
+          "text": "Two more random values. state goes out on the redirect and must come back unchanged, which stops cross-site request forgery."
+        },
+        {
+          "text": "nonce goes into the ID token, signed. It ties that token to this login, so an old one can't be replayed."
+        }
+      ]
+    },
+    {
+      "id": "bearer",
+      "chapter": "bound",
+      "title": "Bearer tokens",
+      "beats": [
+        {
+          "text": "Most access tokens are bearer tokens: whoever holds one can use it, like cash."
+        },
+        {
+          "text": "Leak it in a log or a proxy, and an attacker calls the API as you until it expires.",
+          "tts": "Leak it in a log or a proxy, and an attacker calls the A P I as you until it expires."
+        }
+      ]
+    },
+    {
+      "id": "dpop",
+      "chapter": "bound",
+      "title": "Sender-constrained tokens",
+      "beats": [
+        {
+          "text": "A sender-constrained token is bound to a key the client holds."
+        },
+        {
+          "text": "With DPoP, the client signs a small proof for every request: method, URL, time and a unique ID.",
+          "tts": "With D pop, the client signs a small proof for every request: method, U R L, time and a unique I D."
+        },
+        {
+          "text": "The token carries a hash of the client's public key, so the API checks the proof against it. A stolen token alone fails.",
+          "tts": "The token carries a hash of the client's public key, so the A P I checks the proof against it. A stolen token alone fails."
+        },
+        {
+          "text": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 13.",
+          "tts": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 13."
+        }
+      ]
+    },
+    {
+      "id": "register",
+      "chapter": "passkey",
+      "title": "Passkeys: registration",
+      "beats": [
+        {
+          "text": "Passwords can be phished. A passkey replaces them with a key pair, made for one site only."
+        },
+        {
+          "text": "At registration, the authenticator creates the pair. The private key stays on the device; the site stores the public key."
+        },
+        {
+          "text": "The site holds nothing worth stealing: a database leak exposes only public keys."
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "chapter": "passkey",
+      "title": "Passkeys: signing in",
+      "beats": [
+        {
+          "text": "To sign in, the server sends a random challenge."
+        },
+        {
+          "text": "The browser adds the origin it is really on. The authenticator signs both, with that site's key."
+        },
+        {
+          "text": "The server checks the challenge, the origin, and the signature with the stored public key."
+        },
+        {
+          "text": "On a look-alike phishing site, the browser has no key for that origin. There's nothing to type, so nothing to steal."
+        }
+      ]
+    },
+    {
+      "id": "synced",
+      "chapter": "passkey",
+      "title": "Synced passkeys",
+      "beats": [
+        {
+          "text": "Synced passkeys copy the private key across your devices, end-to-end encrypted, so losing a phone isn't losing the account."
+        },
+        {
+          "text": "Attestation, in one line: an optional signature from the authenticator's maker, saying what model made the key."
+        }
+      ]
+    },
+    {
+      "id": "cookies",
+      "chapter": "wrap",
+      "title": "Session cookies",
+      "beats": [
+        {
+          "text": "After login, a session cookie. Signed with HMAC, it can't be edited, but anyone can read it.",
+          "tts": "After login, a session cookie. Signed with H mack, it can't be edited, but anyone can read it."
+        },
+        {
+          "text": "Encrypted with an AEAD, it is also secret. Or just store a random ID, and keep the session on the server.",
+          "tts": "Encrypted with an A E A D, it is also secret. Or just store a random I D, and keep the session on the server."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "Where you'll meet it: Sign in with buttons, which are OpenID Connect; API gateways checking JWTs against a JWKS.",
+          "tts": "Where you'll meet it: Sign in with buttons, which are Open I D Connect; A P I gateways checking J W Ts against a J W K S."
+        },
+        {
+          "text": "Mobile and single-page apps using PKCE, and adding a passkey button to your own login page.",
+          "tts": "Mobile and single-page apps using pixie, and adding a passkey button to your own login page."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Pin algorithms, pick keys by kid from a trusted JWKS, and mind raw versus DER for ES256.",
+          "tts": "Pin algorithms, pick keys by kid from a trusted J W K S, and mind raw versus D E R for E S two fifty-six."
+        },
+        {
+          "text": "Use PKCE, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords.",
+          "tts": "Use pixie, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords."
+        }
+      ]
+    }
+  ]
+}

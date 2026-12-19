@@ -1,0 +1,202 @@
+title: Mastery 1
+level: mastery
+description: Code review, scenarios and small calculations with hash functions, plus 2 open-ended questions.
+questions:
+  - question: |
+      This helper computes content IDs for an upload service. Under load, some files get IDs that don't match their content. What's the bug?
+
+      ```java
+      public final class ContentIds {
+          private static final MessageDigest SHA256;
+          static {
+              try { SHA256 = MessageDigest.getInstance("SHA-256"); }
+              catch (NoSuchAlgorithmException e) { throw new AssertionError(e); }
+          }
+
+          // called by many request threads at the same time
+          public static String idOf(byte[] content) {
+              return HexFormat.of().formatHex(SHA256.digest(content));
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: SHA-256 is too slow for content IDs, so requests time out and return partial digests
+        explanation: SHA-256 is fast, and a slow call would never return a wrong digest anyway.
+      - text: "`HexFormat.of()` produces uppercase hex, which doesn't match IDs computed elsewhere"
+        explanation: "`HexFormat.of()` formats in lowercase; and a case mismatch wouldn't depend on load."
+      - text: One `MessageDigest` is shared by all threads, but it's stateful and not thread-safe
+        correct: true
+        explanation: "Concurrent `digest` calls interleave their internal state and produce wrong digests. Call `MessageDigest.getInstance(\"SHA-256\")` per use (it's cheap), or keep one per thread."
+      - text: The static block swallows `NoSuchAlgorithmException`, so the digest is sometimes null
+        explanation: It rethrows as an `AssertionError`, and every JDK must provide SHA-256, so this never happens.
+
+  - question: |
+      A web service sets an ETag from the response body so that clients can cache it. The cache hit rate is 0%. Why?
+
+      ```java
+      static String etagFor(byte[] body) throws Exception {
+          byte[] digest = MessageDigest.getInstance("SHA-256").digest(body);
+          return "\"" + digest.toString() + "\"";
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`toString()` on a byte array prints its identity (like `[B@626b2d4a`), new on every call"
+        correct: true
+        explanation: "Arrays don't override `toString()`. Use `HexFormat.of().formatHex(digest)`, which gives the same 64 characters for the same body."
+      - text: SHA-256 is randomized, so the same body gets a different digest each time it's hashed
+        explanation: Hashes are deterministic; that's exactly why they make good cache keys.
+      - text: ETags must be MD5 digests, so clients ignore SHA-256 values
+        explanation: An ETag is an opaque quoted string; any stable value works.
+      - text: The surrounding quotes make the ETag invalid, so clients drop it
+        explanation: HTTP ETags are quoted strings, so the quotes are correct.
+
+  - question: |
+      A file-sharing service deduplicates user uploads with this code. Users choose what they upload. What's the real risk?
+
+      ```java
+      MessageDigest md = MessageDigest.getInstance("MD5");
+      String key = HexFormat.of().formatHex(md.digest(upload));
+      if (store.containsKey(key)) {
+          return key;               // same hash, so it's the same file
+      }
+      store.put(key, upload);
+      return key;
+      ```
+    kind: Code review
+    options:
+      - text: The 32-character hex key is too long to use as a map key
+        explanation: Length isn't a problem; a SHA-256 key would be 64 characters and still fine.
+      - text: There's no risk, because nobody can run MD5 backwards to read or rebuild a stored file
+        explanation: That's preimage resistance. Dedup relies on collision resistance, which is what's broken in MD5.
+      - text: There's no risk, because different files always get different MD5 digests
+        explanation: Collisions exist for every hash, and for MD5 they're easy to find on purpose.
+      - text: Anyone can craft two different files with the same MD5, so one is served in place of the other
+        correct: true
+        explanation: "MD5 collisions take seconds to make. Whichever colliding file is uploaded first is served for both keys. Use SHA-256: dedup is only safe with a collision-resistant hash."
+      - text: MD5 is too slow for large uploads, so the dedup check becomes a bottleneck
+        explanation: MD5 is very fast; speed isn't the problem, collisions are.
+
+  - question: |
+      An API signs each request like this and the server checks that the `sig` parameter matches. An attacker sees one signed request, `amount=10&sig=…`. What can they do without knowing `SECRET`?
+
+      ```java
+      static String sign(String query) throws Exception {
+          MessageDigest md = MessageDigest.getInstance("SHA-256");
+          byte[] d = md.digest((SECRET + query).getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(d);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Recover `SECRET` by running SHA-256 backwards from the signature
+        explanation: Preimage resistance prevents that; the attacker doesn't need the secret anyway.
+      - text: Append data after the padding and compute a valid signature for the longer query
+        correct: true
+        explanation: SHA-256 is Merkle–Damgård, so the signature is the hash's final state. Continuing from it gives SHA-256(SECRET ‖ query ‖ padding ‖ extra), a length-extension attack. A plain hash of secret plus message isn't a MAC.
+      - text: Nothing, because every new signature needs the secret
+        explanation: Length extension produces new valid signatures without the secret.
+      - text: Only replay the same request unchanged, since any edit to the query breaks the signature
+        explanation: Replay is possible, but length extension also lets them add parameters such as `&amount=1000000`.
+
+  - question: |
+      A sync service builds a Merkle tree over SHA-256 hashes of file chunks and compares roots to decide what changed. It combines two child hashes into a parent like this. What's wrong?
+
+      ```java
+      static byte[] parent(byte[] left, byte[] right) {
+          byte[] out = new byte[32];
+          for (int i = 0; i < 32; i++) {
+              out[i] = (byte) (left[i] ^ right[i]);
+          }
+          return out;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The parent should be 64 bytes long, so that it can hold both children
+        explanation: A parent is a fixed-size hash like its children; a longer value doesn't fix the problem below.
+      - text: XOR isn't a hash, so swapped or forged children give the same parent
+        correct: true
+        explanation: "XOR is order-independent (swapping two chunks leaves the root unchanged), and for any fake left child, right = parent XOR left matches the parent. Hash the concatenation instead: `md.update(left); md.update(right); md.digest()` with SHA-256."
+      - text: The leaves should be hashed with SHA-512, because XOR halves the security of SHA-256
+        explanation: The leaf hash isn't the weakness; XOR lets anyone hit a chosen parent with no work, whatever the leaf hash.
+      - text: Nothing; each child is already a SHA-256 digest, so combining them is safe
+        explanation: The children are hashes, but their combination must be one too, or the root no longer commits to the leaves.
+
+  - question: "True or false: Because practical SHA-1 collisions exist, an attacker can now take any existing Git commit and craft a different commit with the same SHA-1 ID."
+    kind: True / False
+    options:
+      - text: True, because once collisions are practical, any digest can be matched
+        explanation: A collision attack lets the attacker shape both inputs; it doesn't let them hit a digest someone else already fixed.
+      - text: False, because that needs a second preimage, not a collision
+        correct: true
+        explanation: Known SHA-1 attacks find collisions, where the attacker controls both documents. SHA-1 is still broken for collision resistance, which is why Git hardened its SHA-1 use and added SHA-256 repositories.
+      - text: False, because Git doesn't use SHA-1 for commit IDs
+        explanation: Git has long used SHA-1 for object IDs; SHA-256 repositories are a newer option.
+      - text: True, because a 160-bit digest gives only 80 bits of second-preimage security
+        explanation: The birthday bound halves collision security only. Second-preimage resistance of an ideal 160-bit hash is about 2^160.
+
+  - question: Your download page serves `app.zip` and `app.zip.sha256` from the same web server. An attacker gains write access to that server. What does the checksum protect your users against?
+    kind: Application
+    options:
+      - text: Tampering, since the attacker can't produce a SHA-256 digest that matches a modified file
+        explanation: Anyone can compute SHA-256; the attacker just hashes the modified zip.
+      - text: Nothing at all, not even a download corrupted in transit
+        explanation: The checksum still catches accidental corruption, where no one rewrote the digest.
+      - text: Only accidental corruption; the attacker can replace the zip and the checksum together
+        correct: true
+        explanation: A hash isn't a MAC. A checksum stops an attacker only if the digest comes from a place they can't change, such as a separate trusted source.
+      - text: Tampering, as long as the page uses SHA-256 rather than MD5
+        explanation: The hash's strength doesn't matter when the attacker controls both the file and its published digest.
+
+  - question: |
+      A password-reset feature builds its tokens like this. What's wrong?
+
+      ```java
+      static String resetToken(String email) throws Exception {
+          String input = email + ":" + System.currentTimeMillis();
+          byte[] d = MessageDigest.getInstance("SHA-256")
+                  .digest(input.getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(d);
+      }
+      ```
+    kind: Integrative
+    options:
+      - text: The inputs are guessable, so an attacker can try each likely millisecond
+        correct: true
+        explanation: Hashing adds no entropy. Knowing the email and roughly when the reset was requested leaves a few thousand guesses. Tokens need fresh `SecureRandom` bytes (for example 32 of them).
+      - text: Two users could get the same token, because SHA-256 digests collide
+        explanation: Accidental SHA-256 collisions are astronomically unlikely; guessable inputs are the real problem.
+      - text: The 64-character token is too short to resist brute force over all possible tokens
+        explanation: Guessing a random 256-bit value is hopeless. The attacker guesses the inputs instead.
+      - text: An attacker could run SHA-256 backwards from the token to recover the user's email
+        explanation: Preimage resistance prevents that, but the attacker doesn't need to, because the inputs are easy to guess forwards.
+
+  - question: A colleague proposes storing `SHA-256(email)` instead of customers' email addresses in an analytics table, "so the data is anonymized because hashes can't be reversed". Evaluate the proposal.
+    kind: Open-ended
+    answer: |
+      It isn't anonymization. SHA-256 is preimage resistant, but that only helps when the input is unpredictable. Email addresses are guessable: an attacker with a list of known addresses (from a breach, a customer list or a marketing database) hashes each one and looks the digests up in the table. The hash is deterministic and keyless, so anyone can do this, and the same email always gives the same digest, so records can still be linked across tables and datasets. A hash isn't encryption either: there's no key that protects it. The honest description is "pseudonymized with a public function", which offers little protection for low-entropy identifiers such as emails, phone numbers or national IDs.
+    points:
+      - Preimage resistance doesn't help when the input is guessable (emails, phone numbers)
+      - An attacker hashes a list of candidate emails and matches digests (a dictionary attack)
+      - Deterministic and keyless, so anyone can compute it, and equal emails link across datasets
+      - A hash isn't encryption; there's no secret protecting the data
+
+  - question: |
+      A URL shortener uses this to make IDs and expects about 1,000,000 URLs. Is it safe to treat the ID as unique? Estimate, then recommend a fix.
+
+      ```java
+      static String shortId(String url) throws Exception {
+          byte[] d = MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(d).substring(0, 8);
+      }
+      ```
+    kind: Open-ended
+    answer: |
+      No. Eight hex characters are 32 bits, so by the birthday bound collisions are expected after about √(2^32) = 2^16 IDs (a 50% chance at about 1.18 × 65,536 ≈ 77,000). With 10^6 URLs there are about 10^12 / 2 = 5 × 10^11 pairs, so the expected number of colliding pairs is about 5 × 10^11 / 2^32 ≈ 116: collisions are practically certain, and two URLs would share an ID. SHA-256 itself is fine; truncation throws away its collision resistance. Fixes: keep more of the digest (16 hex characters = 64 bits gives a collision chance around 10^12 / 2^65 ≈ 3 × 10^-8 at a million URLs, and the full 256 bits for anything security-relevant), and/or detect collisions on insert (if the ID exists for a different URL, lengthen it or reject), or use a database sequence or a random ID checked for uniqueness instead.
+    points:
+      - 8 hex characters = 32 bits, so collisions appear around 2^16 (about 77,000 IDs for 50%)
+      - "At 10^6 IDs: about 5 × 10^11 pairs / 2^32 ≈ 116 expected collisions: not unique"
+      - Truncation, not SHA-256, is the problem
+      - Keep more bits (e.g. 64+), and/or check for an existing ID on insert

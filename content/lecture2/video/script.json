@@ -1,0 +1,294 @@
+{
+  "title": "Security Goals, Attackers & Randomness",
+  "chapters": [
+    {
+      "id": "goals",
+      "title": "What are we protecting?",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "attackers",
+      "title": "Who is attacking?",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "bits",
+      "title": "How strong is strong?",
+      "color": "#f0b349"
+    },
+    {
+      "id": "random",
+      "title": "Randomness",
+      "color": "#ee86b4",
+      "music": "fault"
+    },
+    {
+      "id": "wrap",
+      "title": "Names & where you'll meet it",
+      "color": "#5fd08a"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "goals",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Before we pick any algorithm, three questions: what are we protecting, who is attacking, and where do our secrets come from?"
+        }
+      ]
+    },
+    {
+      "id": "goals",
+      "chapter": "goals",
+      "title": "Security goals",
+      "beats": [
+        {
+          "text": "Alice sends Bob a message. Confidentiality: only Alice and Bob can read it."
+        },
+        {
+          "text": "Integrity: if anyone changes it on the way, Bob can tell."
+        },
+        {
+          "text": "Availability: the service still works when Bob needs it. Crypto alone rarely gives you that one."
+        },
+        {
+          "text": "Authenticity: Bob knows the message really came from Alice."
+        },
+        {
+          "text": "Non-repudiation: later, Alice can't deny she sent it, and a third party can check that too."
+        },
+        {
+          "text": "These are separate goals. A tool that gives you one doesn't automatically give you the others."
+        }
+      ]
+    },
+    {
+      "id": "passive",
+      "chapter": "attackers",
+      "title": "Passive attackers",
+      "beats": [
+        {
+          "text": "A passive attacker, Eve, only listens: on public Wi-Fi, on a network tap, or in a log file she can read."
+        },
+        {
+          "text": "She copies everything and changes nothing, so nobody notices she's there."
+        },
+        {
+          "text": "Against Eve, the goal is confidentiality: she should learn nothing from what she copies."
+        }
+      ]
+    },
+    {
+      "id": "active",
+      "chapter": "attackers",
+      "title": "Active attackers",
+      "beats": [
+        {
+          "text": "An active attacker, Mallory, sits in the middle, and can do much more."
+        },
+        {
+          "text": "She can modify a message, inject her own, drop or delay one, or replay an old one."
+        },
+        {
+          "text": "Replay is the sneaky one. She can't read the encrypted payment, but she sends it again, and Bob gets paid twice."
+        },
+        {
+          "text": "Hiding a message is not the same as detecting changes. Real systems assume Mallory, not just Eve."
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "chapter": "attackers",
+      "title": "What the attacker knows",
+      "beats": [
+        {
+          "text": "Kerckhoffs's principle from Lecture 1: assume the attacker knows the algorithm. Only the key is secret."
+        },
+        {
+          "text": "Ciphertext only: she sees encrypted data, and nothing else. Frequency analysis was this kind of attack."
+        },
+        {
+          "text": "Known plaintext: she knows some of what was encrypted, like a file that starts with percent P D F, or a request that starts with GET.",
+          "tts": "Known plaintext: she knows some of what was encrypted, like a file that starts with percent, P D F, or a request that starts with get."
+        },
+        {
+          "text": "Chosen plaintext: she gets your system to encrypt inputs she picks, say her own username inside your cookie."
+        },
+        {
+          "text": "A modern cipher must stay secure even then. That's the bar."
+        }
+      ]
+    },
+    {
+      "id": "levels",
+      "chapter": "bits",
+      "title": "Security levels",
+      "beats": [
+        {
+          "text": "We measure strength in bits. n bits of security means about 2ⁿ tries to break it.",
+          "tts": "We measure strength in bits. N bits of security means about two to the N tries to break it."
+        },
+        {
+          "text": "Each extra bit doubles the work. Let's try a trillion guesses a second."
+        },
+        {
+          "text": "2⁴⁰ falls in about a second. 2⁶⁴ takes about seven months. 2⁸⁰, tens of thousands of years.",
+          "tts": "Two to the forty falls in about a second. Two to the sixty-four takes about seven months. Two to the eighty, tens of thousands of years."
+        },
+        {
+          "text": "2¹²⁸ takes about ten billion billion years: far longer than the age of the universe.",
+          "tts": "Two to the one twenty-eight takes about ten billion billion years: far longer than the age of the universe."
+        },
+        {
+          "text": "So 128 bits is the usual target. NIST treats 112 bits as the minimum today.",
+          "tts": "So one twenty-eight bits is the usual target. Nist treats one hundred and twelve bits as the minimum today."
+        }
+      ]
+    },
+    {
+      "id": "entropy",
+      "chapter": "bits",
+      "title": "Entropy",
+      "beats": [
+        {
+          "text": "For secrets, the bits come from entropy: log base 2 of the number of equally likely choices.",
+          "tts": "For secrets, the bits come from entropy: log base two of the number of equally likely choices."
+        },
+        {
+          "text": "A random 4-digit PIN: 10,000 choices, about 13 bits.",
+          "tts": "A random four digit pin: ten thousand choices, about thirteen bits."
+        },
+        {
+          "text": "8 random lowercase letters: about 38 bits. 8 random characters from all 94 printable ones: about 52 bits.",
+          "tts": "Eight random lowercase letters: about thirty-eight bits. Eight random characters from all ninety-four printable ones: about fifty-two bits."
+        },
+        {
+          "text": "16 random bytes: 128 bits. That's a token.",
+          "tts": "Sixteen random bytes: one twenty-eight bits. That's a token."
+        },
+        {
+          "text": "Entropy counts how the value was chosen, not how long it looks. A token made from the clock looks long, but has very few bits."
+        }
+      ]
+    },
+    {
+      "id": "prng",
+      "chapter": "random",
+      "title": "PRNG",
+      "beats": [
+        {
+          "text": "Where do random bytes come from? java.util.Random is a pseudo-random generator: a formula that turns a seed into a sequence.",
+          "tts": "Where do random bytes come from? java dot util dot Random is a pseudo-random generator: a formula that turns a seed into a sequence."
+        },
+        {
+          "text": "Same seed, same sequence. That's great for simulations and repeatable tests."
+        },
+        {
+          "text": "But its whole state is only 48 bits, and every output leaks most of it. From two outputs, an attacker rebuilds the state, and predicts every next number.",
+          "tts": "But its whole state is only forty-eight bits, and every output leaks most of it. From two outputs, an attacker rebuilds the state, and predicts every next number."
+        },
+        {
+          "text": "Math.random, ThreadLocalRandom and SplittableRandom are built for speed too. None of them is for secrets.",
+          "tts": "Math dot random, ThreadLocal Random and Splittable Random are built for speed too. None of them is for secrets."
+        }
+      ]
+    },
+    {
+      "id": "csprng",
+      "chapter": "random",
+      "title": "CSPRNG",
+      "beats": [
+        {
+          "text": "A cryptographically secure generator, or CSPRNG, starts from real entropy that the operating system collects.",
+          "tts": "A cryptographically secure generator, or C S P R N G, starts from real entropy that the operating system collects."
+        },
+        {
+          "text": "Then it stretches that seed with a cryptographic algorithm, such as the NIST DRBGs.",
+          "tts": "Then it stretches that seed with a cryptographic algorithm, such as the Nist D R B Gs."
+        },
+        {
+          "text": "Seeing past outputs doesn't help you predict the next one. In Java, that's SecureRandom."
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "chapter": "random",
+      "title": "SecureRandom in Java",
+      "beats": [
+        {
+          "text": "Make one SecureRandom, and reuse it. It's thread-safe, and seeds itself, so don't seed it yourself."
+        },
+        {
+          "text": "Fill 32 bytes, that's 256 bits, then encode them as URL-safe Base64: 43 characters.",
+          "tts": "Fill thirty-two bytes, that's two fifty-six bits, then encode them as U R L safe base sixty-four: forty-three characters."
+        },
+        {
+          "text": "UUID.randomUUID is version 4: 122 random bits from a secure generator. Fine as an ID.",
+          "tts": "U U I D dot random U U I D is version four: one hundred and twenty-two random bits from a secure generator. Fine as an I D."
+        },
+        {
+          "text": "But nameUUIDFromBytes isn't random at all: the same input always gives the same UUID.",
+          "tts": "But name U U I D from bytes isn't random at all: the same input always gives the same U U I D."
+        }
+      ]
+    },
+    {
+      "id": "names",
+      "chapter": "wrap",
+      "title": "Key, nonce, IV, salt",
+      "beats": [
+        {
+          "text": "Four names you'll see everywhere. A key is the secret: random, and never shared with the attacker."
+        },
+        {
+          "text": "A nonce is a number used once: it must never repeat with the same key, but it isn't secret."
+        },
+        {
+          "text": "An IV, or initialization vector, is the starting value for an encryption mode. Also public.",
+          "tts": "An I V, or initialization vector, is the starting value for an encryption mode. Also public."
+        },
+        {
+          "text": "A salt is a random value stored next to each password, so equal passwords don't look equal. Public too."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "Where you'll meet this: session IDs, API keys, password reset links, and CSRF tokens.",
+          "tts": "Where you'll meet this: session I Ds, A P I keys, password reset links, and C surf tokens."
+        },
+        {
+          "text": "Each one is a bearer secret: whoever guesses it becomes you."
+        },
+        {
+          "text": "So every one comes from SecureRandom, with at least 128 bits, and never from Random or the clock.",
+          "tts": "So every one comes from SecureRandom, with at least one twenty-eight bits, and never from Random or the clock."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Recap. Name your goals: confidentiality, integrity, availability, authenticity, non-repudiation."
+        },
+        {
+          "text": "Assume an active attacker who knows your algorithm and can choose inputs."
+        },
+        {
+          "text": "Aim for 128 bits, and get them from SecureRandom. Never from Random."
+        }
+      ]
+    }
+  ]
+}

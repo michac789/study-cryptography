@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of X.509 certificates, chains and CAs, revocation and Certificate Transparency, the TLS 1.3 handshake, mutual TLS, and TLS in Java.
+questions:
+  - question: What does an X.509 certificate for a web server essentially state?
+    kind: Definition
+    options:
+      - text: That the server's traffic is encrypted with the key printed in the certificate
+        explanation: A certificate encrypts nothing. In TLS 1.3 the traffic keys come from the ephemeral key exchange, not from the certificate.
+      - text: That the server's private key is stored safely, as checked by the CA
+        explanation: The private key never leaves the server and isn't in the certificate; the CA doesn't vouch for how it's stored.
+      - text: That a public key belongs to a name, signed by an issuer
+        correct: true
+        explanation: The subject and SAN give the name, the public key is included, and the issuer's signature covers all of it, so the binding can't be changed without breaking the signature.
+      - text: That the website is run by an honest, reputable company
+        explanation: A typical web certificate only proves control of the domain name, not anything about the business behind it.
+
+  - question: A browser connects to `https://shop.example.com`. Which certificate field must contain that name for the host-name check to pass?
+    kind: Definition
+    options:
+      - text: The Subject Alternative Names (SAN)
+        correct: true
+        explanation: Clients match the requested host against the DNS names in the SAN extension. Modern clients ignore the subject's CN when matching.
+      - text: The issuer's common name (CN)
+        explanation: The issuer names the CA that signed the certificate, not the server.
+      - text: The serial number
+        explanation: The serial number identifies the certificate to its CA (for revocation, for example); it isn't a name.
+      - text: The key usage extension
+        explanation: Key usage says what the key may be used for, such as digital signatures, not which host it's for.
+
+  - question: Why does a client trust a server's leaf certificate it has never seen before?
+    kind: Definition
+    options:
+      - text: Because the leaf's own signature checks out against the leaf's own public key
+        explanation: That's what a self-signed certificate does, and anyone can make one. It proves nothing about who issued it.
+      - text: Because the server's IP address belongs to the domain
+        explanation: IP ownership isn't part of path validation. The client checks signatures, dates, CA flags and names.
+      - text: Because the CA keeps an online copy of every certificate for the client to compare
+        explanation: Clients don't fetch a copy to compare. They verify signatures offline, up to a root they already hold.
+      - text: Because a chain of signatures leads from the leaf to a root in its trust store
+        correct: true
+        explanation: The intermediate signs the leaf and the root signs the intermediate. The client verifies each signature, checks the dates and CA flags, and needs the root to be one it already trusts.
+
+  - question: Which statement about a root CA certificate is correct?
+    kind: Definition
+    options:
+      - text: It is sent by every server during the handshake, so the client can download it
+        explanation: The client must already have the root; a root that only arrives from the server could come from an attacker. Servers send the leaf and intermediates.
+      - text: It is self-signed and trusted because it is in the client's trust store
+        correct: true
+        explanation: Nothing signs a root except itself. It's trusted because the OS, browser or JDK (`cacerts`) ships it, and it usually stays offline, signing intermediates.
+      - text: "It is the same as the server's leaf certificate, with `CA: true` added"
+        explanation: A root names a CA, not a server, and it has its own key pair.
+      - text: It must be renewed every few weeks, like a leaf certificate
+        explanation: Roots are long-lived. Short lifetimes are a recommendation for leaf certificates.
+
+  - question: What is OCSP stapling?
+    kind: Definition
+    options:
+      - text: The CA staples a list of all revoked serial numbers to every certificate it issues
+        explanation: That describes a CRL, which is published separately, not attached to certificates.
+      - text: The client sends the certificate to the CA and waits for an answer before connecting
+        explanation: That's plain OCSP. It adds a round trip and tells the CA which sites the client visits.
+      - text: The server includes a fresh, CA-signed revocation status in its handshake
+        correct: true
+        explanation: The client gets the CA's signed answer without contacting the CA itself, and can check its signature and time.
+      - text: Two certificates are joined so that a site can use two CAs at once
+        explanation: There's no such mechanism. A server presents one chain per handshake.
+
+  - question: What does Certificate Transparency (CT) achieve?
+    kind: Definition
+    options:
+      - text: Mis-issued certificates become publicly visible, so domain owners can spot them
+        correct: true
+        explanation: CAs submit every certificate to append-only public logs, and major browsers require proof of logging. CT doesn't stop a bad certificate from being issued; it makes it detectable.
+      - text: Certificates are encrypted in transit, so only the intended client can read them
+        explanation: Certificates are public by design. CT makes them even more public.
+      - text: Revoked certificates are deleted from every client automatically
+        explanation: CT logs are append-only; nothing is ever deleted, and they aren't a revocation system.
+      - text: The private key is published, so anyone can check the server's signatures
+        explanation: Publishing a private key would let anyone impersonate the server. Signatures are checked with the public key.
+
+  - question: In the TLS 1.3 handshake, what does the server's CertificateVerify message prove?
+    kind: Definition
+    options:
+      - text: That the certificate chain leads to a trusted root
+        explanation: The client works that out itself, by validating the Certificate message.
+      - text: That the handshake keys were derived correctly from the shared secret with HKDF
+        explanation: Finished confirms both sides have the same keys and transcript; CertificateVerify is about the server's identity.
+      - text: That the client's random value was unique
+        explanation: Nothing in the handshake proves uniqueness of the random value.
+      - text: That the server holds the certificate's private key and signed this handshake
+        correct: true
+        explanation: It's a signature (Lecture 11) over a hash of the handshake so far, key shares included, made with the private key that matches the certificate.
+
+  - question: In a full TLS 1.3 handshake, which part gives the session forward secrecy?
+    kind: Definition
+    options:
+      - text: The certificate's long-lived RSA or ECDSA key encrypts the session key
+        explanation: That's RSA key transport, which TLS 1.3 removed precisely because a later leak of that key decrypts recorded sessions (Lecture 10).
+      - text: Fresh ephemeral key shares (for example X25519), deleted afterwards
+        correct: true
+        explanation: As in Lecture 9, a later leak of the server's long-term key reveals no past session, because that key only signs; it never decrypts traffic. (A resumption that uses only a pre-shared key, with no fresh key share, adds no new forward secrecy.)
+      - text: The Finished message, which is an HMAC over the transcript
+        explanation: Finished proves the handshake wasn't altered. It doesn't decide which keys protect the traffic.
+      - text: OCSP stapling, which proves the certificate wasn't revoked
+        explanation: Revocation status has nothing to do with whether old sessions can be decrypted.
+
+  - question: What does mutual TLS (mTLS) add to a normal TLS handshake?
+    kind: Definition
+    options:
+      - text: A second encryption layer, so the data is encrypted twice
+        explanation: There's still one AEAD record layer. mTLS adds authentication, not encryption.
+      - text: The client and server swap roles halfway through the handshake
+        explanation: Roles don't change. The server simply asks the client to authenticate too.
+      - text: The server sends a CertificateRequest, and the client proves itself with its own Certificate and CertificateVerify
+        correct: true
+        explanation: Now both sides are authenticated. It's typical for service-to-service calls, with certificates from a private CA.
+      - text: The client sends its password inside the handshake instead of over HTTP
+        explanation: mTLS uses a client certificate and private key, not a password.
+
+  - question: "True or false: in Java 21, `HttpClient.newHttpClient()` checks that the server's certificate is valid for the host name in the URL."
+    kind: True / False
+    options:
+      - text: True, because the default HttpClient validates the chain against the JDK trust store and checks the host name against the SAN
+        correct: true
+        explanation: For public sites the default is right; the bugs come from code that turns these checks off. A raw `SSLSocket` is different and needs `setEndpointIdentificationAlgorithm("HTTPS")`.
+      - text: False, because host names are only checked by browsers, never by Java libraries
+        explanation: Java's HttpClient and HttpsURLConnection both verify host names by default.
+      - text: False, because you must pass a custom TrustManager to enable any checks
+        explanation: With no custom TrustManager, the JDK's default one validates against `cacerts`.
+      - text: True, but only if the URL uses an IP address instead of a name
+        explanation: Names are checked either way; an IP address must appear as an IP entry in the SAN.

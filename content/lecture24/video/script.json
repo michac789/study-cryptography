@@ -1,0 +1,272 @@
+{
+  "title": "Inside the Quantum Threat: Qubits, Shor & Grover",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Why look inside?",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "qubits",
+      "title": "Qubits and gates",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "shor",
+      "title": "Shor: factoring by period finding",
+      "color": "#f08a4b",
+      "music": "fault"
+    },
+    {
+      "id": "grover",
+      "title": "Grover: amplitude amplification",
+      "color": "#f0b349"
+    },
+    {
+      "id": "reality",
+      "title": "Reality check",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Shor's algorithm would break the RSA, Diffie-Hellman and elliptic curves of Lectures 9 to 12, and Grover's would weaken AES. Now let's look inside: qubits, the two algorithms, and how far away the threat really is.",
+          "tts": "Shor's algorithm would break the R S A, Diffie-Hellman and elliptic curves of Lectures 9 to 12, and Grover's would weaken A E S. Now let's look inside: qubits, the two algorithms, and how far away the threat really is."
+        }
+      ]
+    },
+    {
+      "id": "myth",
+      "chapter": "intro",
+      "title": "Not every answer at once",
+      "beats": [
+        {
+          "text": "A popular story says a quantum computer tries every answer at once. That's wrong."
+        },
+        {
+          "text": "Measuring gives you one random outcome. The trick is interference: arranging for wrong answers to cancel and the right one to grow."
+        }
+      ]
+    },
+    {
+      "id": "qubit",
+      "chapter": "qubits",
+      "title": "A qubit",
+      "beats": [
+        {
+          "text": "A qubit is a vector of two complex numbers, alpha and beta, called amplitudes: one for zero and one for one."
+        },
+        {
+          "text": "When you measure, you get zero with probability alpha squared, and one with probability beta squared. They always add up to one.",
+          "tts": "When you measure, you get zero with probability, the size of alpha, squared, and one with probability, the size of beta, squared. They always add up to one."
+        },
+        {
+          "text": "Measurement also collapses the qubit: afterwards it simply is the value you saw."
+        }
+      ]
+    },
+    {
+      "id": "gates",
+      "chapter": "qubits",
+      "title": "Gates are matrices",
+      "beats": [
+        {
+          "text": "Gates are small matrices that multiply the vector. X swaps the two amplitudes: it's a quantum NOT."
+        },
+        {
+          "text": "The Hadamard gate, H, turns zero into an equal superposition: both amplitudes one over root two, so a fifty-fifty coin."
+        },
+        {
+          "text": "Apply H again and you get zero, every time. The two paths to one have opposite signs, so they cancel. That's interference."
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "chapter": "qubits",
+      "title": "Entanglement",
+      "beats": [
+        {
+          "text": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n.",
+          "tts": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n."
+        },
+        {
+          "text": "Apply H to the first qubit, then a CNOT, which flips the second qubit when the first is one.",
+          "tts": "Apply H to the first qubit, then a C NOT, which flips the second qubit when the first is one."
+        },
+        {
+          "text": "The result is a Bell pair: half zero zero, half one one. Measure one qubit, and you know the other. That's entanglement."
+        }
+      ]
+    },
+    {
+      "id": "simcode",
+      "chapter": "qubits",
+      "title": "A simulator in Java",
+      "beats": [
+        {
+          "text": "You can simulate this in plain Java: two double arrays for the real and imaginary parts, two to the n entries each."
+        },
+        {
+          "text": "H mixes each pair of amplitudes into their sum and difference over root two. Probabilities are the squared sizes."
+        },
+        {
+          "text": "The catch is memory: fifty qubits already need about two to the fifty amplitudes. That's why real quantum hardware matters."
+        }
+      ]
+    },
+    {
+      "id": "reduce",
+      "chapter": "shor",
+      "title": "Factoring becomes period finding",
+      "beats": [
+        {
+          "text": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N.",
+          "tts": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N."
+        },
+        {
+          "text": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats.",
+          "tts": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats."
+        },
+        {
+          "text": "So the period r is four. Classically, finding the period of a huge N is as hard as factoring it."
+        }
+      ]
+    },
+    {
+      "id": "qft",
+      "chapter": "shor",
+      "title": "The quantum Fourier transform",
+      "beats": [
+        {
+          "text": "The quantum part puts every x from zero to fifteen in superposition, and computes seven to the x, mod fifteen, alongside."
+        },
+        {
+          "text": "Then the quantum Fourier transform makes the amplitudes interfere. Only rhythms that match the period survive."
+        },
+        {
+          "text": "Measuring gives zero, four, eight or twelve, each a quarter of the time: multiples of sixteen over r. From four or twelve, r equals four."
+        }
+      ]
+    },
+    {
+      "id": "gcd",
+      "chapter": "shor",
+      "title": "The classical gcd step",
+      "beats": [
+        {
+          "text": "The rest is classical. With r equals four, compute seven squared, mod fifteen: that's four."
+        },
+        {
+          "text": "Then gcd of three and fifteen is three, and gcd of five and fifteen is five. Fifteen is three times five.",
+          "tts": "Then the G C D of three and fifteen is three, and the G C D of five and fifteen is five. Fifteen is three times five."
+        },
+        {
+          "text": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few BigInteger calls.",
+          "tts": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few Big Integer calls."
+        }
+      ]
+    },
+    {
+      "id": "grover",
+      "chapter": "grover",
+      "title": "Amplitude amplification",
+      "beats": [
+        {
+          "text": "Grover searches N items with no structure. Start with all amplitudes equal."
+        },
+        {
+          "text": "The oracle flips the sign of the right answer. Then the diffusion step reflects every amplitude about the mean."
+        },
+        {
+          "text": "Each round, the marked amplitude grows. After about pi over four times root N rounds, measuring finds it with high probability."
+        }
+      ]
+    },
+    {
+      "id": "halves",
+      "chapter": "grover",
+      "title": "Why it only halves key bits",
+      "beats": [
+        {
+          "text": "For a key of n bits, root N is two to the n over two. So AES-128 drops to about sixty-four bits.",
+          "tts": "For a key of n bits, root N is two to the n over two. So A E S one twenty-eight drops to about sixty-four bits."
+        },
+        {
+          "text": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. AES-256 stays fine.",
+          "tts": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. A E S two fifty-six stays fine."
+        }
+      ]
+    },
+    {
+      "id": "logical",
+      "chapter": "reality",
+      "title": "Physical vs logical qubits",
+      "beats": [
+        {
+          "text": "Real qubits are noisy: every gate, and every moment of waiting, adds a small chance of error."
+        },
+        {
+          "text": "Error correction combines many physical qubits into one reliable logical qubit, often hundreds or more each."
+        },
+        {
+          "text": "Shor on RSA-2048 needs on the order of a thousand or more logical qubits, and billions of gate operations.",
+          "tts": "Shor on R S A twenty forty-eight needs on the order of a thousand or more logical qubits, and billions of gate operations."
+        }
+      ]
+    },
+    {
+      "id": "estimates",
+      "chapter": "reality",
+      "title": "How big a machine?",
+      "beats": [
+        {
+          "text": "Published estimates keep falling. In 2019, Gidney and Ekerå estimated about twenty million noisy physical qubits, for about eight hours.",
+          "tts": "Published estimates keep falling. In twenty nineteen, Gidney and Ekera estimated about twenty million noisy physical qubits, for about eight hours."
+        },
+        {
+          "text": "In 2025, Gidney estimated under a million noisy qubits, running for under a week.",
+          "tts": "In twenty twenty-five, Gidney estimated under a million noisy qubits, running for under a week."
+        },
+        {
+          "text": "Today's machines are far smaller and noisier. But the gap is closing from both sides, which is why migration starts now."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this when reading headlines: ask how many logical qubits, what error rates, and what was actually factored."
+        },
+        {
+          "text": "And when planning a migration timeline: compare how long your data must stay secret with how fast those estimates are falling."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Amplitudes, gates and interference. Shor: period finding plus a gcd. Grover: about root N rounds, so double your key length. And a big gap between today's machines and RSA.",
+          "tts": "Amplitudes, gates and interference. Shor: period finding plus a G C D. Grover: about root N rounds, so double your key length. And a big gap between today's machines and R S A."
+        }
+      ]
+    }
+  ]
+}

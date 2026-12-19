@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of key exchange, Diffie–Hellman with small numbers, the discrete logarithm, man-in-the-middle attacks, elliptic curves and X25519, the Java API, and forward secrecy.
+questions:
+  - question: What problem does a key-exchange protocol such as Diffie–Hellman solve?
+    kind: Definition
+    options:
+      - text: It encrypts large messages faster than AES-GCM
+        explanation: Key exchange doesn't encrypt the data at all. It produces a shared key, and a symmetric cipher such as AES-GCM (Lecture 7) then encrypts the data.
+      - text: It lets two parties agree on a key over a public channel
+        correct: true
+        explanation: This is the key-distribution problem. Symmetric ciphers and MACs need a shared key, and Diffie–Hellman creates one in public without ever sending it.
+      - text: It proves that a message wasn't changed in transit
+        explanation: That's integrity, the job of a MAC (Lecture 4) or an AEAD tag. Key exchange only produces the key those tools use.
+      - text: It turns a low-entropy password into a strong key for AES
+        explanation: That's a password KDF such as Argon2id or PBKDF2 (Lecture 8).
+
+  - question: A team of 100 people wants every pair to share its own symmetric key, distributed in person. How many keys is that?
+    kind: Calculation
+    options:
+      - text: "100"
+        explanation: That's one key per person. Each pair needs its own key.
+      - text: "200"
+        explanation: There's no factor of two per person here; count the pairs.
+      - text: "10,000"
+        explanation: That's 100 × 100, which counts each pair twice and pairs people with themselves.
+      - text: "4,950"
+        correct: true
+        explanation: n(n−1)/2 = 100 × 99 / 2 = 4,950. The number grows with the square of the group size, which is why handing out shared keys doesn't scale.
+
+  - question: In a Diffie–Hellman exchange with the public values p = 23 and g = 5, Alice picks the secret a = 6. Which value does she send to Bob?
+    kind: Calculation
+    options:
+      - text: "8"
+        correct: true
+        explanation: A = 5^6 mod 23 = 15,625 mod 23 = 8. She sends 8 and keeps 6 to herself.
+      - text: "30"
+        explanation: That's 5 × 6. Diffie–Hellman raises g to the secret power, then reduces mod p.
+      - text: "6"
+        explanation: The secret exponent is never sent; anyone who saw it could compute the shared key.
+      - text: "15,625"
+        explanation: That's 5^6 without the final mod 23. All values are reduced mod p.
+
+  - question: What is the discrete logarithm problem?
+    kind: Definition
+    options:
+      - text: Computing g^a mod p quickly when a is very large
+        explanation: That's the easy, forward direction; square-and-multiply does it in milliseconds even for 2048-bit numbers.
+      - text: Finding two different inputs with the same hash
+        explanation: That's a hash collision (Lecture 3).
+      - text: Given g, p and A = g^a mod p, finding a
+        correct: true
+        explanation: This is the backward direction. For a large, well-chosen p (2048 bits or more), no known method solves it in practical time, and that keeps Diffie–Hellman's secrets safe.
+      - text: Factoring p into its two prime factors
+        explanation: In Diffie–Hellman, p is itself a prime, so there's nothing to factor.
+
+  - question: In a Diffie–Hellman exchange, which of these values is never sent over the network?
+    kind: Definition
+    options:
+      - text: The prime p
+        explanation: p is public; both sides must agree on it, often by using a standard group.
+      - text: Alice's secret exponent a
+        correct: true
+        explanation: Alice sends only A = g^a mod p. The exponents a and b, and the shared secret they lead to, never travel.
+      - text: The generator g
+        explanation: g is public, like p.
+      - text: Bob's public value B
+        explanation: B = g^b mod p is exactly what Bob sends to Alice.
+
+  - question: "True or false: Diffie–Hellman on its own protects a connection against an attacker who can intercept and change messages."
+    kind: True / False
+    options:
+      - text: True, because the attacker can't solve the discrete logarithm
+        explanation: She doesn't have to. She runs a separate exchange with each side instead of breaking one.
+      - text: True, because the shared secret is never sent
+        explanation: That stops a passive eavesdropper, but an active attacker can still sit in the middle.
+      - text: False, because Diffie–Hellman only works with small primes
+        explanation: Real Diffie–Hellman uses primes of 2048 bits or more, and elliptic curves.
+      - text: False, because it allows a man-in-the-middle attack
+        correct: true
+        explanation: Mallory swaps in her own public value in both directions, shares one key with Alice and another with Bob, and relays everything. The exchange must be authenticated to stop her.
+
+  - question: How big are X25519 private and public keys?
+    kind: Definition
+    options:
+      - text: 32 bytes each
+        correct: true
+        explanation: X25519 (RFC 7748) uses 32-byte (256-bit) keys and gives about 128-bit security. Java's `getEncoded()` adds an X.509 header, giving 44 bytes.
+      - text: 25,519 bits each
+        explanation: The name comes from the prime 2^255 − 19 that defines Curve25519, not from the key size.
+      - text: 3072 bits each
+        explanation: That's the size of a prime-field Diffie–Hellman group for about 128-bit security. Curve keys are far smaller.
+      - text: 16 bytes each, like an AES-128 key
+        explanation: Elliptic-curve keys need about twice the bits of the security level, so 256 bits for 128-bit security.
+
+  - question: In Java 21, which class computes the shared secret from your private key and the other side's public key?
+    kind: Definition
+    options:
+      - text: "`KeyPairGenerator`"
+        explanation: It creates the key pair, the first step. It doesn't combine keys.
+      - text: "`Cipher`"
+        explanation: "`Cipher` encrypts and decrypts. Key agreement has its own class."
+      - text: "`KeyAgreement`"
+        correct: true
+        explanation: "`KeyAgreement.getInstance(\"X25519\")`, then `init(myPrivate)`, `doPhase(theirPublic, true)` and `generateSecret()`, which returns 32 shared bytes."
+      - text: "`SecretKeyFactory`"
+        explanation: That builds keys from specifications such as PBEKeySpec (Lecture 8); it doesn't perform key agreement.
+
+  - question: What does forward secrecy mean for a protocol such as TLS 1.3?
+    kind: Definition
+    options:
+      - text: Messages can't be forwarded to a third party without the sender's permission
+        explanation: Forward secrecy is about old traffic staying secret, not about forwarding messages.
+      - text: If a long-term key leaks later, recorded past sessions stay safe
+        correct: true
+        explanation: Each session uses a fresh, ephemeral key pair that's deleted afterwards, so there's nothing left to decrypt old recordings with. The long-term key only authenticates.
+      - text: Keys are rotated forward automatically every year
+        explanation: Rotation is good practice, but forward secrecy comes from ephemeral per-session keys.
+      - text: The shared secret is derived before the connection starts
+        explanation: The secret is derived during the handshake, fresh every time.
+
+  - question: Why do elliptic-curve key exchanges use much smaller keys than Diffie–Hellman modulo a prime?
+    kind: Why not?
+    options:
+      - text: Elliptic curves encrypt the key before it is sent
+        explanation: Neither kind encrypts the public value; both send it in the clear.
+      - text: Elliptic-curve keys are only used once, so they can be weaker
+        explanation: Both kinds can be ephemeral, and both aim for the same security level.
+      - text: Elliptic curves are a newer standard, so attackers haven't had time to try them yet
+        explanation: Elliptic-curve cryptography has been studied for decades; the advantage comes from how hard the problem is, not from novelty.
+      - text: The best known attacks on good curves are much slower, so fewer bits give the same security
+        correct: true
+        explanation: Prime-field discrete logs have faster special-purpose attacks, so p must be huge. On a good curve only generic attacks are known, so a 256-bit key gives about 128-bit security, with less computation and smaller messages.

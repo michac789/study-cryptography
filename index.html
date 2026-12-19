@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cryptography for Programmers</title>
+  <meta name="description" content="Cryptography for programmers: from classical ciphers to post-quantum, with recaps, narrated videos, quizzes, Java 21 examples and seven tests.">
+  <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0a0d12" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230e1218'/%3E%3Ccircle cx='24' cy='32' r='10' fill='none' stroke='%23f0b349' stroke-width='5'/%3E%3Cpath d='M34 32h20M46 32v8M53 32v6' fill='none' stroke='%23f0b349' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=18">
+  <script>document.documentElement.dataset.theme = localStorage.getItem("crypto-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
+</head>
+<body>
+  <script>if (localStorage.getItem("crypto-nav") === "hidden") document.body.classList.add("nav-hidden");</script>
+  <!-- shared arrowheads for card diagrams: marker-end="url(#ar)" (muted) or "url(#ara)" (accent) -->
+  <svg id="fig-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="aha" d="M0 0L10 5L0 10z"/></marker>
+  </defs></svg>
+  <aside id="sidebar">
+    <div class="side-head">
+      <a class="brand" href="#/"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.6"/><path d="M11.6 12H21M18 12v3M20.6 12v2.2"/></svg></span><span><b>Cryptography</b><small>for programmers</small></span></a>
+      <button id="collapse" class="icon-btn" aria-label="Hide sidebar" title="Hide sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+    </div>
+    <button id="menu" aria-expanded="false" aria-controls="nav-list">☰ Menu</button>
+    <div class="collapsible" id="nav-list">
+      <div class="nav-label">Lectures</div>
+      <nav id="lectures"></nav>
+      <div class="nav-label exams-label">Tests</div>
+      <nav id="exams"></nav>
+      <div class="spacer"></div>
+      <button id="theme">Toggle dark mode</button>
+    </div>
+  </aside>
+  <button id="reopen" class="icon-btn" aria-label="Show sidebar" title="Show sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  <main>
+    <header id="tabs"></header>
+    <section id="content"></section>
+  </main>
+  <script src="vendor/js-yaml.min.js"></script>
+  <script src="lib.js?v=6"></script>
+  <script src="video.js?v=3"></script>
+  <script src="lecture-video/engine.js?v=2"></script>
+  <script src="lecture-video/player.js?v=6"></script>
+  <script src="app.js?v=15"></script>
+</body>
+</html>

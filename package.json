@@ -1,0 +1,8 @@
+{
+  "name": "study-cs5425",
+  "private": true,
+  "description": "Dev tools only (the site itself has no build step): rendering stills/MP4s of the Video-tab lectures.",
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.80"
+  }
+}

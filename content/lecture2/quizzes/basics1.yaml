@@ -1,0 +1,137 @@
+title: Basics 1
+level: basics
+description: Definitions and core facts about security goals, attackers, security levels, entropy and secure randomness.
+questions:
+  - question: A bank wants to detect whether anyone changed the amount in a payment message on its way from the app to the server. Which security goal is this?
+    kind: Definition
+    options:
+      - text: Confidentiality
+        explanation: Confidentiality is about who can read the message. An attacker could change a message without reading it.
+      - text: Integrity
+        correct: true
+        explanation: Integrity means changes to the data are detected, such as "pay 100" turned into "pay 900".
+      - text: Availability
+        explanation: Availability is about the service working when it's needed, not about detecting changes.
+      - text: Non-repudiation
+        explanation: Non-repudiation is about the sender not being able to deny the message later.
+
+  - question: Alice accepts a contract online. Later she claims she never agreed, and the company must convince a court that she did. Which security goal does the company need?
+    kind: Definition
+    options:
+      - text: Authenticity
+        explanation: Authenticity lets the company itself know the message came from Alice. Here a third party (the court) must be convinced, and Alice must be unable to deny it.
+      - text: Confidentiality
+        explanation: Keeping the contract secret doesn't prove who agreed to it.
+      - text: Availability
+        explanation: The site being up doesn't prove anything about Alice's agreement.
+      - text: Non-repudiation
+        correct: true
+        explanation: Non-repudiation means the sender can't later deny sending the message, and a third party can check it.
+
+  - question: Which of these describes a passive attacker?
+    kind: Definition
+    options:
+      - text: Someone who copies traffic on a public Wi-Fi network but never changes or sends anything
+        correct: true
+        explanation: A passive attacker (Eve) only listens. Because she changes nothing, she is hard to detect.
+      - text: Someone who sits between client and server and rewrites the amounts in requests
+        explanation: Modifying messages makes her an active attacker (Mallory).
+      - text: Someone who records a valid request and sends it again later
+        explanation: "Replaying a message is an active attack: she sends traffic."
+      - text: Someone who floods the server with requests until it stops responding
+        explanation: That is an active attack on availability (denial of service).
+
+  - question: An attacker can submit any text she likes to your service, which encrypts it and shows her the result. Which attack model does this give her?
+    kind: Definition
+    options:
+      - text: Ciphertext only
+        explanation: "She has more than ciphertext: she also chooses the plaintexts."
+      - text: Known plaintext
+        explanation: She does know the plaintexts, but she also gets to pick them, which is the stronger model.
+      - text: Chosen plaintext
+        correct: true
+        explanation: Getting the system to encrypt inputs of her choice is a chosen-plaintext attack. Modern ciphers must stay secure even then.
+      - text: Passive eavesdropping
+        explanation: She interacts with the service by submitting inputs, so she isn't just listening.
+
+  - question: How much more work is it to try every 129-bit key than every 128-bit key?
+    kind: Calculation
+    options:
+      - text: About 1% more
+        explanation: Bits are exponents. One more bit doesn't add a little work; it multiplies the work by 2.
+      - text: Exactly one more guess
+        explanation: The 129-bit key space is 2^129 keys, which is 2^128 more keys than the 128-bit space.
+      - text: 128 times as much
+        explanation: The work grows as 2^n, so one extra bit multiplies it by 2, not by 128.
+      - text: Twice as much
+        correct: true
+        explanation: 2^129 = 2 × 2^128. Each extra bit of security doubles the attacker's work.
+      - text: 2^128 times as much
+        explanation: That would be the result of doubling the key length to 256 bits, not adding one bit.
+
+  - question: What is the entropy of a 4-digit PIN chosen uniformly at random?
+    kind: Calculation
+    options:
+      - text: 4 bits
+        explanation: Each decimal digit has 10 choices, which is more than 1 bit.
+      - text: About 13.3 bits
+        correct: true
+        explanation: There are 10^4 = 10,000 equally likely PINs, and log₂(10,000) ≈ 13.3 bits.
+      - text: 32 bits, one byte per digit
+        explanation: Entropy counts the choices, not the storage. Four ASCII bytes hold only 10,000 possible PINs.
+      - text: 10,000 bits
+        explanation: 10,000 is the number of choices; the entropy is its log base 2.
+
+  - question: Which expression should generate the secret in a password reset link?
+    kind: Application
+    options:
+      - text: "`Long.toHexString(new Random().nextLong())`"
+        explanation: "`java.util.Random` is predictable: an attacker who sees a few of its outputs can compute the rest."
+      - text: "`Long.toHexString(System.currentTimeMillis())`"
+        explanation: An attacker who knows when the reset was requested, to within a few seconds, only has a few thousand values to try.
+      - text: "`Long.toHexString(ThreadLocalRandom.current().nextLong())`"
+        explanation: "`ThreadLocalRandom` is a fast PRNG for statistics, and its documentation says it isn't cryptographically secure."
+      - text: "`UUID.nameUUIDFromBytes(email.getBytes()).toString()`"
+        explanation: A name-based UUID is computed from its input, so anyone who knows the email gets the same value.
+      - text: 32 bytes from a shared `SecureRandom`, Base64 URL-encoded
+        correct: true
+        explanation: "`SecureRandom` is a CSPRNG, and 32 bytes give 256 bits of entropy (43 characters in URL-safe Base64 without padding)."
+
+  - question: Why shouldn't `java.util.Random` generate session IDs, even when it's seeded with `System.nanoTime()`?
+    kind: Why not?
+    options:
+      - text: Its internal state is only 48 bits, and its outputs reveal it, so later values can be predicted
+        correct: true
+        explanation: Each `nextInt()` returns 32 of the 48 state bits. From two outputs an attacker tries the 2^16 missing bits, recovers the state and predicts every next value.
+      - text: It can only produce numbers between 0 and 1
+        explanation: That's `Math.random()`'s range. `Random` can produce ints, longs and bytes.
+      - text: It isn't thread-safe, so two requests could get the same ID
+        explanation: "`Random` is thread-safe (just slow under contention). The problem is that it's predictable."
+      - text: Seeding with the time makes it repeat the same sequence every day
+        explanation: Different seeds give different sequences; the weakness is that any sequence can be predicted from its outputs.
+
+  - question: What does `UUID.randomUUID()` return in Java?
+    kind: Definition
+    options:
+      - text: A UUID built from the current time and the machine's network address
+        explanation: That describes a time-based (version 1) UUID, which `randomUUID()` doesn't generate.
+      - text: A UUID computed from a name, so the same input gives the same result
+        explanation: That's `UUID.nameUUIDFromBytes(...)`, a name-based (version 3) UUID.
+      - text: A version 4 UUID with 122 random bits from a cryptographically strong generator
+        correct: true
+        explanation: The Javadoc says it uses a cryptographically strong pseudo-random generator. 6 of the 128 bits are fixed to mark the version and variant.
+      - text: A version 4 UUID from `java.util.Random`, so it's unique but predictable
+        explanation: "`randomUUID()` uses a cryptographically strong generator (a `SecureRandom`), not `java.util.Random`."
+
+  - question: Of a key, a nonce, an IV and a salt, which must be kept secret?
+    kind: Definition
+    options:
+      - text: The salt, because it protects the passwords
+        explanation: A salt is stored in the clear next to each stored password; its job is to make equal passwords look different.
+      - text: Only the key
+        correct: true
+        explanation: The key is the secret. A nonce, an IV and a salt are public values with other rules (never repeat, depend on the mode, unique per password).
+      - text: The key and the nonce
+        explanation: A nonce must never repeat under the same key, but it isn't secret; it's usually sent with the message.
+      - text: All four, to be safe
+        explanation: The nonce, IV and salt are designed to be public, and usually travel or are stored with the data.

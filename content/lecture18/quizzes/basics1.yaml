@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of age, chunked AEAD, PGP and S/MIME, email in transit, XTS disk encryption and encryption at rest.
+questions:
+  - question: When you encrypt a file with age using a passphrase instead of a recipient's public key, how is the passphrase turned into a key?
+    kind: Definition
+    options:
+      - text: It is hashed once with SHA-256, which is fast and collision resistant
+        explanation: A single fast hash lets an attacker test billions of guesses per second (Lecture 8).
+      - text: With scrypt, a slow, memory-hard password KDF
+        correct: true
+        explanation: The scrypt-derived key wraps the file key, so every passphrase guess costs time and memory.
+      - text: It is used directly as the ChaCha20 key, padded to 32 bytes
+        explanation: A passphrase has far less entropy than a random 256-bit key, and padding it adds none.
+      - text: With X25519, by treating the passphrase as a private key
+        explanation: X25519 is for public-key recipients. A guessable passphrase would make a guessable private key.
+
+  - question: Why does a tool that encrypts multi-gigabyte files split the plaintext into chunks, each sealed with an AEAD?
+    kind: Application
+    options:
+      - text: AES-GCM and ChaCha20-Poly1305 only accept inputs of exactly 64 KiB
+        explanation: Both accept any length up to very large limits; 64 KiB is a design choice.
+      - text: Chunking hides the file's total size from an attacker
+        explanation: The number of chunks still reveals the size, to within one chunk.
+      - text: Each chunk can use a weaker key, which makes encryption faster
+        explanation: All chunks use a full-strength key; speed comes from streaming, not weaker keys.
+      - text: To stream the file, checking each piece before releasing it
+        correct: true
+        explanation: With one AEAD call over the whole file, nothing could safely be released until the single tag at the end was verified, and the whole file would have to fit in memory.
+
+  - question: A chunked file format includes a "this is the last chunk" flag in each chunk's authenticated data (or nonce). Which attack does the flag stop?
+    kind: Application
+    options:
+      - text: "Truncation: cutting chunks off the end of the file"
+        correct: true
+        explanation: The chunk that ends up last was sealed with the flag off, so its tag check fails. Without the flag, a shortened file would decrypt as if complete.
+      - text: Reordering two chunks in the middle of the file
+        explanation: The chunk index stops reordering; the final flag is about the end of the file.
+      - text: Reading one chunk's plaintext without the file key
+        explanation: The encryption protects secrecy; the flag only authenticates where the file ends.
+      - text: Brute-forcing the file key
+        explanation: The flag has nothing to do with key strength; a random 256-bit key already defeats brute force.
+
+  - question: How does OpenPGP encrypt one email to three recipients?
+    kind: Definition
+    options:
+      - text: It encrypts the whole body three times, once with each recipient's RSA public key
+        explanation: Public-key encryption is slow and takes only small inputs (Lecture 10), so the body is never encrypted with it directly.
+      - text: The three recipients agree a shared password in advance, and the body is encrypted with it
+        explanation: That would be symmetric-only, password-based encryption, not public-key PGP.
+      - text: A random session key encrypts the body once; that key is encrypted to each recipient
+        correct: true
+        explanation: This is hybrid encryption (Lecture 10). Each recipient decrypts their copy of the session key, then the body.
+      - text: The sender signs the body three times, once for each recipient
+        explanation: Signing proves who sent it; it doesn't hide the content.
+
+  - question: What is PGP's "web of trust"?
+    kind: Definition
+    options:
+      - text: A network of key servers that guarantee each key belongs to its owner
+        explanation: Key servers store and distribute keys; they don't verify who owns them.
+      - text: Users sign each other's keys and trust keys vouched for by people they trust
+        correct: true
+        explanation: It replaces certificate authorities with signatures between users.
+      - text: A chain of certificates from a root CA down to the user's certificate
+        explanation: That describes X.509 PKI, which S/MIME uses (Lecture 13).
+      - text: A protocol that encrypts the links between mail servers
+        explanation: That is STARTTLS, which protects mail in transit.
+
+  - question: What does S/MIME use to tell you which public key belongs to a recipient?
+    kind: Definition
+    options:
+      - text: X.509 certificates issued by certificate authorities
+        correct: true
+        explanation: Trust follows the certificate chain to a trusted root, as in TLS (Lecture 13); companies often run their own CA for mailboxes.
+      - text: A web of trust, where users sign each other's keys
+        explanation: That is PGP's model.
+      - text: The recipient's mail server, which looks the key up by DNS on every message
+        explanation: S/MIME doesn't depend on the mail server for keys; the certificate itself carries the public key.
+      - text: Nothing; S/MIME uses a password shared in advance
+        explanation: S/MIME is public-key based.
+
+  - question: SMTP servers use STARTTLS "opportunistically". What does that mean?
+    kind: Definition
+    options:
+      - text: TLS is used only for messages marked confidential by the sender
+        explanation: STARTTLS works per connection, not per message, and doesn't look at the content.
+      - text: The mail is encrypted end to end, but only if both users have keys
+        explanation: STARTTLS protects each hop between servers; every server still sees the plaintext.
+      - text: The server picks a random cipher on each connection to confuse attackers
+        explanation: Cipher choice is negotiated normally; randomness isn't the point.
+      - text: The sender uses TLS if the receiver offers it, otherwise plaintext
+        correct: true
+        explanation: So an active attacker who strips the STARTTLS offer gets plaintext. MTA-STS and DANE let a domain require TLS.
+
+  - question: Why don't full-disk encryption systems simply use AES-GCM for each sector?
+    kind: Why not?
+    options:
+      - text: AES-GCM is too slow for disks
+        explanation: GCM is very fast with AES hardware; speed isn't the obstacle.
+      - text: AES-GCM can't encrypt data whose length is a multiple of 512 bytes
+        explanation: GCM accepts any length.
+      - text: Ciphertext must fit the sector, with no room for a nonce or tag
+        correct: true
+        explanation: The disk exposes fixed-size sectors, so the encryption must be length-preserving. XTS fits, at the cost of integrity.
+      - text: GCM nonces must be secret, and a disk has nowhere secret to keep them
+        explanation: Nonces are public (Lecture 7). The problem is that there's no space for them at all.
+
+  - question: In XTS disk encryption, what is the tweak?
+    kind: Definition
+    options:
+      - text: The sector number, so equal data in two sectors encrypts differently
+        correct: true
+        explanation: The tweak is public and comes from the sector's position, so it needs no storage.
+      - text: A random value stored in a header in front of each sector
+        explanation: There's no room to store per-sector values; that is why XTS uses the position.
+      - text: The user's password, mixed into every 16-byte block
+        explanation: The password unlocks the disk key; it isn't the tweak.
+      - text: A 16-byte authentication tag kept for each sector
+        explanation: XTS has no tag; it provides no integrity.
+
+  - question: A cloud provider says your storage bucket is "encrypted at rest" with keys it manages. What does that mainly protect against?
+    kind: Application
+    options:
+      - text: Someone who steals your cloud access key and downloads the files
+        explanation: The service decrypts for every authorised request, including one made with stolen credentials.
+      - text: Data on a physical drive that is stolen or thrown away
+        correct: true
+        explanation: The bits on the drive are ciphertext. Anyone the service lets in still sees plaintext.
+      - text: A bug in your app that returns other users' files
+        explanation: The app reads through the service, which decrypts transparently.
+      - text: Tampering, because at-rest encryption proves every file is unchanged
+        explanation: "\"Encrypted at rest\" is about secrecy on the media; it says nothing about who may change files through the service."

@@ -1,0 +1,381 @@
+title: "Test 3: Public-Key Crypto"
+level: exam
+description: "Lectures 9–12 in one sitting (about 45 minutes): key exchange, RSA and hybrid encryption, digital signatures, and elliptic curves for real. 15 multiple-choice and true/false questions, 2 Java code reviews, an ECDSA nonce-reuse puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+questions:
+  - question: A toy Diffie–Hellman exchange uses p = 11 and g = 2. Eve records Alice's A = 5 and Bob's B = 7. With a prime this small, she simply searches for Alice's exponent. What shared secret does she compute?
+    lecture: 9
+    kind: Calculation
+    options:
+      - text: 2, which is A × B mod 11
+        explanation: A × B = g^(a+b) mod p, but the shared secret is g^(ab) mod p. Multiplying the public values gives nothing useful.
+      - text: 4, because 2^4 mod 11 = 5
+        explanation: That's a, Alice's secret exponent, not the shared secret. The secret is what you get by raising B to it.
+      - text: 3, because a = 4 and 7^4 mod 11 = 3
+        correct: true
+        explanation: Powers of 2 mod 11 run 2, 4, 8, 5, …, so a = 4 after four tries. Then B^a = 7^4 = 2401 = 218 × 11 + 3. Bob gets the same from A^b = 5^7 mod 11 = 3. With a 2048-bit prime, this search is hopeless.
+      - text: None, because nobody can compute a discrete logarithm
+        explanation: It's infeasible for large primes. For p = 11 there are at most 10 exponents to try.
+
+  - question: A compliance table says P-256 (a 256-bit curve) and RSA-3072 both give about 128-bit security. Why can the curve key be so much shorter?
+    lecture: 12
+    kind: Why not?
+    options:
+      - text: Because a curve key is stored compressed, so 256 bits on the wire hold about 3072 bits of key
+        explanation: Compression only drops y (it can be recomputed from x); the private key is still a 256-bit number.
+      - text: Because the best attack on the curve's discrete log takes about √n ≈ 2^128 steps, while factoring has far faster methods
+        correct: true
+        explanation: "For a well-chosen curve no attack beats generic search of about √n steps, so 256 bits give about 128. Factoring a modulus (and discrete logs mod p, Lecture 9) has sub-exponential algorithms, so RSA needs 3072 bits for the same margin."
+      - text: Because elliptic-curve operations are slower, so each guess costs an attacker more
+        explanation: Speed isn't what sets the key size (at equal security, curve private-key operations are in fact faster than RSA's). The difference is in the best known attacks.
+      - text: Because curves are newer and fewer people have studied attacks on them
+        explanation: Elliptic-curve crypto has been studied for decades. The security estimate rests on the best known attacks, which for good curves are generic.
+
+  - question: "Smart locks install updates described by a manifest such as `{\"version\": \"4.2.0\", \"sha256\": \"…\"}`, signed with Ed25519. Each lock verifies the signature with a public key built into its firmware, then checks the image's SHA-256 against the manifest. An attacker who controls the download mirror serves the genuine, signed manifest and image of version 3.9, which has a known lock-bypass bug. What happens, and what's the fix?"
+    lecture: 11
+    kind: Application
+    options:
+      - text: The lock installs 3.9; it should refuse any signed version lower than the installed one
+        correct: true
+        explanation: "The signature proves the vendor signed these exact bytes, not that they're current: an old signed release replays fine. The lock should store its installed version and reject a signed `version` below it (anti-rollback)."
+      - text: The signature check fails, because an Ed25519 signature is tied to the time it was made
+        explanation: Nothing in an Ed25519 signature records time. A time or version only counts if it's inside the signed data and the verifier checks it.
+      - text: Nothing happens without the vendor's private key, so nothing needs fixing
+        explanation: The attacker doesn't need the private key; they reuse a signature the vendor made. Replay is exactly what a signature on its own doesn't stop.
+      - text: Switch to ECDSA, whose random nonce makes every signature unique
+        explanation: A random nonce makes the signature bytes differ, but the old signature still verifies. The fix is in what's signed and checked, not in the scheme.
+
+  - question: "A toy ECDH exchange runs on Lecture 12's curve y² = x³ + 2x + 2 mod 17, with G = (5, 1) of order 19. Alice's private key is 3, so she sends 3G = (10, 6); Bob's is 7, so he sends 7G = (0, 6). Which point do they both compute as the shared secret?"
+    lecture: 12
+    kind: Integrative
+    options:
+      - text: 10G = (7, 11), because the two private keys add up to 10
+        explanation: "Adding the public points gives 3G + 7G = 10G, which anyone can compute from the two public values, so it can't be a secret. Diffie–Hellman multiplies: each side scales the other's point by its own key."
+      - text: 4G = (3, 1), because 21 mod 17 = 4
+        explanation: Coordinates are reduced mod p = 17, but scalars are reduced mod the order n = 19 of G.
+      - text: There is none, because 3 × 7 = 21 is larger than the number of points
+        explanation: Scalars simply wrap around mod n, since 19G = O; 21G is the same point as 2G.
+      - text: 2G = (6, 3), because 3 × 7 = 21 ≡ 2 (mod 19)
+        correct: true
+        explanation: "Alice computes 3 × (0, 6) = 21G and Bob 7 × (10, 6) = 21G, and 21 ≡ 2 (mod 19), so both get 2G = (6, 3). This is Lecture 9's g^(ab) with points instead of powers; an eavesdropper sees only 3G and 7G and must solve a discrete log."
+
+  - question: A release tool encrypts a 10 MB file for 3 recipients with hybrid encryption. One AES-256-GCM data key seals the file (12-byte nonce, 16-byte tag), and that data key is wrapped with RSA-OAEP once for each recipient's 2048-bit RSA public key. How many bytes does this add to the 10 MB?
+    lecture: 10
+    kind: Calculation
+    options:
+      - text: "412"
+        explanation: That's one RSA-3072 wrap (384) plus nonce and tag. These keys are 2048 bits, and there are three recipients.
+      - text: "796"
+        correct: true
+        explanation: An RSA-OAEP output is as long as the modulus, so each RSA-2048 wrap is 256 bytes. 3 × 256 + 12 + 16 = 796. The data itself is encrypted only once.
+      - text: "284"
+        explanation: 256 + 12 + 16 is right for one recipient. Each of the three needs its own wrapped copy of the data key.
+      - text: About 20 MB
+        explanation: That would mean encrypting the whole file once per recipient. Hybrid encryption seals the data once and wraps only the 32-byte key per recipient.
+
+  - question: "True or false: like a received P-256 point, a received X25519 public key must be checked to lie on the curve, or an invalid-curve attack can recover the private key."
+    lecture: 12
+    kind: True / False
+    options:
+      - text: True, because the addition formulas never use b, so off-curve points are accepted silently
+        explanation: That is the danger for y² = x³ + ax + b curves such as P-256 with hand-written maths. X25519 was designed so that it doesn't apply.
+      - text: True, because Curve25519's cofactor of 8 lets an attacker pick points of small order
+        explanation: The cofactor is real, but X25519 clears the private key's low three bits, so the small-order part of any point is wiped out.
+      - text: False, because X25519 accepts any 32 bytes; its twist is secure and keys are clamped
+        correct: true
+        explanation: "An x value that isn't on Curve25519 lands on its twist, which was chosen to be secure as well, and clamping removes the cofactor. That's why any 32-byte string works as an X25519 public key (Lecture 9); P-256 code must still validate. One caveat: a few low-order inputs (such as u = 0 or 1) give an all-zero shared secret, which careful code rejects (the JDK throws \"Point has small order\"). That leaks nothing about the private key."
+      - text: False, because X25519 uses only x-coordinates, and an x-coordinate can't be off the curve
+        explanation: Many x values have no matching point on Curve25519; they land on the twist. It's the twist's security, not x-only maths by itself, that makes this safe.
+
+  - question: A VPN makes fresh ephemeral X25519 key pairs for every session, and each server proves its identity with a long-term key used only to authenticate the exchange. An attacker who has recorded months of VPN traffic now steals one server's long-term key. What can the attacker do?
+    lecture: 9
+    kind: Application
+    options:
+      - text: Impersonate that server in new sessions, but not decrypt the recorded ones
+        correct: true
+        explanation: "The session keys came from ephemeral secrets that were deleted, and the long-term key never touched them, so the recordings stay secret: forward secrecy. But the long-term key is what authenticates the server, so an attacker in the middle can now pose as it until the key is replaced."
+      - text: Decrypt every recorded session, because the long-term key protected all of them
+        explanation: That's the static key-exchange case. Here the long-term key only proves identity; the session secrets came from ephemeral keys.
+      - text: Nothing at all, because ephemeral keys make the long-term key useless to an attacker
+        explanation: Forward secrecy protects the past. A stolen authentication key still lets an active attacker pose as the server from now on.
+      - text: Decrypt only the most recent session, whose ephemeral key is still in memory
+        explanation: The attacker stole the long-term key, not the server's memory, and no ephemeral secret is derived from the long-term key.
+
+  - question: A lab sends test reports to patients and to 12 insurance companies. Each report carries an HMAC-SHA256 tag under one key shared with all 12 insurers. An insurer disputes a report and claims the lab never issued it. What should the lab change so it can prove who made a report?
+    lecture: 11
+    kind: Application
+    options:
+      - text: Use a 512-bit HMAC key, so the tags are too strong to forge
+        explanation: The key length isn't the problem. Every insurer holds the key, so any of them can make a valid tag.
+      - text: Give each insurer its own HMAC key
+        explanation: That stops insurers forging reports for each other, but each insurer can still make a valid tag under its own key, so a tag still proves nothing to a third party.
+      - text: Encrypt each report with AES-GCM under the shared key, whose tag proves who sent it
+        explanation: A GCM tag is a MAC under a shared key too; everyone who can decrypt can also create.
+      - text: Sign each report with the lab's private key (for example Ed25519), so insurers verify but can't forge
+        correct: true
+        explanation: Only the lab holds the private key, and anyone can check the signature with the public key. That gives non-repudiation (Lecture 2), which a shared-key MAC never can.
+
+  - question: A sensor vendor ships a "tiny RSA key for speed" with the public key (n, e) = (77, 7). An attacker sees at once that n = 7 × 11. What private exponent d does that give them?
+    lecture: 10
+    kind: Calculation
+    options:
+      - text: 11, since 7 × 11 = 77 ≡ 1 (mod 76)
+        explanation: d must satisfy e × d ≡ 1 mod φ(n), and φ(n) = (p − 1)(q − 1) = 60, not n − 1. (And 11 is just q.)
+      - text: 7, because e and d are equal for such small keys
+        explanation: 7 × 7 = 49, which isn't 1 mod 60. e equals d only when e² ≡ 1 mod φ(n).
+      - text: 43, since φ(n) = 60 and 7 × 43 = 301 ≡ 1 (mod 60)
+        correct: true
+        explanation: "301 = 5 × 60 + 1. Check it: m = 2 encrypts to 2^7 mod 77 = 51, and 51^43 mod 77 = 2. Knowing p and q gives φ(n), and φ(n) gives d: that's why RSA's security rests on factoring, and why real moduli are 2048 bits or more."
+      - text: None, because d can't be found without the private key
+        explanation: d is the private key, and here it follows from p and q with a little arithmetic.
+
+  - question: |
+      Your service issues ES256 JWTs for a partner, signing them with a P-256 private key like this. The partner's JWT library rejects every token with "invalid signature length". Why?
+
+      ```java
+      static String signJwt(PrivateKey key, String headerAndPayload) throws GeneralSecurityException {
+          Signature s = Signature.getInstance("SHA256withECDSA");
+          s.initSign(key);
+          s.update(headerAndPayload.getBytes(StandardCharsets.US_ASCII));
+          byte[] sig = s.sign();
+          return headerAndPayload + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(sig);
+      }
+      ```
+    lecture: 11
+    kind: Code review
+    options:
+      - text: ES256 needs a P-384 key, so the signature comes out too short
+        explanation: ES256 is ECDSA on P-256 with SHA-256; ES384 is the P-384 one.
+      - text: "The signature must cover the payload only, not `header.payload`"
+        explanation: "JWS signs exactly `base64url(header) + \".\" + base64url(payload)`, so this part is right."
+      - text: ECDSA signatures are random, so the partner can't recompute the signature to compare it
+        explanation: Verification never recomputes a signature; it checks it with the public key. Different signatures over the same token are all valid.
+      - text: "`SHA256withECDSA` returns DER (about 70–72 bytes); JWS wants the raw 64-byte r || s"
+        correct: true
+        explanation: "DER wraps r and s in a structure with type and length bytes. Use `SHA256withECDSAinP1363Format`, which returns exactly 64 bytes (32 for r, 32 for s), the format JWS uses for ES256."
+
+  - question: |
+      A service sends a partner nightly JSON reports (a few hundred KB) that only the partner may read. The partner generated its key pair with the first method below and sent you the public key; your service encrypts with the second.
+
+      ```java
+      static KeyPair partnerKeys() throws GeneralSecurityException {
+          KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
+          kpg.initialize(1024);
+          return kpg.generateKeyPair();
+      }
+
+      static byte[] encryptForPartner(PublicKey partnerKey, byte[] json) throws GeneralSecurityException {
+          Cipher rsa = Cipher.getInstance("RSA");
+          rsa.init(Cipher.ENCRYPT_MODE, partnerKey);
+          ByteArrayOutputStream out = new ByteArrayOutputStream();
+          for (int i = 0; i < json.length; i += 100) {
+              out.writeBytes(rsa.doFinal(json, i, Math.min(100, json.length - i)));
+          }
+          return out.toByteArray();
+      }
+      ```
+
+      List the problems you can find, explain why each matters, and give the fix.
+    lecture: 10
+    kind: Code review
+    answer: |
+      **1. The key is too small.** RSA-1024 gives about 80-bit security and is retired. **Fix:** at least 2048 bits, and 3072 for new keys (128-bit security, NIST SP 800-57).
+
+      **2. `Cipher.getInstance("RSA")` means PKCS #1 v1.5 padding** in the JDK. That padding is the one behind Bleichenbacher's padding-oracle attack: a partner server that reveals whether decryption padding was valid can be used to decrypt messages without the key. **Fix:** `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` with an explicit `OAEPParameterSpec` (SHA-256 for both the hash and MGF1), so both sides agree.
+
+      **3. RSA encrypts the data itself, in 100-byte pieces.** It's slow (one RSA operation per 100 bytes, and each piece grows to 128 bytes), and each piece is encrypted on its own, so pieces can be dropped, reordered or swapped between reports without any error. **Fix:** hybrid encryption: a fresh AES-256 key per report seals the whole JSON with AES-GCM (random 12-byte nonce, the report date or ID as AAD), and only that 32-byte key is wrapped with RSA-OAEP. Send wrapped key + nonce + ciphertext + tag.
+
+      Also worth saying: encryption to the partner's public key says nothing about who sent the report, since anyone can encrypt to it. If the partner needs to know it came from you, sign the report (or the ciphertext) with your own key.
+    points:
+      - RSA-1024 is retired (about 80-bit security); use 3072 bits for new keys (at least 2048)
+      - "\"RSA\" alone is PKCS #1 v1.5 padding, open to Bleichenbacher-style padding oracles; use OAEP with explicit SHA-256 parameters"
+      - Encrypting the data in RSA pieces is slow and the pieces can be dropped or reordered undetected; use hybrid encryption (AES-GCM data key wrapped with RSA-OAEP)
+      - Encryption doesn't authenticate the sender; sign if the partner needs to know who sent it
+
+  - question: A device maker must sign each unit's configuration at the factory. The factory machine's random generator is known to be weak just after boot, and signing starts within seconds of power-on. Which signature scheme fits best, and why?
+    lecture: 11
+    kind: Application
+    options:
+      - text: ECDSA P-256, because a random nonce makes every signature unique
+        explanation: Unique-looking signatures don't help. With a weak generator, two signatures can share a nonce, and two signatures with one nonce give away the private key.
+      - text: Ed25519, because its nonce is derived from a secret and the message, not drawn at signing time
+        correct: true
+        explanation: Ed25519 hashes a secret prefix of the key with the message to get the nonce, so a weak generator at signing time can't repeat or bias it (RFC 8032). The key itself must still be generated with good randomness, once.
+      - text: Ed25519, because its signatures are encrypted and can't be read by an attacker
+        explanation: Signatures aren't encrypted; anyone can read them and verify them with the public key.
+      - text: Either one, because the nonce only affects the size of the signature
+        explanation: The nonce is critical to ECDSA's security, not to its size. A repeated or predictable nonce reveals the key.
+
+  - question: A standard you must follow requires at least 128-bit security for key exchange. Your service uses classic Diffie–Hellman modulo a 2048-bit prime. What should you do?
+    lecture: 9
+    kind: Application
+    options:
+      - text: Move to X25519, or to a 3072-bit group if you must keep mod-p Diffie–Hellman
+        correct: true
+        explanation: A 2048-bit prime gives about 112-bit security (NIST SP 800-57 puts it level with RSA-2048); about 3072 bits are needed for 128. X25519 reaches about 128 bits with 32-byte keys, and is much faster.
+      - text: Nothing, because a 2048-bit prime is far longer than a 128-bit key
+        explanation: Different kinds of keys can't be compared by length. Discrete logs mod p have attacks far better than brute force, so 2048 bits give only about 112-bit security.
+      - text: Move to ECDH on a 3072-bit elliptic curve
+        explanation: Elliptic curves need only about 256 bits for 128-bit security; 3072 is the mod-p figure. Standard curves such as P-256 and Curve25519 are 256-bit.
+      - text: Run 2048-bit Diffie–Hellman twice and XOR the two secrets, to double the security
+        explanation: An attacker just solves two discrete logs, about twice the work. That's one extra bit, not 128 in total.
+
+  - question: "On Lecture 12's toy curve (n = 19), (r, s) = (10, 8) is a valid ECDSA signature on hash z = 11 under the public key Q = (0, 6). An attacker without the private key wants a second, different signature that also verifies for the same message. What can they send?"
+    lecture: 12
+    kind: Calculation
+    options:
+      - text: Nothing, because any change to (r, s) fails verification
+        explanation: Changing r or s at random does fail, but one specific change always works.
+      - text: "(10, 9), since s + 1 still matches the same nonce"
+        explanation: "s = k⁻¹(z + r·d) mod n. For this r, only s and n − s verify; s + 1 isn't one of them."
+      - text: "(11, 8), changing r to a neighbouring value"
+        explanation: "r must equal the x-coordinate of u₁G + u₂Q mod n, and that point changes with r; for (11, 8) it doesn't match, so verification fails."
+      - text: "(10, 11), since n − s = 19 − 8 = 11 also verifies"
+        correct: true
+        explanation: "Negating s negates the point u₁G + u₂Q, and −P has the same x-coordinate, so r still matches. That's ECDSA malleability: never use signature bytes as a unique ID (for replay checks or transaction IDs); Bitcoin insists on the low-s form."
+
+  - question: Alice sends Bob a contract with hybrid encryption. A fresh AES-256-GCM data key seals the file, and the data key is wrapped with RSA-OAEP under Bob's public key. Mallory blocks it and sends Bob a different contract, sealed the same way. Bob's unwrap succeeds and the GCM tag checks out. What does that prove?
+    lecture: 10
+    kind: Application
+    options:
+      - text: That Alice sent it, because only she knew the data key
+        explanation: Mallory made a data key of her own. Anyone can, and anyone can wrap it with Bob's public key.
+      - text: Only that nobody changed the file after it was sealed, not who sealed it
+        correct: true
+        explanation: "The GCM tag ties the ciphertext to the data key, and anyone with Bob's public key can make a new key and a valid envelope. Encrypting to a recipient says nothing about the sender: for that, Alice must also sign the contract with her private key."
+      - text: That it came from Alice, because RSA-OAEP rejects data keys wrapped by anyone else
+        explanation: OAEP checks the padding, not who did the wrapping. Bob's public key is public, so everyone wraps correctly.
+      - text: Nothing, because Bob's unwrap would have failed and the attack can't happen
+        explanation: The unwrap succeeds, because Mallory used Bob's real public key, exactly as Alice did.
+
+  - question: |
+      A team built its own encrypted channel for a mobile app. The server's first message carries three things: a fresh X25519 public key (`serverShare`), the server's long-term Ed25519 public key (`serverIdKey`), and an Ed25519 signature over `serverShare`. The client runs this, sends its own X25519 public key back, and both sides then use the returned key with AES-GCM for messages in both directions.
+
+      ```java
+      private static KeyPair clientKeys;   // made on first use, then reused "for speed"
+
+      static SecretKey connect(byte[] serverShare, byte[] serverIdKey, byte[] sig) throws GeneralSecurityException {
+          if (clientKeys == null) clientKeys = KeyPairGenerator.getInstance("X25519").generateKeyPair();
+          PublicKey id = KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(serverIdKey));
+          Signature v = Signature.getInstance("Ed25519");
+          v.initVerify(id);
+          v.update(serverShare);
+          if (!v.verify(sig)) throw new SignatureException("bad server signature");
+          PublicKey share = KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(serverShare));
+          KeyAgreement ka = KeyAgreement.getInstance("X25519");
+          ka.init(clientKeys.getPrivate());
+          ka.doPhase(share, true);
+          return new SecretKeySpec(ka.generateSecret(), "AES");
+      }
+      ```
+
+      The signature check is done right: the boolean is checked. List the problems you can find, show how an attacker would exploit each, and give the fix.
+    lecture: 11
+    kind: Code review
+    answer: |
+      **1. The verification key arrives with the message.** Mallory, in the middle, sends her own X25519 share, her own Ed25519 public key, and her own signature over the share. The signature verifies (it really is valid for her key), so the client completes a key exchange with Mallory, who runs a second one with the real server and relays everything. A signature only proves "the holder of *this* key signed", so the key must be one the client chose in advance. **Fix:** pin the server's Ed25519 public key in the app and ignore any key sent in the message.
+
+      **2. The client's X25519 key pair is static.** It's made once and reused for every connection, so there is no forward secrecy: the server shares are public and in any recording, so whoever later steals the client's private key (from a lost phone or a memory dump) recomputes every past session secret. (The unsynchronised static field is also a race.) **Fix:** a fresh key pair for each connection, discarded afterwards.
+
+      **3. The raw shared secret is the AES key, in both directions.** X25519 output isn't meant to be used directly as a key, and one key for both directions lets an attacker reflect a client's message back to it as if it came from the server. **Fix:** HKDF (extract, then expand) over the shared secret, with both public keys in the info or salt, and separate keys per direction (`"c2s"`, `"s2c"`).
+
+      Also worth saying: the signature covers only `serverShare`, not the client's share, so it isn't tied to this handshake and an old signed share can be replayed. Sign the whole transcript (both shares and both identities). Better still, don't build this: use a standard, vetted protocol.
+    points:
+      - The Ed25519 key comes from the message, so a man in the middle signs with her own key and passes; pin the server's key in the app instead
+      - The client key pair is reused, so a later theft of it decrypts recorded sessions (no forward secrecy); make a fresh pair per connection
+      - The raw X25519 output is used as one AES key for both directions; derive per-direction keys with HKDF bound to both public keys
+
+  - question: "A hand-written toy ECDH server on y² = x³ + 2x + 2 mod 17 receives four client points. Which one must it reject before multiplying by its private key?"
+    lecture: 12
+    kind: Calculation
+    options:
+      - text: (5, 16)
+        explanation: "16² = 256 ≡ 1 and 5³ + 2·5 + 2 = 137 ≡ 1 (mod 17), so it's on the curve. It's −G, the mirror of (5, 1)."
+      - text: (0, 11)
+        explanation: "11² = 121 ≡ 2 and 0 + 0 + 2 = 2 (mod 17): on the curve (it's 12G)."
+      - text: (4, 2)
+        correct: true
+        explanation: "2² = 4, but 4³ + 2·4 + 2 = 74 ≡ 6 (mod 17), so it isn't on the curve. The formulas never use b, so unvalidated code would compute with it on another curve, possibly of small order, leaking the key mod that order (an invalid-curve attack)."
+      - text: (10, 11)
+        explanation: "11² ≡ 2 and 10³ + 20 + 2 = 1022 ≡ 2 (mod 17): on the curve (it's 16G)."
+
+  - question: |
+      A wallet signs with ECDSA on Lecture 12's toy curve (G = (5, 1), n = 19), and its nonce generator is broken. A scanner of public signatures finds these two:
+
+      - message 1: hash z₁ = 2, signature (r, s₁) = (3, 4)
+      - message 2: hash z₂ = 8, signature (r, s₂) = (3, 15)
+
+      (a) What in this data tells the scanner that something is wrong?
+      (b) Recover the nonce k and the private key d, showing your working mod 19 (useful inverses: 8⁻¹ = 12 and 3⁻¹ = 13), and check your answer against the curve table.
+      (c) What should the wallet's owner do now, and how should the signer be fixed?
+    lecture: 12
+    kind: Open-ended
+    answer: |
+      **(a)** Both signatures have the **same r**. r is the x-coordinate of k × G, so the same r means the same nonce k was used twice (for the same key, that's all it takes).
+
+      **(b)** Subtract the two signing equations s = k⁻¹(z + r·d): s₁ − s₂ = k⁻¹(z₁ − z₂), so **k = (z₁ − z₂) / (s₁ − s₂)** mod 19.
+      - z₁ − z₂ = 2 − 8 = −6 ≡ 13; s₁ − s₂ = 4 − 15 = −11 ≡ 8.
+      - k = 13 × 8⁻¹ = 13 × 12 = 156 ≡ **4** (156 = 8 × 19 + 4). Check: 4G = (3, 1), whose x-coordinate is r = 3.
+      - Then **d = (s₁·k − z₁) / r** = (16 − 2) × 3⁻¹ = 14 × 13 = 182 ≡ **11** (182 = 9 × 19 + 11). Check: 11G = (13, 10), which must be the wallet's public key.
+
+      The same two lines of `BigInteger` arithmetic break a real secp256k1 or P-256 key.
+
+      **(c)** The key is public knowledge now, so it must be **retired**: move whatever it controls (funds, trust) to a new key, generated properly, before someone else uses it, and treat every signature it made as forgeable. Fix the signer with **deterministic nonces** (RFC 6979, derived from the key and the message hash with HMAC), or switch to **Ed25519**, whose nonce is derived by design; and use a vetted library rather than hand-written curve maths.
+    points:
+      - The repeated r reveals a repeated nonce k
+      - k = (z₁ − z₂)/(s₁ − s₂) = 13 × 12 ≡ 4 (4G = (3, 1), x = 3 = r)
+      - d = (s₁k − z₁)/r = 14 × 13 ≡ 11, matching the public key 11G = (13, 10)
+      - Retire the key and move what it controls; fix with RFC 6979 deterministic nonces or Ed25519, from a vetted library
+
+  - scenario: |
+      **Design case: a smart-home hub.** You build a home hub (locks, cameras, alarms) and its phone app, in Java 21.
+      - The app talks to the hub **over the home Wi-Fi**; each hub has a long-term **Ed25519 identity key**, and its public key is printed as a QR code inside the box.
+      - Every night the hub uploads an **encrypted backup** of its configuration to your cloud. Your company must not be able to read it, but the owner must be able to restore it onto a replacement hub.
+      - Your cloud sends **remote commands** ("unlock the front door") to hubs. A partner's certification rules require ECDSA P-256 for these.
+    questions:
+      - question: |
+          (a) Design how the app and the hub set up keys for each connection: the key exchange, how the app knows it's talking to the right hub, what gets derived from the shared secret, and what an attacker who later steals the hub's identity key can and can't do.
+        lecture: 9
+        kind: Integrative
+        answer: |
+          - **Key exchange:** a fresh **ephemeral X25519** key pair on each side for every connection (`KeyPairGenerator.getInstance("X25519")`, `KeyAgreement`), deleted afterwards.
+          - **Authentication:** on pairing, the app scans the QR code and **pins** the hub's Ed25519 public key. On every connection the hub **signs** both ephemeral public keys (the whole handshake transcript) with its identity key, and the app verifies with the pinned key, never with a key sent in the message. Without this, a man in the middle on the Wi-Fi runs two exchanges and reads everything (Lecture 9).
+          - **Derivation:** never use the raw X25519 output as a key. Run **HKDF** over it with both public keys in the info, and derive **separate keys per direction** (`"app-to-hub"`, `"hub-to-app"`) for AES-GCM (or ChaCha20-Poly1305) with counter nonces.
+          - **A stolen identity key** lets an attacker **impersonate the hub** in new connections until the app is re-paired, but **not decrypt recorded sessions**, because their secrets came from ephemeral keys that are gone: **forward secrecy**.
+        points:
+          - Fresh ephemeral X25519 key pairs per connection
+          - The hub signs the handshake with its Ed25519 key; the app verifies against the key pinned from the QR code, never one from the message
+          - HKDF over the shared secret, bound to both public keys, with separate keys per direction for an AEAD
+          - A stolen identity key allows impersonation from now on, but recorded sessions stay secret (forward secrecy)
+
+      - question: |
+          (b) Design the nightly backup encryption so that your cloud stores it but can't read it, and the owner can restore it onto a new hub. Which keys exist and who holds each one, what is stored, and why not simply encrypt the backup with RSA?
+        lecture: 10
+        kind: Integrative
+        answer: |
+          - **Keys:** at setup, the **owner's app** generates a **recovery key pair** (RSA-3072, or X25519 for an ECDH-based wrap) and keeps the private key on the phone, plus an offline copy the owner can print or save. Only the **public** key goes to the hub. Your cloud holds no key at all.
+          - **Each backup:** the hub makes a **fresh random AES-256 data key**, seals the backup with **AES-GCM** (a random 12-byte nonce, the hub ID and backup date as AAD), and wraps the data key with **RSA-OAEP** (`RSA/ECB/OAEPWithSHA-256AndMGF1Padding`) under the recovery public key. It can wrap the same data key again for a second recipient, such as a second owner's phone.
+          - **Stored:** wrapped key(s) (384 bytes each for RSA-3072) + nonce + ciphertext + tag. The cloud sees only that.
+          - **Restore:** the owner's app unwraps the data key with the private key and decrypts; a bad tag means the backup was altered, so nothing is restored.
+          - **Why not RSA directly:** RSA takes only a few hundred bytes per operation and is orders of magnitude slower; raw (textbook) RSA is deterministic and malleable, and RSA pieces could be reordered. Hybrid encryption seals the data once and uses RSA only for the 32-byte key.
+          - **Note:** encrypting to a public key doesn't show who made the backup; if the restore must trust the backup's origin, the hub also signs it with its identity key.
+        points:
+          - The owner's app holds the recovery private key (with an offline copy); the hub gets only the public key; the cloud has no key
+          - A fresh AES-256-GCM data key per backup, wrapped with RSA-OAEP (or an X25519-based wrap) for each recipient
+          - Store wrapped key + nonce + ciphertext + tag; restore unwraps, decrypts and rejects a bad tag
+          - RSA alone is slow, size-limited, and textbook RSA is deterministic and malleable; hybrid encryption uses RSA only for the key
+
+      - question: |
+          (c) Remote commands must be signed with ECDSA P-256. Say what goes into the signed data, how the hub verifies a command, and two ECDSA-specific pitfalls your design must avoid, with what goes wrong if it doesn't.
+        lecture: 12
+        kind: Integrative
+        answer: |
+          - **Signed data:** the hub's ID, the command, a strictly increasing **sequence number** (or a timestamp and a short expiry), and a command ID. A bare "unlock" signature would work on every hub and could be **replayed** forever (a signature proves who signed, not that it's fresh).
+          - **Verification:** the hub verifies with the cloud's **P-256 public key built into its firmware** (never a key sent with the command), checks that the hub ID is its own, and rejects any sequence number not above the last one accepted.
+          - **Pitfall 1, nonces:** ECDSA needs a secret, unique nonce per signature. Two commands signed with the same nonce (same r) give away the private key with two lines of arithmetic, and a biased nonce can leak it too; then anyone can unlock every door. Use a vetted library with **RFC 6979** deterministic nonces (or a sound CSPRNG), ideally in an HSM.
+          - **Pitfall 2, malleability:** (r, n − s) is also a valid signature, so replay protection must not be "have we seen these signature bytes?"; use the signed sequence number or command ID.
+          - Also: agree on one encoding (DER from `SHA256withECDSA`, or raw r ‖ s from `SHA256withECDSAinP1363Format`), and keep the private key out of application servers' memory where possible.
+        points:
+          - Sign the hub ID, the command, a sequence number or timestamp with expiry, and a command ID, so commands can't be replayed or moved to another hub
+          - Verify with a public key built into the firmware; check the hub ID and that the sequence number increases
+          - A repeated or biased nonce reveals the private key; use RFC 6979 (or a sound CSPRNG) in a vetted library
+          - Malleability means signature bytes can't be the replay check; also fix one signature encoding (DER or raw r ‖ s)

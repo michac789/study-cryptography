@@ -1,0 +1,160 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about signature code, trusted keys, nonce reuse, deterministic signatures, replays and JWT verification, plus 2 open-ended questions.
+questions:
+  - question: |
+      A service accepts signed orders from a partner. `partnerKey` is the partner's Ed25519 public key, loaded from configuration. What is the bug?
+
+      ```java
+      static String acceptOrder(byte[] body, byte[] sig, PublicKey partnerKey) throws Exception {
+          Signature v = Signature.getInstance("Ed25519");
+          v.initVerify(partnerKey);
+          v.update(body);
+          v.verify(sig);
+          return new String(body, UTF_8);   // hand the order to the next step
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Ed25519 needs a `PSSParameterSpec` to be set before calling `initVerify`
+        explanation: Parameter specs are needed for RSASSA-PSS. Ed25519 has no parameters to set.
+      - text: "`initVerify` should be given the partner's private key"
+        explanation: A verifier never has the private key; the public key is right here.
+      - text: The result of `verify` is ignored, so any signature is accepted
+        correct: true
+        explanation: "`verify` reports a bad signature by returning false. Use `if (!v.verify(sig)) throw new SecurityException(...)` before touching the body."
+      - text: "`update` must be called after `verify`, not before"
+        explanation: The message bytes go in with `update` first; `verify` then checks the signature over them.
+
+  - question: |
+      An upload endpoint receives a file, a signature and the publisher's public key in the same request, and runs this check. What is the problem?
+
+      ```java
+      static boolean checkUpload(byte[] file, byte[] sig, byte[] publicKeyBytes) throws Exception {
+          KeyFactory kf = KeyFactory.getInstance("Ed25519");
+          PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(publicKeyBytes));
+          Signature v = Signature.getInstance("Ed25519");
+          v.initVerify(pub);
+          v.update(file);
+          return v.verify(sig);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: An attacker signs their own file with their own key pair and sends that public key; the check passes
+        correct: true
+        explanation: A signature only proves "the holder of this key signed it". Verify against a publisher key you trust in advance (from configuration or a signed statement binding a name to a key), never one that arrives with the data.
+      - text: "`X509EncodedKeySpec` is for certificates only, so this throws for every upload"
+        explanation: "`X509EncodedKeySpec` is the standard encoding of a public key (SubjectPublicKeyInfo) and works for Ed25519 keys."
+      - text: Ed25519 can't verify files larger than 64 bytes
+        explanation: The signature is 64 bytes; the signed message can be any length.
+      - text: The method should compare the signature bytes with `MessageDigest.isEqual` instead of calling `verify`
+        explanation: "`verify` is the correct check; there's no expected signature to compare against when you don't hold the private key."
+
+  - question: An auditor collects ECDSA signatures from a device and notices that two signatures over different firmware images have exactly the same r value. What can an attacker do with these two signatures, the two images and the public key?
+    kind: Integrative
+    options:
+      - text: Nothing, because r is a public part of every signature and leaks no information
+        explanation: A repeated r means a repeated nonce k, and that is the leak.
+      - text: Only replay the two existing firmware signatures
+        explanation: Much worse is possible. Replay was possible even before.
+      - text: Find a collision in SHA-256, because the same r means the same hash
+        explanation: r depends only on k, not on the message hash. The hashes are different here.
+      - text: Recover k from the two signatures, then the private key, and sign any firmware
+        correct: true
+        explanation: "With s1 = (z1 + r·d)/k and s2 = (z2 + r·d)/k, k = (z1 − z2)/(s1 − s2) mod n, and then d = (s1·k − z1)/r mod n. This is how the PlayStation 3 signing key was recovered."
+
+  - question: An identity provider issues access tokens that 30 services, run by different teams, must validate. Each team should be able to check tokens but not to mint them. Which setup fits?
+    kind: Application
+    options:
+      - text: HS256 JWTs, with the HMAC secret copied to all 30 services
+        explanation: Every service holding the HMAC secret could mint valid tokens for every other service.
+      - text: "EdDSA or RS256 JWTs: the provider signs, services verify with its public key"
+        correct: true
+        explanation: Only the provider can sign; the public key can be published to every service without letting them forge.
+      - text: Unsigned JWTs, since all 30 services sit on a private network
+        explanation: Anyone who can reach a service could then create a token claiming any identity; a network boundary is not a signature.
+      - text: Encrypt the tokens with AES-GCM under one key that is shared by all 30 services
+        explanation: Every service with the key could create valid tokens, and the provider gains no non-repudiation.
+
+  - question: |
+      A service verifies JWTs with a generic helper. `SERVER_PUBLIC_KEY_PEM` is the RSA public key published at a well-known URL. An attacker sends a token with header `{"alg":"HS256"}`, MACed with HMAC-SHA256 using the exact PEM text as the key. Why does this pseudo-code accept it?
+
+      ```
+      verify(token, key):
+          h, p, sig = token.split(".")
+          alg = decode(h).alg
+          if alg == "RS256": return rsaVerify(key, h + "." + p, sig)
+          if alg == "HS256": return hmacSha256(key, h + "." + p) == sig
+      verify(token, SERVER_PUBLIC_KEY_PEM)
+      ```
+    kind: Code review
+    options:
+      - text: HMAC-SHA256 is broken, so the attacker can forge any tag
+        explanation: HMAC-SHA256 is sound. The attacker knows the key here because it's public.
+      - text: The token picks the algorithm, so the public key becomes a known HMAC secret
+        correct: true
+        explanation: "Pin the algorithm in configuration (for example `RS256` only), bind it to the key type, and reject everything else. (The `==` on the tag should also be constant-time, but that's not the forgery here.)"
+      - text: The RSA key is too short; 4096 bits would stop it
+        explanation: Key size is irrelevant; RSA verification is never called.
+      - text: The token isn't encrypted, so the attacker can read the claims and copy the signature
+        explanation: Readable claims are normal for a JWT; the problem is that a forged token verifies.
+
+  - question: "True or false: like ECDSA, Ed25519 needs a high-quality random number generator every time it signs, or the private key can leak."
+    kind: True / False
+    options:
+      - text: True, because every elliptic-curve signature uses a random nonce
+        explanation: That's true of ECDSA as usually implemented, not of EdDSA.
+      - text: True, because Ed25519 signatures are randomised, so signing the same message twice gives different results
+        explanation: "Ed25519 is deterministic: the same key and message always give the same signature."
+      - text: False, because Ed25519 doesn't use a nonce at all
+        explanation: It does use one; it just derives it instead of drawing it at random.
+      - text: False, because Ed25519 derives its nonce by hashing a secret key prefix with the message
+        correct: true
+        explanation: Per RFC 8032 the nonce is SHA-512(prefix || message), so there's no per-signature random generator to get wrong; randomness is needed only to generate the key. RFC 6979 gives ECDSA the same protection.
+
+  - question: A teammate notices that signing the same message twice with Ed25519 gives byte-for-byte identical signatures, while ECDSA and RSA-PSS give a different one each time. They want to file a security bug against Ed25519. What is the best response?
+    kind: Why not?
+    options:
+      - text: It's a real bug; switch to ECDSA, whose random signatures are stronger
+        explanation: Random ECDSA nonces are its biggest weakness, not a strength.
+      - text: It's a real bug; add a random salt to the message before signing, so repeats are hidden
+        explanation: That adds complexity for no security gain.
+      - text: It's by design; it only reveals a repeated message, and signed messages aren't secret
+        correct: true
+        explanation: Deterministic signing removes the random-nonce failure mode. A signature never hides its message, so identical signatures over identical messages give nothing away.
+      - text: It's by design, because Ed25519 doesn't hash the message
+        explanation: Ed25519 hashes with SHA-512 internally. Determinism comes from the derived nonce.
+
+  - question: A payments API accepts Ed25519-signed requests such as `{"to":"bob","amount":100}`. Mallory records one valid request and sends it again ten times; every copy verifies. What is the right fix?
+    kind: Application
+    options:
+      - text: Switch to RSA-PSS, whose random salt makes each signature unique
+        explanation: The copies are byte-identical replays of one valid signature; any scheme verifies them.
+      - text: Encrypt the request so Mallory can't read it
+        explanation: Mallory doesn't need to read it to replay it.
+      - text: Verify the signature twice
+        explanation: A valid signature verifies every time.
+      - text: Sign a unique request ID and an expiry, and reject expired or repeated IDs
+        correct: true
+        explanation: A signature proves who signed the bytes, not when or how often they were sent. Freshness must be signed in and checked.
+
+  - question: Explain why reusing the same nonce k for two ECDSA signatures (over different messages) reveals the private key. Then give two ways to avoid the problem.
+    kind: Open-ended
+    answer: "An ECDSA signature is (r, s) with r taken from k·G, so it depends only on k, and s = (z + r·d) / k mod n, where z is the message hash and d is the private key. If k repeats, r repeats, and the attacker has s1 = (z1 + r·d)/k and s2 = (z2 + r·d)/k with z1, z2, r, s1 and s2 all known. Subtracting gives s1 − s2 = (z1 − z2)/k, so k = (z1 − z2)/(s1 − s2) mod n, and then d = (s1·k − z1)/r mod n. With d the attacker can sign anything; this is how the PlayStation 3's signing key was recovered. Even a biased k, over many signatures, can leak d. To avoid it: (1) use Ed25519, whose nonce is derived by hashing a secret prefix with the message (RFC 8032); (2) use deterministic ECDSA (RFC 6979), which derives k from the private key and message hash with HMAC; (3) at the very least use a well-tested library with a good SecureRandom, never your own nonce code."
+    points:
+      - "s = (z + r·d) / k, and r depends only on k"
+      - A reused k gives the same r and two equations with two unknowns
+      - Solve k = (z1 − z2) / (s1 − s2), then d = (s1·k − z1) / r
+      - "Avoid it with Ed25519 (derived nonce, RFC 8032)"
+      - "Or deterministic ECDSA (RFC 6979), or a trusted library with a good SecureRandom"
+
+  - question: Your service receives JWTs signed by an identity provider with EdDSA. Describe the steps your verification code should take before it trusts the user identity in the token, and explain which attack each step stops.
+    kind: Open-ended
+    answer: "(1) Configure the expected algorithm (EdDSA) and the provider's public key on the server, from a trusted source; never take the key from the token. (2) Split the token into header, payload and signature; reject anything malformed. (3) Reject the token if the header's alg is anything other than the configured one, which blocks alg none (unsigned tokens) and RS/HS confusion (HMAC with the public key as the secret). (4) Verify the signature over the exact bytes header + \".\" + payload with the configured public key, and reject if verify returns false. (5) Only then decode the payload and check the claims: exp (not expired, which limits replay), iss (the expected provider) and aud (this service, so tokens for other services aren't accepted). (6) Remember that the payload is readable by anyone, so it must not hold secrets."
+    points:
+      - Pin the algorithm and key in configuration, not from the token
+      - "Reject alg none and any other alg (blocks RS/HS confusion)"
+      - Verify the signature over header + "." + payload, and act on the boolean
+      - "Only then read claims and check exp, iss, aud"
+      - The payload is readable, so it holds no secrets

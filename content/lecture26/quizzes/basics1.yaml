@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of lattice crypto (lattices and bases, the shortest vector problem, learning with errors by hand, rounding, ML-KEM's ring, the Fujisaki–Okamoto transform, ML-DSA's aborts and KyberSlash).
+questions:
+  - question: What is a lattice, in the sense used by lattice cryptography?
+    kind: Definition
+    options:
+      - text: A grid of every real-number combination of the basis vectors, filling the whole plane
+        explanation: Real-number combinations of two independent vectors fill the plane; a lattice allows only whole-number coefficients, so it is a set of separate points.
+      - text: All integer combinations of some basis vectors, a grid of separate points
+        correct: true
+        explanation: For example, with b1 = (2, 1) and b2 = (−1, 3), 3·b1 + 1·b2 = (5, 6) is a lattice point, and nothing between the points is.
+      - text: A tree of hash values, as in a Merkle tree
+        explanation: That is a hash-based structure (the family SLH-DSA comes from), not a lattice.
+      - text: The set of points on an elliptic curve mod p
+        explanation: Elliptic curves (Lecture 9) are a different structure, and Shor's algorithm breaks their discrete logarithm.
+
+  - question: The vectors (2, 1), (−1, 3) and the vectors (5, 13), (4, 9) generate exactly the same lattice. What makes the second pair a "bad" basis?
+    kind: Definition
+    options:
+      - text: It generates fewer lattice points than the first pair, so some points of the good lattice are missing from it
+        explanation: Both pairs generate exactly the same points; that's what "the same lattice" means.
+      - text: Its vectors aren't integers
+        explanation: All four vectors have integer coordinates.
+      - text: It can't be used to compute any lattice point
+        explanation: Every lattice point is still an integer combination of (5, 13) and (4, 9); it's just hard to see which ones are short.
+      - text: Its vectors are long and nearly parallel, which hides the short vectors
+        correct: true
+        explanation: A good basis is short and nearly at right angles. A bad basis describes the same lattice but gives no easy way to find short or nearby points, which is why it can be made public.
+
+  - question: What does the shortest vector problem (SVP) ask?
+    kind: Definition
+    options:
+      - text: Find the shortest non-zero vector in a lattice
+        correct: true
+        explanation: In the lattice of (2, 1) and (−1, 3) the answer is (2, 1), of length √5. With hundreds of dimensions and only a bad basis, no fast algorithm is known.
+      - text: Find the lattice point nearest a given target point
+        explanation: That is the closest vector problem (CVP), the companion problem.
+      - text: Find the shortest key that still gives 128-bit security
+        explanation: SVP is a geometric problem about lattices, not about key lengths.
+      - text: Find the smallest prime factor of a lattice's determinant
+        explanation: SVP has nothing to do with factoring, which is the problem Shor's algorithm solves.
+
+  - question: In a learning-with-errors public key, each entry is b = a·s + e mod q. What is e, and why is it there?
+    kind: Definition
+    options:
+      - text: A public constant that makes all the b values equal
+        explanation: e is random and secret, and different in every row.
+      - text: The encrypted message bit
+        explanation: The bit is added during encryption, as 0 or ⌊q/2⌋; e is part of the key.
+      - text: A small random error; without it, elimination would solve b = A·s for s
+        correct: true
+        explanation: Noise-free linear equations are easy to solve. Adding a small error to each one is what makes recovering s hard (Lecture 25's "noisy equations").
+      - text: A checksum over the rows of A, which lets anyone detect a tampered or corrupted public key
+        explanation: The error provides hardness, not integrity.
+
+  - question: In the toy one-bit LWE scheme with q = 17, how does the sender encrypt the bit 1?
+    kind: Application
+    options:
+      - text: By multiplying every public-key row by 1
+        explanation: That would change nothing. The sender sums a random subset of rows, then shifts v by half of q.
+      - text: By summing a random subset of public-key rows into (u, v), then adding ⌊q/2⌋ = 8 to v
+        correct: true
+        explanation: For example, rows 1, 2 and 4 give u = (10, 6) and Σb ≡ 0, so v = 0 + 8 = 8. A bit 0 would add nothing.
+      - text: By sending s + 1 to the receiver
+        explanation: s is the receiver's secret; the sender never knows it.
+      - text: By choosing a new secret s for every bit
+        explanation: The secret belongs to the receiver's key pair; the sender uses only the public key (A, b).
+
+  - question: With q = 17, decryption computes d = v − u·s mod 17 and gets d = 7. Which bit was sent?
+    kind: Calculation
+    options:
+      - text: 1, because 7 is near q/2 = 8.5
+        correct: true
+        explanation: The rule rounds to 0 or to q/2. Values between about 4.25 and 12.75 decode as 1; 7 is 8 with a noise of −1.
+      - text: 0, because 7 is less than half of 17
+        explanation: Comparing with q/2 is the wrong rule; it would decode d = 16 (that is, −1) as a 1. The question is whether d is nearer 0 or nearer q/2 on the circle.
+      - text: 7, because decryption returns d directly
+        explanation: The scheme encrypts one bit; d is that bit's encoding plus noise, and rounding removes the noise.
+      - text: It can't be decided without knowing the errors e
+        explanation: The receiver never knows the individual errors; rounding works as long as their total stays under q/4.
+
+  - question: ML-KEM (FIPS 203) replaces the toy's numbers with polynomials. Which ring does it use?
+    kind: Definition
+    options:
+      - text: Integers mod a 2048-bit prime
+        explanation: That is the scale of RSA or classic Diffie–Hellman moduli, which Shor breaks.
+      - text: Points on Curve25519, the same curve as X25519, with the polynomial coefficients as coordinates
+        explanation: That is X25519 (Lecture 9), an elliptic curve, not a lattice.
+      - text: Polynomials with 8 coefficients mod 97
+        explanation: Those are toy-sized numbers like the lecture's Java demo, far too small to be secure.
+      - text: Polynomials with n = 256 coefficients mod q = 3329, multiplied mod x²⁵⁶ + 1
+        correct: true
+        explanation: So x²⁵⁶ = −1 and products wrap around with a sign flip. A k × k matrix of these (k = 2, 3 or 4) gives ML-KEM-512, -768 and -1024.
+
+  - question: In ML-KEM decapsulation, the Fujisaki–Okamoto transform re-encrypts the decrypted message and compares the result with the received ciphertext. What happens if they don't match?
+    kind: Definition
+    options:
+      - text: Decapsulation throws an exception, so that the calling code can log the attack and drop the connection straight away
+        explanation: That is explicit rejection, which gives the attacker a signal. ML-KEM deliberately avoids it.
+      - text: Decapsulation returns the real key anyway, since the noise might explain the difference
+        explanation: A mismatch means the ciphertext wasn't honestly made for this key; returning the real key would defeat the check.
+      - text: Decapsulation returns a key hashed from a secret z and the ciphertext; the AEAD check fails later
+        correct: true
+        explanation: This is the implicit rejection you met in Lecture 25. A tampered ciphertext gives an unrelated key, and there's no error for the attacker to observe.
+      - text: Decapsulation asks the sender for a new ciphertext
+        explanation: A KEM is one message; there is no round trip.
+
+  - question: Why does ML-DSA signing sometimes take several attempts before it outputs a signature?
+    kind: Definition
+    options:
+      - text: "Fiat–Shamir with aborts: a z = y + c·s that is too big could leak the secret, so the signer retries"
+        correct: true
+        explanation: The retries are by design. Only an accepted z is published, and verification is always a single pass.
+      - text: The network drops large signatures, so the library resends them
+        explanation: Signing is a local computation; the retries happen before anything is sent.
+      - text: The signer waits for a quantum-safe random number to arrive from a server
+        explanation: The mask y comes from the local random generator; no server is involved.
+      - text: The verifier deliberately rejects the first signature it receives from each signer, so the signer has to send another one
+        explanation: Verifiers don't reject valid signatures. The retry loop is entirely inside signing.
+
+  - question: What were the KyberSlash bugs (2023–24)?
+    kind: Definition
+    options:
+      - text: A mathematical attack that solves module learning with errors for ML-KEM-512
+        explanation: KyberSlash didn't break the math; the lattice problem stayed hard.
+      - text: "Timing leaks: Kyber code divided secret values by q, and variable division time leaked key bits"
+        correct: true
+        explanation: The fix replaced the division with a multiply and shift. The lesson is constant-time code, vetted libraries, and applying security updates.
+      - text: A flaw in the Fujisaki–Okamoto transform that made decapsulation throw exceptions
+        explanation: The issue was variable-time arithmetic, not the FO design.
+      - text: A padding-oracle attack, where servers that reported bad ML-KEM ciphertext padding let attackers decrypt traffic byte by byte
+        explanation: "Padding oracles belong to CBC (Lecture 5) and RSA PKCS #1 v1.5 (Lecture 10); KyberSlash was a timing side channel."

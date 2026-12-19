@@ -1,0 +1,135 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications from classical ciphers.
+questions:
+  - question: What does Kerckhoffs's principle say?
+    kind: Definition
+    options:
+      - text: A cipher is secure only if its algorithm is kept secret from the enemy
+        explanation: This is the opposite. Kerckhoffs said the system must stay secure even when the enemy knows how it works.
+      - text: A system must stay secure even if everything about it, except the key, is public
+        correct: true
+        explanation: Only the key is secret. That is why modern systems use published, well-studied algorithms and protect the keys.
+      - text: A cipher is secure once its key space is too large to search by brute force
+        explanation: A large key space is necessary but not enough. Substitution has about 2^88 keys and still falls to frequency analysis.
+      - text: Every message must be encrypted with a fresh key that is as long as the message
+        explanation: That describes the one-time pad, not Kerckhoffs's principle.
+
+  - question: Encrypt `CAB` with a Caesar cipher with shift 3.
+    kind: Calculation
+    options:
+      - text: "`ZXY`"
+        explanation: That shifts back by 3 (decryption). Encryption moves each letter forward.
+      - text: "`DBC`"
+        explanation: That is a shift of 1.
+      - text: "`FAB`"
+        explanation: Every letter is shifted, not only the first.
+      - text: "`FDE`"
+        correct: true
+        explanation: C + 3 = F, A + 3 = D, B + 3 = E.
+
+  - question: How many Caesar keys must an attacker try, at most, to be sure of finding the plaintext?
+    kind: Definition
+    options:
+      - text: "25"
+        correct: true
+        explanation: There are 26 shifts, and shift 0 leaves the text unchanged, so 25 real keys. A loop tries them all in milliseconds.
+      - text: "26! (about 4 × 10^26)"
+        explanation: That is the key space of a general substitution cipher, where the key is any ordering of the alphabet.
+      - text: "2^26"
+        explanation: A Caesar key is a single shift between 0 and 25, not a choice per letter.
+      - text: "13"
+        explanation: ROT13 is one particular shift. All shifts from 1 to 25 are possible keys.
+
+  - question: A monoalphabetic substitution cipher has about 2^88 possible keys. Which attack breaks it in practice?
+    kind: Application
+    options:
+      - text: Trying every possible key on a fast computer
+        explanation: At a billion keys a second, 26! keys would take about 13 billion years.
+      - text: Waiting for the sender to reuse the same key on a second message
+        explanation: The same key on every message doesn't create a new weakness here; a single long message is already enough to break it.
+      - text: Counting ciphertext letters and matching them to English letter frequencies
+        correct: true
+        explanation: Frequency analysis, described by al-Kindi in the 9th century. Each plaintext letter always becomes the same ciphertext letter, so the most common ciphertext letter is probably E.
+      - text: Swapping pairs of ciphertext letters at random until the text looks like English
+        explanation: Without counting letters first, random swaps have no guide; frequency analysis is what makes the search easy.
+
+  - question: Encrypt `HELLO` with the Vigenère cipher and the key `KEY` (A = 0, B = 1, …, Z = 25).
+    kind: Calculation
+    options:
+      - text: "`ROVVY`"
+        explanation: That shifts every letter by K (10), as if the key were a single letter.
+      - text: "`RIJVS`"
+        correct: true
+        explanation: The key repeats as K E Y K E. H + 10 = R, E + 4 = I, L + 24 = J (wrapping), L + 10 = V, O + 4 = S.
+      - text: "`RIJVO`"
+        explanation: The last letter O is shifted by E (4), giving S.
+      - text: "`XIJBS`"
+        explanation: H + K is R (7 + 10 = 17), not X.
+
+  - question: "True or false: XOR-ing a byte with the same key byte twice gives back the original byte."
+    kind: True / False
+    options:
+      - text: True, because k ⊕ k = 0, so (p ⊕ k) ⊕ k = p ⊕ 0 = p
+        correct: true
+        explanation: This is why encrypting and decrypting with XOR are the same operation, as in the one-time pad.
+      - text: False, because XOR loses information, so the original byte can't be recovered
+        explanation: XOR with a known key is reversible; AND or OR would lose information, XOR doesn't.
+      - text: False, because the second XOR flips every bit of the original byte
+        explanation: The second XOR flips exactly the bits that the first one flipped, which undoes it.
+      - text: True, but only when the key byte is 0
+        explanation: It holds for every key byte, not only 0.
+
+  - question: Which of these is **not** a requirement of the one-time pad?
+    kind: Definition
+    options:
+      - text: The key is truly random
+        explanation: This is required. A predictable key gives the attacker something to work with.
+      - text: The key is at least as long as the message
+        explanation: This is required. A shorter key would have to repeat, which is the Vigenère weakness.
+      - text: The key is never used for a second message
+        explanation: This is required. With a reused pad, C₁ ⊕ C₂ = P₁ ⊕ P₂ and the key cancels out.
+      - text: The key is kept secret from everyone except the sender and receiver
+        explanation: This is required, as it is for every cipher.
+      - text: The XOR algorithm is kept secret from attackers
+        correct: true
+        explanation: Per Kerckhoffs's principle, only the key needs to be secret. The pad stays perfectly secure even when everyone knows it is XOR.
+
+  - question: What does it mean that the one-time pad has **perfect secrecy**?
+    kind: Definition
+    options:
+      - text: It can never be used incorrectly, whatever the key
+        explanation: "It can: a reused or non-random pad breaks it."
+      - text: Its key space is larger than any brute-force attack can search
+        explanation: Being too big to search is a property of many ciphers; perfect secrecy is stronger and doesn't depend on attacker speed.
+      - text: The ciphertext reveals nothing about the message except its length
+        correct: true
+        explanation: Shannon proved this. For a given ciphertext, every message of that length is possible with some pad, so the ciphertext alone rules nothing out.
+      - text: The ciphertext looks the same however many times it is sent
+        explanation: Perfect secrecy is about what one ciphertext reveals, not about repeating it.
+
+  - question: "A config file contains `db.password=cGFzc3dvcmQ=` and a comment says the password is \"encrypted\". What protection does this give?"
+    kind: Application
+    options:
+      - text: Good protection, because only the application knows how to decode it
+        explanation: Base64 is a public, standard encoding. `Base64.getDecoder().decode(...)` reverses it for anyone.
+      - text: Some protection, because the attacker must first guess the right key
+        explanation: Base64 has no key at all.
+      - text: Protection against brute force, because Base64 has 64 possible keys
+        explanation: The 64 is the size of its alphabet of output characters, not a key space.
+      - text: None, because Base64 is an encoding with no key; it decodes to `password`
+        correct: true
+        explanation: Encoding changes the format so the bytes fit into text; it hides nothing. It is obfuscation, not security.
+
+  - question: Which of these helped the codebreakers at Bletchley Park break Enigma?
+    kind: Definition
+    options:
+      - text: A letter never encrypted to itself, which let a guessed word rule out positions
+        correct: true
+        explanation: Together with cribs (likely words such as weather reports) and operator mistakes, this flaw let them eliminate most settings quickly.
+      - text: Enigma used the same Caesar shift for every letter of a message
+        explanation: The rotors stepped on every key press, so the substitution changed with every letter.
+      - text: Enigma had so few settings that every one could be tried by hand
+        explanation: It had an enormous number of settings. It fell to cribs, mistakes and a design flaw, not a small key space.
+      - text: The Enigma machine design was published in German newspapers
+        explanation: Machines were captured and studied, but Kerckhoffs's point is that the design leaking shouldn't matter. The breaks came from cribs, procedures and a flaw.

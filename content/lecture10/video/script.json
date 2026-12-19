@@ -1,0 +1,298 @@
+{
+  "title": "Public-Key Crypto II: RSA & Hybrid Encryption",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Encrypt with a public key",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "toy",
+      "title": "A toy RSA",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "broken",
+      "title": "Textbook RSA is broken",
+      "color": "#ee86b4",
+      "music": "fault"
+    },
+    {
+      "id": "hybrid",
+      "title": "Hybrid encryption",
+      "color": "#f0b349"
+    },
+    {
+      "id": "java",
+      "title": "RSA in Java",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "Lock a message for someone using only their public key. That's RSA, and hybrid encryption.",
+          "tts": "Lock a message for someone using only their public key. That's R S A, and hybrid encryption."
+        }
+      ]
+    },
+    {
+      "id": "idea",
+      "chapter": "intro",
+      "title": "A public padlock",
+      "beats": [
+        {
+          "text": "Public-key encryption splits the key in two. The public key is an open padlock: hand out copies to anyone."
+        },
+        {
+          "text": "Anyone can snap it shut on a message. Only the private key, which never leaves its owner, opens it again."
+        },
+        {
+          "text": "Diffie–Hellman, from Lecture 9, needs both parties to take part. With RSA, you can encrypt to someone who's offline.",
+          "tts": "Diffie Hellman, from Lecture 9, needs both parties to take part. With R S A, you can encrypt to someone who's offline."
+        }
+      ]
+    },
+    {
+      "id": "keygen",
+      "chapter": "toy",
+      "title": "A toy RSA key",
+      "beats": [
+        {
+          "text": "Let's build a toy RSA key. Pick two secret primes: p is 5, and q is 11.",
+          "tts": "Let's build a toy R S A key. Pick two secret primes: p is 5, and q is 11."
+        },
+        {
+          "text": "Multiply them: n is 55. That's the public modulus."
+        },
+        {
+          "text": "Phi of n is p minus 1, times q minus 1: 4 times 10, which is 40.",
+          "tts": "Fye of n is p minus 1, times q minus 1: 4 times 10, which is 40."
+        },
+        {
+          "text": "Pick a public exponent e of 3, which shares no factor with 40. Then find d, so that e times d is 1, mod 40. d is 27, because 3 times 27 is 81."
+        },
+        {
+          "text": "The public key is n and e: 55 and 3. The private key is d: 27. Keep p and q secret too.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "encrypt",
+      "chapter": "toy",
+      "title": "Encrypt and decrypt",
+      "beats": [
+        {
+          "text": "To encrypt the message 7, raise it to the power e, mod n. 7 cubed is 343."
+        },
+        {
+          "text": "And 343 mod 55 is 13. The ciphertext is 13."
+        },
+        {
+          "text": "To decrypt, raise 13 to the power d. 13 to the 27, mod 55, gives back 7.",
+          "hold": 0.3
+        },
+        {
+          "text": "Real keys do the same, with numbers hundreds of digits long, and e is usually 65537.",
+          "tts": "Real keys do the same, with numbers hundreds of digits long, and e is usually six five five three seven."
+        }
+      ]
+    },
+    {
+      "id": "factoring",
+      "chapter": "toy",
+      "title": "Why it's hard to break",
+      "beats": [
+        {
+          "text": "Everyone sees n. To find d, you need phi of n, and for that you need p and q. So RSA's security rests on factoring n.",
+          "tts": "Everyone sees n. To find d, you need fye of n, and for that you need p and q. So R S A's security rests on factoring n."
+        },
+        {
+          "text": "Factoring 55 is instant. Factoring a 2048-bit modulus, two 1024-bit primes multiplied, is far beyond any known method."
+        },
+        {
+          "text": "2048 bits is today's minimum, about 112-bit security; 3072 bits gives 128. 1024-bit keys are retired."
+        }
+      ]
+    },
+    {
+      "id": "textbook",
+      "chapter": "broken",
+      "title": "Deterministic",
+      "beats": [
+        {
+          "text": "What we just did is textbook RSA. Never use it as it is. Problem one: it's deterministic.",
+          "tts": "What we just did is textbook R S A. Never use it as it is. Problem one: it's deterministic."
+        },
+        {
+          "text": "The same message always gives the same ciphertext. If the answer is yes or no, an attacker encrypts both with the public key and compares.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "malleable",
+      "chapter": "broken",
+      "title": "Malleable",
+      "beats": [
+        {
+          "text": "Problem two: it's malleable. Mallory takes our ciphertext, 13, and multiplies it by 2 cubed, which is 8, mod 55."
+        },
+        {
+          "text": "She gets 49, without knowing any key. And 49 decrypts to 14: exactly twice the original message.",
+          "hold": 0.3
+        },
+        {
+          "text": "She changed the plaintext predictably, and nothing noticed, just like CTR mode in Lecture 5.",
+          "tts": "She changed the plaintext predictably, and nothing noticed, just like C T R mode in Lecture 5."
+        }
+      ]
+    },
+    {
+      "id": "oaep",
+      "chapter": "broken",
+      "title": "OAEP",
+      "beats": [
+        {
+          "text": "The fix is padding. OAEP mixes the message with fresh random bytes, through a hash-based mask, before the RSA step.",
+          "tts": "The fix is padding. O A E P mixes the message with fresh random bytes, through a hash-based mask, before the R S A step."
+        },
+        {
+          "text": "Encrypt yes twice, and you get two different ciphertexts. Change the ciphertext, and the padding check fails."
+        },
+        {
+          "text": "The older PKCS #1 version 1.5 padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use OAEP.",
+          "tts": "The older P K C S one, version one point five padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use O A E P."
+        }
+      ]
+    },
+    {
+      "id": "slow",
+      "chapter": "hybrid",
+      "title": "RSA is slow and small",
+      "beats": [
+        {
+          "text": "Even with OAEP, RSA is a poor way to encrypt data: each private-key operation is orders of magnitude slower than AES.",
+          "tts": "Even with O A E P, R S A is a poor way to encrypt data: each private-key operation is orders of magnitude slower than A E S."
+        },
+        {
+          "text": "And it only takes a small message: with a 3072-bit key and SHA-256, at most 318 bytes.",
+          "tts": "And it only takes a small message: with a 3072-bit key and S H A two fifty-six, at most 318 bytes."
+        },
+        {
+          "text": "But 32 bytes is exactly the size of an AES-256 key.",
+          "tts": "But 32 bytes is exactly the size of an A E S two fifty-six key.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "hybrid",
+      "chapter": "hybrid",
+      "title": "Hybrid encryption",
+      "beats": [
+        {
+          "text": "So we combine them. First, make a fresh random AES key, just for this message.",
+          "tts": "So we combine them. First, make a fresh random A E S key, just for this message."
+        },
+        {
+          "text": "Encrypt the data with AES-GCM, as in Lecture 7: fast, any size, and tamper-evident.",
+          "tts": "Encrypt the data with A E S G C M, as in Lecture 7: fast, any size, and tamper-evident."
+        },
+        {
+          "text": "Then encrypt only that 32-byte key with the recipient's RSA public key, and send the wrapped key along with the ciphertext.",
+          "tts": "Then encrypt only that 32-byte key with the recipient's R S A public key, and send the wrapped key along with the ciphertext."
+        },
+        {
+          "text": "The recipient unwraps the key, then decrypts the data. The two halves are called a KEM, for the key, and a DEM, for the data.",
+          "tts": "The recipient unwraps the key, then decrypts the data. The two halves are called a kem, for the key, and a dem, for the data."
+        },
+        {
+          "text": "For several recipients, wrap the same data key once for each."
+        }
+      ]
+    },
+    {
+      "id": "javaoaep",
+      "chapter": "java",
+      "title": "RSA-OAEP in Java",
+      "beats": [
+        {
+          "text": "In Java, ask KeyPairGenerator for RSA, initialised to 3072 bits.",
+          "tts": "In Java, ask Key Pair Generator for R S A, initialised to 3072 bits."
+        },
+        {
+          "text": "The cipher is RSA, ECB, OAEP with SHA-256 and MGF1 padding. The ECB is a historical label; it isn't ECB mode.",
+          "tts": "The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one padding. The E C B is a historical label; it isn't E C B mode."
+        },
+        {
+          "text": "Always pass an explicit OAEPParameterSpec. The JDK's default here uses SHA-1 inside MGF1, other libraries use SHA-256, and the two sides can't decrypt each other.",
+          "tts": "Always pass an explicit O A E P Parameter Spec. The J D K's default here uses S H A one inside M G F one, other libraries use S H A two fifty-six, and the two sides can't decrypt each other."
+        }
+      ]
+    },
+    {
+      "id": "javahybrid",
+      "chapter": "java",
+      "title": "Hybrid encryption in Java",
+      "beats": [
+        {
+          "text": "Here's the hybrid recipe. Generate a 256-bit AES key and a fresh nonce, and seal the data with GCM.",
+          "tts": "Here's the hybrid recipe. Generate a 256-bit A E S key and a fresh nonce, and seal the data with G C M."
+        },
+        {
+          "text": "Then wrap the AES key with the RSA cipher in wrap mode, and store the wrapped key, nonce and ciphertext together.",
+          "tts": "Then wrap the A E S key with the R S A cipher in wrap mode, and store the wrapped key, nonce and ciphertext together."
+        },
+        {
+          "text": "With a 3072-bit key, that adds 384 bytes of wrapped key, 12 of nonce and 16 of tag: 412 bytes, for a file of any size."
+        },
+        {
+          "text": "To open it, unwrap the key, then decrypt. Tampering still throws AEADBadTagException.",
+          "tts": "To open it, unwrap the key, then decrypt. Tampering still throws an A E A D Bad Tag Exception."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "You'll meet this as envelope encryption: data sealed with a data key, and that key wrapped by another."
+        },
+        {
+          "text": "In PGP and S/MIME email, where a random session key is wrapped for each recipient's public key.",
+          "tts": "In P G P and S mime email, where a random session key is wrapped for each recipient's public key."
+        },
+        {
+          "text": "And in older TLS, which wrapped the session key with the server's RSA key. TLS 1.3 dropped that: no forward secrecy.",
+          "tts": "And in older T L S, which wrapped the session key with the server's R S A key. T L S one point three dropped that: no forward secrecy."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "RSA: n is p times q; encrypt with e, decrypt with d. Use OAEP with explicit parameters and 3072-bit keys, and wrap an AES-GCM key instead of encrypting the data.",
+          "tts": "R S A: n is p times q; encrypt with e, decrypt with d. Use O A E P with explicit parameters and 3072-bit keys, and wrap an A E S G C M key instead of encrypting the data.",
+          "hold": 1.5
+        }
+      ]
+    }
+  ]
+}

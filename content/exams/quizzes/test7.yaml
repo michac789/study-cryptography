@@ -1,0 +1,395 @@
+title: "Test 7: The Quantum Era"
+level: exam
+description: "Lectures 24–26 in one sitting (about 45 minutes): inside the quantum threat (qubits, Shor and Grover), post-quantum cryptography, and lattice crypto hands-on. 15 multiple-choice and true/false questions, 2 Java code reviews, a toy-LWE question and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+questions:
+  - question: A qubit starts in |0⟩, and the Hadamard gate H is applied twice. What does measuring it give, and why?
+    lecture: 24
+    kind: Application
+    options:
+      - text: 0 or 1, each half the time, because H makes a fair coin and a second H flips it again
+        explanation: One H does give a fair coin, but amplitudes aren't probabilities; the second H makes them interfere.
+      - text: 0 every time, because the two paths into |1⟩ carry +½ and −½ and cancel
+        correct: true
+        explanation: "H twice is the identity. That cancellation is interference, the effect quantum algorithms such as Shor and Grover arrange so wrong answers cancel and right ones grow."
+      - text: 1 every time, because two H gates make an X (NOT) gate
+        explanation: "H·H is the identity, not X: the state returns to |0⟩."
+      - text: An error, because a qubit can't be measured after more than one gate
+        explanation: Any number of gates can run before a measurement; measuring collapses the state to the value seen.
+
+  - question: Your company can move one system to post-quantum protection this quarter. Which one is most exposed to "harvest now, decrypt later"?
+    lecture: 25
+    kind: Application
+    options:
+      - text: The login service's ES256 JWTs, which expire after 15 minutes
+        explanation: Those are signatures. Forging one needs a quantum computer while the token is still valid, so recording tokens today gains an attacker nothing.
+      - text: Archived files sealed with AES-256-GCM, under a key that never leaves the archive host
+        explanation: AES-256 keeps about 128-bit security against Grover, and there's no public-key step for Shor to break.
+      - text: The build server's code signing, with an Ed25519 key rotated every year
+        explanation: Also signatures. A forgery needs a quantum computer while the key is trusted, so this is less urgent than secrecy.
+      - text: A genetic-testing lab's API that sends results to clinics over TLS with X25519
+        correct: true
+        explanation: Genetic data must stay private for decades. An attacker can record this traffic today and break the X25519 exchange later with Shor, and every session key falls with it. Turn on hybrid X25519MLKEM768 key exchange here first.
+
+  - question: "In Lecture 26's toy LWE scheme (q = 17, secret s = (2, 5)), you receive the ciphertext u = (3, 4), v = 1. Compute d = v − u·s mod 17. Which bit was sent?"
+    lecture: 26
+    kind: Calculation
+    options:
+      - text: d = 9, so the bit is 1, since 9 is near q/2 ≈ 8
+        correct: true
+        explanation: "u·s = 3·2 + 4·5 = 26 ≡ 9, and 1 − 9 = −8 ≡ 9 (mod 17). Values near 0 decode to 0 and values near ⌊q/2⌋ = 8 decode to 1; here the noise is +1."
+      - text: d = 9, so the bit is 0, because 9 is odd
+        explanation: Decryption rounds by distance, near 0 or near q/2, not by parity.
+      - text: d = 1, so the bit is 0
+        explanation: That's v alone. The receiver must subtract u·s to cancel the a·s parts and leave only the bit plus noise.
+      - text: d = 8, exactly q/2 with no noise, so the bit is 1
+        explanation: "The bit is 1, but d is 9: 1 − 26 = −25 ≡ 9 (mod 17). The noise makes d land near, not on, q/2."
+
+  - question: "An attacker runs Grover's algorithm against one AES-128 key, splitting the 2¹²⁸ possible keys evenly over 2²⁰ (about a million) quantum computers. Ignoring the π/4 factor, about how many sequential Grover rounds must each machine run?"
+    lecture: 24
+    kind: Calculation
+    options:
+      - text: "2⁴⁴, a million times fewer than one machine's 2⁶⁴"
+        explanation: "That assumes a linear speed-up. Grover's rounds are sequential, and splitting the search over k machines helps only by √k."
+      - text: "2⁶⁴, the same as one machine, as rounds can't be split"
+        explanation: Splitting does help, just far less than you'd hope, because each machine searches a smaller space.
+      - text: "2⁵⁴, the square root of each machine's 2¹⁰⁸ keys"
+        correct: true
+        explanation: "Each machine searches 2¹²⁸ / 2²⁰ = 2¹⁰⁸ keys, and √(2¹⁰⁸) = 2⁵⁴. That's only 2¹⁰ ≈ 1,000 times fewer rounds than one machine's 2⁶⁴: the √k speed-up for k = 2²⁰. For AES-256, the same split still leaves 2¹¹⁸ rounds each."
+      - text: "2¹⁰⁸, because Grover gives no speed-up once split"
+        explanation: "2¹⁰⁸ is each machine's share of the keys; Grover still takes the square root of that."
+
+  - question: A device maker needs a root signing key that verifiers will trust for 30 years. It signs only a few firmware manifests a year, verifiers have room for large signatures, and the security team wants a signature that doesn't depend on lattice problems, in case they fall. Which choice fits best?
+    lecture: 25
+    kind: Application
+    options:
+      - text: SLH-DSA (FIPS 205), built only from hash functions
+        correct: true
+        explanation: "SLH-DSA is the conservative backup: its security rests only on the hash function. It's slow to sign and its signatures are kilobytes (7856 bytes for SLH-DSA-SHA2-128s), but neither matters for a few manifests a year. ML-DSA stays the main choice where signing speed and size matter."
+      - text: ML-DSA-65 (FIPS 204), the main post-quantum signature
+        explanation: It's the main choice, but it rests on lattice problems, exactly the assumption this team wants a hedge against.
+      - text: Ed25519 on a larger curve, to stay ahead of Shor
+        explanation: Shor breaks elliptic-curve signatures at any practical size; bigger curves barely slow it down.
+      - text: ML-KEM-1024, the strongest parameter set
+        explanation: ML-KEM is a key-encapsulation mechanism, not a signature scheme, and it's lattice-based too.
+
+  - question: "In Shor's algorithm for N = 15, the random choice is a = 11. The quantum part finds that 11ˣ mod 15 has period r = 2 (11² = 121 ≡ 1). What does the classical step give?"
+    lecture: 24
+    kind: Calculation
+    options:
+      - text: Nothing useful, because r = 2 is too small, so pick another a
+        explanation: Retrying is needed when r is odd or h ≡ −1 (mod N). Here r is even and h = 11, not 14, so it works.
+      - text: "h = 11² mod 15 = 1, so gcd(0, 15) = 15, a trivial factor"
+        explanation: h is a^(r/2), so with r = 2 it's 11¹ = 11, not 11².
+      - text: "h = 11; gcd(10, 15) = 5 and gcd(12, 15) = 3, so 15 = 3 × 5"
+        correct: true
+        explanation: "With r even, h = a^(r/2) mod N = 11; gcd(h − 1, N) and gcd(h + 1, N) are the factors. The quantum computer only finds the period; the rest is plain `BigInteger` arithmetic."
+      - text: "h = 11, and gcd(11, 15) = 1, so 15 must be prime"
+        explanation: The step uses h − 1 and h + 1, not h itself; and the period was found, so the method succeeds.
+
+  - question: "Using Lecture 26's toy LWE public key mod 17 (rows 1 to 4 have a = (1, 3), (4, 1), (2, 6), (5, 2) and b = 1, 12, 0, 4), Alice encrypts the bit 1 by summing rows 1 and 3. Which ciphertext (u, v) does she send?"
+    lecture: 26
+    kind: Calculation
+    options:
+      - text: "u = (3, 9), v = 1"
+        explanation: "That's Σb = 1 + 0 with nothing added, which encrypts the bit 0. For a 1, add ⌊q/2⌋ = 8."
+      - text: "u = (3, 9), v = 8"
+        explanation: "8 is the bit's contribution alone. v must also include the chosen rows' b values, Σb = 1."
+      - text: "u = (2, 1), v = 9"
+        explanation: "That multiplies the two rows coordinate by coordinate (1·2 = 2, and 3·6 = 18 ≡ 1). Encryption adds the chosen rows."
+      - text: "u = (3, 9), v = 9"
+        correct: true
+        explanation: "u = (1, 3) + (2, 6) = (3, 9), Σb = 1 + 0 = 1, and v = 1 + 8 = 9. Check with s = (2, 5): u·s = 6 + 45 = 51 ≡ 0 (mod 17), so d = 9 − 0 = 9, near 8, which decrypts to 1. The extra 1 is the rows' summed noise, +1 + 0."
+
+  - question: "True or false: ML-KEM works like X25519 key agreement: both sides send a public key, and each combines its own private key with the other's public key."
+    lecture: 25
+    kind: True / False
+    options:
+      - text: True, because both end with the same 32-byte secret on each side
+        explanation: They both end with a shared secret, but they get there differently; only one side has a key pair in ML-KEM.
+      - text: "False: only Bob has a key pair; Alice encapsulates to it and sends a ciphertext"
+        correct: true
+        explanation: Bob decapsulates the ciphertext with his private key and gets the same secret. In Java it's the `javax.crypto.KEM` API (`newEncapsulator` / `newDecapsulator`, with Bouncy Castle's "BC" provider on JDK 21), not `KeyAgreement`.
+      - text: False, because ML-KEM needs a shared secret to begin with, like AES
+        explanation: A KEM needs only the recipient's public key. Creating a shared secret without one is its whole job.
+      - text: True, because TLS sends an ML-KEM public key in both the ClientHello and the ServerHello
+        explanation: In hybrid TLS the client sends an ML-KEM public key; the server answers with an ML-KEM ciphertext (1088 bytes for ML-KEM-768), not a public key of its own.
+
+  - question: A teammate's state-vector simulator reports a single qubit with amplitudes α = 0.5 and β = 0.5. What should you conclude?
+    lecture: 24
+    kind: Application
+    options:
+      - text: "It's not a valid state, since |α|² + |β|² = 0.5, not 1, so there's a bug"
+        correct: true
+        explanation: "Measurement probabilities are the squared magnitudes, and they must add up to 1. An equal superposition, such as H applied to |0⟩, has α = β = 1/√2 ≈ 0.707, which gives 50% each."
+      - text: It's an equal superposition, so 0 and 1 each come out half the time
+        explanation: "The probabilities are |α|² = 0.25 and |β|² = 0.25, not the amplitudes themselves, and they don't add up to 1."
+      - text: It's valid, because the amplitudes add up to 1
+        explanation: "Amplitudes aren't probabilities. The squared magnitudes must add up to 1, and here they add up to 0.5."
+      - text: Measuring gives 0 a quarter of the time, 1 a quarter, and no result otherwise
+        explanation: A measurement always gives 0 or 1. Probabilities that add up to 0.5 mean the state itself is wrong.
+
+  - question: "In hybrid `X25519MLKEM768` TLS, the client's key share holds an X25519 public key and an ML-KEM-768 public key. How many bytes is that key share?"
+    lecture: 26
+    kind: Calculation
+    options:
+      - text: "1,184, the ML-KEM-768 public key alone"
+        explanation: That leaves out the 32-byte X25519 key; a hybrid share carries both.
+      - text: "1,120, an ML-KEM ciphertext plus an X25519 key"
+        explanation: 1,088 + 32 = 1,120 is the server's reply share, which carries an ML-KEM ciphertext, not a public key.
+      - text: "1,216: 1,184 for ML-KEM-768 plus 32 for X25519"
+        correct: true
+        explanation: "An ML-KEM-768 encapsulation key is 1,184 bytes (k = 3) and an X25519 key 32, so about 1.2 KB, against 32 bytes for X25519 alone. That's the cost to budget for in ClientHello."
+      - text: "64, two 32-byte keys"
+        explanation: Lattice keys are much larger than elliptic-curve keys; ML-KEM-768's alone is 1,184 bytes.
+
+  - question: |
+      An archive service "goes post-quantum" with this code. Each record is sealed for the archive's ML-KEM-768 key (Bouncy Castle on Java 21) and must stay confidential and unaltered for 30 years. It compiles, and records decrypt correctly in the tests.
+
+      ```java
+      static byte[] seal(PublicKey archiveKey, byte[] record, long recordId) throws GeneralSecurityException {
+          KEM.Encapsulated enc = KEM.getInstance("ML-KEM", "BC")
+                  .newEncapsulator(archiveKey).encapsulate(0, 32, "AES");
+          Cipher aes = Cipher.getInstance("AES/CTR/NoPadding");
+          aes.init(Cipher.ENCRYPT_MODE, enc.key(), new IvParameterSpec(new byte[16]));
+          byte[] body = aes.doFinal(record);
+          return ByteBuffer.allocate(enc.encapsulation().length + body.length)
+                  .put(enc.encapsulation()).put(body).array();
+      }
+
+      static byte[] open(PrivateKey archivePrivate, byte[] blob, long recordId) throws GeneralSecurityException {
+          byte[] ct = Arrays.copyOf(blob, 1088);
+          SecretKey key;
+          try {
+              key = KEM.getInstance("ML-KEM", "BC").newDecapsulator(archivePrivate).decapsulate(ct, 0, 32, "AES");
+          } catch (DecapsulateException e) {
+              throw new SecurityException("record was tampered with", e);
+          }
+          Cipher aes = Cipher.getInstance("AES/CTR/NoPadding");
+          aes.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(new byte[16]));
+          return aes.doFinal(blob, 1088, blob.length - 1088);
+      }
+      ```
+
+      List the problems you can find, explain why each matters, and give the fix.
+    lecture: 25
+    kind: Code review
+    answer: |
+      **1. Nothing detects tampering.** The author expects `DecapsulateException` to catch a modified record, but ML-KEM rejects *implicitly*: a tampered encapsulation decapsulates to a different key without any exception, and `open` returns the body decrypted with it, which is garbage. AES-CTR has no tag either, so flipping a bit of the body flips the same bit of the record (an amount of `100` can become `900`), and nothing notices. **Fix:** an AEAD, `AES/GCM/NoPadding` with a fresh random 12-byte nonce stored with the record and a 128-bit tag, so any change fails with `AEADBadTagException`. (The all-zero IV isn't itself the bug, since every record gets a fresh key, but with GCM use a random nonce anyway.)
+
+      **2. `recordId` is never used.** It isn't bound to the ciphertext, so a valid sealed record can be copied into another record's row and opens there without complaint. **Fix:** pass the record ID as AAD (`updateAAD`), so a moved record fails the tag check.
+
+      **3. No format byte or key ID, and a hard-coded 1088.** The blob is just encapsulation ‖ body. Nothing says which algorithm, parameter set or archive key version sealed it, so a move to ML-KEM-1024 (whose ciphertexts are larger), a hybrid scheme or a new archive key can't be rolled out record by record, and the literal 1088 breaks at the first change. **Fix:** crypto agility (Lecture 23): a format byte and key ID in front of every record, with sizes taken from the format, not from literals.
+
+      Also worth saying: the new schemes are young, so for 30-year data consider a hybrid, an X25519 exchange as well, with both shared secrets fed through HKDF, so that an attacker must break both. The 32-byte key is right: AES-256 keeps about 128-bit security against Grover.
+    points:
+      - Implicit rejection means a tampered encapsulation doesn't throw, and AES-CTR has no tag, so modified records come back silently; use AES-GCM with a random nonce and a tag
+      - The record ID isn't bound, so a sealed record can be moved to another row; put it in the AAD
+      - No format byte, algorithm or key ID, and a hard-coded 1088; add a versioned header so parameter sets, hybrids and key versions can change (crypto agility)
+      - "Worth saying: for 30-year data consider hybrid X25519 + ML-KEM through HKDF; the 32-byte (AES-256) key is right against Grover"
+
+  - question: Two qubits are prepared in the Bell pair (|00⟩ + |11⟩)/√2, and the second one is carried to a lab across town. You measure the first and get 1. What will the other lab's measurement give?
+    lecture: 24
+    kind: Application
+    options:
+      - text: 0 or 1, each half the time, as measuring one qubit can't affect the other
+        explanation: "The outcomes are linked: the pair never gives 01 or 10, so once you've seen 1, the other qubit gives 1."
+      - text: 1, every time, because the pair only ever gives 00 or 11
+        correct: true
+        explanation: "The qubits are entangled: measuring one tells you the other, though neither had a definite value before. Which of 00 and 11 comes out is random, half the time each."
+      - text: 0, every time, because CNOT makes the second qubit the opposite of the first
+        explanation: "CNOT flips the second qubit when the first is 1, starting from 0, so the two end up equal, not opposite: the pair is 00 or 11."
+      - text: Either value, since a Bell pair holds all four answers at once
+        explanation: "This pair holds only 00 and 11, never 01 or 10, and a measurement returns one outcome, not all of them."
+
+  - question: A vendor says its product is "quantum-resistant" because it moved from RSA-2048 to RSA-8192. Why doesn't that hold?
+    lecture: 24
+    kind: Why not?
+    options:
+      - text: Because RSA-8192 is weaker than RSA-2048 against classical attacks
+        explanation: Against classical factoring, RSA-8192 is far stronger. The problem is the quantum attack.
+      - text: Because Grover's algorithm halves the bits, leaving RSA-8192 at about 4096-bit strength
+        explanation: Grover is the generic search speed-up that matters for symmetric keys. RSA falls to Shor, which is far more damaging.
+      - text: Because quantum computers already factor 8192-bit numbers
+        explanation: Demonstrations of Shor have factored only toy numbers such as 15 and 21; the worry is future machines.
+      - text: Because Shor's cost grows only polynomially, so a bigger key barely slows it
+        correct: true
+        explanation: "Shor finds the period of aˣ mod N in time polynomial in the key length, so quadrupling the key adds modest work for the attacker while making every classical operation much slower. Quantum-safe means algorithms built on problems Shor doesn't solve."
+
+  - question: A lattice has the basis b1 = (2, 1) and b2 = (−1, 3). Which of these points is in the lattice?
+    lecture: 26
+    kind: Calculation
+    options:
+      - text: "(1, 2)"
+        explanation: "Solving x·b1 + y·b2 = (1, 2) gives x = 5/7 and y = 3/7. A lattice point needs whole-number coefficients."
+      - text: "(1, 4)"
+        correct: true
+        explanation: "(1, 4) = 1·(2, 1) + 1·(−1, 3) = b1 + b2. Every lattice point is a whole-number combination of the basis vectors, and nothing between those points counts."
+      - text: "(3, 3)"
+        explanation: "Solving gives x = 12/7 and y = 3/7, not whole numbers, so (3, 3) lies between lattice points."
+      - text: "(0, 5)"
+        explanation: "Solving gives x = 5/7 and y = 10/7, not whole numbers, so (0, 5) isn't in the lattice."
+
+  - question: |
+      A sensor vendor ships "lightweight post-quantum encryption" for its readings, modelled on Lecture 26's toy. `DEVICE_ID` is the device's serial number, which is printed on its label.
+
+      ```java
+      static final int Q = 97, N = 8, ROWS = 20;
+      static final Random RNG = new Random(DEVICE_ID);      // seeded, so a device can rebuild its key
+      static final int[] s = new int[N];
+      static final int[][] A = new int[ROWS][N];
+      static final int[] b = new int[ROWS];
+
+      static void keyGen() {
+          for (int j = 0; j < N; j++) s[j] = RNG.nextInt(Q);
+          for (int i = 0; i < ROWS; i++) {
+              int dot = 0;
+              for (int j = 0; j < N; j++) { A[i][j] = RNG.nextInt(Q); dot += A[i][j] * s[j]; }
+              b[i] = Math.floorMod(dot + RNG.nextInt(21) - 10, Q);   // error in [-10, 10]: more noise, more security
+          }
+      }
+
+      static int[] encryptBit(int bit) {                      // u[0..N-1], then v
+          int[] c = new int[N + 1];
+          for (int i = 0; i < 10; i++) {                      // sum rows 0 to 9
+              for (int j = 0; j < N; j++) c[j] = (c[j] + A[i][j]) % Q;
+              c[N] = (c[N] + b[i]) % Q;
+          }
+          c[N] = (c[N] + bit * (Q / 2)) % Q;
+          return c;
+      }
+
+      static int decryptBit(int[] c) {
+          int d = c[N];
+          for (int j = 0; j < N; j++) d -= c[j] * s[j];
+          d = Math.floorMod(d, Q);
+          if (d > Q / 4 && d < 3 * Q / 4) return 1;
+          return 0;
+      }
+      ```
+
+      It passes the vendor's test, which encrypts and decrypts one 0 and one 1 on a test device. List the problems you can find, explain how an attacker (or plain bad luck) would exploit each, and say what the vendor should use instead.
+    lecture: 26
+    kind: Code review
+    answer: |
+      **1. The secret comes from `new Random(DEVICE_ID)`.** `java.util.Random` is predictable (Lecture 2), and its seed is printed on the label, so anyone can run the same `keyGen()` and get s. **Fix:** `SecureRandom`, and store the key instead of rebuilding it.
+
+      **2. Encryption always sums rows 0 to 9.** With no random subset, u is identical in every ciphertext and v takes only two values, Σb and Σb + 48. An eavesdropper tells the bits apart by comparing ciphertexts, with no key at all. **Fix:** fresh randomness (a new random subset of rows) for every encryption.
+
+      **3. The noise is far over budget.** Each error is up to ±10, so ten of them sum to as much as ±100, but rounding works only while the total stays below q/4 ≈ 24. And because the same rows are always summed, a device's noise is the same every time: where it's past the budget, every bit decrypts wrongly. In a simulation of 20,000 device seeds, that was about 1 device in 5. **Fix:** small errors, with q, the noise and the dimension chosen together so that a failure is astronomically unlikely.
+
+      **4. It's a toy, and it leaks.** Eight secret numbers are far too few: lattice reduction crushes toy sizes. `decryptBit` branches on d, which depends on the secret bit, so its timing can leak the plaintext. And one bit at a time with no integrity isn't a usable cipher anyway.
+
+      **Instead:** ML-KEM-768 from a vetted, maintained library (Bouncy Castle on Java 21) to establish a 32-byte key, then AES-GCM for the readings. Never ship a hand-rolled lattice scheme.
+    points:
+      - Random seeded with the printed device ID lets anyone rebuild s; use SecureRandom
+      - Summing the same rows makes encryption deterministic, so v alone reveals the bit; use fresh randomness each time
+      - Errors up to ±10 over 10 rows (up to ±100) break the q/4 ≈ 24 budget, and since the noise is fixed, some devices get every bit wrong
+      - Toy size (broken by lattice reduction), a branch on secret data, no integrity; use ML-KEM-768 from a vetted library, then AES-GCM
+
+  - question: A fleet of smart meters will stay in the field for 20 years. Each meter checks firmware updates against an ECDSA P-256 public key burned into read-only memory. Recording signatures today gains an attacker nothing, so why plan this key's post-quantum change now?
+    lecture: 25
+    kind: Application
+    options:
+      - text: Because Grover's algorithm cuts ECDSA's security to about 64 bits
+        explanation: Grover is the worry for symmetric keys. Shor breaks ECDSA outright, at any practical curve size.
+      - text: Because attackers can harvest the firmware images now and decrypt them later
+        explanation: Signed firmware isn't secret, and a signature encrypts nothing. The risk is forgery, not decryption.
+      - text: Because the fixed key may still be trusted when quantum computers arrive
+        correct: true
+        explanation: If Shor becomes practical while meters still trust that key, an attacker could forge firmware for the whole fleet. Meters shipped now need a way to move to a post-quantum key (ML-DSA, or hash-based SLH-DSA), and room for kilobyte signatures.
+      - text: Because ECDSA's random nonces become predictable to quantum computers
+        explanation: A bad nonce is a classical bug (Lecture 11). Shor recovers the private key from the public key alone, whatever the nonces.
+
+  - question: An API moves its access tokens from ES256 (a 64-byte signature) to ML-DSA-65. In the JWS compact form, the signature is base64url-encoded without padding. About how many characters long is the signature part now?
+    lecture: 25
+    kind: Calculation
+    options:
+      - text: 3,309, the size of the signature
+        explanation: That's the raw size in bytes. Base64url turns every 3 bytes into 4 characters.
+      - text: 86, as before, since the signature is hashed first
+        explanation: "86 is ES256's 64 bytes in base64url. Nothing hashes the signature; ML-DSA-65's is 3,309 bytes."
+      - text: 2,206, two-thirds of the raw size
+        explanation: "Base64 makes data larger, not smaller: 4 characters for every 3 bytes."
+      - text: 4,412, since 3,309 bytes make 1,103 groups of 3
+        correct: true
+        explanation: "3,309 / 3 = 1,103 groups of 4 characters, so 4,412 characters, about 50 times ES256's 86. With the header and claims, the token no longer fits in one browser cookie (about 4 KB), so check headers, cookies and database columns before the switch."
+
+  - question: |
+      Use Lecture 26's toy LWE key mod 17: secret s = (2, 5), and the public rows (a, b) = row 1: ((1, 3), 1), row 2: ((4, 1), 12), row 3: ((2, 6), 0), row 4: ((5, 2), 4).
+
+      (a) Encrypt the bit **0** by summing rows 1, 3 and 4. Give the ciphertext (u, v), then decrypt it, showing d = v − u·s mod 17.
+      (b) The errors in those rows were +1, 0 and +1. What would go wrong if the chosen rows' errors summed to 5, and how do real schemes prevent it?
+      (c) ML-KEM doesn't just use this scheme as it is. Name two things a real implementation adds or must get right in decapsulation, and why.
+    lecture: 26
+    kind: Open-ended
+    answer: |
+      **(a)** u = (1, 3) + (2, 6) + (5, 2) = (8, 11); Σb = 1 + 0 + 4 = 5; for bit 0 add nothing, so **v = 5** and the ciphertext is ((8, 11), 5). Decrypt: u·s = 8·2 + 11·5 = 71 ≡ 3 (mod 17), so **d = 5 − 3 = 2**. That's near 0 (not near 8), so the bit is **0**. The 2 is exactly the summed noise, 1 + 0 + 1.
+
+      **(b)** Decryption sees bit·8 plus the noise, and rounding works only while |noise| < q/4, about 4 here. With a noise of 5, a 0 decrypts to d = 5, still nearer 0, but a 1 gives 8 + 5 = 13, which is nearer 0 (17) than 8, so the **wrong bit** comes out. Real schemes choose q, the noise distribution and the dimension (ML-KEM: n = 256 coefficients, q = 3329) so that a decryption failure is astronomically unlikely, while the noise still hides s.
+
+      **(c)** Any two of:
+      - **The Fujisaki–Okamoto transform:** decapsulation decrypts, **re-encrypts** and compares with the received ciphertext, so an attacker who sends tampered ciphertexts learns nothing from whether they "decrypted".
+      - **Implicit rejection:** on a mismatch it returns a key hashed from a secret z and the ciphertext instead of an error, so there's no failure signal to observe.
+      - **Constant-time code:** decapsulation runs with the secret key on attacker-chosen input, so no secret-dependent branches, table lookups or divisions; **KyberSlash** leaked key bits through a division by q. Use a vetted, maintained library and its updates.
+    points:
+      - u = (8, 11), v = 5; u·s ≡ 3, d = 2, near 0, so bit 0 (the 2 is the summed noise)
+      - Noise must stay below about q/4; a sum of 5 flips a 1 into a 0; real parameters make failures astronomically unlikely
+      - FO re-encrypt-and-compare and implicit rejection hide decryption failures from chosen-ciphertext attackers
+      - Decapsulation must be constant time (KyberSlash); use a vetted library
+
+
+  - scenario: |
+      **Design case: a land registry's archive.** A national land registry keeps title deeds and mortgage records in Java 21 services.
+      - The records must stay **confidential for 50 years**, and the registry's **signature** on each deed must stay checkable for as long.
+      - Banks send mortgage documents over **TLS 1.3** (X25519 key exchange, ECDSA certificates). Stored documents are sealed with **AES-128-GCM** under data keys wrapped with **RSA-OAEP-3072**; deeds are signed with **RSA-3072**; archive checksums use **SHA-256**.
+      - The archive holds about **40 million** documents, and the teams may use Bouncy Castle (bcprov-jdk18on) alongside the JDK.
+    questions:
+      - question: |
+          (a) A board member forwards a headline: a vendor's new 1,000-qubit chip "will soon break all encryption". Go through the algorithms above: what would Shor's and Grover's algorithms each do to them, on a large enough machine? What does the headline tell you, and what doesn't it? A colleague proposes moving to RSA-6144 "to be safe"; reply to that too.
+        lecture: 24
+        kind: Integrative
+        answer: |
+          - **Shor** solves factoring and discrete logarithms by finding a period, with work that grows only polynomially in the key size. It **breaks** the X25519 key exchange, the ECDSA certificates, the RSA-OAEP key wrapping and the RSA-3072 deed signatures.
+          - **Grover** is a square-root search, so an n-bit key keeps about n/2 bits. **AES-128 drops to about 64 bits**, too little for 50 years: move to **AES-256**, which keeps about 128. The SHA-256 checksums stay fine. Grover's rounds are sequential, and spreading them over many machines gains only a square root.
+          - **The headline:** ask whether the 1,000 are physical or logical qubits, and what the error rates are. These are noisy physical qubits, while Shor on RSA-2048 needs on the order of a thousand error-corrected logical qubits, which published estimates put at under a million to about 20 million physical ones; demonstrations have factored only toy numbers such as 15 and 21. So "soon" isn't supported. But the estimates keep falling, and what matters is how long the records must stay secret (50 years) plus how long replacing RSA and elliptic curves takes. That's why the registry can't simply wait.
+          - **RSA-6144:** Shor's cost grows only polynomially, so a bigger key adds modest work for the attacker while making every classical operation much slower. Quantum-safe means algorithms built on problems Shor doesn't solve, not bigger keys.
+        points:
+          - Shor breaks X25519, ECDSA, RSA-OAEP and the RSA signatures, at a cost polynomial in the key size
+          - Grover halves symmetric key bits; AES-128 falls to about 64, so move to AES-256; SHA-256 stays fine
+          - "The headline: physical versus logical qubits and error rates; estimates for RSA-2048 are far beyond today's machines, but falling, and 50-year secrecy plus migration time means planning now"
+          - Bigger RSA keys barely slow Shor; quantum-safe means new algorithms
+
+      - question: |
+          (b) Write the registry's post-quantum plan in priority order, covering the bank connections, the stored documents and their wrapped keys, the deed signatures and the certificates. Say which algorithms you'd move to and what grows in size.
+        lecture: 25
+        kind: Integrative
+        answer: |
+          **1. Bank connections, now.** The records must stay secret for 50 years, so traffic recorded today could be decrypted once Shor is practical: harvest now, decrypt later. Turn on **hybrid `X25519MLKEM768`** key exchange on both sides, by upgrading the TLS library or runtime (or putting a proxy that supports it in front), not by writing crypto code. It adds roughly a kilobyte in each direction.
+
+          **2. Stored documents, next.** Re-encrypt under **AES-256-GCM**, since AES-128 keeps only about 64 bits against Grover. The RSA-OAEP wraps are the bigger problem: anyone who copies the archive or a backup today can unwrap every data key with Shor later. Rewrap the data keys with **ML-KEM-768** (ideally in hybrid with X25519), and retire old backups that still hold RSA-wrapped keys. Each wrap grows from 384 bytes to a 1088-byte encapsulation.
+
+          **3. Deed signatures, planned now.** Recording signatures gains an attacker nothing today, but a deed must stay convincing for 50 years: once Shor is practical, someone could forge RSA signatures on deeds that look old. Sign new deeds with **ML-DSA-65** (3309-byte signatures, 1952-byte public keys), possibly alongside RSA while verifiers catch up, consider **SLH-DSA** for a long-lived root key, and add a post-quantum signature to existing deeds while RSA still holds.
+
+          **4. Certificates, later.** The ECDSA certificates only have to hold while a handshake runs, so they move when CAs and TLS libraries support post-quantum certificates.
+
+          Throughout, **crypto agility**: an inventory of where each algorithm is used, algorithm names in configuration, and a format byte and key ID on every stored record and signature, so each step is a configuration change rather than a rewrite.
+        points:
+          - "First, hybrid X25519MLKEM768 on the bank connections: 50-year records are exposed to harvest now, decrypt later"
+          - Stored data moves to AES-256, and the RSA-OAEP-wrapped data keys are rewrapped with ML-KEM-768 (hybrid), retiring old backups; 384 bytes become 1088
+          - Deed signatures must stay convincing for decades; ML-DSA-65 (3309-byte signatures), possibly alongside RSA, SLH-DSA for a root key, and re-signing existing deeds
+          - Certificates later; crypto agility (an inventory, configured algorithms, versioned formats) throughout
+
+      - question: |
+          (c) The archive team will replace each document's RSA-OAEP wrap with one ML-KEM encapsulation for the archive's key, using Bouncy Castle 1.86, and a developer proposes ML-KEM-512 "because it's the smallest". Choose the parameter set and justify it, work out how much extra storage your choice needs for 40 million documents compared with today's RSA-OAEP-3072 wraps, and list what you'd require from the ML-KEM implementation, and why.
+        lecture: 26
+        kind: Integrative
+        answer: |
+          - **Parameter set: ML-KEM-768.** It's the default choice (NIST category 3, and what hybrid `X25519MLKEM768` TLS uses), with a sound margin for 50-year data; choose ML-KEM-1024 if a policy demands category 5. ML-KEM-512 (category 1) would save only about 13 GB here, and long-lived records are the case for more margin, not less. In Java: `KeyPairGenerator.getInstance("ML-KEM", "BC")` with `MLKEMParameterSpec.ml_kem_768`.
+          - **Storage:** each 384-byte RSA-OAEP-3072 wrap becomes a 1088-byte ML-KEM-768 ciphertext, **704 bytes more** per document; × 40 million = 28.16 × 10⁹ bytes, about **28 GB**. (ML-KEM-1024's 1568 bytes would add about 47 GB; ML-KEM-512's 768 bytes about 15 GB.) Note also that the public key's `getEncoded()` is 1206 bytes, the 1184-byte key plus a 22-byte X.509 header.
+          - **From the implementation:** the **Fujisaki–Okamoto** re-encrypt-and-compare step with **implicit rejection** (a tampered ciphertext gives a key hashed from a secret z and the ciphertext, not an error), so a chosen-ciphertext attacker learns nothing from failures; **constant-time** decapsulation, comparison and key selection, because it uses the secret key on attacker-supplied input (KyberSlash leaked key bits through a division by q); checks against the **official test vectors**; and a **vetted, maintained** library whose security updates you apply. No ML-KEM hand-written from the standard.
+          - **Using the secret:** the 32-byte shared secret keys AES-256-GCM (directly or through HKDF), so a tampered encapsulation shows up as a failed tag.
+        points:
+          - ML-KEM-768 by default (category 3, the one hybrid TLS uses); 1024 for category-5 policies; 512 saves little for 50-year data
+          - "1088 − 384 = 704 extra bytes per document, × 40 million ≈ 28 GB (public keys encode to 1206 bytes)"
+          - FO re-encryption with implicit rejection, and constant-time decapsulation (KyberSlash)
+          - Official test vectors and a vetted, maintained library, not a hand-rolled one

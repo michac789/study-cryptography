@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Hash-linked blocks, Merkle roots, proof of work, addresses, Keccak versus SHA-3, seed phrases, HD wallets and pseudonymity.
+questions:
+  - question: Each block header in a blockchain contains the hash of the previous block header. What happens if someone changes a transaction in an old block?
+    kind: Definition
+    options:
+      - text: Nothing visible, because only the newest block is ever hashed
+        explanation: Every header is hashed, and the next header stores that hash.
+      - text: Its hash changes, breaking the next block's link, so every later block must be rebuilt
+        correct: true
+        explanation: The Merkle root changes, the header hash changes, and fixing each broken link changes the next hash, all the way to the newest block. That is the chain's tamper evidence.
+      - text: The transaction is decrypted and its sender is revealed
+        explanation: Block contents aren't encrypted; hash links give integrity, not secrecy.
+      - text: The change is accepted as long as the new transaction carries a valid signature from the sender
+        explanation: A valid signature on the new transaction doesn't repair the broken hash links of the block and its successors.
+
+  - question: A block holds 1,024 transactions under one Merkle root. How many sibling hashes does a light client need to check that one transaction is included?
+    kind: Calculation
+    options:
+      - text: "1,024"
+        explanation: That would be all the leaves. An inclusion proof needs only one sibling per level of the tree.
+      - text: "512"
+        explanation: Half the leaves is still far more than a proof needs.
+      - text: "32"
+        explanation: "That's √1024. A Merkle proof grows with log₂(n), not √n."
+      - text: "10"
+        correct: true
+        explanation: "log₂(1024) = 10 levels, so 10 sibling hashes (320 bytes with SHA-256); the client rehashes up to the root in the header (Lecture 3)."
+
+  - question: In proof of work, what is a miner searching for?
+    kind: Definition
+    options:
+      - text: A nonce that makes the hash of the block header fall below the target
+        correct: true
+        explanation: The only known method is to try nonces one by one; checking a found nonce takes a single hash.
+      - text: The private key of the previous block's miner
+        explanation: Mining doesn't touch anyone's keys; it's a hash puzzle.
+      - text: Two transactions with the same SHA-256 hash
+        explanation: That would be a collision search; mining is a search for a small hash value.
+      - text: The shortest possible block, so it spreads through the network fastest
+        explanation: Block size isn't the puzzle; the header hash must be below the target.
+
+  - question: A toy chain requires the SHA-256 of the header to start with 20 zero bits. About how many hashes does mining one block take, on average?
+    kind: Calculation
+    options:
+      - text: "20"
+        explanation: Each extra zero bit halves the chance of success, so the cost grows exponentially, not linearly.
+      - text: About 400, which is 20 squared
+        explanation: The cost is 2 to the number of bits, not the number squared.
+      - text: About 1 million (2^20)
+        correct: true
+        explanation: "Each try succeeds with probability 2^−20, so the expected number of tries is 2^20 ≈ 1,048,576. In general it's 2^256 / target."
+      - text: About 2^236, the size of the target
+        explanation: "2^236 is the target itself (2^256 / 2^20). The expected work is 2^256 divided by the target."
+
+  - question: What does proof of stake replace the mining work with?
+    kind: Definition
+    options:
+      - text: A faster hash function, so that blocks become cheaper and quicker to mine
+        explanation: Proof of stake doesn't make mining cheaper; it removes the hash puzzle altogether.
+      - text: Validators who stake coins, sign blocks, and lose stake for cheating
+        correct: true
+        explanation: Security rests on value at stake rather than on electricity spent. Ethereum moved to proof of stake in 2022.
+      - text: A central server that decides the order of blocks
+        explanation: That's an ordinary database. Proof of stake still spreads the decision across many validators.
+      - text: Encryption of every block, so nobody can change it
+        explanation: Neither proof of work nor proof of stake encrypts blocks.
+
+  - question: How is a classic Bitcoin address derived from a public key?
+    kind: Definition
+    options:
+      - text: The public key encrypted with AES under the owner's wallet password
+        explanation: Addresses are public and hash-based; nothing is encrypted.
+      - text: The last 20 bytes of the Keccak-256 hash of the public key
+        explanation: That is Ethereum's rule.
+      - text: The SHA-256 of the private key
+        explanation: An address must never be computed from (or reveal anything about) the private key.
+      - text: RIPEMD-160 of SHA-256 of the public key, encoded with a checksum
+        correct: true
+        explanation: "This 20-byte \"hash160\" is then written in Base58Check (`1…`) or, for newer addresses, Bech32 (`bc1…`)."
+
+  - question: "True or false: Ethereum's Keccak-256 and NIST's SHA3-256 give the same digest, so `MessageDigest.getInstance(\"SHA3-256\")` can compute Ethereum addresses."
+    kind: True / False
+    options:
+      - text: True, because SHA-3 is the standardised name for Keccak
+        explanation: SHA-3 is based on Keccak, but the final standard changed the padding.
+      - text: False, because FIPS 202 changed Keccak's padding, so the digests differ
+        correct: true
+        explanation: "For the empty input, SHA3-256 starts `a7ffc6f8…` and Keccak-256 starts `c5d24601…`. JDK 21 has no Keccak-256; Bouncy Castle's `KeccakDigest(256)` does."
+      - text: True, because both have a 256-bit output
+        explanation: Equal output length says nothing about equal outputs.
+      - text: False, because Keccak-256 is a Merkle–Damgård hash like SHA-256
+        explanation: Keccak is a sponge, like SHA-3. The difference is the padding, not the structure.
+
+  - question: How does BIP39 turn a 12-word seed phrase into the 64-byte wallet seed?
+    kind: Definition
+    options:
+      - text: A single SHA-256 over the words, joined with single spaces into one string
+        explanation: A single fast hash isn't what BIP39 specifies, and it would give only 32 bytes.
+      - text: AES-encrypts the words with the passphrase
+        explanation: Nothing is encrypted. The words are the input of a key-derivation function.
+      - text: PBKDF2-HMAC-SHA512, salt "mnemonic" + passphrase, 2048 iterations
+        correct: true
+        explanation: "In Java: `SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA512\")` with `new PBEKeySpec(words, salt, 2048, 512)` (Lecture 8)."
+      - text: Argon2id with 19 MiB of memory
+        explanation: Argon2id is a good password hash (Lecture 8), but BIP39 predates it and uses PBKDF2.
+
+  - question: In BIP32, what can a server do with only an extended public key (xpub)?
+    kind: Application
+    options:
+      - text: Derive new receiving addresses without holding any private key
+        correct: true
+        explanation: That's why shops and exchanges keep an xpub on their web servers and keep the signing keys elsewhere.
+      - text: Sign transactions that spend the wallet's coins
+        explanation: Signing needs a private key; an xpub has none.
+      - text: Recover the seed phrase, and with it every key in the wallet
+        explanation: The seed can't be computed from public keys.
+      - text: Derive the hardened child keys at every level of the tree
+        explanation: Hardened children need the parent private key by design.
+
+  - question: "True or false: Bitcoin transactions are anonymous, because addresses don't contain names."
+    kind: True / False
+    options:
+      - text: True, because addresses are hashes, and hashes can't be reversed
+        explanation: Hashing hides the public key, not the history. Every payment to and from the address is public.
+      - text: "False: transactions are public and addresses are only pseudonymous"
+        correct: true
+        explanation: A blockchain gives tamper evidence, not privacy. One address linked to a person (say, through an exchange) exposes its whole history.
+      - text: True, because transactions are encrypted with the receiver's public key
+        explanation: Transactions are signed, not encrypted; anyone can read amounts and addresses.
+      - text: False, because each address contains the owner's IP address
+        explanation: Addresses don't contain IP addresses; the problem is that the transaction graph is public.

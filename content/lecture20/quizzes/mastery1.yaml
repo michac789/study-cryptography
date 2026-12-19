@@ -1,0 +1,167 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about mining and wallet code, hash and KDF choices, custody, nonce reuse on a public chain and what a blockchain really gives, plus 2 open-ended questions.
+questions:
+  - question: |
+      A developer writes a toy miner. `target` is `BigInteger.ONE.shiftLeft(256 - 16)`, so a block should need about 65,000 hashes. Instead it "mines" almost every block within a couple of tries. Why?
+
+      ```java
+      static long mine(byte[] header, BigInteger target) throws Exception {
+          MessageDigest sha = MessageDigest.getInstance("SHA-256");
+          for (long nonce = 0; ; nonce++) {
+              sha.update(header);
+              sha.update(ByteBuffer.allocate(8).putLong(nonce).array());
+              BigInteger h = new BigInteger(sha.digest());
+              if (h.compareTo(target) < 0) return nonce;
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`digest()` doesn't reset the `MessageDigest`, so the hashes pile up"
+        explanation: "`digest()` does reset it; the hashes are correct here."
+      - text: SHA-256 is too fast for proof of work, so a slow, memory-hard hash such as scrypt is needed
+        explanation: Speed is set by the target, not the hash; Bitcoin uses (double) SHA-256.
+      - text: "`new BigInteger(bytes)` is signed, so hashes with the top bit set are negative"
+        correct: true
+        explanation: "Half of all hashes are negative this way. Use `new BigInteger(1, sha.digest())` to read the digest as an unsigned 256-bit number."
+      - text: The nonce must be random, not a counter, or the same hash repeats
+        explanation: Each counter value gives a different header, so a counter is fine (and normal).
+
+  - question: |
+      A wallet service builds Ethereum addresses with this code, from a correct 64-byte public key. Users report that funds sent to the shown address never arrive. What is wrong?
+
+      ```java
+      static byte[] ethAddress(byte[] publicKeyXY) throws Exception {   // 64 bytes: x || y
+          byte[] h = MessageDigest.getInstance("SHA3-256").digest(publicKeyXY);
+          return Arrays.copyOfRange(h, 12, 32);                         // last 20 bytes
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The address should be the first 20 bytes, not the last 20
+        explanation: Ethereum takes the last 20 bytes; the slice is right.
+      - text: The public key must be hashed with RIPEMD-160 first, as Bitcoin does for its hash160 addresses
+        explanation: That's Bitcoin's hash160, not Ethereum's rule.
+      - text: "`copyOfRange(h, 12, 32)` returns 21 bytes"
+        explanation: The end index is exclusive, so it returns 20 bytes.
+      - text: Ethereum uses the original Keccak-256, whose padding differs from SHA3-256, so the address is wrong
+        correct: true
+        explanation: "Use Bouncy Castle's `KeccakDigest(256)` and test against a known key/address pair; JDK 21 has no Keccak-256."
+
+  - question: |
+      What is the most serious problem with this wallet code?
+
+      ```java
+      static byte[] newWalletEntropy() {
+          byte[] entropy = new byte[16];          // 128 bits -> 12 words
+          new Random().nextBytes(entropy);
+          return entropy;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`java.util.Random` is predictable (48-bit state), so seeds can be enumerated"
+        correct: true
+        explanation: "Its internal state has only 48 bits and its output is predictable (Lecture 2). Wallet entropy must come from `SecureRandom`."
+      - text: 16 bytes is too short; BIP39 requires 32 bytes of entropy for every new wallet phrase
+        explanation: BIP39 allows 128 to 256 bits; 128 bits (12 words) is a standard choice.
+      - text: The entropy should be hashed with SHA-256 before it is returned
+        explanation: Hashing predictable bytes leaves them predictable (Lecture 3).
+      - text: The array should be cleared before returning it
+        explanation: Clearing it would destroy the result; the real flaw is where the bytes come from.
+
+  - question: |
+      A team implements BIP39 seed derivation. Their seeds never match other wallets, even for the official test vectors. Why?
+
+      ```java
+      static byte[] seed(String mnemonic, String passphrase) throws Exception {
+          PBEKeySpec spec = new PBEKeySpec(mnemonic.toCharArray(),
+                  passphrase.getBytes(StandardCharsets.UTF_8), 2048, 512);
+          return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")
+                  .generateSecret(spec).getEncoded();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The iteration count must be 600,000, as OWASP recommends for PBKDF2
+        explanation: OWASP's number is for password storage. BIP39 fixes 2048, and any other count gives a different seed.
+      - text: The salt must be "mnemonic" followed by the passphrase, not the passphrase alone
+        correct: true
+        explanation: "BIP39 uses salt = \"mnemonic\" + passphrase (both NFKD-normalised). This is exactly why you check against the official test vectors."
+      - text: The key length must be 256 bits, because the seed is 32 bytes
+        explanation: The BIP39 seed is 64 bytes (512 bits), and BIP32 splits HMAC-SHA512 output in half later.
+      - text: "`PBKDF2WithHmacSHA512` isn't available in JDK 21"
+        explanation: It's a standard JDK algorithm name, available since Java 8.
+
+  - question: "True or false: BIP39 uses only 2048 PBKDF2 iterations, far below Lecture 8's advice, so a randomly generated 12-word phrase can be cracked by guessing."
+    kind: True / False
+    options:
+      - text: True, because 2048 iterations lets a GPU test billions of phrases a second
+        explanation: Even at that rate, 2^128 candidates take far longer than the age of the universe.
+      - text: True, because the words come from a list of only 2048 words
+        explanation: 12 words from 2048 give 2048^12 = 2^132 combinations (128 bits of entropy plus a 4-bit checksum).
+      - text: False, because a generated phrase holds 128 random bits
+        correct: true
+        explanation: Work factors protect low-entropy secrets (Lecture 8). A 128-bit random secret needs none; an extra passphrase that a person picks is only lightly stretched.
+      - text: False, because PBKDF2 output can't be checked without the blockchain
+        explanation: An attacker checks a guess by deriving addresses and looking for them on the public chain, which is easy.
+
+  - question: A payment server holds the account-level xpub of a BIP32 wallet to make receiving addresses. A bug leaks one of its normal (non-hardened) child private keys. Why is that worse than losing one address?
+    kind: Integrative
+    options:
+      - text: Child keys share one signing nonce, so the leak turns into ECDSA nonce reuse for the whole wallet
+        explanation: Derivation doesn't involve signing nonces.
+      - text: All children have the same private key, only different chain codes
+        explanation: Every child has its own private key.
+      - text: The leaked key lets the attacker rewrite past blocks
+        explanation: Keys control spending, not the chain's history.
+      - text: With the chain code from the xpub, a normal child's private key reveals the parent private key
+        correct: true
+        explanation: "Normal child = parent key + HMAC-SHA512(chain code, parent public key ‖ index) mod n, and everything except the parent key is known. Hardened derivation at the upper levels stops this."
+
+  - question: A transaction sits in a block with 5 more blocks on top of it. An attacker with 20% of the network's hash power wants to replace it with a conflicting transaction. What must the attacker do, and how likely is success?
+    kind: Integrative
+    options:
+      - text: "Re-mine that block and the 5 after it, then outpace honest miners: very unlikely at 20%"
+        correct: true
+        explanation: Every later block commits to the changed one through its hash, so all that work must be redone. A minority miner falls further behind on average; that's why recipients wait for several confirmations.
+      - text: Change the transaction and recompute only that block's Merkle root, which takes one hash
+        explanation: The next block's previous-hash field would no longer match, so the change is evident.
+      - text: Forge the original sender's signature, which 20% of the hash power makes feasible
+        explanation: Hash power doesn't help forge ECDSA or Schnorr signatures.
+      - text: Nothing, because blocks are encrypted and can't be read
+        explanation: Blocks aren't encrypted; the protection is the work needed to rewrite them.
+
+  - question: A company proposes "putting our internal audit log on a blockchain" that only the company's own servers would run. What does an engineer most usefully point out?
+    kind: Application
+    options:
+      - text: It's the only way to make a log tamper-evident
+        explanation: Hash links and signatures give tamper evidence without any mining.
+      - text: A signed, hash-linked append-only log gives the same tamper evidence far more cheaply
+        correct: true
+        explanation: Ask who must be prevented from rewriting what. If everything runs on one organisation's servers, that organisation could rewrite a private chain anyway; publish signed roots to outsiders instead.
+      - text: A blockchain would also encrypt the log, so it's a good idea
+        explanation: Blockchains don't provide confidentiality; entries are readable by every node.
+      - text: Proof of work would also guarantee that every logged event actually happened as recorded
+        explanation: A chain only proves that data hasn't changed since it was recorded, not that it was correct ("garbage in, forever").
+
+  - question: Explain why ECDSA nonce reuse is especially dangerous for keys that sign on a public blockchain, and describe how wallets and custody setups defend against it.
+    kind: Open-ended
+    answer: "An ECDSA signature is (r, s), where r depends only on the secret nonce k (Lecture 11). If two signatures by one key share k, they share r, and from the two messages and signatures anyone can compute k = (z1 − z2)/(s1 − s2) mod n and then the private key d = (s1·k − z1)/r mod n. On a public blockchain every signature is published permanently and anyone can scan the whole chain for repeated r values, so a single slip by any wallet is found and exploited, and the attacker simply signs a transaction moving the coins, which can't be reversed. This happened in 2013, when a flaw in Android's random generator gave some Bitcoin wallet apps repeated nonces and coins were stolen. Defences: deterministic nonces (RFC 6979, which derives k from the key and message hash with HMAC); Schnorr signatures as in BIP 340, whose nonce is derived from the key and message plus auxiliary randomness; well-tested libraries (such as libsecp256k1) instead of hand-written signing; hardware wallets that keep the key and the nonce generation in a dedicated device; and multisig or threshold signing so that one compromised key or share isn't enough to spend."
+    points:
+      - r depends only on k, so a reused k shows up as a repeated r
+      - Two signatures with the same k give k, then the private key
+      - A public chain keeps every signature forever, and scanners look for repeats; theft is irreversible
+      - Deterministic or derived nonces (RFC 6979, BIP 340), and well-tested libraries
+      - "Custody layers: hardware wallets, multisig or threshold signing"
+
+  - question: Describe what a proof-of-work blockchain gives its users and what it doesn't. Explain why rewriting an old block is expensive, using hash links and the target.
+    kind: Open-ended
+    answer: "Each block header contains the hash of the previous header and a Merkle root over its transactions, so changing anything in an old block changes its hash and breaks every later link. To be accepted, each header must also hash below a target, which takes about 2^256 / target tries (2^k for k leading zero bits) while checking takes one hash. So a rewrite means redoing the work of the changed block and every block after it, and then overtaking the honest miners who keep extending the real chain; without a majority of the hash power this becomes ever less likely as blocks pile up, which is why payments wait for several confirmations. What it gives: tamper evidence, agreement on one history without a single trusted operator, and public verifiability of signatures and work. What it doesn't: privacy (every transaction is public and addresses are only pseudonymous), truth of the data put in, recovery of lost keys or reversal of mistakes, and speed or cheap storage. When one organisation runs the system anyway, a signed Merkle append-only log gives the same tamper evidence more cheaply."
+    points:
+      - Hash links and the Merkle root make any change to an old block evident
+      - "Proof of work: hash(header) < target, about 2^256 / target tries, one hash to check"
+      - A rewrite redoes the work of that block and every later one and must outpace the honest majority; confirmations
+      - "Gives: tamper evidence, consensus without one operator, public verifiability"
+      - "Doesn't give: privacy (pseudonymous), truth of inputs, reversibility, efficiency"

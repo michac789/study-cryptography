@@ -1,0 +1,162 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about MAC constructions, timing attacks, Poly1305 keys, replays and webhook verification, plus 2 open-ended questions.
+questions:
+  - question: |
+      A partner API signs each request's query string like this, and the server recomputes and compares the value. What is the most serious problem?
+
+      ```java
+      static String signRequest(String secret, String query) throws Exception {
+          MessageDigest sha = MessageDigest.getInstance("SHA-256");
+          byte[] d = sha.digest((secret + query).getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(d);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: SHA-256 is too weak here; switching to SHA-512 would make it safe
+        explanation: SHA-512 is a Merkle–Damgård hash too, so `SHA-512(secret ‖ query)` is just as open to length extension.
+      - text: Hex output is not URL-safe, so the signature breaks in query strings
+        explanation: Hex digits are URL-safe. The problem is the construction, not the encoding.
+      - text: Length extension lets an attacker append `&amount=1000000` and re-sign
+        correct: true
+        explanation: SHA-256(secret ‖ query) leaks the hash's internal state, so it can be extended without the secret. Use `Mac.getInstance("HmacSHA256")`.
+      - text: The secret should go after the query; then the scheme is as strong as HMAC
+        explanation: A secret suffix avoids length extension, but a collision in the hash then becomes a forgery. Use HMAC, which is designed and analysed as a MAC.
+
+  - question: |
+      A payment service checks incoming tags like this. What is wrong?
+
+      ```java
+      static boolean verifyTag(byte[] body, byte[] receivedTag) throws Exception {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(KEY, "HmacSHA256"));
+          byte[] expected = mac.doFinal(body);
+          return Arrays.equals(expected, receivedTag);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`Arrays.equals` exits at the first differing byte, leaking the tag by timing"
+        correct: true
+        explanation: Replace it with `MessageDigest.isEqual(expected, receivedTag)`, which takes the same time wherever the bytes differ.
+      - text: A new `Mac` per call is a security risk; it should be one shared static instance
+        explanation: The opposite. A `Mac` is stateful and not thread-safe, so a fresh one per call (or per thread) is right.
+      - text: "`doFinal` returns a hex string, so comparing it with bytes always fails"
+        explanation: "`doFinal` returns a `byte[]` of 32 bytes, so the types match."
+      - text: "HMAC-SHA256 should be replaced with `SHA-256(KEY ‖ body)`, which is faster"
+        explanation: That construction is open to length extension. HMAC is the fix, not the problem.
+
+  - question: A service truncates its HMAC-SHA256 tags to 16 bytes and compares them with an early-exit loop. In the worst case, about how many guesses does a byte-by-byte timing attack need (ignoring the repeats needed to average out noise), and how does that compare with guessing the whole tag?
+    kind: Calculation
+    options:
+      - text: 16 + 256 = 272 guesses, versus 2^16 for the whole tag
+        explanation: Each of the 16 bytes needs up to 256 guesses, so the counts multiply. The whole tag has 128 bits, so 2^128.
+      - text: 256^16 = 2^128 guesses, the same as guessing the whole tag
+        explanation: That is the cost without the leak. Timing lets the attacker solve each byte separately.
+      - text: 2^64 guesses, because of the birthday bound
+        explanation: The birthday bound is about finding any two colliding inputs; here the attacker needs one specific tag.
+      - text: 16 × 256 = 4,096 guesses, versus about 2^128 for the whole tag
+        correct: true
+        explanation: Each byte is found on its own in at most 256 tries. That collapses a 128-bit search into a few thousand tries, which is why tags need a constant-time comparison.
+
+  - question: A webhook handler parses the JSON body into an object, serialises it back to a string, and checks the HMAC of that string against the signature header. Most deliveries pass, but some valid ones fail. What is the most likely cause?
+    kind: Application
+    options:
+      - text: HMAC-SHA256 is non-deterministic, so the same body sometimes gives a different tag
+        explanation: HMAC is deterministic. The same key and the same bytes always give the same tag.
+      - text: Re-serialising changes key order or whitespace, so the bytes differ
+        correct: true
+        explanation: A MAC covers exact bytes. Compute it over the raw request body before parsing, then parse only if it verifies.
+      - text: The sender's clock is out of sync with the receiver's, which changes the computed HMAC
+        explanation: A clock only matters if a timestamp is part of the signed data and checked; it doesn't change the HMAC of the same bytes.
+      - text: The webhook secret is rotated on every delivery
+        explanation: Then every delivery would fail, not just some.
+
+  - question: A vendor publishes a software update that thousands of customers must check for tampering. The vendor doesn't want any customer to be able to create an update that others would accept. Which approach fits?
+    kind: Integrative
+    options:
+      - text: HMAC-SHA256 with one key shared by the vendor and all customers
+        explanation: Every customer could then compute valid tags and forge an update for everyone else.
+      - text: Publish the SHA-256 of the update next to it on the same download server
+        explanation: Whoever can replace the file on that server can replace the hash too; there is no secret involved.
+      - text: Poly1305 with a fresh one-time key generated for every customer who downloads it
+        explanation: Each customer would still hold their key and could tag anything. Poly1305 keys are also one-time, so this doesn't fit publishing.
+      - text: HMAC with a different key per customer, sent along with the update
+        explanation: A key sent along with the update gives no protection, and the vendor would have to tag the update thousands of times.
+      - text: The vendor signs with a private key; customers verify with a public key
+        correct: true
+        explanation: A MAC can't do this, because every verifier would hold the secret and could forge. This is the step that needs no shared key.
+
+  - question: "True or false: HMAC-SHA256 is vulnerable to length extension, because SHA-256 is."
+    kind: True / False
+    options:
+      - text: True, because HMAC passes the message through SHA-256, which leaks its internal state
+        explanation: The inner hash could be extended, but its result isn't the tag; it is hashed again with the key.
+      - text: False, because the outer hash mixes in the key again, so extending the inner hash doesn't give a valid tag
+        correct: true
+        explanation: To finish the tag an attacker would need H((K ⊕ opad) ‖ new inner digest), which needs the key. That is why HMAC is the standard fix.
+      - text: True, unless the key is longer than 64 bytes
+        explanation: A longer key is just hashed down first; key length doesn't change the argument.
+      - text: False, because SHA-256 itself isn't vulnerable to length extension
+        explanation: SHA-256 is vulnerable (it is a Merkle–Damgård hash). HMAC is safe despite that.
+
+  - question: |
+      A message queue tags every message with Poly1305 from Bouncy Castle. What is wrong?
+
+      ```java
+      private static final byte[] POLY_KEY = loadKey();   // 32 bytes, loaded once at startup
+
+      static byte[] tag(byte[] msg) {
+          Poly1305 poly = new Poly1305();
+          poly.init(new KeyParameter(POLY_KEY));
+          poly.update(msg, 0, msg.length);
+          byte[] out = new byte[16];
+          poly.doFinal(out, 0);
+          return out;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: A 16-byte tag is too short to be secure
+        explanation: 16 bytes is Poly1305's standard tag size. The problem is the key.
+      - text: A new `Poly1305` object per call wastes memory
+        explanation: That's cheap and correct. The danger is what goes into `init`.
+      - text: Bouncy Castle's Poly1305 is unsafe; the JDK's `Mac.getInstance("Poly1305")` should be used instead
+        explanation: JDK 21 has no standalone Poly1305 `Mac`. Bouncy Castle's implementation is fine when used correctly.
+      - text: The same key tags every message, and two tags under one key let an attacker recover it and forge
+        correct: true
+        explanation: Poly1305 is a one-time MAC. Derive a fresh key per message, or use HMAC-SHA256 with a long-term key.
+
+  - question: An attacker records a valid, correctly tagged webhook "refund order 1234" and sends it again an hour later. The receiver verifies the HMAC in constant time. What stops this?
+    kind: Application
+    options:
+      - text: Nothing more is needed; a valid HMAC proves the message is fresh
+        explanation: A tag never expires. The same bytes give the same valid tag every time they arrive.
+      - text: Comparing the tag in constant time
+        explanation: That stops timing attacks on the tag, not resending a genuine message.
+      - text: MAC a timestamp or unique ID too, and reject old or repeated ones
+        correct: true
+        explanation: This is why Stripe MACs "timestamp.body". The receiver checks the timestamp is recent and can also remember the IDs it has seen.
+      - text: Switch from HMAC-SHA256 to HMAC-SHA512, whose longer tag is harder to reuse
+        explanation: A longer tag is just as valid the second time.
+
+  - question: A developer writes `tag = SHA-256(key + message)` for a new API, and a colleague says it's "a MAC already, because it uses a secret key". Explain why it's not safe, and how HMAC fixes the problem.
+    kind: Open-ended
+    answer: "SHA-256 is a Merkle–Damgård hash: it processes the padded input block by block, and the digest is the final internal state. So from tag = SHA-256(key ‖ m) and the length of key ‖ m, an attacker can carry on hashing from that state and compute SHA-256(key ‖ m ‖ padding ‖ extra) for data of their choice, without the key (length extension). They can, for example, append &amount=1000000 and present a valid tag. HMAC (RFC 2104) hashes twice: inner = H((K ⊕ ipad) ‖ m), tag = H((K ⊕ opad) ‖ inner). Extending the inner hash only gives a new inner digest; turning it into a tag needs the outer hash keyed with K again, which the attacker can't do. In Java use Mac.getInstance(\"HmacSHA256\") with a random key of at least 32 bytes, and compare tags with MessageDigest.isEqual."
+    points:
+      - "SHA-256's digest is its internal state (Merkle–Damgård)"
+      - Length extension forges a tag for m ‖ padding ‖ extra without the key
+      - "HMAC: inner hash with K ⊕ ipad, outer hash with K ⊕ opad"
+      - The outer hash needs the key again, so extension fails
+      - Use `Mac.getInstance("HmacSHA256")`
+
+  - question: "You are writing the receiver for a webhook from a payment provider that sends `X-Signature: sha256=<hex HMAC>` and a timestamp header. List the steps your handler should take to accept only genuine, fresh deliveries, and explain the reason for each."
+    kind: Open-ended
+    answer: "(1) Read the raw request body as bytes before parsing it, because the MAC covers exact bytes and re-serialised JSON can differ. (2) Load the webhook secret from configuration or a secret store, not source code; it should be long and random (from SecureRandom). (3) Compute HMAC-SHA256 with Mac.getInstance(\"HmacSHA256\") over exactly what the provider signs, e.g. timestamp + \".\" + body. (4) Check the header format and decode the hex to bytes, rejecting malformed input. (5) Compare with MessageDigest.isEqual, never Arrays.equals or String.equals, to avoid a timing leak. (6) Reject the delivery if the timestamp is too old (for example a few minutes) or the event ID was already processed, because a valid tag can be replayed. (7) Only then parse and act on the body, and return an error without processing on any failure."
+    points:
+      - MAC the raw body bytes (plus the timestamp), not re-parsed data
+      - HMAC-SHA256 with a random secret kept out of the code
+      - Decode the hex and compare with `MessageDigest.isEqual` (constant time)
+      - Reject old timestamps or repeated IDs (replay)
+      - Parse and act only after verification succeeds

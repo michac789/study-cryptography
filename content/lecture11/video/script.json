@@ -1,0 +1,342 @@
+{
+  "title": "Digital Signatures",
+  "chapters": [
+    {
+      "id": "intro",
+      "title": "Signing without a shared key",
+      "color": "#5cc8e0"
+    },
+    {
+      "id": "how",
+      "title": "What a signature proves",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "algos",
+      "title": "RSA-PSS, ECDSA, Ed25519",
+      "color": "#f0b349"
+    },
+    {
+      "id": "nonce",
+      "title": "The ECDSA nonce",
+      "color": "#ee86b4",
+      "music": "fault"
+    },
+    {
+      "id": "jwt",
+      "title": "JWT pitfalls",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "wrap",
+      "title": "Where you'll meet it",
+      "color": "#5fd08a",
+      "music": "wrap"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "title",
+      "chapter": "intro",
+      "title": "Title",
+      "beats": [
+        {
+          "text": "A MAC proves a message wasn't changed, but only to someone who shares the key.",
+          "tts": "A mack proves a message wasn't changed, but only to someone who shares the key."
+        },
+        {
+          "text": "A digital signature needs no shared secret: a private key signs, and anyone with the public key checks."
+        }
+      ]
+    },
+    {
+      "id": "keys",
+      "chapter": "intro",
+      "title": "One key signs, everyone verifies",
+      "beats": [
+        {
+          "text": "Alice generates a key pair. She keeps the private key, and publishes the public key."
+        },
+        {
+          "text": "Signing her message with the private key gives a signature."
+        },
+        {
+          "text": "Anyone can verify: message, signature and public key go in; yes or no comes out."
+        },
+        {
+          "text": "The public key only checks. Nobody can sign with it."
+        }
+      ]
+    },
+    {
+      "id": "tamper",
+      "chapter": "how",
+      "title": "Change one bit, and it fails",
+      "beats": [
+        {
+          "text": "Bob receives pay Bob 10, with Alice's signature. It verifies."
+        },
+        {
+          "text": "Mallory changes it to pay Bob 90. Verification fails, and without the private key she can't sign again."
+        },
+        {
+          "text": "Every scheme signs a hash of the message, so the hash must resist collisions."
+        }
+      ]
+    },
+    {
+      "id": "vsmac",
+      "chapter": "how",
+      "title": "Signatures vs MACs",
+      "beats": [
+        {
+          "text": "With a MAC, both sides hold the same key, so every verifier can also forge.",
+          "tts": "With a mack, both sides hold the same key, so every verifier can also forge."
+        },
+        {
+          "text": "With a signature, verifiers hold only the public key. That's non-repudiation: Alice can't claim Bob made it up."
+        },
+        {
+          "text": "The price: signatures are slower and bigger. Between two services that share a key, HMAC is still fine.",
+          "tts": "The price: signatures are slower and bigger. Between two services that share a key, H mack is still fine."
+        }
+      ]
+    },
+    {
+      "id": "proves",
+      "chapter": "how",
+      "title": "What it proves, and what it doesn't",
+      "beats": [
+        {
+          "text": "A valid signature proves one thing: the holder of this private key signed these exact bytes."
+        },
+        {
+          "text": "Not who holds the key: that needs a public key you trust, or a signed statement binding a name to a key."
+        },
+        {
+          "text": "Not when: old messages replay, so sign an expiry too. And it hides nothing: it isn't encryption."
+        }
+      ]
+    },
+    {
+      "id": "schemes",
+      "chapter": "algos",
+      "title": "Three schemes",
+      "beats": [
+        {
+          "text": "Three schemes cover nearly everything."
+        },
+        {
+          "text": "RSA, with the key pairs from Lecture 10: use PSS padding, which adds a random salt.",
+          "tts": "R S A, with the key pairs from Lecture 10: use P S S padding, which adds a random salt."
+        },
+        {
+          "text": "ECDSA on P-256: small keys, 64-byte signatures, and a random nonce per signature.",
+          "tts": "E C D S A on P two fifty-six: small keys, 64-byte signatures, and a random nonce per signature."
+        },
+        {
+          "text": "Ed25519, RFC 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce.",
+          "tts": "Ed twenty-five five nineteen, R F C 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce."
+        },
+        {
+          "text": "For new code, prefer Ed25519; use the others when a standard or partner requires them.",
+          "tts": "For new code, prefer Ed twenty-five five nineteen; use the others when a standard or partner requires them."
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "chapter": "algos",
+      "title": "Signing in Java",
+      "beats": [
+        {
+          "text": "In Java it's one class, Signature. Ask for Ed25519 and initSign with the private key.",
+          "tts": "In Java it's one class, Signature. Ask for Ed twenty-five five nineteen, and init sign with the private key."
+        },
+        {
+          "text": "Update with the message; sign returns 64 bytes."
+        },
+        {
+          "text": "To check, initVerify with the public key, update, and verify. It returns a boolean: act on it.",
+          "tts": "To check, init verify with the public key, update, and verify. It returns a boolean: act on it."
+        },
+        {
+          "text": "Change 10 to 90, and verify returns false."
+        }
+      ]
+    },
+    {
+      "id": "javaother",
+      "chapter": "algos",
+      "title": "ECDSA and RSA-PSS in Java",
+      "beats": [
+        {
+          "text": "ECDSA is SHA256withECDSA, with a P-256 key from KeyPairGenerator EC.",
+          "tts": "E C D S A is S H A two fifty-six with E C D S A, with a P two fifty-six key from KeyPairGenerator E C."
+        },
+        {
+          "text": "RSA-PSS needs a PSSParameterSpec: SHA-256, MGF1, 32-byte salt. Without it, sign throws.",
+          "tts": "R S A P S S needs a P S S parameter spec: S H A two fifty-six, M G F one, 32-byte salt. Without it, sign throws."
+        },
+        {
+          "text": "Sign twice: ECDSA and PSS differ each time; Ed25519 repeats.",
+          "tts": "Sign twice: E C D S A and P S S differ each time; Ed twenty-five five nineteen repeats."
+        }
+      ]
+    },
+    {
+      "id": "nonce",
+      "chapter": "nonce",
+      "title": "ECDSA's fragile nonce",
+      "beats": [
+        {
+          "text": "That ECDSA nonce is a trap. Each signature uses a secret one-time number, k.",
+          "tts": "That E C D S A nonce is a trap. Each signature uses a secret one-time number, k."
+        },
+        {
+          "text": "The signature is a pair, r and s. r comes from k alone; s mixes k, the message hash and the private key."
+        },
+        {
+          "text": "Sign two messages with the same k, and r repeats: two equations, two unknowns."
+        },
+        {
+          "text": "Subtract them and k falls out; the private key follows."
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "chapter": "nonce",
+      "title": "It really happened",
+      "beats": [
+        {
+          "text": "The PlayStation 3 signed its software with ECDSA, but used the same k every time.",
+          "tts": "The PlayStation 3 signed its software with E C D S A, but used the same k every time."
+        },
+        {
+          "text": "Researchers computed the signing key from public signatures, and could sign any code."
+        },
+        {
+          "text": "Wallets with faulty random generators lost Bitcoin the same way."
+        },
+        {
+          "text": "The fix: deterministic nonces. RFC 6979 derives k with HMAC from the key and message; Ed25519 hashes a secret with the message.",
+          "tts": "The fix: deterministic nonces. R F C 6979 derives k with H mack from the key and message; Ed twenty-five five nineteen hashes a secret with the message."
+        },
+        {
+          "text": "A different message gives a different nonce, with no random generator to get wrong."
+        }
+      ]
+    },
+    {
+      "id": "jwt",
+      "chapter": "jwt",
+      "title": "Inside a JWT",
+      "beats": [
+        {
+          "text": "You'll meet signatures in JWTs: header, payload and signature, base64url-encoded and joined by dots.",
+          "tts": "You'll meet signatures in J W Ts: header, payload and signature, base64 U R L encoded, and joined by dots."
+        },
+        {
+          "text": "The header names the algorithm, say RS256; the payload holds claims, like the user and the expiry.",
+          "tts": "The header names the algorithm, say R S two fifty-six; the payload holds claims, like the user and the expiry."
+        },
+        {
+          "text": "The signature covers the first two parts. The payload isn't encrypted: anyone can read it."
+        }
+      ]
+    },
+    {
+      "id": "algnone",
+      "chapter": "jwt",
+      "title": "alg: none",
+      "beats": [
+        {
+          "text": "The trap: whoever made the token wrote the header, alg included. Maybe the attacker."
+        },
+        {
+          "text": "JWT allows alg none: an unsecured token with an empty signature.",
+          "tts": "J W T allows alg none: an unsecured token with an empty signature."
+        },
+        {
+          "text": "A library that trusts the header accepts admin true with no signature at all."
+        }
+      ]
+    },
+    {
+      "id": "confusion",
+      "chapter": "jwt",
+      "title": "RS / HS confusion",
+      "beats": [
+        {
+          "text": "Subtler: the server verifies RS256 with its RSA public key, which anyone can download.",
+          "tts": "Subtler: the server verifies R S two fifty-six with its R S A public key, which anyone can download."
+        },
+        {
+          "text": "The attacker sets alg to HS256 and HMACs the token, using that public key as the secret.",
+          "tts": "The attacker sets alg to H S two fifty-six, and H macks the token, using that public key as the secret."
+        },
+        {
+          "text": "A library that follows the header runs HMAC with the same bytes. The tags match: accepted.",
+          "tts": "A library that follows the header runs H mack with the same bytes. The tags match: accepted."
+        }
+      ]
+    },
+    {
+      "id": "jwtfix",
+      "chapter": "jwt",
+      "title": "Verify first, with a fixed algorithm",
+      "beats": [
+        {
+          "text": "The fix: the server picks the algorithm and key type, never the token. Reject anything else."
+        },
+        {
+          "text": "Verify the signature over the exact header-dot-payload bytes before trusting any claim."
+        },
+        {
+          "text": "Then check expiry, issuer and audience."
+        }
+      ]
+    },
+    {
+      "id": "meet",
+      "chapter": "wrap",
+      "title": "Where you'll meet it",
+      "beats": [
+        {
+          "text": "Where you'll meet it: JWTs and OpenID Connect ID tokens, and SAML's signed XML assertions.",
+          "tts": "Where you'll meet it: J W Ts and Open I D Connect I D tokens, and sam'l's signed X M L assertions."
+        },
+        {
+          "text": "Code and package signing: app stores, OS updates, Linux repositories, Maven Central.",
+          "tts": "Code and package signing: app stores, O S updates, Linux repositories, Maven Central."
+        },
+        {
+          "text": "Git: git commit -S signs with an SSH or GPG key.",
+          "tts": "Git: git commit dash capital S signs with an S S H or G P G key."
+        },
+        {
+          "text": "And key exchange: Diffie-Hellman needs authentication, and a signature provides it."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Private key signs, public key verifies: anyone can check, only the holder can sign."
+        },
+        {
+          "text": "Prefer Ed25519, never reuse an ECDSA nonce, and set the PSS parameters.",
+          "tts": "Prefer Ed twenty-five five nineteen, never reuse an E C D S A nonce, and set the P S S parameters."
+        },
+        {
+          "text": "In JWTs, fix the algorithm and verify before you trust a claim. That's digital signatures.",
+          "tts": "In J W Ts, fix the algorithm, and verify before you trust a claim. That's digital signatures."
+        }
+      ]
+    }
+  ]
+}

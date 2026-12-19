@@ -1,0 +1,167 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about PIN blocks, PAN storage, DUKPT, key blocks, 3DES and EMV, with Java code review, plus 2 open-ended questions.
+questions:
+  - question: "Compute the ISO 9564 format 0 PIN block (before encryption) for PIN `1234` and the test PAN `4111111111111111`."
+    kind: Calculation
+    options:
+      - text: "`041225EEEEEEEEEE`"
+        correct: true
+        explanation: "PIN field 041234FFFFFFFFFF. Dropping the check digit leaves 411111111111111, whose rightmost 12 digits give the PAN field 0000111111111111. XOR: 34 ⊕ 11 = 25 and F ⊕ 1 = E."
+      - text: "`041234FFFFFFFFFF`"
+        explanation: That's only the PIN field. It still has to be XORed with the PAN field.
+      - text: "`450325EEEEEEEEEE`"
+        explanation: "The PAN field starts with four zero digits (0000), so the first two bytes (04 12) pass through unchanged."
+      - text: "`041225EEEEEEEEEF`"
+        explanation: Every PAN-field digit from the fifth on is 1, so every F in the fill becomes E, including the last.
+
+  - question: |
+      This helper builds a format 0 PIN block. For PIN `1234` and PAN `43219876543210987` it returns `0412B39ABCDEF678`. What is wrong?
+
+      ```java
+      static byte[] pinBlock(String pin, String pan) {
+          String pinField = ("0" + Integer.toHexString(pin.length()) + pin
+                  + "FFFFFFFFFFFFFF").substring(0, 16);
+          String panField = "0000" + pan.substring(pan.length() - 12);
+          byte[] a = HexFormat.of().parseHex(pinField);
+          byte[] b = HexFormat.of().parseHex(panField);
+          byte[] block = new byte[8];
+          for (int i = 0; i < 8; i++) block[i] = (byte) (a[i] ^ b[i]);
+          return block;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The PIN field should be padded with zeros, not F
+        explanation: Format 0 pads the PIN field with F, so that part is right.
+      - text: The PIN length must be written in decimal, so `Integer.toHexString` is wrong
+        explanation: "The length is a single hex digit (4 to C for 4 to 12 PIN digits); for a 4-digit PIN both give 4 anyway."
+      - text: The PAN field includes the check digit; it must be skipped
+        correct: true
+        explanation: "The PAN field is 0000 + the rightmost 12 digits excluding the check digit: `pan.substring(pan.length() - 13, pan.length() - 1)`, which gives `0412AC89ABCDEF67`."
+      - text: XOR is reversible, so the block must be hashed before it's sent
+        explanation: The block is reversible on purpose (the issuer's HSM needs the PIN); it's protected by encrypting it at once.
+
+  - question: "To spot repeat customers, a team stores `SHA-256(pan)` for each card and argues that hashes can't be reversed. For a 16-digit PAN whose first 6 digits (the issuer range) are known and whose last digit is the Luhn check digit, how many candidates must an attacker try, and what is the better design?"
+    kind: Calculation
+    options:
+      - text: About 2^256, so the hash is safe as it is
+        explanation: The hash's output size doesn't matter when the input space is tiny. The attacker hashes candidate PANs.
+      - text: About 10^16, which is out of reach, but a salt per row would be better still
+        explanation: "Six digits are known and one is computed, so only 9 are unknown. And per-row salts would break the lookup the team needs."
+      - text: About 10^6; switch to SHA-512
+        explanation: Nine digits are unknown, not six, and a longer hash is just as fast to guess.
+      - text: About 10^9, which takes minutes at most; encrypt the PAN with AES-GCM and compare ciphertexts
+        explanation: "The count is right, but AES-GCM with random nonces gives a different ciphertext each time, so equal PANs can't be matched."
+      - text: About 10^9, which takes minutes at most; use a keyed hash (HMAC with a key held in an HSM) or a token
+        correct: true
+        explanation: 16 − 6 − 1 = 9 unknown digits, so 10^9 SHA-256 guesses. HMAC (Lecture 4) needs the key to test a guess, and PCI DSS asks for keyed hashes of PANs.
+
+  - question: |
+      A subscription service saves cards like this for later charges. What is the problem?
+
+      ```java
+      void saveCard(Connection db, String pan, String expiry, String cvv2) throws Exception {
+          byte[] encPan = aead.encrypt(pan);     // AES-GCM, key held in an HSM
+          byte[] encCvv = aead.encrypt(cvv2);    // "encrypted, so it's safe to keep"
+          PreparedStatement st = db.prepareStatement(
+              "INSERT INTO cards (pan, expiry, cvv2) VALUES (?, ?, ?)");
+          st.setBytes(1, encPan);
+          st.setString(2, expiry);
+          st.setBytes(3, encCvv);
+          st.executeUpdate();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The expiry date is stored in the clear, which PCI DSS forbids
+        explanation: The expiry date may be stored, protected along with the PAN. It's not the main problem.
+      - text: The CVV2 must not be stored after authorisation, even encrypted
+        correct: true
+        explanation: It's sensitive authentication data. Drop the column; better still, let the payment provider keep the card and store only its token.
+      - text: AES-GCM is not allowed for card data; PCI DSS requires 3DES
+        explanation: PCI DSS asks for strong cryptography; AES-GCM qualifies.
+      - text: Using the same AEAD key for the PAN and the CVV2 reuses the nonce
+        explanation: Each `encrypt` call should pick a fresh nonce; using one key for two fields isn't a nonce reuse.
+
+  - question: A thief steals a DUKPT terminal after its 500th transaction and extracts everything stored in it. What can they recover?
+    kind: Application
+    options:
+      - text: The BDK, and with it every terminal's keys
+        explanation: The terminal never holds the BDK, and its initial key can't be turned back into the BDK.
+      - text: All 500 earlier transaction keys, because they're derived from the same initial key
+        explanation: The terminal erased its initial key and the used keys; going back would mean reversing one-way steps.
+      - text: Nothing at all, because the keys are derived freshly each time
+        explanation: The current state is enough to derive the keys of future transactions on this terminal.
+      - text: At most the keys for this terminal's future transactions, not its past ones and not other terminals'
+        correct: true
+        explanation: That's why the terminal is taken out of service and re-injected; past PIN blocks stay protected.
+
+  - question: |
+      A team writes its own "per-transaction keys" for a fleet of terminals. What is the most serious flaw?
+
+      ```java
+      // Runs inside every terminal
+      static byte[] txnKey(byte[] bdk, long serial, long counter) throws Exception {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(bdk, "HmacSHA256"));
+          return mac.doFinal(ByteBuffer.allocate(16).putLong(serial).putLong(counter).array());
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Every terminal holds the base key, so one stolen terminal exposes every key of every terminal, past and future
+        correct: true
+        explanation: DUKPT gives each terminal only an initial key derived from the BDK, then moves forward by one-way steps and erases used keys.
+      - text: HMAC-SHA256 can't be used to derive keys; only 3DES can
+        explanation: An HMAC is a fine key-derivation building block (as in HKDF, Lecture 8). The problem is where the base key lives.
+      - text: The serial and counter should be secret, not sent with the transaction
+        explanation: In DUKPT the key serial number travels in the clear; the security rests on the keys.
+      - text: "`ByteBuffer.allocate(16)` is too small for two longs"
+        explanation: Two 8-byte longs fit exactly in 16 bytes.
+
+  - question: A PIN pad encrypts format 0 PIN blocks under one fixed 3DES key. An insider can type PINs on the pad for a single test card and read the encrypted blocks it sends. Why is this a problem that random-fill formats (such as format 4) avoid?
+    kind: Why not?
+    options:
+      - text: 3DES keys can be brute-forced from a few thousand ciphertexts
+        explanation: 3DES isn't broken by brute force. The leak comes from the block format.
+      - text: Format 0 sends the PIN digits in the clear in the first byte
+        explanation: The first byte holds the format and length digits, and the whole block is encrypted.
+      - text: Format 0 is deterministic, so the insider can build a block-to-PIN table for that card
+        correct: true
+        explanation: There are only 10,000 four-digit PINs. Random fill makes each encryption of the same PIN look different, so a table built in advance doesn't match.
+      - text: XOR with the PAN can be undone by anyone who knows the PAN, which reveals the key
+        explanation: Undoing the XOR needs the decrypted block first; it doesn't reveal the key.
+
+  - question: "True or false: payment systems kept 3DES for so long because it's as strong as AES-256."
+    kind: True / False
+    options:
+      - text: True, because three DES keys give 168 bits, more than AES-128
+        explanation: "3DES gives about 112 bits of security at best (Lecture 5), and its 64-bit block is a separate limit."
+      - text: "False, because it lasted for practical reasons: the whole chain spoke DES"
+        correct: true
+        explanation: 8-byte PIN blocks fit one DES block, and cards, PIN pads, HSMs and message formats were built around it. Short messages and frequently changing keys (DUKPT) eased the 64-bit block limit; the move to AES (format 4, AES DUKPT, AES key blocks) is slow because every device in the chain must change.
+      - text: True, because payment data is short, which makes any cipher as strong as AES-256
+        explanation: Short messages reduce the block-size concern, but they don't change a cipher's key strength.
+      - text: False, because payment systems never used 3DES; they went straight from DES to AES
+        explanation: 3DES (often two-key) was the payment industry's main cipher for decades.
+
+  - question: Explain how an EMV chip card proves it's genuine during a purchase, and why this stops both card cloning and replaying a recorded transaction. Mention what the issuer sends back and why.
+    kind: Open-ended
+    answer: "The chip holds a secret key unique to the card (the issuer derives it from its master key and the PAN) in tamper-resistant hardware that won't reveal it. For each purchase the card derives a session key from that key and its application transaction counter, then computes the ARQC: a MAC over the transaction data (amount, currency, date, the counter, and an unpredictable number chosen by the terminal). The issuer's HSM re-derives the session key, recomputes the MAC and approves only if it matches. Cloning fails because the readable data (PAN, expiry) is not enough: making a new ARQC needs the key inside the chip, unlike a magnetic stripe, which sends the same static data every time. Replay fails because a recorded ARQC is bound to an old counter value and an old unpredictable number, so it won't verify for a new transaction. The issuer returns an ARPC, a cryptogram computed with the same card key over its response, so the card can check that the approval really came from its issuer and not from a fake terminal or network."
+    points:
+      - A per-card secret key that never leaves the chip
+      - A session key from the card key and the transaction counter
+      - The ARQC is a MAC over amount, date, counter and the terminal's unpredictable number
+      - The issuer recomputes it; cloning static data or replaying an old ARQC fails
+      - The ARPC lets the card authenticate the issuer's response
+
+  - question: "Your team is building an in-store payment flow: a PIN pad, your store server, a payment processor and the card networks. Describe how the PIN should be protected from the keypad to the issuer, and which key-management practices keep it safe."
+    kind: Open-ended
+    answer: "The certified PIN pad builds an ISO 9564 PIN block (format 0 with the PAN, or format 4 for AES) and encrypts it inside its secure hardware at once, ideally under a DUKPT key: the terminal holds only an initial key derived from the processor's BDK and its serial number, derives a fresh key per transaction, erases used keys, and sends its key serial number in the clear. The store server only ever forwards the encrypted block; it never decrypts it, logs it or stores it. The processor's HSM derives the transaction key from the BDK and the key serial number, and translates the block (decrypt and re-encrypt under a zone PIN key shared with the card network) inside the HSM, so the clear PIN never appears in memory. The network translates again for the issuer, whose HSM verifies the PIN and returns only yes or no. Keys are exchanged as TR-31 key blocks, whose MAC binds each key to its usage, and loaded as components held by different custodians (split knowledge and dual control) and checked with key check values."
+    points:
+      - Encrypt the PIN block inside the PIN pad at once (format 0 or 4)
+      - DUKPT per-transaction keys; the terminal never holds the BDK
+      - Your server only forwards the encrypted block; never log or store it
+      - HSMs translate under zone PIN keys and the issuer verifies inside its HSM
+      - Key blocks, key components, split knowledge and dual control

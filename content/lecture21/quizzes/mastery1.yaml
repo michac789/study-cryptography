@@ -1,0 +1,143 @@
+title: Mastery 1
+level: mastery
+description: Reasoning about padding and Bleichenbacher oracles, nonce reuse and ECB splicing in Java code reviews, downgrade defences and randomness failures, plus 2 open-ended questions.
+questions:
+  - question: |
+      A web API decrypts an AES-CBC token and processes it. What makes this an exploitable padding oracle?
+
+      ```java
+      byte[] decryptToken(byte[] iv, byte[] ct) {
+          try {
+              Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+              c.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
+              return c.doFinal(ct);
+          } catch (BadPaddingException e) {
+              throw new ApiException(422, "malformed token padding");
+          } catch (Exception e) {
+              throw new ApiException(400, "bad request");
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The IV is passed in as a method parameter, and exposing the IV to callers like this is what leaks the AES key
+        explanation: The IV is public by design; the problem is the distinguishable padding error with no integrity check.
+      - text: "`PKCS5Padding` is insecure and should be `NoPadding`"
+        explanation: Removing padding doesn't fix it; CBC without an integrity check is the issue, and NoPadding needs block-aligned input.
+      - text: No integrity check, and bad padding returns a distinct status (422) the attacker can tell apart
+        correct: true
+        explanation: The distinguishable 422 is the oracle. Add an encrypt-then-MAC or switch to AES-GCM, verify first, and return one identical error on any failure.
+      - text: "`doFinal` leaks timing because it is not called in a loop"
+        explanation: Looping isn't the issue; the explicit 422-vs-400 distinction already gives the oracle its bit.
+  - question: |
+      A chat service encrypts every message under one service-wide key like this. What is the most serious problem?
+
+      ```java
+      private static final byte[] IV = new byte[12]; // all zeros
+      static byte[] encrypt(byte[] msg) throws Exception {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, IV));
+          return c.doFinal(msg);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Every message reuses the same (key, nonce), so the keystream repeats and GCM's authentication can be forged
+        correct: true
+        explanation: "A fixed nonce under one key is the worst GCM failure (Lecture 7): plaintext XOR leaks and the hash key H can be recovered to forge tags. Use a fresh 12-byte nonce per message."
+      - text: A 128-bit tag is too short and should be 256 bits
+        explanation: 128-bit GCM tags are standard; the fatal bug is the fixed nonce.
+      - text: GCM needs a 16-byte IV, not 12 bytes
+        explanation: 12 bytes is the recommended GCM nonce length; the problem is that it never changes.
+      - text: The key should be stretched with PBKDF2 before use, because a raw KeyGenerator key is too weak for GCM here
+        explanation: The key is already a proper key; nonce reuse is the real flaw.
+  - question: A team keeps TLS 1.0 and some export cipher suites enabled "for old clients". Why is this dangerous even though modern clients negotiate strong options?
+    kind: Application
+    options:
+      - text: Old clients would send plaintext, which is unrelated to downgrades
+        explanation: The risk is a forced weak negotiation for everyone, not that old clients avoid TLS.
+      - text: Enabling more cipher suites slows the handshake down enough that it effectively amounts to a denial of service
+        explanation: The danger is cryptographic downgrade, not handshake speed.
+      - text: Modern clients would refuse to connect at all
+        explanation: They connect fine; the problem is the attacker steering the negotiation downward.
+      - text: An active attacker can tamper with the handshake to force both sides onto the weakest enabled option
+        correct: true
+        explanation: Security is capped by the weakest enabled choice (FREAK, Logjam, POODLE). Remove obsolete versions and ciphers; TLS 1.3 also authenticates the negotiation.
+  - question: A CBC padding oracle leaks one bit per query. Roughly how many oracle queries are needed to decrypt a 48-byte (3-block) ciphertext, order of magnitude?
+    kind: Calculation
+    options:
+      - text: On the order of 2^48, since the attacker must search the whole intermediate-state space of the cipher
+        explanation: That is brute force over the key/space; the oracle makes the work linear in the bytes.
+      - text: On the order of a few thousand — about 256 guesses per byte times roughly 48 bytes
+        correct: true
+        explanation: 256 × 48 ≈ 12,000 worst case; typically fewer. Our demo recovered a 3-block secret in a few thousand calls.
+      - text: Exactly 48
+        explanation: 48 is the byte count; each byte still costs up to 256 guesses.
+      - text: On the order of 2^128
+        explanation: That is an AES brute force, which the oracle sidesteps completely.
+  - question: "True or false: encrypting RSA messages with OAEP instead of PKCS #1 v1.5 defeats Bleichenbacher-style attacks."
+    kind: True / False
+    options:
+      - text: True, because OAEP's all-or-nothing padding check gives no usable "conforming?" signal to narrow the plaintext
+        correct: true
+        explanation: OAEP (RFC 8017) mixes the message with a random seed through a hash mask, so a tampered ciphertext simply fails. The decoder must still report every failure the same way, in the same time; Manger's attack shows that a leaky OAEP decoder can become an oracle too.
+      - text: False, because OAEP still relies on the same 00 02 prefix structure that PKCS 1 v1.5 encryption uses
+        explanation: OAEP does not use the v1.5 prefix structure; that prefix is exactly what the oracle keys on.
+      - text: True, but only if the RSA key is at least 4096 bits
+        explanation: The defence is the padding design, not the key size.
+      - text: False, because all RSA padding is malleable
+        explanation: RSA is malleable, but OAEP's integrity check means a mauled ciphertext fails cleanly rather than leaking.
+  - question: A service authenticates users by storing an AES-ECB-encrypted cookie containing fields like `user=eve&role=user`. Why is ECB an especially poor choice here?
+    kind: Why not?
+    options:
+      - text: Because ECB cannot encrypt text containing `=` or `&`
+        explanation: ECB encrypts arbitrary bytes; the separators aren't the issue.
+      - text: Because ECB requires a fresh, unpredictable random IV per message that a stateless cookie has nowhere to keep
+        explanation: ECB has no IV at all; block independence is the weakness.
+      - text: Because ECB blocks are independent, a harvested `role=admin` block can be spliced in, no key needed
+        correct: true
+        explanation: Cut-and-paste works precisely because equal plaintext blocks map to equal ciphertext blocks and can be rearranged. Use an AEAD binding the whole token.
+      - text: Because ECB output is always longer than the plaintext
+        explanation: Length isn't the concern; splicing and pattern leakage are.
+  - question: On a public blockchain a wallet signs two different transactions with ECDSA and, through a weak RNG, reuses the nonce k. What is the consequence, and how does this connect to the game-console case?
+    kind: Application
+    options:
+      - text: The private key can be computed from the two signatures, as with the game console's reused k (Lecture 11)
+        correct: true
+        explanation: Two signatures sharing k share r; from them k and then the private key d follow. Deterministic nonces (RFC 6979 / EdDSA) remove the risk.
+      - text: Only the two transactions signed with the repeated nonce can be forged, while the long-term private key stays safe
+        explanation: "Worse than that: the long-term private key itself is recoverable."
+      - text: Nothing, because ECDSA nonces are public anyway
+        explanation: The nonce k is secret; reusing it is what leaks the key.
+      - text: The attacker learns the message hashes but not the key
+        explanation: The hashes are already public; it is the key that is exposed.
+  - question: A vendor ships a security product whose CSPRNG uses unexplained hard-coded constants it will not justify. Drawing on the Dual_EC_DRBG story, what is the right engineering stance?
+    kind: Application
+    options:
+      - text: Accept it without question, since any random generator that has been standardised must be safe by definition
+        explanation: Dual_EC_DRBG was standardised yet suspect; standardisation alone isn't trust.
+      - text: Treat unexplained generator constants as a red flag; prefer a well-studied CSPRNG with justified parameters
+        correct: true
+        explanation: Dual_EC_DRBG's constants could hide a backdoor for whoever picked them; it was withdrawn. Trust comes from scrutiny, not mystery values.
+      - text: Accept it if the constants are long enough to be unguessable
+        explanation: Length doesn't address a deliberately chosen backdoor relationship.
+      - text: Reject it only if the product is used for payments
+        explanation: A compromised generator undermines keys and nonces everywhere, not just payments.
+  - question: "Explain the CBC padding-oracle attack: what the oracle leaks, how the attacker uses CBC's structure to recover a byte, and the correct defence."
+    kind: Open-ended
+    answer: "In CBC, a plaintext block is Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁, where D is the block cipher's decryption and Cᵢ₋₁ is the previous ciphertext block (or the IV). A padding oracle reveals a single bit per query: after decryption, was the PKCS #7 padding valid? The attacker sends a crafted previous block together with the real target block Cᵢ. By varying the last byte of the crafted block through all 256 values until the oracle reports valid padding, she learns the value g for which D(Cᵢ)[last] ⊕ g = 0x01, so D(Cᵢ)[last] = g ⊕ 0x01 — all without the key. She then fixes the tail to look like padding 0x02 0x02 and recovers the next byte, then 0x03 0x03 0x03, and so on, at most 256 guesses per byte, until the whole block of D(Cᵢ) is known; XORing with the genuine Cᵢ₋₁ gives the real plaintext. Repeating per block recovers the entire message in a few thousand queries. The defence is to add integrity that is checked first: use an AEAD such as AES-GCM, or encrypt-then-MAC, and reject any tampered ciphertext before decrypting. Also return one identical error (and avoid timing differences) so no padding-validity signal leaks."
+    points:
+      - "Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁; the oracle leaks only whether PKCS #7 padding was valid"
+      - "Vary a byte of the crafted previous block until padding is valid → recover D(Cᵢ)[j] without the key"
+      - "Force padding 01, then 02 02, then 03 03 03 …; ≤ 256 guesses per byte, block by block"
+      - "XOR recovered D(Cᵢ) with the real previous block to get the plaintext"
+      - "Defence: AEAD or encrypt-then-MAC, verify before decrypting, and identical errors/timing"
+  - question: Explain why a broken random number generator can defeat otherwise-strong cryptography, using two of the documented case studies to illustrate different failure modes.
+    kind: Open-ended
+    answer: "Cryptography assumes that keys, IVs and nonces are drawn unpredictably from a huge space (Lecture 2); if the generator is broken, the algorithm is irrelevant because an attacker can predict or enumerate the secrets. Debian OpenSSL (2008) is an entropy-starvation failure: a patch removed almost all the entropy feeding the generator, so its output depended essentially on the process ID — only tens of thousands of possible keys, which anyone could generate and try, so many SSH and TLS keys made in that period were trivially breakable. The game-console and Android (2013) cases are nonce-reuse failures: a weak or repeated source produced the same ECDSA nonce k for different signatures, and because an ECDSA signature's r depends only on k, two signatures sharing k let anyone solve for k and then the long-term private key (Lecture 11) — on Android this cost some Bitcoin wallets their coins. Dual_EC_DRBG is a different, deliberate concern: a standardised generator whose elliptic-curve constants could encode a backdoor for whoever chose them, later withdrawn. The lessons: always seed from the OS CSPRNG (never a PID, clock or counter), use deterministic nonces (RFC 6979 / EdDSA) to remove nonce-reuse risk entirely, and distrust unexplained constants — prefer well-studied generators."
+    points:
+      - Strong algorithms fail if keys/nonces are predictable or enumerable
+      - "Debian OpenSSL 2008: entropy removed → tiny key space (≈ process-ID dependent), keys enumerable"
+      - "Nonce reuse (console / Android 2013): repeated ECDSA k → recover k, then the private key (Lecture 11)"
+      - "Dual_EC_DRBG: suspicious constants could hide a backdoor; withdrawn"
+      - "Lessons: seed from the OS CSPRNG, use deterministic nonces, distrust unexplained constants"
