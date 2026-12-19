@@ -105,7 +105,7 @@
           "text": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key."
         },
         {
-          "text": "Putting the key last isn't safe either. Two colliding messages leave the chain in the same state, so they get the same tag.",
+          "text": "Putting the key last isn't safe either. The key comes after the message, so Mallory finds two colliding messages offline, and they get the same tag.",
           "hold": 0.3
         },
         {

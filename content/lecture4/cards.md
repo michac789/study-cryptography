@@ -13,19 +13,21 @@
 ## Why hash(key ‖ msg) Fails
 - Gluing a secret onto a hash looks like a MAC, but **SHA-256(key ‖ msg)** is open to **length extension**: the tag is the chain's final state (Lecture 3)
 - From the tag and the length of key ‖ msg, Mallory writes out the padding and keeps hashing, which gives a valid tag for **msg ‖ padding ‖ `&amount=1000000`** without ever seeing the key
-- **SHA-256(msg ‖ key)** avoids that, but if Mallory finds two block-aligned messages that **collide**, the chain is in the **same state** when the key goes in, so both get the **same tag**: the MAC is only as strong as the hash's collision resistance (fatal with MD5 or SHA-1)
+- **SHA-256(msg ‖ key)** avoids that, but the key enters only **after** the message, so Mallory searches **offline**, with no key, for two block-aligned messages that **collide** (same chain state). She gets one tagged, and the tag fits the other: only as strong as the hash's collision resistance (seconds with MD5)
 - **Lesson:** don't invent MACs from a bare hash; use a construction designed and proven as a MAC
 | Construction | Verdict |
 |---|---|
 | `SHA-256(key ‖ msg)` | **Broken**: length extension forges tags |
 | `SHA-256(msg ‖ key)` | **Weak**: a collision for the hash becomes a forgery |
 | `HMAC-SHA256(key, msg)` | **Secure**: the standard choice (RFC 2104) |
+| `HMAC-MD5(key, msg)` | No practical forgery even though MD5 collisions are cheap; still deprecated |
 
 # HMAC
 ## How HMAC Works
 - Two nested hashes (RFC 2104): **HMAC(K, m) = H( (K ⊕ opad) ‖ H( (K ⊕ ipad) ‖ m ) )**
 - **ipad** = the byte `0x36` repeated 64 times, **opad** = `0x5c` repeated; they differ in **4 of every 8 bits**, so they turn one key into two very different **inner** and **outer** keys
 - **Why length extension fails:** the inner digest is **never sent**, and extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra), which is **not the HMAC of any message**: a real outer hash always covers exactly 96 bytes, and a new inner digest needs the key
+- **Why collisions don't help:** K ⊕ ipad is the **first** block, so every internal state depends on the key and there is nothing to search offline; a forger must go through the receiver (2^128 tag requests to hope for an internal collision)
 - Works with any good hash: **HMAC-SHA256** (32-byte tag) is the default; use a **random key** of at least 32 bytes from `SecureRandom` or `KeyGenerator` (Lecture 2), not a password
 | Step | SHA-256 input | Output |
 |---|---|---|

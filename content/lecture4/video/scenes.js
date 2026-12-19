@@ -247,22 +247,23 @@
       // beat 3: putting the key last fails too
       const p3 = S.p(3, 0.6);
       if (p3 > 0) {
+        c.save(); c.globalAlpha *= p3; c.fillStyle = C.bg0; E.rr(c, 90, 320, 1740, 470, 10); c.fill(); c.restore();
         E.panel(c, 90, 320, 1740, 470, { a: p3, r: 18, tint: C.orange, fill: rgba(C.bg0, 0.97) });
         E.rich(c, [['tag = SHA-256( ', C.ink, 700], ['msg', C.cyan, 800], [' || ', C.dim, 600], ['key', C.gold, 800], [' )', C.ink, 700]], E.W / 2, 385, { size: 30, al: 'center', a: p3 });
-        const pc = S.pw(3, 'Two colliding', 0.6);
+        const pc = S.pw(3, 'colliding messages', 0.6);
         [['message A', C.cyan, 490], ['message B', C.pink, 610]].forEach(([lab, col, y]) => {
           E.chip(c, 430, y, lab, { col, size: 24, a: p3 * pc, w: 220 });
           E.arrow(c, [[545, y], [700, y], [760, 550]], pc, { col, lw: 2.5, a: p3 });
         });
-        const pst = S.pw(3, 'same state', 0.6);
+        const pst = S.pw(3, 'offline', 0.6);
         E.node(c, 770, 505, 230, 90, 'same state', { col: C.orange, a: p3 * pst, size: 24, hot: 0.4 * pst });
-        E.txt(c, '(a collision)', 885, 620, { size: 18, w: 600, al: 'center', col: C.dim, a: p3 * pst });
+        E.txt(c, '(found offline: no key needed)', 885, 620, { size: 18, w: 600, al: 'center', col: C.dim, a: p3 * pst });
         const pt = S.pw(3, 'same tag', 0.6);
         E.arrow(c, [[1004, 550], [1100, 550]], pt, { col: C.gold, lw: 3, a: p3 });
         E.node(c, 1104, 510, 170, 80, '+ key', { col: C.gold, a: p3 * pt, size: 24, mono: true });
         E.arrow(c, [[1278, 550], [1360, 550]], pt, { col: C.red, lw: 3, a: p3 });
         E.chip(c, 1500, 550, 'same tag', { col: C.red, size: 26, a: p3 * pt });
-        E.txt(c, 'a hash collision becomes a forgery: cheap with MD5 or SHA-1', E.W / 2, 720, { size: 22, w: 600, al: 'center', col: C.dim, a: p3 * pt });
+        E.txt(c, 'the key enters too late to stop it · HMAC puts the key first', E.W / 2, 720, { size: 22, w: 600, al: 'center', col: C.dim, a: p3 * pt });
       }
       lesson(c, 330, 810, 1260, 'LESSON', "don't build a MAC from a bare hash: use HMAC", C.orange, S.p(4, 0.7, 0, ease.out));
     },
