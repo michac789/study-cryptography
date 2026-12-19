@@ -3,26 +3,18 @@ level: mastery
 description: Reasoning about MAC constructions, timing attacks, Poly1305 keys, replays and webhook verification, plus 2 open-ended questions.
 questions:
   - question: |
-      A partner API signs each request's query string like this, and the server recomputes and compares the value. What is the most serious problem?
-
-      ```java
-      static String signRequest(String secret, String query) throws Exception {
-          MessageDigest sha = MessageDigest.getInstance("SHA-256");
-          byte[] d = sha.digest((secret + query).getBytes(StandardCharsets.UTF_8));
-          return HexFormat.of().formatHex(d);
-      }
-      ```
-    kind: Code review
+      To avoid length extension, a developer puts the secret last: `tag = SHA-256(message ‖ key)`. An attacker can make the API tag messages of their choice and is able to find SHA-256 collisions for block-aligned messages (as is practical for MD5 and SHA-1). What can they do?
+    kind: Why not?
     options:
-      - text: SHA-256 is too weak here; switching to SHA-512 would make it safe
-        explanation: SHA-512 is a Merkle–Damgård hash too, so `SHA-512(secret ‖ query)` is just as open to length extension.
-      - text: Hex output is not URL-safe, so the signature breaks in query strings
-        explanation: Hex digits are URL-safe. The problem is the construction, not the encoding.
-      - text: Length extension lets an attacker append `&amount=1000000` and re-sign
+      - text: Nothing, because the key is hashed last and stays secret
+        explanation: The key stays secret, but the attacker doesn't need it. Two colliding messages get the same tag whatever the key is.
+      - text: Recover the key from two tags by subtracting them
+        explanation: That's the Poly1305 key-reuse attack. A hash tag gives no such equations.
+      - text: Get a colliding message A tagged, then send message B with A's tag; it verifies
         correct: true
-        explanation: SHA-256(secret ‖ query) leaks the hash's internal state, so it can be extended without the secret. Use `Mac.getInstance("HmacSHA256")`.
-      - text: The secret should go after the query; then the scheme is as strong as HMAC
-        explanation: A secret suffix avoids length extension, but a collision in the hash then becomes a forgery. Use HMAC, which is designed and analysed as a MAC.
+        explanation: "After A and after B the chain is in the same state, so appending the key and padding gives the same digest. The MAC is only as strong as the hash's collision resistance. HMAC doesn't have this weakness: its security rests on the key, not on collisions being hard to find."
+      - text: Extend the tag with `&amount=1000000`, because the key at the end is part of the padding
+        explanation: Extending gives SHA-256(message ‖ key ‖ padding ‖ extra). A valid tag needs the key at the very end again, so this isn't the tag of anything the attacker can send.
 
   - question: |
       A payment service checks incoming tags like this. What is wrong?
@@ -73,29 +65,28 @@ questions:
       - text: The webhook secret is rotated on every delivery
         explanation: Then every delivery would fail, not just some.
 
-  - question: A vendor publishes a software update that thousands of customers must check for tampering. The vendor doesn't want any customer to be able to create an update that others would accept. Which approach fits?
-    kind: Integrative
+  - question: |
+      A toy version of Poly1305 works modulo 13 with one-number messages: `tag = (c·r + s) mod 13`. A system reuses one key (r, s), and an attacker sees message c = 2 with tag 9 and message c = 5 with tag 5. What tag should they attach to the message c = 4?
+    kind: Calculation
     options:
-      - text: HMAC-SHA256 with one key shared by the vendor and all customers
-        explanation: Every customer could then compute valid tags and forge an update for everyone else.
-      - text: Publish the SHA-256 of the update next to it on the same download server
-        explanation: Whoever can replace the file on that server can replace the hash too; there is no secret involved.
-      - text: Poly1305 with a fresh one-time key generated for every customer who downloads it
-        explanation: Each customer would still hold their key and could tag anything. Poly1305 keys are also one-time, so this doesn't fit publishing.
-      - text: HMAC with a different key per customer, sent along with the update
-        explanation: A key sent along with the update gives no protection, and the vendor would have to tag the update thousands of times.
-      - text: The vendor signs with a private key; customers verify with a public key
+      - text: "7, because the tags fall by 4 for every 3 that c goes up"
+        explanation: "The step is 3r ≡ −4 (mod 13). You have to solve for r: that gives r = 3, not a step of −4/3."
+      - text: "2, because 3r ≡ −4 ≡ 9 gives r = 3 and s = 3"
         correct: true
-        explanation: A MAC can't do this, because every verifier would hold the secret and could forge. This is the step that needs no shared key.
+        explanation: "Subtracting the two equations cancels s: 3r ≡ 5 − 9 = −4 ≡ 9, so r = 3, and s = 9 − 2·3 = 3. The forged tag is 4·3 + 3 = 15 ≡ 2. Real Poly1305 works the same way, modulo 2^130 − 5, which is why each key may tag only one message."
+      - text: "It can't be done: with s unknown, the attacker has more unknowns than equations"
+        explanation: "Two equations, two unknowns: s falls out once r is known (s = 9 − 2r = 3)."
+      - text: "9, because the key is the same, so every message gets the same tag"
+        explanation: "The tag depends on c. Only the key is the same, which is exactly what lets the attacker solve for it."
 
   - question: "True or false: HMAC-SHA256 is vulnerable to length extension, because SHA-256 is."
     kind: True / False
     options:
       - text: True, because HMAC passes the message through SHA-256, which leaks its internal state
         explanation: The inner hash could be extended, but its result isn't the tag; it is hashed again with the key.
-      - text: False, because the outer hash mixes in the key again, so extending the inner hash doesn't give a valid tag
+      - text: False, because the inner digest stays secret and an extended tag is no valid HMAC
         correct: true
-        explanation: To finish the tag an attacker would need H((K ⊕ opad) ‖ new inner digest), which needs the key. That is why HMAC is the standard fix.
+        explanation: Extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra). A real HMAC's outer hash always covers exactly 96 bytes, and making a new inner digest would need K ⊕ ipad.
       - text: True, unless the key is longer than 64 bytes
         explanation: A longer key is just hashed down first; key length doesn't change the argument.
       - text: False, because SHA-256 itself isn't vulnerable to length extension

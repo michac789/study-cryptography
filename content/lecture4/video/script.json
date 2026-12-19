@@ -18,7 +18,7 @@
     },
     {
       "id": "timing",
-      "title": "Timing attacks",
+      "title": "Checking tags safely",
       "color": "#ee86b4",
       "music": "fault"
     },
@@ -105,8 +105,34 @@
           "text": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key."
         },
         {
+          "text": "Putting the key last isn't safe either. Two colliding messages leave the chain in the same state, so they get the same tag.",
+          "hold": 0.3
+        },
+        {
           "text": "Lesson: don't build a MAC from a bare hash. Use HMAC.",
           "tts": "Lesson: don't build a mack from a bare hash. Use H MAC."
+        }
+      ]
+    },
+    {
+      "id": "hmackey",
+      "chapter": "hmac",
+      "title": "Fit the key to one block",
+      "beats": [
+        {
+          "text": "HMAC, defined in RFC 2104, hashes twice. First it fits the key to exactly one SHA-256 block: 64 bytes.",
+          "tts": "H MAC, defined in R F C 2104, hashes twice. First it fits the key to exactly one S H A two fifty-six block: 64 bytes."
+        },
+        {
+          "text": "A shorter key, like this 8-byte one, is padded with zero bytes. A key longer than 64 bytes is hashed first, then padded."
+        },
+        {
+          "text": "Then one key becomes two: XOR every byte with 36 hex for the inner key, and with 5c hex for the outer key.",
+          "tts": "Then one key becomes two: X OR every byte with three-six hex for the inner key, and with five-C hex for the outer key.",
+          "hold": 0.3
+        },
+        {
+          "text": "The two pads differ in half their bits, so the inner and outer keys look nothing alike."
         }
       ]
     },
@@ -116,19 +142,24 @@
       "title": "Two nested hashes",
       "beats": [
         {
-          "text": "HMAC, defined in RFC 2104, hashes twice.",
-          "tts": "H MAC, defined in R F C twenty-one oh four, hashes twice."
+          "text": "Now the two hashes. Here's the whole formula."
         },
         {
-          "text": "First, the key XOR an inner pad, then the message, go through the inner hash.",
-          "tts": "First, the key ex-ord with an inner pad, then the message, go through the inner hash."
+          "text": "The inner hash runs over the key XOR ipad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent.",
+          "tts": "The inner hash runs over the key X OR i-pad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent."
         },
         {
-          "text": "Then the key XOR an outer pad, then that inner digest, go through the outer hash. Its output is the tag.",
-          "tts": "Then the key ex-ord with an outer pad, then that inner digest, go through the outer hash. Its output is the tag."
+          "text": "The outer hash runs over the key XOR opad, then that inner digest: 96 bytes in all. Its output is the tag.",
+          "tts": "The outer hash runs over the key X OR o-pad, then that inner digest: 96 bytes in all. Its output is the tag."
         },
         {
-          "text": "Mallory could extend the inner hash, but the outer hash needs the key again. Length extension fails."
+          "text": "Can Mallory extend the tag? She'd only get SHA-256 of the outer block, the inner digest, padding and her data.",
+          "tts": "Can Mallory extend the tag? She'd only get S H A two fifty-six of the outer block, the inner digest, padding and her data."
+        },
+        {
+          "text": "That isn't the HMAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
+          "tts": "That isn't the H MAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
+          "hold": 0.4
         }
       ]
     },
@@ -194,6 +225,27 @@
       ]
     },
     {
+      "id": "taglen",
+      "chapter": "timing",
+      "title": "How long must a tag be?",
+      "beats": [
+        {
+          "text": "Without the key, a forger can only guess. Each guess at a t-bit tag has a 1 in 2 to the t chance, and each one has to be sent to you.",
+          "tts": "Without the key, a forger can only guess. Each guess at a t-bit tag has a one in two to the t chance, and each one has to be sent to you."
+        },
+        {
+          "text": "The birthday trick doesn't help here: finding two matching tags would mean computing tags, and that needs the key."
+        },
+        {
+          "text": "So truncating is fine. Keep the first 16 bytes of an HMAC-SHA256 tag, and a forgery is still 1 in 2 to the 128.",
+          "tts": "So truncating is fine. Keep the first 16 bytes of an H MAC S H A two fifty-six tag, and a forgery is still one in two to the 128."
+        },
+        {
+          "text": "Short codes need rate limits. A six-digit authenticator code is one in a million per guess, so servers lock you out after a few tries."
+        }
+      ]
+    },
+    {
       "id": "poly",
       "chapter": "beyond",
       "title": "Poly1305",
@@ -203,11 +255,23 @@
           "tts": "H MAC isn't the only mack. Poly thirteen oh five is a very fast one, built from arithmetic modulo two to the one thirty, minus five."
         },
         {
-          "text": "Its catch: each key may authenticate only one message. Two tags under the same key let an attacker solve for the key, and forge."
+          "text": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient.",
+          "tts": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient."
+        },
+        {
+          "text": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes.",
+          "tts": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes."
+        },
+        {
+          "text": "Its catch: each key may authenticate only one message. Two tags under the same key give two equations, and an attacker solves them."
+        },
+        {
+          "text": "In a toy version mod 13, tags 9 and 5 for messages 2 and 5 give r equals 3 and s equals 3. Now she can tag anything.",
+          "hold": 0.5
         },
         {
           "text": "So protocols like TLS derive a fresh Poly1305 key for every single message.",
-          "tts": "So protocols like T L S derive a fresh poly thirteen oh five key for every single message."
+          "tts": "So protocols like T L S derive a fresh Poly thirteen oh five key for every single message."
         }
       ]
     },

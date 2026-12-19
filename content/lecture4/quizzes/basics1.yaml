@@ -69,18 +69,18 @@ questions:
         correct: true
         explanation: ipad is the byte 0x36 repeated and opad is 0x5c repeated. The outer hash needs the key again, which defeats length extension.
 
-  - question: How long is an HMAC-SHA256 tag?
+  - question: Your HMAC-SHA256 key is 20 random bytes. What does HMAC do with it before XORing it with ipad and opad?
     kind: Definition
     options:
-      - text: 16 bytes (128 bits)
-        explanation: That is the size of a Poly1305 tag.
-      - text: 32 bytes (256 bits)
+      - text: Hashes it with SHA-256, because every HMAC key is hashed first
+        explanation: Only keys longer than 64 bytes are hashed first. A 20-byte key is used as it is.
+      - text: Rejects it, because HMAC-SHA256 keys must be exactly 32 bytes
+        explanation: HMAC accepts any key length. 32 random bytes or more is the recommendation, not a rule of the algorithm.
+      - text: Pads it with zero bytes to 64 bytes, one SHA-256 block
         correct: true
-        explanation: HMAC's output has the size of the underlying hash's digest, and SHA-256 gives 32 bytes (64 hex characters).
-      - text: 64 bytes (512 bits)
-        explanation: 64 bytes is SHA-256's block size, used for ipad and opad, not the tag size.
-      - text: The same length as the message
-        explanation: Like a hash, a MAC gives a fixed-size output for any input length.
+        explanation: K ⊕ ipad and K ⊕ opad are then exactly one block each. A key longer than 64 bytes would be hashed to 32 bytes first and then padded the same way.
+      - text: Repeats it until it is as long as the message
+        explanation: The key's length never depends on the message. It is always fitted to one 64-byte block.
 
   - question: Your code computes the expected tag and must compare it with the tag from the request. Which comparison should you use?
     kind: Application
@@ -95,18 +95,18 @@ questions:
         correct: true
         explanation: It takes the same time wherever the bytes differ, so timing reveals nothing about the correct tag.
 
-  - question: What is the key rule for Poly1305?
+  - question: What does Poly1305 compute from a message and its 32-byte key (r, s)?
     kind: Definition
     options:
-      - text: The key must be at least 4096 bits long
-        explanation: A Poly1305 key is always 32 bytes (256 bits).
-      - text: The key may be reused, but the messages must be padded to 16 bytes
-        explanation: Padding is handled inside the algorithm. Reusing the key is what's dangerous.
-      - text: A key must authenticate only one message; protocols derive a fresh key per message
+      - text: SHA-256 of the key and the message, cut down to 16 bytes
+        explanation: Poly1305 uses no hash at all. It is pure arithmetic modulo the prime 2^130 − 5.
+      - text: Its 16-byte chunks as polynomial coefficients, evaluated at r mod 2^130 − 5, plus s
         correct: true
-        explanation: Two tags under the same key let an attacker solve for the key and forge tags. TLS derives a new Poly1305 key for every record.
-      - text: The key must be a password typed by the user
-        explanation: Keys should be random bytes, and for Poly1305 a fresh one for each message.
+        explanation: Each chunk (with a 0x01 byte added) is a number cᵢ, and the tag is (c₁·rⁿ + … + cₙ·r) mod 2^130 − 5, plus s, keeping the low 16 bytes. That's why one key may tag only one message.
+      - text: The message encrypted as a stream with r as the key, then XORed with s to hide the result
+        explanation: Nothing is encrypted. The message is only used as the coefficients of a polynomial.
+      - text: A running XOR of all 16-byte chunks, XORed with r and s
+        explanation: XOR alone would be trivial to forge. Poly1305 multiplies by the secret r modulo a prime, chunk by chunk.
 
   - question: "True or false: If Bob receives a message with a valid HMAC tag under the key he shares with Alice, he can prove to a judge that Alice sent it."
     kind: True / False
@@ -121,17 +121,15 @@ questions:
       - text: True, as long as the tag is compared in constant time
         explanation: Constant-time comparison stops timing attacks. It has nothing to do with proving who sent the message.
 
-  - question: GitHub signs each webhook delivery with your webhook secret. What does the `X-Hub-Signature-256` header contain?
-    kind: Application
+  - question: A protocol truncates HMAC-SHA256 tags to their first 16 bytes and checks them in constant time. An attacker without the key sends forged messages with guessed tags. What is the chance that one guess is accepted?
+    kind: Calculation
     options:
-      - text: The webhook secret itself, Base64-encoded
-        explanation: The secret is never sent. Sending it would let anyone who sees one delivery forge others.
-      - text: A SHA-256 hash of the body, with no key involved
-        explanation: An unkeyed hash could be recomputed by an attacker who changes the body.
-      - text: The body encrypted with the secret
-        explanation: The body is sent in the clear; the header only lets you check it.
-      - text: A signature made with a private key, so anyone can verify it
-        explanation: GitHub uses the shared webhook secret here, so it is a MAC, not a private-key signature.
-      - text: "`sha256=` followed by the hex HMAC-SHA256 of the raw body"
+      - text: 1 in 2^64, because the birthday bound halves the tag's 128 bits
+        explanation: The birthday bound needs the attacker to compute many tags and compare them, and computing a tag needs the key. Each blind guess is just 1 in 2^128.
+      - text: 1 in 2^256, because the full HMAC is still computed inside
+        explanation: Only the 16 bytes that are sent are checked, so a guess has to match 128 bits, not 256.
+      - text: About 1 in 4,096, because a 16-byte tag can be guessed byte by byte
+        explanation: Byte-by-byte guessing needs a timing leak, and this receiver compares in constant time.
+      - text: 1 in 2^128, because each guess must match all 128 bits
         correct: true
-        explanation: Recompute HMAC-SHA256 over the exact raw body with your secret and compare it in constant time.
+        explanation: A 16-byte tag is a common, safe truncation (for example HMAC-SHA-256-128 in IPsec). Only short tags, such as 6-digit codes, need rate limits on top.
