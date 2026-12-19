@@ -87,11 +87,16 @@
 - A `MessageDigest` is **stateful and not thread-safe**: get a fresh one per use (it's cheap), don't share a static one
 - Large files: wrap the stream in a `DigestInputStream`; BLAKE2/BLAKE3 come from a library such as Bouncy Castle
 ## Merkle Trees
-- Hash each data block (the **leaves**), then hash each pair of child hashes together, level by level, up to a single **root** hash
+- **Build:** hash each data block (the **leaves**), then hash each **pair** of child hashes together, `H(left ‖ right)`, level by level, up to one **root** hash. With an odd count, the last node is carried up (Certificate Transparency) or duplicated (Bitcoin)
 - The root **commits to every leaf**: change one block and its hash, every parent above it and the root all change
-- **Inclusion proof:** to show one block is in the tree, send the **sibling hash at each level**, only **log₂(n)** hashes (20 for a million leaves, 640 bytes with SHA-256); the verifier rehashes up to the root and compares
-- In Java, a parent is `MessageDigest` over the concatenated children: `md.update(left); md.update(right); md.digest()`
+- **Inclusion proof:** to show one block is in the tree, send the **sibling hash at each level** (and whether it sits left or right): only **log₂(n)** hashes, 20 for a million leaves (640 bytes with SHA-256). The verifier rehashes up to the root and compares it with a root it **trusts**
+- **Hash leaves and parents differently** (RFC 6962: `H(0x00 ‖ leaf)` and `H(0x01 ‖ left ‖ right)`); otherwise a parent's 64 input bytes could be passed off as a leaf. In Java: `md.update((byte) 1); md.update(left); md.update(right); md.digest()`
 - Used by Git-like stores and sync tools (compare roots, then descend only into subtrees that differ), Certificate Transparency logs and blockchains
+| Proving C is in the tree of A, B, C, D | Given | Compute |
+|---|---|---|
+| Leaf level | H(C), and the sibling **H(D)** (right) | H_CD = H(H(C) ‖ H(D)) |
+| Next level | H_CD, and the sibling **H_AB** (left) | root = H(H_AB ‖ H_CD) |
+| Check | the trusted root | equal? Then C is in the tree |
 
 ## Where You'll Meet It
 - **Download checksums** (`sha256sum`): catch corruption; they stop attackers only if the checksum comes from a trusted place

@@ -145,6 +145,34 @@
       ]
     },
     {
+      "id": "cbcmac",
+      "chapter": "ciphers",
+      "title": "CBC-MAC and CMAC",
+      "beats": [
+        {
+          "text": "You can also build a MAC from a block cipher. CBC-MAC runs AES in CBC mode from a zero IV and keeps only the last block as the tag.",
+          "tts": "You can also build a MAC from a block cipher. C B C mack runs A E S in C B C mode from a zero I V and keeps only the last block as the tag."
+        },
+        {
+          "text": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t1 and t2.",
+          "tts": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t one and t two."
+        },
+        {
+          "text": "Now send m1, then m2 XOR t1. After m1 the chain holds t1, so the XOR cancels, AES sees m2 alone, and out comes t2: a valid tag.",
+          "tts": "Now send m one, then m two X OR t one. After m one the chain holds t one, so the X OR cancels, A E S sees m two alone, and out comes t two: a valid tag.",
+          "hold": 0.5
+        },
+        {
+          "text": "CMAC fixes this by XORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from.",
+          "tts": "See-mack fixes this by X ORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from."
+        },
+        {
+          "text": "And AES-CCM, the AEAD in Wi-Fi and Bluetooth, pairs CTR encryption with CBC-MAC over an input that starts with its lengths.",
+          "tts": "And A E S C C M, the A E A D in Wi-Fi and Bluetooth, pairs C T R encryption with C B C mack over an input that starts with its lengths."
+        }
+      ]
+    },
+    {
       "id": "aad",
       "chapter": "ciphers",
       "title": "Associated data",

@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[7] = {
  "lecture": 7,
  "title": "Authenticated Encryption (AEAD)",
- "duration": 353.741,
+ "duration": 406.338,
  "chapters": [
   {
    "id": "intro",
@@ -26,31 +26,31 @@
    "color": "#f0b349",
    "style": "time",
    "start": 90.246,
-   "end": 175.003
+   "end": 227.6
   },
   {
    "id": "nonce",
    "title": "The nonce rules",
    "color": "#ee86b4",
    "style": "fault",
-   "start": 175.903,
-   "end": 246.51
+   "start": 228.5,
+   "end": 299.107
   },
   {
    "id": "java",
    "title": "AEAD in Java",
    "color": "#a99bf5",
    "style": "spark",
-   "start": 247.41,
-   "end": 307.147
+   "start": 300.007,
+   "end": 359.744
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 308.047,
-   "end": 353.741
+   "start": 360.644,
+   "end": 406.338
   }
  ],
  "scenes": [
@@ -217,34 +217,73 @@
    ]
   },
   {
+   "id": "cbcmac",
+   "chapter": "ciphers",
+   "title": "CBC-MAC and CMAC",
+   "start": 145.807,
+   "end": 198.404,
+   "beats": [
+    {
+     "text": "You can also build a MAC from a block cipher. CBC-MAC runs AES in CBC mode from a zero IV and keeps only the last block as the tag.",
+     "tts": "You can also build a MAC from a block cipher. C B C mack runs A E S in C B C mode from a zero I V and keeps only the last block as the tag.",
+     "start": 146.807,
+     "dur": 9.677
+    },
+    {
+     "text": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t1 and t2.",
+     "tts": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t one and t two.",
+     "start": 157.084,
+     "dur": 7.135
+    },
+    {
+     "text": "Now send m1, then m2 XOR t1. After m1 the chain holds t1, so the XOR cancels, AES sees m2 alone, and out comes t2: a valid tag.",
+     "tts": "Now send m one, then m two X OR t one. After m one the chain holds t one, so the X OR cancels, A E S sees m two alone, and out comes t two: a valid tag.",
+     "start": 164.82,
+     "dur": 12.579
+    },
+    {
+     "text": "CMAC fixes this by XORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from.",
+     "tts": "See-mack fixes this by X ORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from.",
+     "start": 178.499,
+     "dur": 8.099
+    },
+    {
+     "text": "And AES-CCM, the AEAD in Wi-Fi and Bluetooth, pairs CTR encryption with CBC-MAC over an input that starts with its lengths.",
+     "tts": "And A E S C C M, the A E A D in Wi-Fi and Bluetooth, pairs C T R encryption with C B C mack over an input that starts with its lengths.",
+     "start": 187.197,
+     "dur": 10.107
+    }
+   ]
+  },
+  {
    "id": "aad",
    "chapter": "ciphers",
    "title": "Associated data",
-   "start": 145.807,
-   "end": 175.003,
+   "start": 198.404,
+   "end": 227.6,
    "beats": [
     {
      "text": "Associated data is authenticated but not encrypted. Think of it as a label the ciphertext is glued to.",
      "tts": "Associated data is authenticated but not encrypted. Think of it as a label the ciphertext is glued to.",
-     "start": 146.807,
+     "start": 199.404,
      "dur": 6.57
     },
     {
      "text": "A database encrypts user 42's tax ID. Mallory copies that ciphertext into her own row, user 77.",
      "tts": "A database encrypts user 42's tax I D. Mallory copies that ciphertext into her own row, user 77.",
-     "start": 153.977,
+     "start": 206.574,
      "dur": 7.645
     },
     {
      "text": "Without AAD, it decrypts fine, and the app shows her someone else's data.",
      "tts": "Without A A D, it decrypts fine, and the app shows her someone else's data.",
-     "start": 162.222,
+     "start": 214.819,
      "dur": 4.936
     },
     {
      "text": "With the row ID and column name as AAD, the tag no longer matches, and decryption fails.",
      "tts": "With the row I D and column name as A A D, the tag no longer matches, and decryption fails.",
-     "start": 167.758,
+     "start": 220.355,
      "dur": 6.145
     }
    ]
@@ -253,31 +292,31 @@
    "id": "nonce",
    "chapter": "nonce",
    "title": "Unique per key",
-   "start": 175.903,
-   "end": 212.071,
+   "start": 228.5,
+   "end": 264.668,
    "beats": [
     {
      "text": "The one rule you must never break: a nonce is never reused with the same key. It doesn't have to be secret, just unique.",
      "tts": "The one rule you must never break: a nonce is never reused with the same key. It doesn't have to be secret, just unique.",
-     "start": 176.903,
+     "start": 229.5,
      "dur": 7.484
     },
     {
      "text": "Random 96-bit nonces are the easy way. But by the birthday bound, repeats become likely after about 2 to the 48 messages.",
      "tts": "Random 96-bit nonces are the easy way. But by the birthday bound, repeats become likely after about two to the 48 messages.",
-     "start": 184.987,
+     "start": 237.584,
      "dur": 8.935
     },
     {
      "text": "So NIST caps random nonces at 2 to the 32 messages per key. That keeps the chance of a repeat below one in 4 billion.",
      "tts": "So nist caps random nonces at two to the 32 messages per key. That keeps the chance of a repeat below one in 4 billion.",
-     "start": 194.522,
+     "start": 247.119,
      "dur": 8.013
     },
     {
      "text": "A counter never repeats, but only if its state survives restarts and isn't shared. Past the limit, rotate to a new key.",
      "tts": "A counter never repeats, but only if its state survives restarts and isn't shared. Past the limit, rotate to a new key.",
-     "start": 203.135,
+     "start": 255.732,
      "dur": 7.836
     }
    ]
@@ -286,31 +325,31 @@
    "id": "reuse",
    "chapter": "nonce",
    "title": "What nonce reuse breaks",
-   "start": 212.071,
-   "end": 246.51,
+   "start": 264.668,
+   "end": 299.107,
    "beats": [
     {
      "text": "Reuse a nonce, and both messages get the same keystream.",
      "tts": "Reuse a nonce, and both messages get the same keystream.",
-     "start": 213.071,
+     "start": 265.668,
      "dur": 3.64
     },
     {
      "text": "XOR the two ciphertexts, and the keystream cancels: the attacker gets the XOR of the two plaintexts. That's the two-time pad from Lecture 5.",
      "tts": "X OR the two ciphertexts, and the keystream cancels: the attacker gets the X OR of the two plaintexts. That's the two-time pad from Lecture 5.",
-     "start": 217.311,
+     "start": 269.908,
      "dur": 9.16
     },
     {
      "text": "And it breaks authenticity too. In GCM, two tags under one nonce let the attacker solve for the hash key, then forge tags for any message.",
      "tts": "And it breaks authenticity too. In G C M, two tags under one nonce let the attacker solve for the hash key, then forge tags for any message.",
-     "start": 227.071,
+     "start": 279.668,
      "dur": 9.69
     },
     {
      "text": "Poly1305 is the same: its key is meant for one message only. One repeat breaks both promises.",
      "tts": "Poly thirteen oh five is the same: its key is meant for one message only. One repeat breaks both promises.",
-     "start": 237.861,
+     "start": 290.457,
      "dur": 7.549
     }
    ]
@@ -319,31 +358,31 @@
    "id": "java",
    "chapter": "java",
    "title": "AES-GCM in Java",
-   "start": 247.41,
-   "end": 284.878,
+   "start": 300.007,
+   "end": 337.475,
    "beats": [
     {
      "text": "In Java, ask Cipher for AES slash GCM slash NoPadding, and make a fresh 12-byte nonce with SecureRandom.",
      "tts": "In Java, ask Cipher for A E S, G C M, no padding, and make a fresh 12-byte nonce with Secure Random.",
-     "start": 248.41,
+     "start": 301.007,
      "dur": 8.134
     },
     {
      "text": "Pass it in a GCMParameterSpec with a 128-bit tag, add the AAD, and call doFinal. The tag is appended to the ciphertext.",
      "tts": "Pass it in a G C M Parameter Spec with a 128-bit tag, add the A A D, and call do final. The tag is appended to the ciphertext.",
-     "start": 257.144,
+     "start": 309.741,
      "dur": 9.713
     },
     {
      "text": "Store the nonce in front of the ciphertext. It isn't secret, and decryption needs it.",
      "tts": "Store the nonce in front of the ciphertext. It isn't secret, and decryption needs it.",
-     "start": 267.456,
+     "start": 320.053,
      "dur": 5.313
     },
     {
      "text": "On decrypt, a wrong key, nonce, AAD or a single changed bit throws AEADBadTagException. Treat it as an attack, not a bug to retry.",
      "tts": "On decrypt, a wrong key, nonce, A A D or a single changed bit throws an A E A D Bad Tag Exception. Treat it as an attack, not a bug to retry.",
-     "start": 273.369,
+     "start": 325.966,
      "dur": 10.409
     }
    ]
@@ -352,19 +391,19 @@
    "id": "javachacha",
    "chapter": "java",
    "title": "ChaCha20-Poly1305 in Java",
-   "start": 284.878,
-   "end": 307.147,
+   "start": 337.475,
+   "end": 359.744,
    "beats": [
     {
      "text": "ChaCha20-Poly1305 has been in the JDK since Java 11. The nonce goes in an IvParameterSpec, with the same 12 bytes.",
      "tts": "Cha Cha twenty Poly thirteen oh five has been in the J D K since Java eleven. The nonce goes in an I V Parameter Spec, with the same 12 bytes.",
-     "start": 285.878,
+     "start": 338.475,
      "dur": 9.675
     },
     {
      "text": "The JDK refuses to reuse a key and nonce on the same Cipher object. But a new Cipher, or another server, won't be stopped. Uniqueness is your job.",
      "tts": "The J D K refuses to reuse a key and nonce on the same Cipher object. But a new Cipher, or another server, won't be stopped. Uniqueness is your job.",
-     "start": 296.153,
+     "start": 348.75,
      "dur": 9.894
     }
    ]
@@ -373,25 +412,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 308.047,
-   "end": 334.954,
+   "start": 360.644,
+   "end": 387.551,
    "beats": [
     {
      "text": "You'll meet AEAD in field-level encryption: a credit card or tax ID in a database column, with the row ID as AAD.",
      "tts": "You'll meet A E A D in field-level encryption: a credit card or tax I D in a database column, with the row I D as A A D.",
-     "start": 309.047,
+     "start": 361.644,
      "dur": 8.31
     },
     {
      "text": "In encrypted cookies and tokens, where the client holds data it can't read or change.",
      "tts": "In encrypted cookies and tokens, where the client holds data it can't read or change.",
-     "start": 317.957,
+     "start": 370.554,
      "dur": 5.192
     },
     {
      "text": "And under the hood: TLS 1.3 encrypts every record with an AEAD, usually AES-GCM or ChaCha20-Poly1305.",
      "tts": "And under the hood: T L S one point three encrypts every record with an A E A D, usually A E S G C M or Cha Cha twenty Poly thirteen oh five.",
-     "start": 323.749,
+     "start": 376.346,
      "dur": 10.105
     }
    ]
@@ -400,13 +439,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 334.954,
-   "end": 353.741,
+   "start": 387.551,
+   "end": 406.338,
    "beats": [
     {
      "text": "Encrypt and authenticate in one step. Bind context with AAD. Never reuse a nonce with a key. Use AES-GCM or ChaCha20-Poly1305.",
      "tts": "Encrypt and authenticate in one step. Bind context with A A D. Never reuse a nonce with a key. Use A E S G C M or Cha Cha twenty Poly thirteen oh five.",
-     "start": 335.954,
+     "start": 388.551,
      "dur": 11.187
     }
    ]

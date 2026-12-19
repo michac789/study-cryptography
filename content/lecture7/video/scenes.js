@@ -389,6 +389,84 @@
     },
   };
 
+  // ================================================================ CBC-MAC and CMAC
+  SC.cbcmac = {
+    head: 'CBC-MAC: only safe at {one fixed length}',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const xorC = (x, y, a, col) => {
+        if (a <= 0) return;
+        E.ring(c, x, y, 22, col || C.ink, 2.5, a, 1);
+        E.txt(c, '+', x, y + 1, { size: 30, w: 700, al: 'center', col: col || C.ink, a });
+      };
+      const aes = (x, y, a, col, hot) => E.node(c, x - 60, y - 36, 120, 72, 'AES', { col: col || S.col, a, size: 26, mono: true, hot: hot || 0 });
+      // beat 0: the generic chain, 3 blocks
+      const dimA = 1 - 0.55 * S.p(1, 0.6) * (1 - S.p(3, 0.5));
+      const ya = 400;
+      E.txt(c, 'tag = the last block of AES-CBC with IV = 0', 140, 245, { size: 26, w: 700, col: C.ink, a: a0 * dimA });
+      E.node(c, 120, ya - 32, 90, 64, '0', { col: C.faint, a: a0 * dimA, mono: true, size: 26 });
+      const xs = [330, 730, 1130];
+      xs.forEach((x, i) => {
+        const pb = clamp((t - 0.4 - i * 0.6) / 0.5) * a0 * dimA;
+        const last = i === 2;
+        E.chip(c, x, 300, 'm' + (i + 1), { col: C.cyan, size: 24, mono: true, a: pb, w: 90 });
+        E.arrow(c, [[x, 318], [x, ya - 26]], 1, { col: C.cyan, lw: 2.5, a: pb });
+        E.arrow(c, [[i === 0 ? 210 : x - 194, ya], [x - 26, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
+        xorC(x, ya, pb);
+        E.arrow(c, [[x + 24, ya], [x + 56, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
+        aes(x + 120, ya, pb);
+        if (last) {
+          E.arrow(c, [[x + 182, ya], [x + 300, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
+          const tagLab = S.p(3, 0.4) > 0 ? 'CMAC tag' : 'tag';
+          E.chip(c, x + 400, ya, tagLab, { col: C.gold, size: 26, a: pb, w: 190 });
+        }
+      });
+      // beat 3: CMAC adds a subkey on the last block
+      const pk = S.p(3, 0.6);
+      if (pk > 0) {
+        E.chip(c, 1130, 520, 'K₁', { col: C.violet, size: 24, mono: true, a: pk, w: 80 });
+        E.arrow(c, [[1130, 500], [1130, ya + 26]], pk, { col: C.violet, lw: 3, a: pk });
+        E.txt(c, 'CMAC: a secret subkey (from AES_K(0)) goes into the last block', 1190, 520, { size: 20, w: 700, col: C.violet, a: pk });
+      }
+      // beats 1-2: the forgery from two tagged one-block messages
+      const pf = S.p(1, 0.6) * (1 - 0.6 * S.p(3, 0.5));
+      if (pf > 0) {
+        const yb = 700;
+        E.txt(c, 'known:  tag(m1) = t1   tag(m2) = t2', 140, 566, { size: 24, w: 700, mono: true, col: C.dim, a: pf });
+        const p2 = S.p(2, 0.5) * pf;
+        if (p2 > 0) {
+          E.node(c, 120, yb - 32, 90, 64, '0', { col: C.faint, a: p2, mono: true, size: 26 });
+          E.chip(c, 330, 630, 'm1', { col: C.cyan, size: 22, mono: true, a: p2, w: 80 });
+          E.arrow(c, [[330, 646], [330, yb - 26]], 1, { col: C.cyan, lw: 2.5, a: p2 });
+          E.arrow(c, [[210, yb], [304, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
+          xorC(330, yb, p2);
+          E.arrow(c, [[354, yb], [386, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
+          aes(450, yb, p2);
+          const pt1 = S.pw(2, 'chain holds', 0.5) * pf;
+          E.arrow(c, [[512, yb], [600, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
+          E.chip(c, 660, yb, 't1', { col: C.gold, size: 24, mono: true, a: Math.max(0.3 * p2, pt1), w: 90 });
+          E.arrow(c, [[706, yb], [804, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
+          E.chip(c, 830, 630, 'm2 ⊕ t1', { col: C.red, size: 22, a: p2, w: 150 });
+          E.arrow(c, [[830, 646], [830, yb - 26]], 1, { col: C.red, lw: 2.5, a: p2 });
+          xorC(830, yb, p2, C.red);
+          const pc = S.pw(2, 'XOR cancels', 0.6) * pf;
+          E.txt(c, 't1 ⊕ (m2 ⊕ t1) = m2', 830, yb + 62, { size: 24, w: 700, al: 'center', col: C.red, a: pc });
+          E.arrow(c, [[854, yb], [886, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
+          aes(950, yb, p2, C.red, pc * 0.5);
+          const pv = S.pw(2, 'out comes t2', 0.6) * pf;
+          E.arrow(c, [[1012, yb], [1120, yb]], pv, { col: C.red, lw: 3, a: pf });
+          E.chip(c, 1210, yb, 't2', { col: C.red, size: 26, mono: true, a: pv, w: 100 });
+          E.check(c, 1290, yb - 4, 30, C.red, pv, pv);
+          E.txt(c, 'a valid tag for m1 || (m2 ⊕ t1), a message nobody tagged', 1340, yb, { size: 20, w: 700, col: C.red, a: pv });
+        }
+      }
+      // beat 4: CCM
+      const p4 = S.p(4, 0.6, 0, back);
+      E.chip(c, E.W / 2, 868, 'AES-CCM = CTR encryption + CBC-MAC over (lengths || data): Wi-Fi WPA2, Bluetooth LE', { col: C.mint, size: 22, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
+    },
+  };
+
   // ================================================================ AAD
   SC.aad = {
     head: '{Associated data}: authenticated, not encrypted',

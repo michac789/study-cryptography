@@ -34,6 +34,11 @@
       "color": "#a99bf5"
     },
     {
+      "id": "merkle",
+      "title": "Merkle trees",
+      "color": "#7aa7f5"
+    },
+    {
       "id": "wrap",
       "title": "Where you'll meet it",
       "color": "#5fd08a",
@@ -296,6 +301,27 @@
         },
         {
           "text": "A checksum only helps if the digest itself comes from somewhere you trust."
+        }
+      ]
+    },
+    {
+      "id": "merkle",
+      "chapter": "merkle",
+      "title": "Merkle trees",
+      "beats": [
+        {
+          "text": "A Merkle tree hashes many blocks into one root. Hash each block, then hash each pair of hashes, level by level."
+        },
+        {
+          "text": "The root commits to everything. Change block C, and every hash above it changes, all the way up.",
+          "hold": 0.3
+        },
+        {
+          "text": "To prove C is in the tree, send one sibling hash per level. The verifier rehashes up and compares with the root it trusts.",
+          "hold": 0.4
+        },
+        {
+          "text": "That's log two of n hashes: three here, 20 for a million blocks. Sync tools, transparency logs and blockchains rely on it."
         }
       ]
     },

@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[3] = {
  "lecture": 3,
  "title": "Hash Functions",
- "duration": 436.897,
+ "duration": 472.241,
  "chapters": [
   {
    "id": "intro",
@@ -53,12 +53,20 @@
    "end": 395.327
   },
   {
+   "id": "merkle",
+   "title": "Merkle trees",
+   "color": "#7aa7f5",
+   "style": "flink",
+   "start": 396.227,
+   "end": 430.671
+  },
+  {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 396.227,
-   "end": 436.897
+   "start": 431.571,
+   "end": 472.241
   }
  ],
  "scenes": [
@@ -456,22 +464,55 @@
    ]
   },
   {
+   "id": "merkle",
+   "chapter": "merkle",
+   "title": "Merkle trees",
+   "start": 396.227,
+   "end": 430.671,
+   "beats": [
+    {
+     "text": "A Merkle tree hashes many blocks into one root. Hash each block, then hash each pair of hashes, level by level.",
+     "tts": "A Merkle tree hashes many blocks into one root. Hash each block, then hash each pair of hashes, level by level.",
+     "start": 397.227,
+     "dur": 7.193
+    },
+    {
+     "text": "The root commits to everything. Change block C, and every hash above it changes, all the way up.",
+     "tts": "The root commits to everything. Change block C, and every hash above it changes, all the way up.",
+     "start": 405.021,
+     "dur": 5.649
+    },
+    {
+     "text": "To prove C is in the tree, send one sibling hash per level. The verifier rehashes up and compares with the root it trusts.",
+     "tts": "To prove C is in the tree, send one sibling hash per level. The verifier rehashes up and compares with the root it trusts.",
+     "start": 411.569,
+     "dur": 8.127
+    },
+    {
+     "text": "That's log two of n hashes: three here, 20 for a million blocks. Sync tools, transparency logs and blockchains rely on it.",
+     "tts": "That's log two of n hashes: three here, 20 for a million blocks. Sync tools, transparency logs and blockchains rely on it.",
+     "start": 420.697,
+     "dur": 8.875
+    }
+   ]
+  },
+  {
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 396.227,
-   "end": 413.292,
+   "start": 431.571,
+   "end": 448.637,
    "beats": [
     {
      "text": "You'll meet hashes in download checksums, Git object IDs, and Docker image digests.",
      "tts": "You'll meet hashes in download checksums, Git object I Ds, and Docker image digests.",
-     "start": 397.227,
+     "start": 432.571,
      "dur": 5.616
     },
     {
      "text": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
      "tts": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
-     "start": 403.443,
+     "start": 438.788,
      "dur": 8.749
     }
    ]
@@ -480,13 +521,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 413.292,
-   "end": 436.897,
+   "start": 448.637,
+   "end": 472.241,
    "beats": [
     {
      "text": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
      "tts": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
-     "start": 414.292,
+     "start": 449.637,
      "dur": 16.005
     }
    ]

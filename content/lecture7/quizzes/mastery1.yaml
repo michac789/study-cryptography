@@ -78,18 +78,18 @@ questions:
       - text: GCM rejects counter nonces; nonces must come from `SecureRandom`
         explanation: GCM accepts any 96-bit nonce. Counters are a legitimate strategy if they never repeat.
 
-  - question: You are adding encrypted local storage to an app that runs on low-end devices without AES hardware instructions. Which choice fits best?
-    kind: Application
+  - question: A door controller accepts commands of one or two 16-byte blocks, authenticated with plain AES CBC-MAC (zero IV, last block as the tag). An attacker has recorded the one-block command A = "status" with tag t_A, and the one-block command B = "unlock" with tag t_B. What can they forge without the key?
+    kind: Calculation
     options:
-      - text: ChaCha20-Poly1305
+      - text: Nothing, because every new tag needs the key
+        explanation: CBC-MAC's chain lets old tags be reused when lengths vary, without the key.
+      - text: The two-block command A ‖ B, with tag t_A ⊕ t_B
+        explanation: "CBC-MAC(A ‖ B) = AES_K(t_A ⊕ B), which isn't t_A ⊕ t_B. The attacker can't compute it."
+      - text: The two-block command B ‖ A, with tag t_A, by swapping the order
+        explanation: "CBC-MAC(B ‖ A) = AES_K(t_B ⊕ A), an unknown value. Swapping blocks doesn't give a known tag."
+      - text: The two-block command A ‖ (B ⊕ t_A), with tag t_B
         correct: true
-        explanation: It is fast and constant-time in plain software, and just as safe as AES-GCM. On CPUs with AES instructions, AES-GCM is usually faster.
-      - text: "AES-CBC with PKCS #7 padding, which needs no hardware support"
-        explanation: CBC alone has no integrity check and invites padding oracles (Lecture 5).
-      - text: ChaCha20 without Poly1305, to save the 16-byte tag
-        explanation: Without the MAC, the ciphertext is malleable like any stream cipher.
-      - text: HMAC-SHA256 over the plaintext, stored next to it
-        explanation: That proves integrity but hides nothing.
+        explanation: "After A the chain holds t_A, and t_A ⊕ (B ⊕ t_A) = B, so the final AES call sees B alone and outputs t_B. The second block is garbage text, but the tag is valid. Fixes: CMAC, fixed-length messages, or HMAC."
 
   - question: "True or false: because AES-GCM's tag catches any change, reusing a nonce only risks forged messages, not the secrecy of the ones already sent."
     kind: True / False

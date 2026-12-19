@@ -868,6 +868,75 @@
     },
   };
 
+  // ================================================================ MERKLE TREES
+  SC.merkle = {
+    head: 'A Merkle tree: one {root} for many blocks',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const names = 'ABCDEFGH';
+      // levels: 0 = data blocks, 1 = leaf hashes, 2, 3, 4 = root
+      const ys = [800, 690, 575, 460, 345];
+      const lx = (i) => 300 + i * 190;
+      const px = (lvl, i) => { const span = 1 << (lvl - 1); let s = 0; for (let k = 0; k < span; k++) s += lx(i * span + k); return s / span; };
+      const count = [8, 8, 4, 2, 1];
+      const label = (lvl, i) => {
+        if (lvl === 0) return names[i];
+        if (lvl === 1) return 'H(' + names[i] + ')';
+        if (lvl === 4) return 'root';
+        const span = 1 << (lvl - 1);
+        const part = names.slice(i * span, i * span + span);
+        return 'H' + (span === 2 ? part : part[0] + '…' + part[span - 1]);
+      };
+      // build-up order during beat 0
+      const pBuild = (lvl) => clamp((t - 0.3 - lvl * 0.9) / 0.7);
+      // beat 1: change C, path lights up
+      const pCh = S.p(1, 0.5);
+      const onPath = (lvl, i) => i === (lvl <= 1 ? 2 : 2 >> (lvl - 1));
+      const pathP = (lvl) => clamp((t - S.w(1, 'Change block C') - 0.6 - (lvl - 1) * 0.35) / 0.4);
+      // beat 2: proof siblings
+      const pPr = S.p(2, 0.5);
+      const sib = { 1: 3, 2: 0, 3: 1 };
+      const sibP = (lvl) => clamp((t - S.w(2, 'one sibling hash') - (lvl - 1) * 0.45) / 0.4);
+      const dimRest = 1 - 0.55 * pPr;
+      for (let lvl = 0; lvl < 5; lvl++) {
+        for (let i = 0; i < count[lvl]; i++) {
+          const x = lvl === 0 ? lx(i) : (lvl === 1 ? lx(i) : px(lvl, i));
+          const y = ys[lvl];
+          const pb = pBuild(lvl) * a0;
+          if (pb <= 0) continue;
+          // edges to children
+          if (lvl >= 1) {
+            const kids = lvl === 1 ? [[lx(i), ys[0]]] : [0, 1].map(k => [lvl - 1 === 1 ? lx(2 * i + k) : px(lvl - 1, 2 * i + k), ys[lvl - 1]]);
+            kids.forEach(([kx, ky]) => E.arrow(c, [[kx, ky - 30], [x, y + 30]], pb, { col: C.faint, lw: 2, head: false, a: 0.8 * dimRest }));
+          }
+          const isC = lvl >= 1 && onPath(lvl, i);
+          const changed = pCh > 0 && (lvl === 0 ? i === 2 : isC && pathP(lvl) > 0.5);
+          const isSib = lvl >= 1 && lvl <= 3 && sib[lvl] === i && sibP(lvl) > 0;
+          const proofPath = pPr > 0 && (lvl === 0 ? i === 2 : isC);
+          let col = lvl === 4 ? C.gold : (lvl === 0 ? C.cyan : S.col);
+          let aa = pb;
+          if (pPr > 0) { col = isSib ? C.gold : proofPath ? C.mint : col; aa = pb * (isSib || proofPath || lvl === 4 ? 1 : dimRest); }
+          else if (changed) col = C.red;
+          const w = lvl === 0 ? 90 : (lvl === 4 ? 170 : 130);
+          E.node(c, x - w / 2, y - 28, w, 56, label(lvl, i), { col, a: aa, size: lvl === 0 ? 26 : 20, mono: true, hot: (changed && pPr === 0) || isSib ? 0.6 : 0, fill: changed && pPr === 0 ? rgba(C.red, 0.25) : null });
+        }
+      }
+      // labels
+      E.txt(c, 'data blocks', 120, ys[0], { size: 18, w: 700, col: C.dim, a: pBuild(0) * a0 });
+      E.txt(c, 'leaf hashes', 120, ys[1], { size: 18, w: 700, col: C.dim, a: pBuild(1) * a0 });
+      E.txt(c, 'parent = H(left || right)', 120, ys[3], { size: 20, w: 700, mono: true, col: S.col, a: pBuild(2) * a0 * dimRest });
+      const pRoot = S.pw(1, 'commits to everything', 0.5) * (1 - pPr);
+      E.txt(c, 'change one block → the root changes', 1250, ys[4], { size: 22, w: 700, col: C.red, a: pRoot });
+      // beat 2 legend
+      E.chip(c, 1500, ys[4] - 4, 'gold: the 3 sibling hashes sent', { col: C.gold, size: 20, a: pPr * sibP(3) });
+      E.txt(c, 'green: what the verifier recomputes', 1500, ys[4] + 40, { size: 18, w: 700, al: 'center', col: C.mint, a: pPr * S.pw(2, 'rehashes', 0.5) });
+      // beat 3 takeaway
+      const p3 = S.p(3, 0.6, 0, ease.back);
+      E.chip(c, E.W / 2, 870, 'proof size = log₂(n) hashes:  3 for 8 blocks · 20 for a million', { col: S.col, size: 24, a: clamp(p3), s: 0.7 + 0.3 * p3 });
+    },
+  };
+
   // ================================================================ WHERE YOU'LL MEET IT
   SC.meet = {
     head: 'Where you\'ll {meet} hashes',

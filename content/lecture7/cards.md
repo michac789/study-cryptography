@@ -17,7 +17,7 @@
 - Decrypt: the exact plaintext, **or an error**; a changed bit, wrong key, wrong nonce or wrong AAD all fail, and no plaintext is released
 - Use an AEAD wherever you would have reached for plain CBC or CTR
 
-# The Two Standard AEADs
+# The Standard AEADs and Their MACs
 ## AES-GCM and ChaCha20-Poly1305
 - **AES-GCM** (NIST SP 800-38D): AES in counter mode for secrecy + **GHASH**, a fast polynomial MAC over the AAD and ciphertext, for the tag
 - **ChaCha20-Poly1305** (RFC 8439): the ChaCha20 stream cipher + a **one-time Poly1305 key** derived per message (Lecture 4)
@@ -29,6 +29,18 @@
 | Tag | **128 bits** (16 bytes) | **128 bits** (16 bytes) |
 | Fastest on | CPUs with AES instructions | Any CPU, in plain software (phones, small devices) |
 | JCA name | `AES/GCM/NoPadding` | `ChaCha20-Poly1305` (JDK 11+) |
+
+## MACs From a Block Cipher: CBC-MAC and CMAC
+- **CBC-MAC:** run AES in CBC mode (Lecture 5) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
+- **The forgery:** from tags t₁, t₂ of one-block messages m₁, m₂, the two-block message **m₁ ‖ (m₂ ⊕ t₁)** gets tag **t₂**: after m₁ the chain holds t₁, and XORing t₁ in again cancels it. Also never use a random IV, or the encryption key, for CBC-MAC
+- **CMAC** (NIST SP 800-38B, RFC 4493) fixes it: two subkeys come from AES_K(0), and the **last block** is XORed with K₁ (if full) or K₂ (after padding with `80 00…`), so a published tag is never a state anyone can keep chaining from. 16-byte tag; not in JDK 21, Bouncy Castle has `CMac`
+- **AES-CCM** = CTR encryption + CBC-MAC over an input that **starts with the lengths**, which makes CBC-MAC safe: the AEAD in Wi-Fi WPA2 (CCMP) and Bluetooth LE. You'll meet CMAC in payment HSMs, smart cards and 4G/5G integrity checks
+| MAC family | Examples | Where you'll meet it |
+|---|---|---|
+| Block cipher | CBC-MAC (fixed length only), **CMAC** | Payments, smart cards, CCM |
+| Hash | **HMAC** (Lecture 4), KMAC (SHA-3), keyed BLAKE2/3 | APIs, webhooks, libsodium |
+| Polynomial, one-time key | **Poly1305** (Lecture 4), **GHASH** (GCM's tag) | Inside AEADs |
+| Short keyed hash | SipHash | Hash tables, against flooding attacks |
 
 ## Associated Data (AAD)
 - **Authenticated but not encrypted**: readable context that the ciphertext is bound to

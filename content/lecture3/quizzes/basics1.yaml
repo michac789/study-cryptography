@@ -82,18 +82,18 @@ questions:
       - text: Just 1, the root hash
         explanation: The verifier already has the root; on its own it can't show that this particular entry is under it.
 
-  - question: Which of these hashes is vulnerable to **length extension**?
-    kind: Definition
+  - question: A Merkle tree has four leaves A, B, C and D, and you trust its root. To check that block C is in the tree, which hashes must the proof give you, besides C itself?
+    kind: Application
     options:
-      - text: SHA3-256
-        explanation: SHA-3 is a sponge that keeps part of its state hidden, so its digest isn't the full internal state.
-      - text: BLAKE2b
-        explanation: BLAKE2 marks the last block specially, so you can't continue hashing from a digest.
-      - text: BLAKE3
-        explanation: BLAKE3 isn't a plain Merkle–Damgård chain and doesn't allow length extension.
-      - text: SHA-256
+      - text: H(A), H(B) and H(D), one for every other leaf
+        explanation: That works, but it isn't a Merkle proof. A proof needs only one sibling per level, log₂(4) = 2 hashes, however many leaves there are.
+      - text: Only the root, since you can hash C and compare
+        explanation: H(C) is a leaf hash, not the root. You need the siblings to rebuild the path up to the root.
+      - text: H(D) and H_AB, the sibling at each level
         correct: true
-        explanation: SHA-256 is Merkle–Damgård and its digest is the final state, so from H(m) and the length of m anyone can compute H(m ‖ padding ‖ m′).
+        explanation: "Compute H_CD = H(H(C) ‖ H(D)), then root = H(H_AB ‖ H_CD), and compare with the root you trust. Each sibling comes with its side (left or right), because the order matters."
+      - text: H_CD and the root, because the verifier can't compute those
+        explanation: The verifier computes H_CD and the root itself. Accepting them from the prover would let it send anything.
 
   - question: Which Java expression gives the 64-character hex SHA-256 digest of a String `s`?
     kind: Application

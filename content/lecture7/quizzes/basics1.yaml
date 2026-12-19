@@ -54,18 +54,18 @@ questions:
       - text: It must be derived from the plaintext so the receiver can recompute it
         explanation: A nonce derived from the plaintext repeats whenever the plaintext repeats, and it would leak equality.
 
-  - question: What nonce and tag sizes do AES-GCM and ChaCha20-Poly1305 normally use?
+  - question: Plain CBC-MAC (AES in CBC mode from a zero IV, last block as the tag) is fine for one fixed message length. What does CMAC change so it is safe for any length?
     kind: Definition
     options:
-      - text: A 64-bit nonce and a 64-bit tag
-        explanation: Both standard AEADs use a 96-bit nonce and a 128-bit tag.
-      - text: A 96-bit (12-byte) nonce and a 128-bit (16-byte) tag
+      - text: It uses a random IV for every message and sends it with the tag
+        explanation: A random IV breaks CBC-MAC further, because an attacker can change the IV to flip bits in the first block. CMAC keeps the zero start.
+      - text: It XORs a secret subkey into the last block before the last AES call
         correct: true
-        explanation: Per NIST SP 800-38D (GCM) and RFC 8439 (ChaCha20-Poly1305).
-      - text: A 128-bit nonce and a 256-bit tag
-        explanation: The tag is 128 bits, and the standard nonce is 96 bits.
-      - text: A 256-bit nonce and no tag
-        explanation: An AEAD always produces a tag; that is what authenticates the message.
+        explanation: "The subkeys come from AES_K(0): K₁ for a full last block, K₂ after padding with 80 00…. So a published tag is never a chain state an attacker can keep extending."
+      - text: It hashes the whole message with SHA-256 first, then encrypts that digest with AES
+        explanation: That would be a different construction. CMAC uses only AES.
+      - text: It encrypts the tag a second time with the same key
+        explanation: An extra encryption with the same key doesn't stop the splice. CMAC changes what goes into the last block.
 
   - question: Which Java setup encrypts with AES-GCM correctly?
     kind: Application
