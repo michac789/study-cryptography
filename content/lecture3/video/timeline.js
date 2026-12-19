@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[3] = {
  "lecture": 3,
  "title": "Hash Functions",
- "duration": 296.179,
+ "duration": 436.897,
  "chapters": [
   {
    "id": "intro",
@@ -29,28 +29,36 @@
    "end": 143.619
   },
   {
+   "id": "inside",
+   "title": "Inside SHA-256",
+   "color": "#7aa7f5",
+   "style": "fault",
+   "start": 144.519,
+   "end": 272.037
+  },
+  {
    "id": "families",
    "title": "Broken, current & length extension",
    "color": "#ee86b4",
-   "style": "flink",
-   "start": 144.519,
-   "end": 209.619
+   "style": "spark",
+   "start": 272.937,
+   "end": 346.284
   },
   {
    "id": "java",
    "title": "Hashing in Java",
    "color": "#a99bf5",
-   "style": "spark",
-   "start": 210.519,
-   "end": 258.661
+   "style": "time",
+   "start": 347.184,
+   "end": 395.327
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 259.561,
-   "end": 296.179
+   "start": 396.227,
+   "end": 436.897
   }
  ],
  "scenes": [
@@ -217,28 +225,139 @@
    ]
   },
   {
+   "id": "padding",
+   "chapter": "inside",
+   "title": "Padding and blocks",
+   "start": 144.519,
+   "end": 185.984,
+   "beats": [
+    {
+     "text": "How does SHA-256 actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes.",
+     "tts": "How does S H A two fifty-six actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes.",
+     "start": 145.519,
+     "dur": 9.793
+    },
+    {
+     "text": "So first it pads. Take abc: three bytes, 24 bits. Append one 1 bit, the byte 80 in hex, then zeros.",
+     "tts": "So first it pads. Take A B C: three bytes, 24 bits. Append one 1 bit, the byte eight-oh in hex, then zeros.",
+     "start": 155.912,
+     "dur": 8.992
+    },
+    {
+     "text": "The last 64 bits hold the message length, here 24. Now abc is exactly one 512-bit block.",
+     "tts": "The last 64 bits hold the message length, here 24. Now A B C is exactly one 512-bit block.",
+     "start": 165.504,
+     "dur": 8.424
+    },
+    {
+     "text": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16,385 blocks.",
+     "tts": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16 thousand 385 blocks.",
+     "start": 174.928,
+     "dur": 9.957
+    }
+   ]
+  },
+  {
+   "id": "chain",
+   "chapter": "inside",
+   "title": "The Merkle\u2013Damg\u00e5rd chain",
+   "start": 185.984,
+   "end": 227.583,
+   "beats": [
+    {
+     "text": "The engine is a compression function, f. It takes a 256-bit state and one 512-bit block, and returns a new 256-bit state.",
+     "tts": "The engine is a compression function, f. It takes a 256-bit state and one 512-bit block, and returns a new 256-bit state.",
+     "start": 186.984,
+     "dur": 9.856
+    },
+    {
+     "text": "The first state is a fixed IV: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden.",
+     "tts": "The first state is a fixed I V: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden.",
+     "start": 197.441,
+     "dur": 8.016
+    },
+    {
+     "text": "Then f runs once per block, each output feeding the next. That's the Merkle\u2013Damg\u00e5rd chain.",
+     "tts": "Then f runs once per block, each output feeding the next. That's the Merkle Damgard chain.",
+     "start": 206.056,
+     "dur": 5.904
+    },
+    {
+     "text": "After the last block, that state is the digest. Nothing is added or hidden.",
+     "tts": "After the last block, that state is the digest. Nothing is added or hidden.",
+     "start": 212.56,
+     "dur": 4.913
+    },
+    {
+     "text": "Why this design? Designers only need one secure fixed-size f. If f resists collisions, so does the whole hash, for any length.",
+     "tts": "Why this design? Designers only need one secure fixed-size f. If f resists collisions, so does the whole hash, for any length.",
+     "start": 218.373,
+     "dur": 8.11
+    }
+   ]
+  },
+  {
+   "id": "compress",
+   "chapter": "inside",
+   "title": "Inside f",
+   "start": 227.583,
+   "end": 272.037,
+   "beats": [
+    {
+     "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
+     "tts": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
+     "start": 228.583,
+     "dur": 7.263
+    },
+    {
+     "text": "Eight working words, a to h, start as the incoming state. Each of 64 rounds stirs in one word and one constant.",
+     "tts": "Eight working words, A to H, start as the incoming state. Each of 64 rounds stirs in one word and one constant.",
+     "start": 236.446,
+     "dur": 8.269
+    },
+    {
+     "text": "Only cheap 32-bit operations: addition, rotation, XOR, and two bit-picking functions, choose and majority.",
+     "tts": "Only cheap 32-bit operations: addition, rotation, X OR, and two bit-picking functions, choose and majority.",
+     "start": 245.315,
+     "dur": 7.924
+    },
+    {
+     "text": "Last, the incoming state is added back in. If you know the block, the rounds alone can be undone; this feed-forward makes f one-way.",
+     "tts": "Last, the incoming state is added back in. If you know the block, the rounds alone can be undone; this feed-forward makes f one-way.",
+     "start": 253.839,
+     "dur": 8.399
+    },
+    {
+     "text": "SHA-512 is the same design with 64-bit words: 1024-bit blocks, 80 rounds.",
+     "tts": "S H A five twelve is the same design with 64-bit words: 1024-bit blocks, 80 rounds.",
+     "start": 262.838,
+     "dur": 8.099
+    }
+   ]
+  },
+  {
    "id": "broken",
    "chapter": "families",
    "title": "Broken and current",
-   "start": 144.519,
-   "end": 174.757,
+   "start": 272.937,
+   "end": 303.176,
    "beats": [
     {
      "text": "MD5 is badly broken: collisions take seconds, and attackers have used them to forge certificates.",
      "tts": "M D 5 is badly broken: collisions take seconds, and attackers have used them to forge certificates.",
-     "start": 145.519,
+     "start": 273.937,
      "dur": 6.381
     },
     {
      "text": "SHA-1 fell next. A practical collision was shown in 2017: two different PDFs, one digest.",
      "tts": "S H A one fell next. A practical collision was shown in 2017: two different P D Fs, one digest.",
-     "start": 152.5,
+     "start": 280.918,
      "dur": 8.169
     },
     {
      "text": "Today, use SHA-2: SHA-256 or SHA-512. SHA-3 is a different design, a sponge, and BLAKE2 and BLAKE3 are fast modern options.",
      "tts": "Today, use S H A two: S H A two fifty-six or S H A five twelve. S H A three is a different design, a sponge, and Blake two and Blake three are fast modern options.",
-     "start": 161.268,
+     "start": 289.687,
      "dur": 12.389
     }
    ]
@@ -247,32 +366,38 @@
    "id": "lengthext",
    "chapter": "families",
    "title": "Length extension",
-   "start": 174.757,
-   "end": 209.619,
+   "start": 303.176,
+   "end": 346.284,
    "beats": [
     {
-     "text": "MD5, SHA-1 and SHA-2 are built the Merkle\u2013Damg\u00e5rd way: a compression function eats the input block by block.",
-     "tts": "M D 5, S H A one and S H A two are built the Merkle Damgard way: a compression function eats the input block by block.",
-     "start": 175.757,
-     "dur": 8.621
+     "text": "Now the catch. Say an API signs requests as SHA-256 of a secret plus the message. That signature is the chain's final state.",
+     "tts": "Now the catch. Say an A P I signs requests as S H A two fifty-six of a secret plus the message. That signature is the chain's final state.",
+     "start": 304.176,
+     "dur": 10.13
     },
     {
-     "text": "The digest is simply the final state. So anyone holding it can keep going.",
-     "tts": "The digest is simply the final state. So anyone holding it can keep going.",
-     "start": 184.978,
-     "dur": 4.901
+     "text": "The attacker doesn't know the secret, but can guess its length. That's enough to write out the padding the server added.",
+     "tts": "The attacker doesn't know the secret, but can guess its length. That's enough to write out the padding the server added.",
+     "start": 314.906,
+     "dur": 6.296
     },
     {
-     "text": "Say an API signs requests with SHA-256 of secret plus message. An attacker appends their own block and computes a valid digest, without the secret.",
-     "tts": "Say an A P I signs requests with S H A two fifty-six of secret plus message. An attacker appends their own block and computes a valid digest, without the secret.",
-     "start": 190.48,
-     "dur": 10.85
+     "text": "They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
+     "tts": "They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
+     "start": 322.102,
+     "dur": 6.395
     },
     {
-     "text": "That's length extension. SHA-3 and BLAKE don't expose their full state, so they're immune.",
-     "tts": "That's length extension. S H A three and Blake don't expose their full state, so they're immune.",
-     "start": 202.43,
-     "dur": 6.088
+     "text": "Out comes a valid signature for the message, the old padding, then amount equals a million. That's length extension.",
+     "tts": "Out comes a valid signature for the message, the old padding, then amount equals a million. That's length extension.",
+     "start": 329.496,
+     "dur": 7.135
+    },
+    {
+     "text": "SHA-3 is a sponge that only outputs part of its state, and BLAKE flags its last block. Neither can be extended.",
+     "tts": "S H A three is a sponge that only outputs part of its state, and Blake flags its last block. Neither can be extended.",
+     "start": 337.631,
+     "dur": 7.553
     }
    ]
   },
@@ -280,25 +405,25 @@
    "id": "java",
    "chapter": "java",
    "title": "MessageDigest",
-   "start": 210.519,
-   "end": 238.718,
+   "start": 347.184,
+   "end": 375.383,
    "beats": [
     {
      "text": "In Java, ask MessageDigest for SHA-256, turn your text into UTF-8 bytes, and call digest.",
      "tts": "In Java, ask Message Digest for S H A two fifty-six, turn your text into U T F eight bytes, and call digest.",
-     "start": 211.519,
+     "start": 348.184,
      "dur": 8.169
     },
     {
      "text": "HexFormat turns the 32 bytes into the familiar hex string. Don't call toString on the array: that prints an object ID.",
      "tts": "Hex Format turns the 32 bytes into the familiar hex string. Don't call to-string on the array: that prints an object I D.",
-     "start": 220.287,
+     "start": 356.953,
      "dur": 7.959
     },
     {
      "text": "For big files, wrap the stream in a DigestInputStream. And a MessageDigest isn't thread-safe, so get a fresh one each time.",
      "tts": "For big files, wrap the stream in a Digest Input Stream. And a Message Digest isn't thread-safe, so get a fresh one each time.",
-     "start": 228.846,
+     "start": 365.512,
      "dur": 8.772
     }
    ]
@@ -307,25 +432,25 @@
    "id": "isnot",
    "chapter": "java",
    "title": "What a hash is not",
-   "start": 238.718,
-   "end": 258.661,
+   "start": 375.383,
+   "end": 395.327,
    "beats": [
     {
      "text": "A hash is not encryption. There's nothing to decrypt, but a guessable input, like an email, is found by hashing guesses.",
      "tts": "A hash is not encryption. There's nothing to decrypt, but a guessable input, like an email, is found by hashing guesses.",
-     "start": 239.718,
+     "start": 376.383,
      "dur": 7.657
     },
     {
      "text": "A hash is not a MAC. Whoever changes the file can recompute its hash too.",
      "tts": "A hash is not a MAC. Whoever changes the file can recompute its hash too.",
-     "start": 247.974,
+     "start": 384.64,
      "dur": 4.65
     },
     {
      "text": "A checksum only helps if the digest itself comes from somewhere you trust.",
      "tts": "A checksum only helps if the digest itself comes from somewhere you trust.",
-     "start": 253.224,
+     "start": 389.89,
      "dur": 4.337
     }
    ]
@@ -334,19 +459,19 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 259.561,
-   "end": 276.627,
+   "start": 396.227,
+   "end": 413.292,
    "beats": [
     {
      "text": "You'll meet hashes in download checksums, Git object IDs, and Docker image digests.",
      "tts": "You'll meet hashes in download checksums, Git object I Ds, and Docker image digests.",
-     "start": 260.561,
+     "start": 397.227,
      "dur": 5.616
     },
     {
      "text": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
      "tts": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
-     "start": 266.778,
+     "start": 403.443,
      "dur": 8.749
     }
    ]
@@ -355,14 +480,14 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 276.627,
-   "end": 296.179,
+   "start": 413.292,
+   "end": 436.897,
    "beats": [
     {
-     "text": "Fixed-size, one-way fingerprints. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
-     "tts": "Fixed-size, one-way fingerprints. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
-     "start": 277.627,
-     "dur": 11.953
+     "text": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
+     "tts": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
+     "start": 414.292,
+     "dur": 16.005
     }
    ]
   }

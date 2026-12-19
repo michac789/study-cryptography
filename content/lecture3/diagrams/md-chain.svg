@@ -1,0 +1,35 @@
+<svg viewBox="0 0 640 260">
+  <text x="10" y="18" class="h">1. Pad</text>
+  <text x="10" y="40" class="s">"abc" = 24 bits</text>
+  <g text-anchor="middle">
+    <rect class="g" x="110" y="26" width="70" height="26" rx="4"/><text x="145" y="43" class="s">61 62 63</text>
+    <rect class="a" x="182" y="26" width="34" height="26" rx="4"/><text x="199" y="43" class="s">80</text>
+    <rect class="b" x="218" y="26" width="270" height="26" rx="4"/><text x="353" y="43" class="s">00 00 … 00  (52 zero bytes)</text>
+    <rect class="y" x="490" y="26" width="140" height="26" rx="4"/><text x="560" y="43" class="s">length = 24 (64 bits)</text>
+    <text x="370" y="68" class="s">one 512-bit (64-byte) block; a longer message gives more blocks</text>
+  </g>
+  <text x="10" y="100" class="h">2. Chain</text>
+  <g text-anchor="middle">
+    <rect class="b" x="155" y="94" width="76" height="24" rx="4"/><text x="193" y="110" class="s">block 1</text>
+    <rect class="b" x="305" y="94" width="76" height="24" rx="4"/><text x="343" y="110" class="s">block 2</text>
+    <rect class="b" x="455" y="94" width="76" height="24" rx="4"/><text x="493" y="110" class="s">last block</text>
+  </g>
+  <path class="ln" d="M 193 118 V 136 M 343 118 V 136 M 493 118 V 136" marker-end="url(#ar)"/>
+  <g text-anchor="middle" class="s">
+    <text x="210" y="130">512</text><text x="360" y="130">512</text><text x="510" y="130">512</text>
+  </g>
+  <rect class="y" x="20" y="140" width="80" height="40" rx="6"/>
+  <text x="60" y="157" text-anchor="middle" class="h">IV</text><text x="60" y="172" text-anchor="middle" class="s">fixed, public</text>
+  <rect class="a" x="168" y="138" width="50" height="44" rx="6"/><text x="193" y="165" text-anchor="middle" class="h">f</text>
+  <rect class="a" x="318" y="138" width="50" height="44" rx="6"/><text x="343" y="165" text-anchor="middle" class="h">f</text>
+  <rect class="a" x="468" y="138" width="50" height="44" rx="6"/><text x="493" y="165" text-anchor="middle" class="h">f</text>
+  <path class="ln" d="M 100 160 H 166 M 218 160 H 316 M 368 160 H 400 M 436 160 H 466 M 518 160 H 548" marker-end="url(#ar)"/>
+  <text x="418" y="164" text-anchor="middle" class="h">…</text>
+  <g text-anchor="middle" class="s">
+    <text x="133" y="152">256</text><text x="268" y="152">256</text><text x="384" y="152">256</text>
+  </g>
+  <rect class="g" x="550" y="138" width="84" height="44" rx="6"/>
+  <text x="592" y="157" text-anchor="middle" class="h">digest</text><text x="592" y="173" text-anchor="middle" class="s">256 bits</text>
+  <text x="320" y="214" text-anchor="middle" class="s">f takes a 256-bit state plus one 512-bit block and returns a new 256-bit state</text>
+  <text x="320" y="236" text-anchor="middle" class="s">The digest is simply the state after the last block</text>
+</svg>

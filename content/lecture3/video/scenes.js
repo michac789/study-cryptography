@@ -406,6 +406,7 @@
   const E = window.ENGINE;
   const { C, clamp, lerp, ease, rnd, rgba } = E;
   const PAL = [C.cyan, C.pink, C.orange, C.violet, C.mint, C.gold];
+  const HEX = '0123456789abcdef';
 
   function stamp(c, x, y, label, col, p) {
     if (p <= 0) return;
@@ -422,6 +423,230 @@
     E.txt(c, label, 0, 2, { size: 32, w: 800, al: 'center', col, ls: 4, a: clamp(p * 1.5) });
     c.restore();
   }
+
+  // ================================================================ PADDING AND BLOCKS
+  SC.padding = {
+    head: 'First, {pad} the message into 512-bit blocks',
+    draw(c, S) {
+      const t = S.t;
+      // beat 0: any input is chopped into fixed 512-bit blocks
+      const a0 = S.at(0, 0.6) * (1 - S.p(1, 0.6));
+      if (a0 > 0) {
+        const x0 = 150, x1 = 1770, y = 420, h = 90;
+        const ps = S.pw(0, 'fixed blocks', 0.8);
+        E.txt(c, 'your input: any length, a word or a whole movie', x0, 330, { size: 26, w: 700, col: C.dim, a: a0 });
+        const n = 5, bw = (x1 - x0) / n;
+        for (let i = 0; i < n; i++) {
+          const gap = 14 * ps;
+          const bx = x0 + i * bw + gap / 2;
+          E.panel(c, bx, y, bw - gap, h, { a: a0, r: 10, tint: i === n - 1 ? C.gold : S.col, fill: rgba(i === n - 1 ? C.gold : S.col, 0.10 + 0.08 * ps) });
+          E.txt(c, i === n - 1 ? 'last block' : 'block ' + (i + 1), bx + (bw - gap) / 2, y + 32, { size: 24, w: 700, al: 'center', col: C.ink, a: a0 * ps });
+          E.txt(c, '512 bits = 64 bytes', bx + (bw - gap) / 2, y + 64, { size: 19, w: 600, mono: true, al: 'center', col: C.dim, a: a0 * ps });
+        }
+        E.chip(c, E.W / 2, 620, 'SHA-256 always works on fixed 512-bit blocks', { col: S.col, size: 26, a: a0 * S.pw(0, '64 bytes', 0.6) });
+      }
+      // beats 1-2: the 64-byte grid for "abc"
+      const ag = S.p(1, 0.6);
+      if (ag <= 0) return;
+      const gx = 170, gy = 250, cw = 84, ch = 50;
+      const fadeLate = 1 - 0.55 * S.p(3, 0.6);
+      E.txt(c, 'one block = 64 bytes', gx + 4 * cw, gy - 22, { size: 22, w: 700, al: 'center', col: C.dim, a: ag });
+      const pAbc = S.pw(1, 'three bytes', 0.5);
+      const p80 = S.pw(1, 'byte 80', 0.5);
+      const zStart = S.w(1, 'then zeros');
+      const zSweep = clamp((t - zStart) / 1.6);
+      const pLen = S.pw(2, 'message length', 0.6);
+      const vals = [];
+      for (let i = 0; i < 64; i++) {
+        let v = '', col = C.faint, p = 0;
+        if (i < 3) { v = ['61', '62', '63'][i]; col = C.cyan; p = clamp(pAbc * 3 - i); }
+        else if (i === 3) { v = '80'; col = C.gold; p = p80; }
+        else if (i < 56) { v = '00'; col = C.faint; p = clamp(zSweep * 52 - (i - 4)); }
+        else { v = i === 63 ? '18' : '00'; col = C.violet; p = clamp(pLen * 8 - (i - 56)); }
+        vals.push([v, col, p]);
+      }
+      vals.forEach(([v, col, p], i) => {
+        const x = gx + (i % 8) * cw, y = gy + Math.floor(i / 8) * ch;
+        const filled = p > 0;
+        E.panel(c, x + 3, y + 3, cw - 6, ch - 6, { a: ag * fadeLate, r: 6, tint: filled ? col : null, fill: filled ? rgba(col, 0.16 * p) : rgba(C.ink, 0.03) });
+        if (filled) E.txt(c, v, x + cw / 2, y + ch / 2, { size: 22, w: 700, mono: true, al: 'center', col: col === C.faint ? C.dim : col, a: ag * p * fadeLate });
+      });
+      // legend (beats 1-2), replaced by block counts in beat 3
+      const lx = 940, aL = ag * (1 - S.p(3, 0.6));
+      const leg = [
+        [pAbc, C.cyan, '61 62 63', '"abc": 3 bytes = 24 bits'],
+        [p80, C.gold, '80', 'a single 1 bit: 1000 0000'],
+        [clamp(zSweep * 2), C.dim, '00 …', 'zeros: 52 bytes here'],
+        [pLen, C.violet, '…00 18', 'last 8 bytes: the length, 24 bits'],
+      ];
+      leg.forEach(([p, col, code, label], i) => {
+        if (p <= 0) return;
+        const y = 290 + i * 86;
+        E.chip(c, lx + 90, y, code, { col, size: 22, mono: true, a: aL * p, w: 170 });
+        E.txt(c, label, lx + 200, y, { size: 24, w: 600, col: C.ink, a: aL * p });
+      });
+      const pDone = S.pw(2, 'exactly one', 0.6, 0, ease.back);
+      E.chip(c, lx + 420, 660, 'padded "abc" = exactly one 512-bit block', { col: S.col, size: 24, a: clamp(pDone) * aL, s: 0.7 + 0.3 * pDone });
+      // beat 3: block counts
+      const rows = [['"abc"', '3 bytes', '1 block', 'Longer input'], ['55 bytes', '+ 80 + 8-byte length = 64', '1 block', '55 bytes'], ['56 bytes', 'no longer fits in 64', '2 blocks', 'fit in one'], ['1 MB file', '1,048,576 bytes', '16,385 blocks', 'megabyte']];
+      rows.forEach((r, i) => {
+        const p = ease.out(clamp((t - S.w(3, r[3]) - (i === 2 ? 0.6 : 0)) / 0.5));
+        if (p <= 0) return;
+        const y = 290 + i * 100;
+        E.panel(c, lx, y - 38, 820, 76, { a: p, r: 10, tint: i === 2 ? C.gold : S.col });
+        E.txt(c, r[0], lx + 30, y - 8, { size: 26, w: 800, mono: true, col: C.ink, a: p });
+        E.txt(c, r[1], lx + 30, y + 22, { size: 18, w: 600, col: C.dim, a: p });
+        E.txt(c, r[2], lx + 790, y, { size: 28, w: 800, al: 'right', col: i === 2 ? C.gold : S.col, a: p });
+      });
+      const pf = S.pw(3, 'megabyte', 0.6, 0.8);
+      E.txt(c, 'blocks = ⌊(L + 8) / 64⌋ + 1   for L bytes', lx + 410, 720, { size: 22, w: 700, mono: true, al: 'center', col: C.dim, a: pf });
+    },
+  };
+
+  // ================================================================ THE MERKLE-DAMGARD CHAIN
+  SC.chain = {
+    head: 'The Merkle–Damgård {chain}',
+    draw(c, S) {
+      const t = S.t;
+      const topDim = 1 - 0.6 * S.p(2, 0.6);
+      // beat 0: one compression function, with its sizes
+      const a0 = S.at(0, 0.6) * topDim;
+      const fx = 1180, fy = 300, fw = 200, fh = 120;
+      const pIn = S.pw(0, '256-bit state', 0.6), pBlk = S.pw(0, '512-bit block', 0.6), pOut = S.pw(0, 'returns', 0.6);
+      E.node(c, fx, fy, fw, fh, 'f', { col: S.col, a: a0, size: 56, mono: true, hot: 0.5 * pOut });
+      E.txt(c, 'compression function', fx + fw / 2, fy + fh + 26, { size: 20, w: 700, al: 'center', col: C.dim, a: a0 });
+      E.chip(c, 900, fy + fh / 2, 'state: 256 bits', { col: C.gold, size: 24, a: a0 * pIn, w: 260 });
+      E.arrow(c, [[1032, fy + fh / 2], [fx - 4, fy + fh / 2]], pIn, { col: C.gold, lw: 3, a: a0 });
+      E.chip(c, fx + fw / 2, 232, 'block: 512 bits', { col: C.cyan, size: 24, a: a0 * pBlk, w: 250 });
+      E.arrow(c, [[fx + fw / 2, 254], [fx + fw / 2, fy - 4]], pBlk, { col: C.cyan, lw: 3, a: a0 });
+      E.arrow(c, [[fx + fw + 4, fy + fh / 2], [fx + fw + 110, fy + fh / 2]], pOut, { col: C.gold, lw: 3, a: a0 });
+      E.chip(c, fx + fw + 240, fy + fh / 2, 'new state: 256', { col: C.gold, size: 24, a: a0 * pOut, w: 250 });
+      // beat 1: the IV
+      const pIV = S.p(1, 0.6) * topDim;
+      if (pIV > 0) {
+        const ix = 110, iy = 240;
+        E.panel(c, ix, iy, 560, 200, { a: pIV, r: 14, tint: C.gold });
+        E.txt(c, 'IV: the first state', ix + 24, iy + 34, { size: 24, w: 800, col: C.gold, a: pIV });
+        const words = ['6a09e667', 'bb67ae85', '3c6ef372', 'a54ff53a', '510e527f', '9b05688c', '1f83d9ab', '5be0cd19'];
+        const pw = S.pw(1, 'eight 32-bit words', 0.8);
+        words.forEach((w, i) => E.txt(c, w, ix + 24 + (i % 4) * 132, iy + 84 + Math.floor(i / 4) * 40, { size: 22, w: 700, mono: true, col: C.ink, a: pIV * clamp(pw * 8 - i) }));
+        E.txt(c, 'from √2, √3, √5 … √19: public, nothing hidden', ix + 24, iy + 172, { size: 19, w: 600, col: C.dim, a: pIV * S.pw(1, 'square roots', 0.6) });
+        E.arrow(c, [[ix + 560, iy + 100], [770, fy + fh / 2]], S.pw(1, 'square roots', 0.6), { col: C.gold, lw: 2.5, a: pIV, dash: [8, 6] });
+      }
+      // beats 2-3: the chain
+      const pc = S.p(2, 0.6);
+      if (pc <= 0) return;
+      const y = 680;
+      const fxs = [520, 860, 1200];
+      const labs = ['block 1', 'block 2', 'last block'];
+      E.node(c, 110, y - 45, 190, 90, 'IV', { col: C.gold, a: pc, size: 30, mono: true });
+      const travel = clamp((t - S.w(2, 'once per block')) / Math.max(1.5, S.e(2) - S.w(2, 'once per block') - 0.2));
+      fxs.forEach((x, i) => {
+        const bp = ease.out(clamp((t - S.b(2) - 0.2 - i * 0.35) / 0.5));
+        E.chip(c, x, 540, labs[i], { col: C.cyan, size: 22, a: pc * bp, w: 170, hollow: true });
+        E.txt(c, '512', x + 46, 588, { size: 18, w: 700, mono: true, col: C.cyan, a: pc * bp });
+        E.arrow(c, [[x, 562], [x, y - 52]], bp, { col: C.cyan, lw: 2.5, a: pc * 0.8 });
+        E.node(c, x - 60, y - 45, 120, 90, 'f', { col: S.col, a: pc, size: 38, mono: true, hot: travel * 3 > i ? 0.8 : 0 });
+      });
+      const segs = [[300, y], [460, y], [580, y], [800, y], [920, y], [1140, y], [1260, y], [1420, y]];
+      [[300, 458], [580, 798], [920, 1138], [1260, 1418]].forEach(([a, b], i) => {
+        E.arrow(c, [[a, y], [b, y]], 1, { col: C.gold, lw: 2.5, a: pc * 0.8 });
+        E.txt(c, '256', (a + b) / 2, y - 22, { size: 18, w: 700, mono: true, al: 'center', col: C.gold, a: pc * 0.9 });
+      });
+      if (travel > 0 && travel < 1) { const pt = E.pointAt(segs, travel); E.dot(c, pt[0], pt[1], 12, C.gold, pc, 22); }
+      const pd = S.p(3, 0.6);
+      const dg = travel >= 1 ? 1 : 0.3;
+      E.panel(c, 1430, y - 55, 380, 110, { a: pc * dg, tint: C.mint, glow: C.mint, glowA: pd * 0.6, r: 18 });
+      E.txt(c, 'digest', 1620, y - 18, { size: 24, w: 800, al: 'center', col: C.mint, a: pc * dg });
+      E.txt(c, '= the final state', 1620, y + 20, { size: 24, w: 700, mono: true, al: 'center', col: C.ink, a: pc * (travel >= 1 ? 1 : 0) });
+      // beat 4: why
+      const pw4 = S.p(4, 0.7, 0, ease.back);
+      E.chip(c, E.W / 2, 850, 'secure fixed-size f  →  secure hash for any length', { col: S.col, size: 28, a: clamp(pw4), s: 0.6 + 0.4 * pw4 });
+    },
+  };
+
+  // ================================================================ INSIDE THE COMPRESSION FUNCTION
+  SC.compress = {
+    head: 'Inside {f}: 64 rounds of cheap mixing',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const x0 = 150, x1 = 1770, W = x1 - x0;
+      // beat 0: block -> 16 words -> 64-word schedule
+      const pSplit = S.pw(0, 'sixteen', 0.7);
+      E.txt(c, '512-bit block', x0, 232, { size: 22, w: 700, col: C.cyan, a: a0 });
+      const ww = W / 16;
+      for (let i = 0; i < 16; i++) {
+        const gap = 8 * pSplit;
+        E.panel(c, x0 + i * ww + gap / 2, 254, ww - gap, 48, { a: a0, r: 6, tint: C.cyan, fill: rgba(C.cyan, 0.12) });
+        E.txt(c, 'W' + i, x0 + i * ww + ww / 2, 278, { size: 18, w: 700, mono: true, al: 'center', col: C.ink, a: a0 * pSplit });
+      }
+      E.txt(c, '16 words × 32 bits', x1, 232, { size: 20, w: 600, al: 'right', col: C.dim, a: a0 * pSplit });
+      const pSch = S.pw(0, 'stretched', 0.6);
+      const sweep = clamp((t - S.w(0, 'stretched')) / 2.5);
+      const sw = W / 64;
+      const round = Math.floor(64 * clamp((t - S.b(1) - 0.8) / Math.max(4, S.e(2) - S.b(1) - 1.2)));
+      const inRounds = t > S.b(1) + 0.8;
+      for (let i = 0; i < 64; i++) {
+        const shown = i < 16 ? pSch : clamp(sweep * 48 - (i - 16));
+        if (shown <= 0) continue;
+        const col = i < 16 ? C.cyan : C.violet;
+        const hot = inRounds && i === Math.min(63, round);
+        E.panel(c, x0 + i * sw + 1.5, 340, sw - 3, 34, { a: a0 * shown, r: 3, tint: hot ? C.gold : col, fill: rgba(hot ? C.gold : col, hot ? 0.7 : 0.2) });
+      }
+      E.txt(c, 'message schedule: W0 … W63', x0, 398, { size: 20, w: 700, col: C.violet, a: a0 * pSch });
+      E.txt(c, 'W16 … W63 made by rotating, shifting, XORing and adding earlier words', x1, 398, { size: 18, w: 600, al: 'right', col: C.dim, a: a0 * clamp(sweep * 2) });
+      // beat 1: eight working words, 64 rounds
+      const pR = S.p(1, 0.6);
+      if (pR > 0) {
+        const ry = 500, rx = 420, bw = 140, gp = 14;
+        E.txt(c, 'working state', 150, ry, { size: 22, w: 700, col: C.gold, a: pR });
+        E.txt(c, '(8 × 32 bits)', 150, ry + 30, { size: 18, w: 600, col: C.dim, a: pR });
+        const names = 'abcdefgh';
+        const IVW = ['6a09e667', 'bb67ae85', '3c6ef372', 'a54ff53a', '510e527f', '9b05688c', '1f83d9ab', '5be0cd19'];
+        // each round, a and e get new values and every other word shifts one place (b = old a, c = old b, ...)
+        const regVal = (r, i) => (r === 0 ? IVW[i] : (i === 0 || i === 4)
+          ? Array.from({ length: 8 }, (_, k) => HEX[Math.floor(rnd(r * 8 + i, k + 40) * 16)]).join('')
+          : regVal(r - 1, i - 1));
+        const rr = inRounds ? Math.min(64, round + 1) : 0;
+        for (let i = 0; i < 8; i++) {
+          const x = rx + i * (bw + gp);
+          const v = regVal(rr, i);
+          const changed = rr > 0 && (i === 0 || i === 4);
+          E.node(c, x, ry - 34, bw, 68, '', { col: changed ? C.gold : S.col, a: pR, hot: changed ? 0.5 : 0 });
+          E.txt(c, names[i], x + 16, ry - 14, { size: 18, w: 800, mono: true, col: changed ? C.gold : S.col, a: pR });
+          E.txt(c, v, x + bw / 2, ry + 10, { size: 19, w: 700, mono: true, al: 'center', col: C.ink, a: pR });
+        }
+        const pRc = S.pw(1, 'Each of 64 rounds', 0.5);
+        E.txt(c, 'round ' + Math.max(1, rr) + ' / 64', 1770, ry + 80, { size: 26, w: 800, mono: true, al: 'right', col: C.gold, a: pR * pRc });
+        E.txt(c, '+ W' + Math.max(0, rr - 1) + '  + K' + Math.max(0, rr - 1) + '  (Ki: a fixed constant, from the cube root of a prime)', rx, ry + 80, { size: 20, w: 600, mono: true, col: C.dim, a: pR * pRc });
+      }
+      // beat 2: the operations
+      const ops = [['+  mod 2³²', 'addition'], ['rotate', 'rotation'], ['XOR', 'X OR'], ['Ch: choose', 'choose'], ['Maj: majority', 'majority']];
+      const pOpsDim = 1 - 0.5 * S.p(3, 0.6);
+      ops.forEach((o, i) => {
+        const p = ease.back(clamp((t - S.w(2, o[1])) / 0.5));
+        if (p <= 0) return;
+        E.chip(c, 330 + i * 315, 680, o[0], { col: [C.cyan, C.violet, C.pink, C.orange, C.mint][i], size: 24, mono: i < 3, a: clamp(p) * pOpsDim, s: 0.6 + 0.4 * p, w: 270 });
+      });
+      // beat 3: feed-forward
+      const pF = S.p(3, 0.6);
+      if (pF > 0) {
+        const y = 790;
+        E.chip(c, 400, y, 'incoming state', { col: C.gold, size: 24, a: pF, w: 280 });
+        E.txt(c, '+', 600, y, { size: 40, w: 800, al: 'center', col: C.ink, a: pF });
+        E.chip(c, 820, y, 'after 64 rounds', { col: S.col, size: 24, a: pF, w: 300 });
+        E.txt(c, '=', 1030, y, { size: 40, w: 800, al: 'center', col: C.ink, a: pF });
+        E.chip(c, 1230, y, 'new state (256 bits)', { col: C.mint, size: 24, a: pF, w: 320 });
+        const p1w = S.pw(3, 'feed-forward', 0.6);
+        E.txt(c, 'feed-forward: makes f one-way', 1440, y, { size: 22, w: 700, col: C.gold, a: p1w * (1 - S.p(4, 0.5)) });
+        E.arrow(c, [[400, 552], [270, 600], [270, y], [258, y]], S.pw(3, 'added back', 0.8), { col: C.gold, lw: 2.5, a: pF * 0.8, dash: [8, 6], dashOff: -t * 30, head: false });
+      }
+      // beat 4: SHA-512
+      const p4 = S.p(4, 0.6, 0, ease.back);
+      E.chip(c, E.W / 2, 872, 'SHA-512: the same design with 64-bit words · 1024-bit blocks · 80 rounds', { col: C.violet, size: 22, a: clamp(p4), s: 0.7 + 0.3 * p4 });
+    },
+  };
 
   // ================================================================ BROKEN AND CURRENT
   SC.broken = {
@@ -485,68 +710,69 @@
     head: 'Length extension: the digest {is the state}',
     draw(c, S) {
       const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const y = 420;
-      const fxs = [420, 760, 1100];
-      const blocks = ['secret || m', 'm (cont.)', 'padding'];
-      const blocks2 = ['secret || amount=', '10', 'padding'];
-      const atk = S.p(2, 0.6);
-      // IV
-      E.node(c, 120, y - 45, 140, 90, 'IV', { col: C.faint, a: a0, size: 28, mono: true });
-      // state token travel: through f boxes during beat 0
-      const travel = clamp((t - 0.6) / Math.max(2, S.e(0) - 0.8));
-      fxs.forEach((x, i) => {
-        const lit = travel * 3 > i;
-        const bp = ease.out(clamp((t - 0.3 - i * 0.5) / 0.6));
-        // block above, dropping in
-        const lab = atk > 0.5 ? blocks2[i] : blocks[i];
-        E.chip(c, x, lerp(250, 270, bp), lab, { col: C.blue, size: 22, mono: true, a: a0 * bp, w: 250, hollow: true });
-        E.arrow(c, [[x, 296], [x, y - 52]], bp, { col: C.blue, lw: 2.5, a: a0 * 0.8 });
-        E.node(c, x - 60, y - 45, 120, 90, 'f', { col: S.col, a: a0, size: 38, mono: true, hot: lit ? 0.8 : 0 });
+      const dimAll = 1 - 0.65 * S.p(4, 0.6);
+      const a0 = S.at(0, 0.6) * dimAll;
+      // the signed request
+      E.txt(c, 'GET /pay?amount=10&sig=5c1e0a…', 120, 240, { size: 26, w: 700, mono: true, col: C.ink, a: a0 });
+      E.txt(c, 'sig = SHA-256(secret || "amount=10")    secret: 16 bytes, unknown to the attacker', 120, 280, { size: 20, w: 600, mono: true, col: C.dim, a: a0 });
+      // the server's single padded block
+      const by = 330, bh = 56;
+      const segs = [['secret ????', 230, C.red], ['amount=10', 190, C.cyan], ['80 00 … 00', 300, C.gold], ['len = 200', 190, C.violet]];
+      const pPad = S.pw(1, 'write out the padding', 0.6);
+      let x = 300;
+      segs.forEach((s, i) => {
+        const hl = i >= 2 ? pPad : 0;
+        E.panel(c, x + 3, by, s[1] - 6, bh, { a: a0, r: 8, tint: s[2], glow: hl > 0 ? s[2] : null, glowA: hl * 0.7, fill: rgba(s[2], 0.12 + 0.18 * hl) });
+        E.txt(c, s[0], x + s[1] / 2, by + bh / 2, { size: 21, w: 700, mono: true, al: 'center', col: C.ink, a: a0 });
+        x += s[1];
       });
-      const segs = [[260, y], [360, y], [480, y], [700, y], [820, y], [1040, y], [1160, y], [1330, y]];
-      E.arrow(c, [[260, y], [358, y]], 1, { col: C.dim, lw: 2.5, a: a0 });
-      E.arrow(c, [[480, y], [698, y]], 1, { col: C.dim, lw: 2.5, a: a0 });
-      E.arrow(c, [[820, y], [1038, y]], 1, { col: C.dim, lw: 2.5, a: a0 });
-      E.arrow(c, [[1160, y], [1328, y]], 1, { col: C.dim, lw: 2.5, a: a0 });
-      if (travel > 0 && travel < 1) {
-        const pt = E.pointAt(segs, travel);
-        E.dot(c, pt[0], pt[1], 12, C.gold, a0, 22);
+      E.txt(c, 'one 64-byte block', 300, by + bh + 22, { size: 18, w: 600, col: C.dim, a: a0 });
+      E.txt(c, '← the attacker can write this part', x + 20, by + bh / 2, { size: 22, w: 700, col: C.gold, a: pPad * (1 - S.p(3, 0.5)) });
+      const y = 520;
+      E.node(c, 110, y - 45, 150, 90, 'IV', { col: C.gold, a: a0, size: 28, mono: true });
+      E.arrow(c, [[260, y], [656, y]], 1, { col: C.gold, lw: 2.5, a: a0 * 0.8 });
+      E.arrow(c, [[720, by + bh + 4], [720, y - 50]], 1, { col: C.dim, lw: 2.5, a: a0 * 0.8 });
+      E.node(c, 660, y - 45, 120, 90, 'f', { col: S.col, a: a0, size: 38, mono: true, hot: 0.4 });
+      E.arrow(c, [[780, y], [1336, y]], 1, { col: C.gold, lw: 2.5, a: a0 * 0.8 });
+      const pSig = S.pw(0, 'final state', 0.6);
+      E.panel(c, 1340, y - 55, 470, 110, { a: a0, tint: C.mint, glow: C.mint, glowA: pSig * 0.6, r: 18 });
+      E.txt(c, 'sig = 5c1e0a…', 1575, y - 18, { size: 24, w: 800, mono: true, al: 'center', col: C.mint, a: a0 });
+      E.txt(c, '= the whole final state', 1575, y + 20, { size: 22, w: 700, al: 'center', col: C.ink, a: a0 * pSig });
+      // beat 2: the attacker keeps hashing
+      const pA = S.p(2, 0.6) * dimAll;
+      if (pA > 0) {
+        const y2 = 740;
+        E.emoji(c, '😈', 170, y2 - 10, 60, pA);
+        E.txt(c, 'attacker', 170, y2 + 44, { size: 20, w: 700, al: 'center', col: C.red, a: pA });
+        const pSt = S.pw(2, 'load the signature', 0.8);
+        E.arrow(c, [[1575, y + 56], [1575, 630], [1000, 630], [1000, y2 - 50]], pSt, { col: C.red, lw: 3, a: pA, dash: [10, 8], dashOff: -t * 30 });
+        E.txt(c, 'start from sig', 1290, 610, { size: 20, w: 700, al: 'center', col: C.red, a: pA * pSt });
+        const pB = S.pw(2, 'their own block', 0.6);
+        const segs2 = [['&amount=1000000', 330, C.red], ['80 00 … 00', 170, C.gold], ['new len', 150, C.violet]];
+        let x2 = 270;
+        segs2.forEach(s => {
+          E.panel(c, x2 + 3, y2 - 28, s[1] - 6, bh, { a: pA * pB, r: 8, tint: s[2], fill: rgba(s[2], 0.16) });
+          E.txt(c, s[0], x2 + s[1] / 2, y2, { size: 20, w: 700, mono: true, al: 'center', col: C.ink, a: pA * pB });
+          x2 += s[1];
+        });
+        E.arrow(c, [[x2 + 4, y2], [936, y2]], pB, { col: C.red, lw: 3, a: pA });
+        E.node(c, 940, y2 - 45, 120, 90, 'f', { col: C.red, a: pA * pB, size: 38, mono: true, hot: pB * 0.6 });
+        const pV = S.p(3, 0.6);
+        E.arrow(c, [[1060, y2], [1196, y2]], pV, { col: C.red, lw: 3, a: pA });
+        E.panel(c, 1200, y2 - 55, 610, 110, { a: pA * pV, tint: C.red, glow: C.red, glowA: 0.5, r: 18 });
+        E.txt(c, 'a valid sig, no secret needed', 1230, y2 - 18, { size: 22, w: 800, col: C.red, a: pA * pV });
+        E.txt(c, 'for secret||amount=10||padding||&amount=1000000', 1230, y2 + 20, { size: 18, w: 600, mono: true, col: C.ink, a: pA * pV });
+        E.check(c, 1770, y2 - 18, 28, C.red, pV, pA * pV);
       }
-      // digest = state
-      const pd = S.p(1, 0.6);
-      const dg = travel >= 1 ? 1 : 0;
-      E.panel(c, 1340, y - 55, 460, 110, { a: a0 * Math.max(dg, 0.3), tint: C.mint, glow: C.mint, glowA: pd, r: 18 });
-      E.txt(c, 'digest', 1570, y - 18, { size: 22, w: 700, al: 'center', col: C.mint, a: a0 * dg });
-      E.txt(c, atk > 0.5 ? 'sig = baf62725…' : '= final state', 1570, y + 20, { size: 26, w: 700, mono: true, al: 'center', a: a0 * dg });
-      E.txt(c, 'the published digest is the whole internal state', 1570, y + 90, { size: 20, w: 600, al: 'center', col: C.dim, a: pd * (1 - atk) });
-      // attacker row (beat 2)
-      if (atk > 0) {
-        const y2 = 700;
-        E.txt(c, 'GET /pay?amount=10&sig=baf62725…', 120, 560, { size: 26, w: 700, mono: true, col: C.ink, a: atk });
-        E.txt(c, 'sig = SHA-256(secret || "amount=10")', 120, 600, { size: 22, w: 600, mono: true, col: C.dim, a: atk });
-        E.emoji(c, '😈', 170, y2, 60, atk);
-        E.txt(c, 'attacker (no secret)', 170, y2 + 56, { size: 20, w: 700, al: 'center', col: C.red, a: atk });
-        const pa = S.pw(2, 'appends their own block', 0.7);
-        E.chip(c, 520, y2, '&amount=1000000', { col: C.red, size: 24, mono: true, a: pa, w: 300 });
-        E.arrow(c, [[670, y2], [840, y2]], pa, { col: C.red, lw: 3, a: pa });
-        // state comes down from the digest
-        E.arrow(c, [[1570, y + 56], [1570, 520], [940, 520], [940, y2 - 48]], pa, { col: C.red, lw: 3, a: pa, dash: [10, 8], dashOff: -t * 30 });
-        E.txt(c, 'start from the digest', 1250, 500, { size: 20, w: 700, al: 'center', col: C.red, a: pa });
-        E.node(c, 880, y2 - 45, 120, 90, 'f', { col: C.red, a: pa, size: 38, mono: true, hot: pa });
-        const pv = S.pw(2, 'computes a valid digest', 0.7);
-        E.arrow(c, [[1000, y2], [1130, y2]], pv, { col: C.red, lw: 3, a: pv });
-        E.panel(c, 1140, y2 - 60, 660, 120, { a: pv, tint: C.red, glow: C.red, glowA: 0.6, r: 18 });
-        E.txt(c, 'valid sig for', 1170, y2 - 22, { size: 20, w: 700, col: C.dim, a: pv });
-        E.txt(c, 'amount=10 || padding || &amount=1000000', 1170, y2 + 18, { size: 22, w: 700, mono: true, col: C.ink, a: pv });
-        E.check(c, 1760, y2 - 22, 30, C.red, pv, pv);
-      }
-      // beat 3: who is immune
-      const pi = S.p(3, 0.6);
-      const chips = [['SHA-256, SHA-1, MD5: vulnerable', C.red, 'length extension'], ['SHA-3: immune', C.mint, 'S H A three'], ['BLAKE2 / BLAKE3: immune', C.mint, 'Blake']];
+      // beat 3: the forged request
+      const pQ = S.p(3, 0.6, 0.8) * (1 - S.p(4, 0.5));
+      E.txt(c, 'GET /pay?amount=10%80%00…%00%C8&amount=1000000&sig=…', E.W / 2, 860, { size: 24, w: 700, mono: true, al: 'center', col: C.ink, a: pQ });
+      // beat 4: who is safe
+      const p4 = S.p(4, 0.6);
+      const chips = [['SHA-256 · SHA-1 · MD5: extendable', C.red, 'Now'], ['SHA-3: a sponge, part of the state stays hidden', C.mint, 'sponge'], ['BLAKE2 / BLAKE3: last block flagged', C.mint, 'Blake']];
       chips.forEach((ch, i) => {
-        const p = ease.back(clamp((t - S.w(3, ch[2])) / 0.5));
-        E.chip(c, 430 + i * 540, 860, ch[0], { col: ch[1], size: 24, a: clamp(p) * pi, s: 0.6 + 0.4 * p });
+        const p = i === 0 ? p4 : ease.back(clamp((t - S.w(4, ch[2])) / 0.5));
+        E.chip(c, [400, 1010, 1550][i], 860, ch[0], { col: ch[1], size: 22, a: clamp(p) * p4, s: 0.6 + 0.4 * p });
       });
     },
   };
@@ -690,7 +916,7 @@
       E.txt(c, "That's hashing.", 0, 0, { size: 110, w: 800, al: 'center', grad: [C.cyan, C.violet, C.pink, C.orange], a: clamp(pt), glow: 30, glowCol: rgba(C.violet, 0.7) });
       c.restore();
       const recap = [
-        ['fixed-size, one-way', 'one-way'], ['avalanche', 'one-way'], ['three resistance properties', 'one-way'],
+        ['fixed-size, one-way', 'one-way'], ['512-bit blocks chained through f', 'chained'], ['three resistance properties', 'one-way'],
         ['collisions ≈ 2^(n/2)', 'over two'], ['SHA-256 · SHA-3 · BLAKE', 'Blake'], ['never MD5 or SHA-1', 'never'],
         ['length extension', 'never'], ['not encryption, not a MAC', 'never'],
       ];

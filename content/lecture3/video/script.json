@@ -18,6 +18,12 @@
       "music": "fault"
     },
     {
+      "id": "inside",
+      "title": "Inside SHA-256",
+      "color": "#7aa7f5",
+      "music": "fault"
+    },
+    {
       "id": "families",
       "title": "Broken, current & length extension",
       "color": "#ee86b4"
@@ -138,6 +144,80 @@
       ]
     },
     {
+      "id": "padding",
+      "chapter": "inside",
+      "title": "Padding and blocks",
+      "beats": [
+        {
+          "text": "How does SHA-256 actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes.",
+          "tts": "How does S H A two fifty-six actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes."
+        },
+        {
+          "text": "So first it pads. Take abc: three bytes, 24 bits. Append one 1 bit, the byte 80 in hex, then zeros.",
+          "tts": "So first it pads. Take A B C: three bytes, 24 bits. Append one 1 bit, the byte eight-oh in hex, then zeros."
+        },
+        {
+          "text": "The last 64 bits hold the message length, here 24. Now abc is exactly one 512-bit block.",
+          "tts": "The last 64 bits hold the message length, here 24. Now A B C is exactly one 512-bit block.",
+          "hold": 0.4
+        },
+        {
+          "text": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16,385 blocks.",
+          "tts": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16 thousand 385 blocks."
+        }
+      ]
+    },
+    {
+      "id": "chain",
+      "chapter": "inside",
+      "title": "The Merkle–Damgård chain",
+      "beats": [
+        {
+          "text": "The engine is a compression function, f. It takes a 256-bit state and one 512-bit block, and returns a new 256-bit state."
+        },
+        {
+          "text": "The first state is a fixed IV: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden.",
+          "tts": "The first state is a fixed I V: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden."
+        },
+        {
+          "text": "Then f runs once per block, each output feeding the next. That's the Merkle–Damgård chain.",
+          "tts": "Then f runs once per block, each output feeding the next. That's the Merkle Damgard chain."
+        },
+        {
+          "text": "After the last block, that state is the digest. Nothing is added or hidden.",
+          "hold": 0.3
+        },
+        {
+          "text": "Why this design? Designers only need one secure fixed-size f. If f resists collisions, so does the whole hash, for any length."
+        }
+      ]
+    },
+    {
+      "id": "compress",
+      "chapter": "inside",
+      "title": "Inside f",
+      "beats": [
+        {
+          "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule."
+        },
+        {
+          "text": "Eight working words, a to h, start as the incoming state. Each of 64 rounds stirs in one word and one constant.",
+          "tts": "Eight working words, A to H, start as the incoming state. Each of 64 rounds stirs in one word and one constant."
+        },
+        {
+          "text": "Only cheap 32-bit operations: addition, rotation, XOR, and two bit-picking functions, choose and majority.",
+          "tts": "Only cheap 32-bit operations: addition, rotation, X OR, and two bit-picking functions, choose and majority."
+        },
+        {
+          "text": "Last, the incoming state is added back in. If you know the block, the rounds alone can be undone; this feed-forward makes f one-way."
+        },
+        {
+          "text": "SHA-512 is the same design with 64-bit words: 1024-bit blocks, 80 rounds.",
+          "tts": "S H A five twelve is the same design with 64-bit words: 1024-bit blocks, 80 rounds."
+        }
+      ]
+    },
+    {
       "id": "broken",
       "chapter": "families",
       "title": "Broken and current",
@@ -162,20 +242,24 @@
       "title": "Length extension",
       "beats": [
         {
-          "text": "MD5, SHA-1 and SHA-2 are built the Merkle–Damgård way: a compression function eats the input block by block.",
-          "tts": "M D 5, S H A one and S H A two are built the Merkle Damgard way: a compression function eats the input block by block."
+          "text": "Now the catch. Say an API signs requests as SHA-256 of a secret plus the message. That signature is the chain's final state.",
+          "tts": "Now the catch. Say an A P I signs requests as S H A two fifty-six of a secret plus the message. That signature is the chain's final state."
         },
         {
-          "text": "The digest is simply the final state. So anyone holding it can keep going."
+          "text": "The attacker doesn't know the secret, but can guess its length. That's enough to write out the padding the server added.",
+          "hold": 0.3
         },
         {
-          "text": "Say an API signs requests with SHA-256 of secret plus message. An attacker appends their own block and computes a valid digest, without the secret.",
-          "tts": "Say an A P I signs requests with S H A two fifty-six of secret plus message. An attacker appends their own block and computes a valid digest, without the secret.",
-          "hold": 0.5
+          "text": "They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
+          "hold": 0.4
         },
         {
-          "text": "That's length extension. SHA-3 and BLAKE don't expose their full state, so they're immune.",
-          "tts": "That's length extension. S H A three and Blake don't expose their full state, so they're immune."
+          "text": "Out comes a valid signature for the message, the old padding, then amount equals a million. That's length extension.",
+          "hold": 0.4
+        },
+        {
+          "text": "SHA-3 is a sponge that only outputs part of its state, and BLAKE flags its last block. Neither can be extended.",
+          "tts": "S H A three is a sponge that only outputs part of its state, and Blake flags its last block. Neither can be extended."
         }
       ]
     },
@@ -235,8 +319,8 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Fixed-size, one-way fingerprints. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
-          "tts": "Fixed-size, one-way fingerprints. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
+          "text": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
+          "tts": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
           "hold": 1.5
         }
       ]

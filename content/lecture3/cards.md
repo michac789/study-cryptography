@@ -26,6 +26,35 @@
 | 32 (8 hex chars) | **77,000** items | Fine for display, never as a unique key |
 | 128 (MD5 size) | 2^64 | Too small today even without MD5's flaws |
 | 256 (SHA-256) | 2^128 | Out of reach |
+# Inside SHA-256
+## Padding and 512-Bit Blocks
+- SHA-256 never reads the whole input at once: it works on fixed **512-bit (64-byte) blocks**, so the message is first **padded** to a multiple of 512 bits (inputs up to 2^64 − 1 bits)
+- **Padding:** one **1 bit** (the byte `0x80`), then **zeros**, then the **message length in bits** as a **64-bit** number in the block's last 8 bytes
+- Padding is **always** added: an L-byte message becomes ⌊(L + 8) / 64⌋ + 1 blocks, so up to **55 bytes** fit in one block and **56 bytes** need two
+- The length at the end means two different messages never pad to the same blocks, which is what the security proof of the chain relies on
+| Message | Size | After padding |
+|---|---|---|
+| `abc` | 3 bytes = 24 bits | **1 block**: `61 62 63` · `80` · 52 × `00` · `00 00 00 00 00 00 00 18` (24 in hex) |
+| 56 × `a` | 56 bytes | **2 blocks** (56 + 1 + 8 = 65 bytes, more than one block holds) |
+| a 1 MB file | 1,048,576 bytes | **16,385 blocks** |
+## The Compression Function and the Chain
+- The **compression function f** has fixed sizes: it takes a **256-bit state** plus **one 512-bit block** and outputs a **new 256-bit state**
+- The first state is a fixed **IV** from the standard: eight 32-bit words, the first 32 bits of the fractional parts of √2, √3, √5 … √19 (public "nothing up my sleeve" numbers)
+- **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden
+- **Why build it this way:** designers only have to make one fixed-size f secure; if f is collision-resistant, so is the whole hash for any input length (the **Merkle–Damgård theorem**, which needs the length in the padding)
+- Not to be confused with a **Merkle tree**: same Merkle, but this is a chain of blocks, not a tree of hashes
+![The message abc is padded into one 512-bit block. A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest](diagrams/md-chain.svg)
+## Inside the Compression Function
+- **Message schedule:** the 512-bit block is split into **16 words of 32 bits**, then stretched to **64 words** by rotating, shifting, XORing and adding earlier words
+- **64 rounds:** eight working words **a … h** start as the incoming state; each round mixes in one schedule word and one constant Kᵢ (from cube roots of the first 64 primes)
+- Each round uses only cheap 32-bit operations: **addition mod 2³², rotation, XOR**, and two bitwise functions, **Ch** ("choose": each bit of e picks the bit from one of two other words) and **Maj** ("majority": each output bit is the majority vote of a, b and c)
+- **Feed-forward:** at the end, the incoming state is **added back** word by word. If you know the block, the rounds alone can be undone, so this is what makes f one-way
+| | SHA-256 | SHA-512 |
+|---|---|---|
+| Block | 512 bits (16 × 32-bit words) | 1024 bits (16 × 64-bit words) |
+| State and digest | 256 bits (8 × 32-bit words) | 512 bits (8 × 64-bit words) |
+| Length field in padding | 64 bits | 128 bits |
+| Rounds in f | 64 | 80 |
 # Choosing a Hash
 ## Broken and Current Hashes
 | Hash | Digest | Status |
@@ -38,10 +67,11 @@
 - MD5 and SHA-1 are only acceptable for **non-adversarial** checksums (catching disk or network corruption)
 - Collision attacks don't give preimages, but a broken property means **migrate**, not wait
 ## Length Extension
-- MD5, SHA-1 and SHA-2 are **Merkle–Damgård** hashes: a compression function eats the padded input block by block
-- The digest **is** the final internal state, so from H(m) and the length of m anyone can compute **H(m ‖ padding ‖ m′)** without knowing m
-- That breaks `sha256(secret + message)` as a "signature": an attacker appends `&amount=1000000` and computes a valid digest
-- **SHA-3**, **BLAKE2/3** and truncated **SHA-512/256** don't leak their full state, so they aren't vulnerable
+- A server signs requests as `sig = SHA-256(secret ‖ msg)` and publishes `sig`. That digest is the chain's **whole final state**
+- The attacker doesn't know the secret but knows (or tries) its **length**, so they can write out the **padding P** the server's hash added: `80 00 … 00` + the length
+- They load `sig` as the state and run f over `&amount=1000000` with **new padding for the new total length**, getting a valid SHA-256 of **secret ‖ msg ‖ P ‖ `&amount=1000000`**, without the secret
+- The forged request carries P's bytes in the middle, e.g. `amount=10%80%00…%00%C8&amount=1000000` for a 16-byte secret (secret + `amount=10` = 25 bytes = 200 bits = `0xC8`)
+- **SHA-3** (a **sponge**: it outputs only 256 of its 1600 state bits), **BLAKE2/3** (they flag the last block) and truncated **SHA-512/256** don't publish their whole state, so they can't be extended
 ![The input is split into blocks m1, m2 and padding; starting from a fixed IV, the compression function f absorbs each block and the final state is the digest. An attacker takes that digest as the starting state, feeds f an extra block of their own, and gets a valid digest for the longer message without knowing the first part](diagrams/length-extension.svg)
 
 ## What a Hash Is Not

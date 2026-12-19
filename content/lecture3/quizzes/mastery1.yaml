@@ -137,18 +137,19 @@ questions:
       - text: True, because a 160-bit digest gives only 80 bits of second-preimage security
         explanation: The birthday bound halves collision security only. Second-preimage resistance of an ideal 160-bit hash is about 2^160.
 
-  - question: Your download page serves `app.zip` and `app.zip.sha256` from the same web server. An attacker gains write access to that server. What does the checksum protect your users against?
-    kind: Application
+  - question: |
+      An API signs requests with `sig = SHA-256(secret ‖ query)`. The secret is 16 bytes. An attacker sees `query = "amount=10"` (9 bytes) with its `sig`, and uses length extension to append `&amount=1000000`. Exactly which bytes does the forged signature cover?
+    kind: Calculation
     options:
-      - text: Tampering, since the attacker can't produce a SHA-256 digest that matches a modified file
-        explanation: Anyone can compute SHA-256; the attacker just hashes the modified zip.
-      - text: Nothing at all, not even a download corrupted in transit
-        explanation: The checksum still catches accidental corruption, where no one rewrote the digest.
-      - text: Only accidental corruption; the attacker can replace the zip and the checksum together
+      - text: "secret ‖ `amount=10&amount=1000000`"
+        explanation: "The attacker can only continue from the end of the server's chain, and that chain ended with the server's padding. So the padding has to sit between the old query and the new data."
+      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 72 (the query's bits) ‖ `&amount=1000000`"
+        explanation: "72 bits is the length of the query alone. SHA-256 encodes the length of everything it hashed: 25 bytes = 200 bits."
+      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 200 (`0xC8`) ‖ `&amount=1000000`"
         correct: true
-        explanation: A hash isn't a MAC. A checksum stops an attacker only if the digest comes from a place they can't change, such as a separate trusted source.
-      - text: Tampering, as long as the page uses SHA-256 rather than MD5
-        explanation: The hash's strength doesn't matter when the attacker controls both the file and its published digest.
+        explanation: "That's the server's own padded block: 25 + 1 + 30 + 8 = 64 bytes. The attacker writes it out from the length alone. Then they hash `&amount=1000000` from `sig` as the state, with new padding for the total of 64 + 15 = 79 bytes. If they don't know the secret's length, they just try each likely one."
+      - text: "`amount=10` ‖ `&amount=1000000`, because the secret drops out of an extended hash"
+        explanation: The secret is still the first thing hashed. The attacker never learns it; they just don't need it to continue the chain.
 
   - question: |
       A password-reset feature builds its tokens like this. What's wrong?
