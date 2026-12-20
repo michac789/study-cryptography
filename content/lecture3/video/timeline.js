@@ -14,7 +14,7 @@
   },
   {
    "id": "props",
-   "title": "Three resistance properties",
+   "title": "Resistance properties",
    "color": "#f08a4b",
    "style": "spark",
    "start": 67.76,
@@ -30,7 +30,7 @@
   },
   {
    "id": "families",
-   "title": "Broken and current hashes",
+   "title": "Broken vs current",
    "color": "#ee86b4",
    "style": "flink",
    "start": 216.959,

@@ -2,13 +2,8 @@
   "title": "Inside SHA-256",
   "chapters": [
     {
-      "id": "intro",
-      "title": "Why look inside",
-      "color": "#5cc8e0"
-    },
-    {
       "id": "pad",
-      "title": "Padding into blocks",
+      "title": "Padding",
       "color": "#f08a4b"
     },
     {
@@ -19,7 +14,7 @@
     },
     {
       "id": "inside",
-      "title": "Inside the compression function",
+      "title": "The compression function",
       "color": "#7aa7f5",
       "music": "fault"
     },
@@ -30,7 +25,7 @@
     },
     {
       "id": "designs",
-      "title": "Designs that resist it",
+      "title": "Other variants",
       "color": "#a99bf5"
     },
     {
@@ -43,7 +38,7 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "pad",
       "title": "Title",
       "beats": [
         {

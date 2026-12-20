@@ -1,6 +1,6 @@
 # Course progress and decisions (hand-off note)
 
-Last updated: 2026-12-20. Read this first when continuing work in a new session.
+Last updated: 2026-12-21. Read this first when continuing work in a new session.
 
 ## Status
 - **28 lectures in 7 parts:** Part 1 = L1–5, Part 2 = L6–10, Part 3 = L11–14, Part 4 = L15–18, Part 5 = L19–22, Part 6 = L23–25, Part 7 = L26–28. **7 tests**, one per part (Test 1 = L1–5, Test 2 = L6–10).
@@ -14,7 +14,7 @@ Last updated: 2026-12-20. Read this first when continuing work in a new session.
 
 | Lecture | Title | Video | Card diagrams |
 |---|---|---|---|
-| 1 | Classical Ciphers | ~7:45 | 5 |
+| 1 | Classical Ciphers | 7:44 | 5 |
 | 2 | Goals, Attackers & Randomness | 6:12 | 4 |
 | 3 | Hash Functions | 7:00 | 3 |
 | 4 | Inside SHA-256 (new) | 7:54 | 6 |
@@ -36,6 +36,12 @@ Last updated: 2026-12-20. Read this first when continuing work in a new session.
 - **Lecture 1 structure (2026-12-20):**
   - Order: Secret Writing → Substitution Ciphers → Vigenère Cipher (Kasiski key length) → Enigma Machine (how it works, then how it was broken) → One-Time Pad (incl. "Why the One-Time Pad Isn't Used") → Kerckhoffs's Principle → In Practice.
   - Each section ends with the weakness that motivates the next.
+- **Card sections and video chapters** (L1–L5 done 2026-12-21): use **concise noun-phrase names** (no questions, nothing long). Card `#` sections may be **fewer** than video chapters by grouping whole chapters, but never split a chapter across sections. "In Practice" is always its own last section and chapter. Do the same for L6–L28 when they are reworked.
+  - L1 (sections = chapters): Secret Writing · Substitution Ciphers · Vigenère Cipher · Enigma Machine · One-Time Pad · Kerckhoffs's Principle · In Practice
+  - L2 cards: Goals and Attackers · Strength in Bits · Randomness · In Practice | video: Security goals · Attackers · Strength in bits · Randomness · In practice
+  - L3 cards: Hash Basics · Collisions · Using Hashes · In Practice | video: What a hash is · Resistance properties · The birthday bound · Broken vs current · Using hashes · Merkle trees · In practice
+  - L4 cards: Building SHA-256 · The Compression Function · Length Extension · Other Variants · In Practice | video: Padding · The chain · The compression function · Length extension · Other variants · In practice
+  - L5 cards: MAC Basics · HMAC · Poly1305 and Limits · In Practice | video: MAC basics · HMAC · Safe checking · Poly1305 and limits · In practice
 - **Lecture 4:** keep the long video. The compression-function section explains, one idea per beat:
   - the two inputs (an 8-word incoming state, which is the previous block's result or the IV, vs the 16-word message block);
   - the schedule W0–W63, built first and read-only;
@@ -46,7 +52,8 @@ Last updated: 2026-12-20. Read this first when continuing work in a new session.
 
 ## Open ideas, not done yet
 - **Lecture 6 padding oracle:** consider making the "turn the dial until the server says valid, so the last byte must be 0x01, then X = g ⊕ 0x01, then plaintext = X ⊕ the original previous byte" logic as explicit in the card and video as the chat explanation. The user found this step confusing.
-- **Parts 3–7 (L11–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
+- **Part 2 (L6–10):** apply the same section/chapter style as L1–L5 (concise names, grouped card sections, In Practice last); L6–10 were not checked for this yet.
+- **Parts 3–7 (L11–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks, aligned sections), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
 - **Tests 3–7:** refresh them after their parts are reworked.
 
 ## How the work was done (reusable)

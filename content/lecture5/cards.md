@@ -1,5 +1,5 @@
 <!-- Lecture 5: MACs -->
-# Integrity Needs a Key
+# MAC Basics
 ## What a MAC Is
 - A **message authentication code** takes a **secret key** and a message and returns a short **tag**: `tag = MAC(key, message)`
 - The sender sends **message + tag**; the receiver **recomputes** the tag with the same key and compares
@@ -53,7 +53,6 @@
 - MAC the **exact bytes** you send or receive (the raw request body), not a re-serialised copy: JSON key order or whitespace changes break the tag
 - A tag never expires: to stop **replays**, put a timestamp or unique ID **inside** the MACed data and reject old or repeated ones
 
-# Verifying Safely
 ## Constant-Time Comparison
 - `Arrays.equals` and `String.equals` **return at the first differing byte**, so a wrong tag is rejected slightly faster the earlier it differs
 - Mallory measures that **timing**, fixes the first byte, then the second, …: at most **256 guesses per byte**
@@ -67,7 +66,7 @@
 | `MessageDigest.isEqual(a, b)` | No, constant time | **Yes** |
 ![Early exit: guesses with more correct leading bytes take longer to reject. Constant time: every guess takes the same time](diagrams/timing-compare.svg)
 
-# Other MACs, and Their Limits
+# Poly1305 and Limits
 ## Poly1305: A One-Time MAC
 - A very fast MAC (designed by Daniel Bernstein, specified in RFC 8439) with a **16-byte** tag; its 32-byte key splits into **r** (16 bytes, a few bits forced to 0) and **s** (16 bytes)
 - **How:** cut the message into **16-byte chunks**; each chunk, read as a number with a `0x01` byte added, is a coefficient cᵢ. The tag is **(c₁·rⁿ + c₂·rⁿ⁻¹ + … + cₙ·r) mod 2^130 − 5**, plus s, keeping the low 16 bytes: a polynomial whose coefficients are the chunks, **computed at the secret number r**
@@ -91,6 +90,7 @@
 | Who can make a valid tag? | Everyone who can verify it |
 | Can it convince a third party? | **No**: either key holder could have made it |
 | Keys needed | One shared secret per pair of parties, agreed in advance |
+# In Practice
 ## In Practice
 - **Webhook signatures:** GitHub sends `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body>`; Stripe MACs `timestamp.body` so stale deliveries can be rejected
 - **Signed cookies and sessions:** `value.tag`, so users can read the value but not change it (still **not** encrypted)

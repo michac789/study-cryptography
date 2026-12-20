@@ -3,17 +3,17 @@
   "chapters": [
     {
       "id": "goals",
-      "title": "What are we protecting?",
+      "title": "Security goals",
       "color": "#5cc8e0"
     },
     {
       "id": "attackers",
-      "title": "Who is attacking?",
+      "title": "Attackers",
       "color": "#f08a4b"
     },
     {
       "id": "bits",
-      "title": "How strong is strong?",
+      "title": "Strength in bits",
       "color": "#f0b349"
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "id": "wrap",
-      "title": "Names & where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a"
     }
   ],
@@ -238,7 +238,7 @@
     },
     {
       "id": "names",
-      "chapter": "wrap",
+      "chapter": "random",
       "title": "Key, nonce, IV, salt",
       "beats": [
         {

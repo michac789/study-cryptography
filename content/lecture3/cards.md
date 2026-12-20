@@ -1,5 +1,5 @@
 <!-- Lecture 3: Hash Functions -->
-# What a Hash Is
+# Hash Basics
 ## A Hash Function
 - In plain words: a hash turns **any data** into a short **fingerprint**. It maps an input of **any length** (an empty string, a word, a 4 GB video) to a **fixed-size digest**; SHA-256 always gives **256 bits = 32 bytes = 64 hex characters** (8 bits per byte, 4 bits per hex character)
 - **Deterministic** and **public**: there's **no key**, so anyone who hashes the same bytes gets exactly the same digest, on any machine
@@ -23,7 +23,7 @@
 | **Collision** | nothing | **any two** inputs with the same digest | about **2^(n/2)** |
 ![Three panels. Preimage: the attacker gets a digest and must find any input. Second preimage: the attacker gets an input and must find a different input with the same digest. Collision: the attacker gets nothing and may choose both inputs, which only need to match each other](diagrams/three-properties.svg)
 
-# Collisions and Digest Size
+# Collisions
 ## The Birthday Bound
 - **The puzzle:** in a room of **23 people**, the chance that two share a birthday is about **50%** (50.7%), although there are 365 days
 - **Why so few: count pairs, not people.** Person 1 can match any of the 22 others, person 2 any of 21 more, and so on: 22 + 21 + … + 1 = 23 × 22 / 2 = **253 pairs**, each a 1-in-365 chance. 253 chances at 1/365 each give about 0.69 expected matches, so a match is more likely than not
@@ -63,7 +63,6 @@
 - A `MessageDigest` is **stateful and not thread-safe**: get a fresh one per use (it's cheap), don't share a static one between threads
 - Large files: wrap the stream in a `DigestInputStream`, which hashes the bytes as they're read, without loading the file into memory; BLAKE2/BLAKE3 come from a library such as Bouncy Castle
 
-# Hashes of Hashes
 ## Merkle Trees
 - **Build:** hash each data block (the **leaves**), then hash each **pair** of child hashes together, `H(left ‖ right)`, level by level, up to one **root** hash. With an odd count, the last node is carried up (Certificate Transparency) or duplicated (Bitcoin)
 - The root **commits to every leaf**: change one block and its hash, every parent above it and the root all change
@@ -77,6 +76,7 @@
 | Check | the trusted root | equal? Then C is in the tree |
 ![A Merkle tree over four blocks A, B, C and D. The leaf hashes H(A) to H(D) pair up into H_AB and H_CD, which hash into the root. To prove C, the proof sends H(D), on the right, and H_AB, on the left; the verifier computes H_CD and then the root, and compares it with the trusted root](diagrams/merkle-proof.svg)
 
+# In Practice
 ## In Practice
 - **Download checksums** (`sha256sum`): catch corruption; they stop attackers only if the checksum comes from a trusted place
 - **Git object IDs**: every blob, tree and commit is named by the hash of its content (SHA-1, with SHA-256 repositories supported)

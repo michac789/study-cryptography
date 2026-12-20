@@ -1,12 +1,11 @@
 <!-- Lecture 4: Inside SHA-256 -->
-# Why Look Inside
+# Building SHA-256
 ## Why Look Inside
 - Lecture 3 treated a hash as a black box: any input in, a fixed-size digest out. But inside, SHA-256 never sees the whole input at once: it works on **fixed 64-byte pieces**, one after another
 - Knowing how those pieces are processed explains a **real attack**: anyone holding a digest can keep hashing from it (**length extension**), which breaks naive "hash a secret plus the data" tags
 - It also explains **why other designs are immune**: the SHA-3 sponge, truncated SHA-2 variants and BLAKE are built so that a digest can't be continued
 - The plan: pad the message, chain the blocks through a **compression function**, look inside that function, then attack it
 
-# Building SHA-256
 ## Padding and 512-Bit Blocks
 - SHA-256 processes **512-bit (64-byte) blocks**, so it first **pads** the message to a whole number of blocks
 - **Padding:** append one **1 bit** (the byte `0x80` = `1000 0000`), then **zero bytes**, then the **message length in bits** as a **64-bit** number in the last 8 bytes
@@ -20,6 +19,7 @@
 - **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden. Same Ralph Merkle as the Merkle trees of Lecture 3, but a different construction: a chain, not a tree
 - **Why this design:** designers only have to make one fixed-size f secure. If f is collision-resistant, so is the whole hash, for any input length (the **Merkle–Damgård theorem**; its proof is why the padding includes the length)
 ![A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest. The IV words come from the square roots of the first eight primes](diagrams/md-chain.svg)
+# The Compression Function
 ## Inside the Compression Function: Two Sets of Words
 - f has **two different inputs**: the **incoming state** (256 bits = **8 words**: the previous block's result, or the IV) and the **message block** (512 bits = **16 words**). Inside, they become **two separate lists**: the block becomes the **message schedule W₀ … W₆₃** (**read-only**), and the state becomes the **working words a … h** (the **only** thing the rounds change)
 - **The schedule, built before any round runs:** cut the 512-bit block into 16 words **W₀ … W₁₅**, then compute **W₁₆ … W₆₃**, each from four earlier words: Wₜ = σ₁(Wₜ₋₂) + Wₜ₋₇ + σ₀(Wₜ₋₁₅) + Wₜ₋₁₆, where σ₀ and σ₁ XOR two rotations and a shift. For `abc`: W₀ = `61626380`, W₁ … W₁₄ = 0, W₁₅ = `00000018` (the length), W₁₆ = `61626380`, W₁₇ = `000f0000`
@@ -54,7 +54,7 @@
 - A wrong guess of the secret's length just means trying the next one: lengths are small numbers
 ![The server hashes secret, amount=10 and padding P in one block from the IV to get the tag. The attacker loads the tag as the state, runs f over &amount=1000000 with new padding for 632 bits, and gets a valid tag for secret, amount=10, P and &amount=1000000](diagrams/length-extension.svg)
 
-# Other Designs
+# Other Variants
 ## A Different Design: the SHA-3 Sponge
 - SHA-3 (Keccak, FIPS 202) isn't a chain of compression functions. It keeps one big **1600-bit state**, split into a **rate** part (where data goes in and out) and a **capacity** part (never touched directly)
 - **SHA3-256:** rate **1088 bits** (136 bytes) + capacity **512 bits** = 1600. The state starts as all zeros

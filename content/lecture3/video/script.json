@@ -8,7 +8,7 @@
     },
     {
       "id": "props",
-      "title": "Three resistance properties",
+      "title": "Resistance properties",
       "color": "#f08a4b"
     },
     {
@@ -19,7 +19,7 @@
     },
     {
       "id": "families",
-      "title": "Broken and current hashes",
+      "title": "Broken vs current",
       "color": "#ee86b4"
     },
     {

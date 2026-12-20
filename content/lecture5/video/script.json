@@ -3,13 +3,8 @@
   "chapters": [
     {
       "id": "intro",
-      "title": "Integrity needs a key",
+      "title": "MAC basics",
       "color": "#5cc8e0"
-    },
-    {
-      "id": "mac",
-      "title": "MACs, and a broken shortcut",
-      "color": "#f08a4b"
     },
     {
       "id": "hmac",
@@ -18,13 +13,13 @@
     },
     {
       "id": "timing",
-      "title": "Checking tags safely",
+      "title": "Safe checking",
       "color": "#ee86b4",
       "music": "fault"
     },
     {
       "id": "beyond",
-      "title": "Poly1305 & signatures",
+      "title": "Poly1305 and limits",
       "color": "#a99bf5"
     },
     {
@@ -68,7 +63,7 @@
     },
     {
       "id": "macidea",
-      "chapter": "mac",
+      "chapter": "intro",
       "title": "Add a secret key",
       "beats": [
         {
@@ -91,7 +86,7 @@
     },
     {
       "id": "naive",
-      "chapter": "mac",
+      "chapter": "intro",
       "title": "Why hash(key ‖ msg) fails",
       "beats": [
         {

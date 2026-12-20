@@ -147,7 +147,7 @@ A deep-dive or applied lecture may back-reference any earlier lecture. Core lect
   - the TLS handshake messages;
   - a quantum "threat map".
 - Show the key Java API on screen (a code card) where it helps.
-- End with a short **"where you'll meet it"** and a recap.
+- End with a short **"In practice"** chapter and a recap.
 - **Voice:** `"voice": "Samantha", "rate": 200` in script.json, as in the CS5425 reference. Use `tts` for symbols and acronyms: "A E S", "S H A two fifty-six", "H MAC", "G C M", "R S A", "E C D S A", "Ed twenty-five five nineteen", "X twenty-five five nineteen", "T L S", "M L KEM", "J W T", "two to the one twenty-eight". Write out math (e.g. "5 to the x, mod 23").
 - **Loop:** build_audio → `node tools/video/snap.mjs N --beats && tools/video/sheets.sh N` → **look at every sheet** (Read the jpgs) → fix overlaps, clipping, empty frames and unreadable code → repeat.
 

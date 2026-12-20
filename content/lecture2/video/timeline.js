@@ -6,7 +6,7 @@
  "chapters": [
   {
    "id": "goals",
-   "title": "What are we protecting?",
+   "title": "Security goals",
    "color": "#5cc8e0",
    "style": "intro",
    "start": 0.0,
@@ -14,7 +14,7 @@
   },
   {
    "id": "attackers",
-   "title": "Who is attacking?",
+   "title": "Attackers",
    "color": "#f08a4b",
    "style": "spark",
    "start": 46.633,
@@ -22,7 +22,7 @@
   },
   {
    "id": "bits",
-   "title": "How strong is strong?",
+   "title": "Strength in bits",
    "color": "#f0b349",
    "style": "time",
    "start": 133.005,
@@ -34,14 +34,14 @@
    "color": "#ee86b4",
    "style": "fault",
    "start": 204.967,
-   "end": 296.83
+   "end": 325.578
   },
   {
    "id": "wrap",
-   "title": "Names & where you'll meet it",
+   "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 297.73,
+   "start": 326.478,
    "end": 371.99
   }
  ],
@@ -378,33 +378,33 @@
   },
   {
    "id": "names",
-   "chapter": "wrap",
+   "chapter": "random",
    "title": "Key, nonce, IV, salt",
-   "start": 297.73,
-   "end": 326.478,
+   "start": 296.83,
+   "end": 325.578,
    "beats": [
     {
      "text": "Four names you'll see everywhere. A key is the secret: random, and never shared with the attacker.",
      "tts": "Four names you'll see everywhere. A key is the secret: random, and never shared with the attacker.",
-     "start": 298.73,
+     "start": 297.83,
      "dur": 5.649
     },
     {
      "text": "A nonce is a number used once: it must never repeat with the same key, but it isn't secret.",
      "tts": "A nonce is a number used once: it must never repeat with the same key, but it isn't secret.",
-     "start": 304.98,
+     "start": 304.08,
      "dur": 5.543
     },
     {
      "text": "An IV, or initialization vector, is the starting value for an encryption mode. Also public.",
      "tts": "An I V, or initialization vector, is the starting value for an encryption mode. Also public.",
-     "start": 311.123,
+     "start": 310.223,
      "dur": 6.601
     },
     {
      "text": "A salt is a random value stored next to each password, so equal passwords don't look equal. Public too.",
      "tts": "A salt is a random value stored next to each password, so equal passwords don't look equal. Public too.",
-     "start": 318.324,
+     "start": 317.424,
      "dur": 7.054
     }
    ]
