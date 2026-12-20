@@ -369,8 +369,9 @@
       E.panel(c, 1130, 215, 700, 680, { tint: C.gold, a: p0, r: 22 });
       E.txt(c, 'THE RULE', 1170, 260, { size: 20, w: 800, col: C.gold, ls: 3, a: p0 });
       E.txt(c, '1. shift left by one bit', 1170, 320, { size: 26, w: 700, col: C.ink, a: p0 });
-      E.txt(c, '2. if bit 7 was 1:', 1170, 380, { size: 26, w: 700, col: C.ink, a: S.p(1, 0.6) });
-      E.txt(c, '    drop bit 8, XOR 1b', 1170, 425, { size: 26, w: 700, col: C.gold, a: e3 });
+      E.txt(c, '(2 is the polynomial x: each power moves up one)', 1170, 360, { size: 19, w: 600, col: C.dim, a: S.pw(0, 'the polynomial x', 0.6) });
+      E.txt(c, '2. if bit 7 was 1:', 1170, 410, { size: 26, w: 700, col: C.ink, a: S.p(1, 0.6) });
+      E.txt(c, '    drop bit 8, XOR 1b', 1170, 455, { size: 26, w: 700, col: C.gold, a: e3 });
       const pp = S.pw(2, 'the polynomial', 0.6);
       E.txt(c, 'WHY 1b?', 1170, 520, { size: 20, w: 800, col: C.gold, ls: 3, a: pp });
       E.txt(c, 'AES polynomial:', 1170, 570, { size: 22, w: 600, col: C.dim, a: pp });

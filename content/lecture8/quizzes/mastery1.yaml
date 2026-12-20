@@ -77,14 +77,14 @@ questions:
       ```
     kind: Code review
     options:
-      - text: The counter restarts at 0 whenever the process restarts, so the same nonces come back under the same key
+      - text: After a restart the counter begins at 0 again, so nonces repeat under the key
         correct: true
         explanation: "After a restart, message 1 again gets nonce 1: a two-time pad. Persist the counter (or reserve ranges), rotate the key on restart, or use random 192-bit XChaCha20 nonces."
-      - text: A counter nonce is predictable, and ChaCha20 nonces must be secret
+      - text: A counter nonce is predictable, and ChaCha20 nonces must be kept secret from everyone
         explanation: Stream-cipher nonces only need to be unique per key; they're sent in the clear.
       - text: "`putLong(4, …)` leaves the first 4 bytes zero, which ChaCha20 rejects"
         explanation: Zero bytes in a nonce are fine; only uniqueness matters.
-      - text: "`AtomicLong` will overflow after 2³² messages"
+      - text: "`AtomicLong` overflows after 2³² messages, so nonces wrap around and repeat"
         explanation: A `long` has 63 bits of positive range; overflow is not the practical risk here.
 
   - question: A website encrypted the same session cookie with RC4 in millions of separate connections, each with a different key. Why can an attacker who records the traffic recover cookie bytes?
@@ -92,12 +92,12 @@ questions:
     options:
       - text: The different keys are related, so one key reveals all the others
         explanation: Even with independent keys, the bias leaks the cookie; no key needs to be recovered.
-      - text: For a biased keystream position, the most common ciphertext value reveals the cookie byte there
+      - text: At a biased position, the most common ciphertext byte is the cookie byte
         correct: true
         explanation: "Ciphertext byte = cookie byte ⊕ keystream byte. If the keystream byte is 0 about twice as often as other values (RC4's second byte), the cookie byte shows up most often. Counting over many connections reveals it."
-      - text: RC4 doesn't encrypt bytes that repeat across messages
+      - text: RC4 skips encrypting bytes that repeat across messages, so the cookie appears in clear
         explanation: Every byte is XORed with keystream; the leak is statistical, not a skipped byte.
-      - text: The cookie is sent in plaintext alongside the RC4 ciphertext
+      - text: The cookie is always sent in plaintext alongside the RC4 ciphertext, for caching
         explanation: The point is that encryption itself leaks when the keystream is biased.
 
   - question: A system will encrypt about 2⁴⁰ messages under one key and wants to pick nonces at random. Which is the sound choice?

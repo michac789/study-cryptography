@@ -65,8 +65,8 @@
       "title": "The two-time pad",
       "beats": [
         {
-          "text": "Reuse one keystream for attack and defend, and Eve XORs the two ciphertexts.",
-          "tts": "Reuse one keystream for attack and defend, and Eve X ORs the two ciphertexts."
+          "text": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve XORs the ciphertexts.",
+          "tts": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve X ORs the ciphertexts."
         },
         {
           "text": "First byte: 5d ⊕ 58 = 05, which is 'a' ⊕ 'd'. The keystream cancels: C1 ⊕ C2 = P1 ⊕ P2.",
@@ -85,9 +85,13 @@
       "title": "Crib-dragging",
       "beats": [
         {
-          "text": "With no message known, Eve slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
-          "tts": "With no message known, Eve slides a guessed word, a crib like the, along P one X OR P two.",
-          "hold": 0.6
+          "text": "Now two longer messages, 'meet me at noon' and 'send the money!', share a keystream. Eve knows neither.",
+          "tts": "Now two longer messages, meet me at noon, and send the money, share a keystream. Eve knows neither."
+        },
+        {
+          "text": "She slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
+          "tts": "She slides a guessed word, a crib like the, along P one X OR P two.",
+          "hold": 0.8
         },
         {
           "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
@@ -108,7 +112,8 @@
           "tts": "R C 4, tiny and fast, was once in Wi-Fi and early T L S. Its state is a shuffled list of 0 to 255, set up by key-driven swaps."
         },
         {
-          "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at the sum of the two. Here with 8 cells.",
+          "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S[i] + S[j], mod 256. Here with 8 cells, so mod 8.",
+          "tts": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S of i plus S of j, mod 256. Here with 8 cells, so mod 8.",
           "hold": 1.2
         }
       ]
@@ -139,8 +144,8 @@
           "tts": "ChaCha twenty starts each 64-byte block from a 4 by 4 grid of 32-bit words."
         },
         {
-          "text": "Row one is the constant 'expand 32-byte k'. 'expa', read little-endian, makes the word 61707865.",
-          "tts": "Row one is the constant text, expand 32-byte k. E x p a, read little-endian, makes the word 6 1 7 0 7 8 6 5.",
+          "text": "The top row is the constant 'expand 32-byte k'. Little-endian means the first byte goes into the lowest 8 bits, so 'expa' makes the word 61707865.",
+          "tts": "The top row is the constant text, expand 32-byte k. Little-endian means the first byte goes into the lowest 8 bits, so e x p a makes the word 6 1 7 0 7 8 6 5.",
           "hold": 0.4
         },
         {
@@ -243,16 +248,12 @@
       "title": "AES-CTR is a stream cipher too",
       "beats": [
         {
-          "text": "AES-CTR, from Lecture 6, is the other everyday stream cipher, with the same rules.",
-          "tts": "A E S C T R, from Lecture 6, is the other everyday stream cipher, with the same rules."
+          "text": "AES-CTR is the other everyday stream cipher; its rules are the ones from Lecture 6.",
+          "tts": "A E S C T R is the other everyday stream cipher; its rules are the ones from Lecture 6."
         },
         {
-          "text": "With AES instructions, AES-CTR is faster. Without them, ChaCha20 wins.",
-          "tts": "With A E S instructions, A E S C T R is faster. Without them, ChaCha twenty wins."
-        },
-        {
-          "text": "With a 4-byte counter, AES-CTR gets 64 gigabytes per nonce; ChaCha20 gets 256.",
-          "tts": "With a 4-byte counter, A E S C T R gets 64 gigabytes per nonce. ChaCha twenty gets 256."
+          "text": "With AES instructions in the CPU, AES-CTR is faster. Without them, ChaCha20 wins, and stays constant-time.",
+          "tts": "With A E S instructions in the CPU, A E S C T R is faster. Without them, ChaCha twenty wins, and stays constant-time."
         }
       ]
     },
@@ -266,8 +267,8 @@
           "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec: a fresh 12-byte nonce and the starting counter."
         },
         {
-          "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5.",
-          "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5."
+          "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5, and check it before decrypting.",
+          "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5, and check it before decrypting."
         }
       ]
     },

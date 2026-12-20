@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[8] = {
  "lecture": 8,
  "title": "Stream Ciphers: RC4, ChaCha20 & AES-CTR",
- "duration": 362.487,
+ "duration": 374.103,
  "chapters": [
   {
    "id": "pad",
@@ -10,39 +10,39 @@
    "color": "#5cc8e0",
    "style": "intro",
    "start": 0.0,
-   "end": 79.956
+   "end": 89.585
   },
   {
    "id": "rc4",
    "title": "RC4: rise and fall",
    "color": "#f08a4b",
    "style": "spark",
-   "start": 80.856,
-   "end": 125.113
+   "start": 90.485,
+   "end": 138.887
   },
   {
    "id": "chacha",
    "title": "Inside ChaCha20",
    "color": "#f0b349",
    "style": "fault",
-   "start": 126.013,
-   "end": 254.805
+   "start": 139.787,
+   "end": 270.688
   },
   {
    "id": "variants",
    "title": "Variants & AES-CTR",
    "color": "#ee86b4",
    "style": "flink",
-   "start": 255.705,
-   "end": 296.715
+   "start": 271.588,
+   "end": 306.408
   },
   {
    "id": "wrap",
    "title": "Java & where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 297.615,
-   "end": 362.487
+   "start": 307.308,
+   "end": 374.103
   }
  ],
  "scenes": [
@@ -93,24 +93,24 @@
    "chapter": "pad",
    "title": "The two-time pad",
    "start": 35.318,
-   "end": 57.935,
+   "end": 61.615,
    "beats": [
     {
-     "text": "Reuse one keystream for attack and defend, and Eve XORs the two ciphertexts.",
-     "tts": "Reuse one keystream for attack and defend, and Eve X ORs the two ciphertexts.",
+     "text": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve XORs the ciphertexts.",
+     "tts": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve X ORs the ciphertexts.",
      "start": 36.318,
-     "dur": 5.15
+     "dur": 8.829
     },
     {
      "text": "First byte: 5d \u2295 58 = 05, which is 'a' \u2295 'd'. The keystream cancels: C1 \u2295 C2 = P1 \u2295 P2.",
      "tts": "First byte: 5 d X OR 5 8 is zero 5, which is a X OR d. The keystream cancels: C one X OR C two equals P one X OR P two.",
-     "start": 42.068,
+     "start": 45.748,
      "dur": 10.374
     },
     {
      "text": "Guess one message, and one more XOR reveals the other.",
      "tts": "Guess one message, and one more X OR reveals the other.",
-     "start": 53.442,
+     "start": 57.122,
      "dur": 3.393
     }
    ]
@@ -119,25 +119,31 @@
    "id": "crib",
    "chapter": "pad",
    "title": "Crib-dragging",
-   "start": 57.935,
-   "end": 79.956,
+   "start": 61.615,
+   "end": 89.585,
    "beats": [
     {
-     "text": "With no message known, Eve slides a guessed word, a crib like ' the ', along P1 \u2295 P2.",
-     "tts": "With no message known, Eve slides a guessed word, a crib like the, along P one X OR P two.",
-     "start": 58.935,
-     "dur": 6.16
+     "text": "Now two longer messages, 'meet me at noon' and 'send the money!', share a keystream. Eve knows neither.",
+     "tts": "Now two longer messages, meet me at noon, and send the money, share a keystream. Eve knows neither.",
+     "start": 62.615,
+     "dur": 6.508
+    },
+    {
+     "text": "She slides a guessed word, a crib like ' the ', along P1 \u2295 P2.",
+     "tts": "She slides a guessed word, a crib like the, along P one X OR P two.",
+     "start": 69.723,
+     "dur": 4.801
     },
     {
      "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
      "tts": "Most positions give junk. At position 4, me a appears: both messages leak.",
-     "start": 66.295,
+     "start": 75.925,
      "dur": 5.556
     },
     {
      "text": "So never repeat a nonce. And, as in Lecture 6, flipped ciphertext bits pass straight through.",
      "tts": "So never repeat a nonce. And, as in Lecture 6, flipped ciphertext bits pass straight through.",
-     "start": 72.452,
+     "start": 82.081,
      "dur": 6.404
     }
    ]
@@ -146,20 +152,20 @@
    "id": "rc4how",
    "chapter": "rc4",
    "title": "How RC4 works",
-   "start": 80.856,
-   "end": 103.217,
+   "start": 90.485,
+   "end": 116.991,
    "beats": [
     {
      "text": "RC4, tiny and fast, was once in Wi-Fi and early TLS. Its state is a shuffled list of 0 to 255, set up by key-driven swaps.",
      "tts": "R C 4, tiny and fast, was once in Wi-Fi and early T L S. Its state is a shuffled list of 0 to 255, set up by key-driven swaps.",
-     "start": 81.856,
+     "start": 91.485,
      "dur": 10.409
     },
     {
-     "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at the sum of the two. Here with 8 cells.",
-     "tts": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at the sum of the two. Here with 8 cells.",
-     "start": 92.865,
-     "dur": 8.053
+     "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S[i] + S[j], mod 256. Here with 8 cells, so mod 8.",
+     "tts": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S of i plus S of j, mod 256. Here with 8 cells, so mod 8.",
+     "start": 102.494,
+     "dur": 12.197
     }
    ]
   },
@@ -167,19 +173,19 @@
    "id": "rc4bias",
    "chapter": "rc4",
    "title": "RC4's biases",
-   "start": 103.217,
-   "end": 125.113,
+   "start": 116.991,
+   "end": 138.887,
    "beats": [
     {
      "text": "But it's biased: the second output byte is zero about 2 times in 256, twice the fair rate.",
      "tts": "But it's biased: the second output byte is zero about 2 times in 256, twice the fair rate.",
-     "start": 104.217,
+     "start": 117.991,
      "dur": 7.163
     },
     {
      "text": "So a secret sent many times, like a cookie, leaks by counting. WEP Wi-Fi and RC4 in TLS fell, and RFC 7465 banned it.",
      "tts": "So a secret sent many times, like a cookie, leaks by counting. W E P Wi-Fi and R C 4 in T L S fell, and R F C seventy-four sixty-five banned it.",
-     "start": 112.381,
+     "start": 126.155,
      "dur": 11.032
     }
    ]
@@ -188,25 +194,25 @@
    "id": "chstate",
    "chapter": "chacha",
    "title": "The ChaCha20 state",
-   "start": 126.013,
-   "end": 152.581,
+   "start": 139.787,
+   "end": 168.464,
    "beats": [
     {
      "text": "ChaCha20 starts each 64-byte block from a 4 by 4 grid of 32-bit words.",
      "tts": "ChaCha twenty starts each 64-byte block from a 4 by 4 grid of 32-bit words.",
-     "start": 127.013,
+     "start": 140.787,
      "dur": 6.111
     },
     {
-     "text": "Row one is the constant 'expand 32-byte k'. 'expa', read little-endian, makes the word 61707865.",
-     "tts": "Row one is the constant text, expand 32-byte k. E x p a, read little-endian, makes the word 6 1 7 0 7 8 6 5.",
-     "start": 133.723,
-     "dur": 10.355
+     "text": "The top row is the constant 'expand 32-byte k'. Little-endian means the first byte goes into the lowest 8 bits, so 'expa' makes the word 61707865.",
+     "tts": "The top row is the constant text, expand 32-byte k. Little-endian means the first byte goes into the lowest 8 bits, so e x p a makes the word 6 1 7 0 7 8 6 5.",
+     "start": 147.497,
+     "dur": 12.464
     },
     {
      "text": "Then 8 key words, a 32-bit block counter, and 3 nonce words: 96 bits.",
      "tts": "Then 8 key words, a 32-bit block counter, and 3 nonce words: 96 bits.",
-     "start": 145.078,
+     "start": 160.961,
      "dur": 6.403
     }
    ]
@@ -215,31 +221,31 @@
    "id": "quarter",
    "chapter": "chacha",
    "title": "The quarter-round",
-   "start": 152.581,
-   "end": 190.841,
+   "start": 168.464,
+   "end": 206.724,
    "beats": [
     {
      "text": "The quarter-round mixes four words with only add, rotate and XOR: ARX.",
      "tts": "The quarter-round mixes four words with only add, rotate, and X OR. A R X.",
-     "start": 153.581,
+     "start": 169.464,
      "dur": 5.062
     },
     {
      "text": "a += b, d ^= a, rotate d by 16. Then c and b, by 12. Then again, by 8 and by 7.",
      "tts": "A plus equals B, D X OR equals A, rotate D by 16. Then C and B, by 12. Then again, by 8 and by 7.",
-     "start": 159.243,
+     "start": 175.126,
      "dur": 9.329
     },
     {
      "text": "On RFC 8439's test input, twelve steps give ea2a92f4 and three more words, as printed.",
      "tts": "On R F C eighty-four thirty-nine's test input, twelve steps give e a 2 a 9 2 f 4, and three more words, as printed.",
-     "start": 169.172,
+     "start": 185.055,
      "dur": 8.486
     },
     {
      "text": "Why ARX? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data.",
      "tts": "Why A R X? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data.",
-     "start": 179.458,
+     "start": 195.341,
      "dur": 10.284
     }
    ]
@@ -248,19 +254,19 @@
    "id": "rounds",
    "chapter": "chacha",
    "title": "Columns, then diagonals",
-   "start": 190.841,
-   "end": 206.209,
+   "start": 206.724,
+   "end": 222.092,
    "beats": [
     {
      "text": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
      "tts": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
-     "start": 191.841,
+     "start": 207.724,
      "dur": 5.638
     },
     {
      "text": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other.",
      "tts": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other.",
-     "start": 199.079,
+     "start": 214.962,
      "dur": 6.03
     }
    ]
@@ -269,25 +275,25 @@
    "id": "addback",
    "chapter": "chacha",
    "title": "The add-back",
-   "start": 206.209,
-   "end": 228.733,
+   "start": 222.092,
+   "end": 244.616,
    "beats": [
     {
      "text": "Then the input state is added back, word by word.",
      "tts": "Then the input state is added back, word by word.",
-     "start": 207.209,
+     "start": 223.092,
      "dur": 3.149
     },
     {
      "text": "Every step can be undone, and the key sits in the state: without the add-back, one keystream block runs backwards to the key.",
      "tts": "Every step can be undone, and the key sits in the state: without the add-back, one keystream block runs backwards to the key.",
-     "start": 210.959,
+     "start": 226.841,
      "dur": 7.727
     },
     {
      "text": "With it, undoing needs the input, which holds the key: like SHA-256's feed-forward in Lecture 4.",
      "tts": "With it, undoing needs the input, which holds the key: like S H A two fifty-six's feed-forward, in Lecture 4.",
-     "start": 219.686,
+     "start": 235.569,
      "dur": 7.948
     }
    ]
@@ -296,25 +302,25 @@
    "id": "limits",
    "chapter": "chacha",
    "title": "From state to keystream",
-   "start": 228.733,
-   "end": 254.805,
+   "start": 244.616,
+   "end": 270.688,
    "beats": [
     {
      "text": "Written out little-endian, that's 64 keystream bytes; then the counter goes up by one.",
      "tts": "Written out little-endian, that's 64 keystream bytes; then the counter goes up by one.",
-     "start": 229.733,
+     "start": 245.616,
      "dur": 5.576
     },
     {
      "text": "A 32-bit counter: 2\u00b3\u00b2 blocks \u00d7 64 bytes = 256 gigabytes per nonce.",
      "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce.",
-     "start": 235.909,
+     "start": 251.792,
      "dur": 8.146
     },
     {
      "text": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2\u2074\u2078 messages.",
      "tts": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2 to the 48 messages.",
-     "start": 244.655,
+     "start": 260.538,
      "dur": 9.051
     }
    ]
@@ -323,19 +329,19 @@
    "id": "variants",
    "chapter": "variants",
    "title": "Salsa20 and XChaCha20",
-   "start": 255.705,
-   "end": 272.721,
+   "start": 271.588,
+   "end": 288.604,
    "beats": [
     {
      "text": "Salsa20 is ChaCha's parent. XChaCha20 stretches the nonce to 192 bits, via a subkey from the key and part of the nonce.",
      "tts": "Salsa twenty is ChaCha's parent. X ChaCha twenty stretches the nonce to 192 bits, via a subkey from the key and part of the nonce.",
-     "start": 256.705,
+     "start": 272.588,
      "dur": 9.259
     },
     {
      "text": "Then random nonces are safe: a repeat needs around 2\u2079\u2076 messages.",
      "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages.",
-     "start": 266.565,
+     "start": 282.448,
      "dur": 5.056
     }
    ]
@@ -344,26 +350,20 @@
    "id": "aesctr",
    "chapter": "variants",
    "title": "AES-CTR is a stream cipher too",
-   "start": 272.721,
-   "end": 296.715,
+   "start": 288.604,
+   "end": 306.408,
    "beats": [
     {
-     "text": "AES-CTR, from Lecture 6, is the other everyday stream cipher, with the same rules.",
-     "tts": "A E S C T R, from Lecture 6, is the other everyday stream cipher, with the same rules.",
-     "start": 273.721,
-     "dur": 6.135
+     "text": "AES-CTR is the other everyday stream cipher; its rules are the ones from Lecture 6.",
+     "tts": "A E S C T R is the other everyday stream cipher; its rules are the ones from Lecture 6.",
+     "start": 289.604,
+     "dur": 6.123
     },
     {
-     "text": "With AES instructions, AES-CTR is faster. Without them, ChaCha20 wins.",
-     "tts": "With A E S instructions, A E S C T R is faster. Without them, ChaCha twenty wins.",
-     "start": 280.456,
-     "dur": 6.403
-    },
-    {
-     "text": "With a 4-byte counter, AES-CTR gets 64 gigabytes per nonce; ChaCha20 gets 256.",
-     "tts": "With a 4-byte counter, A E S C T R gets 64 gigabytes per nonce. ChaCha twenty gets 256.",
-     "start": 287.459,
-     "dur": 8.156
+     "text": "With AES instructions in the CPU, AES-CTR is faster. Without them, ChaCha20 wins, and stays constant-time.",
+     "tts": "With A E S instructions in the CPU, A E S C T R is faster. Without them, ChaCha twenty wins, and stays constant-time.",
+     "start": 296.327,
+     "dur": 8.981
     }
    ]
   },
@@ -371,20 +371,20 @@
    "id": "java",
    "chapter": "wrap",
    "title": "ChaCha20 in Java",
-   "start": 297.615,
-   "end": 315.422,
+   "start": 307.308,
+   "end": 327.038,
    "beats": [
     {
      "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec: a fresh 12-byte nonce and the starting counter.",
      "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec: a fresh 12-byte nonce and the starting counter.",
-     "start": 298.615,
+     "start": 308.308,
      "dur": 10.282
     },
     {
-     "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5.",
-     "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5.",
-     "start": 309.497,
-     "dur": 4.826
+     "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5, and check it before decrypting.",
+     "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5, and check it before decrypting.",
+     "start": 319.19,
+     "dur": 6.748
     }
    ]
   },
@@ -392,13 +392,13 @@
    "id": "toy",
    "chapter": "wrap",
    "title": "A toy ChaCha20, checked",
-   "start": 315.422,
-   "end": 329.798,
+   "start": 327.038,
+   "end": 341.414,
    "beats": [
     {
      "text": "Our 25-line toy and the JDK both encrypt the RFC's sample sentence to 6e2e359a and onwards: identical. In real code, call Cipher.",
      "tts": "Our 25-line toy and the J D K both encrypt the R F C's sample sentence to 6 e 2 e 3 5 9 a, and onwards: identical. In real code, call Cipher.",
-     "start": 316.422,
+     "start": 328.038,
      "dur": 11.976
     }
    ]
@@ -407,13 +407,13 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 329.798,
-   "end": 342.526,
+   "start": 341.414,
+   "end": 354.142,
    "beats": [
     {
      "text": "You'll meet it on phones without AES hardware, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",
      "tts": "You'll meet it on phones without A E S hardware, in the Linux kernel's random number generator, and in code review: R C 4, or a reused nonce.",
-     "start": 330.798,
+     "start": 342.414,
      "dur": 10.028
     }
    ]
@@ -422,13 +422,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 342.526,
-   "end": 362.487,
+   "start": 354.142,
+   "end": 374.103,
    "beats": [
     {
      "text": "Recap. Keystream XOR data; never reuse a nonce. RC4 is banned. ChaCha20 is ARX rounds plus an add-back; AES-CTR shines with AES hardware.",
      "tts": "Recap. Keystream X OR data; never reuse a nonce. R C 4 is banned. ChaCha twenty is A R X rounds plus an add-back. A E S C T R shines with A E S hardware.",
-     "start": 343.526,
+     "start": 355.142,
      "dur": 12.661
     }
    ]

@@ -31,12 +31,12 @@ questions:
   - question: What is the best-known bias in RC4's output?
     kind: Definition
     options:
-      - text: The second output byte is 0 with probability about 2/256, twice what it should be
+      - text: The second output byte is 0 about twice as often as it should be
         correct: true
         explanation: "A fair byte is 0 with probability 1/256. A simulation over a million random keys gives about 1.98/256 for RC4's second byte."
-      - text: Every output byte is even, so half of the values never appear
+      - text: Every output byte is even, so half of the 256 possible values never appear at all
         explanation: All 256 values appear; the problem is that some appear slightly more often than they should.
-      - text: The keystream repeats after exactly 256 bytes
+      - text: The keystream repeats itself after exactly 256 bytes of output, whatever the key
         explanation: RC4's state is a permutation of 256 values plus two indexes; its keystream doesn't repeat that quickly. The problem is bias, not a short period.
       - text: The first output byte always equals the first key byte
         explanation: The key setup shuffles the whole table, so no output byte simply copies a key byte.
@@ -104,7 +104,7 @@ questions:
         explanation: Plain `ChaCha20` in the JDK decrypts tampered data without complaint.
       - text: False, because plain ChaCha20 is malleable and needs a MAC for integrity
         correct: true
-        explanation: "XOR a ciphertext byte with `08` and 'pay 100' decrypts as 'pay 900'. A MAC (Lecture 5) is needed to detect changes."
+        explanation: "As Lecture 6 showed, flipping a ciphertext bit flips the same plaintext bit, with no error. A MAC (Lecture 5) is needed to detect changes."
 
   - question: What does XChaCha20 change compared with ChaCha20?
     kind: Definition
@@ -124,8 +124,8 @@ questions:
     options:
       - text: "`new IvParameterSpec(nonce)`"
         explanation: "`IvParameterSpec` is for modes like CBC and CTR; `ChaCha20` expects its own parameter spec with a counter."
-      - text: "`new GCMParameterSpec(128, nonce)`"
-        explanation: That's for AES-GCM; it carries a tag length, not a ChaCha20 counter.
+      - text: "`new SecureRandom(nonce)`"
+        explanation: "`SecureRandom` generates random bytes (it can make the nonce); it doesn't pass a nonce or counter to a `Cipher`."
       - text: "`new ChaCha20ParameterSpec(nonce, counter)`"
         correct: true
         explanation: "A 12-byte nonce plus an `int` counter, passed to `cipher.init(Cipher.ENCRYPT_MODE, key, spec)`."

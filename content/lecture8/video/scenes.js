@@ -238,7 +238,7 @@
       E.txt(c, 'keystream: as long as you need', 1210, 595, { size: 20, w: 600, col: C.gold, al: 'center', a: aS * S.pw(1, 'as much keystream', 0.6) });
       // XOR rows
       const px = S.pw(1, 'Ciphertext equals', 0.6);
-      const msg = codes('pay 100 to bob');
+      const msg = codes('meet me at ten');
       const X0 = 480, Y0 = 650, cw = 70;
       label(c, 'plaintext', X0 - 20, Y0 + 24, C.ink, a0 * px);
       label(c, 'keystream', X0 - 20, Y0 + 84, C.gold, a0 * px);
@@ -329,39 +329,41 @@
       const t = S.t;
       const a0 = S.at(0, 0.6);
       const cw = 92, X0 = 270, Y = 300;
+      const pm = S.pw(0, 'meet me at noon', 0.6);
+      E.txt(c, "P1 = 'meet me at noon'    P2 = 'send the money!'    (Eve sees only P1 ⊕ P2)", 960, 222, { size: 24, w: 700, col: C.ink, al: 'center', a: pm });
       label(c, 'P1 ⊕ P2', X0 - 20, Y + 24, C.pink, a0, 22);
       byteRow(c, MX, X0, Y, cw, C.pink, a0, { size: 20 });
       for (let i = 0; i < MX.length; i++) E.txt(c, String(i), X0 + i * cw + (cw - 8) / 2, Y - 22, { size: 16, w: 600, col: C.faint, al: 'center', a: a0 });
       // the sliding crib: sweeps offsets 0..10 during beat 0, then settles on 4
-      const ts = S.w(0, 'crib like') + 0.4, te = S.b(1) - 0.2;
+      const ts = S.w(1, 'crib like') + 0.4, te = S.b(2) - 0.2;
       const u = clamp((t - ts) / (te - ts));
       const sweep = u * 10;
-      const settle = S.pw(1, 'At position 4', 0.8, 0, ease.inOut);
-      const pos = t < S.b(1) ? sweep : lerp(10, 4, settle);
+      const settle = S.pw(2, 'At position 4', 0.8, 0, ease.inOut);
+      const pos = t < S.b(2) ? sweep : lerp(10, 4, settle);
       const off = Math.round(pos);
-      const pc = S.pw(0, 'crib like', 0.5);
+      const pc = S.pw(1, 'crib like', 0.5);
       label(c, 'crib', X0 - 20, Y + 104, C.gold, a0 * pc, 22);
       CRIB.forEach((v, i) => cell(c, X0 + (pos + i) * cw, Y + 80, cw - 8, 48, shown(v), C.gold, a0 * pc, { size: 22 }));
       const res = cribAt(off);
-      const good = off === 4 && t >= S.b(1);
+      const good = off === 4 && t >= S.b(2);
       label(c, '= P2 there?', X0 - 20, Y + 184, good ? C.mint : C.red, a0 * pc, 20);
       res.forEach((v, i) => cell(c, X0 + (off + i) * cw, Y + 160, cw - 8, 48, shown(v), good ? C.mint : C.red, a0 * pc, { size: 22, glow: good ? 0.9 : 0 }));
       // the table of tries
-      const triesA = a0 * S.pw(0, 'slides', 0.6);
+      const triesA = a0 * S.pw(1, 'slides', 0.6);
       E.txt(c, 'every offset tried', 120, 600, { size: 20, w: 700, col: C.dim, a: triesA });
       for (let o = 0; o <= 10; o++) {
-        const seen = t >= S.b(1) || o <= sweep;
+        const seen = t >= S.b(2) || o <= sweep;
         if (!seen) continue;
         const r = cribAt(o).map(shown).join('');
         const ok = o === 4;
         const x = 120 + (o % 6) * 285, y = 650 + Math.floor(o / 6) * 80;
-        const hl = ok && t >= S.w(1, 'At position 4');
+        const hl = ok && t >= S.w(2, 'At position 4');
         cell(c, x, y, 265, 60, '', hl ? C.mint : ok ? C.dim : C.red, triesA, { glow: hl ? 0.5 : 0, fillA: hl ? 0.16 : 0.1 });
         E.txt(c, o + ':', x + 22, y + 31, { size: 18, w: 700, col: C.faint, a: triesA });
         E.txt(c, r, x + 150, y + 31, { size: 24, w: 700, mono: true, col: C.ink, al: 'center', a: triesA });
       }
-      E.txt(c, "readable text = a hit: P1 has ' me a' where P2 has ' the '", 1310, 810, { size: 21, w: 700, col: C.mint, al: 'center', a: a0 * S.pw(1, 'both messages leak', 0.6) });
-      const p2 = S.p(2, 0.5, 0, back);
+      E.txt(c, "readable text = a hit: P1 has ' me a' where P2 has ' the '", 1310, 810, { size: 21, w: 700, col: C.mint, al: 'center', a: a0 * S.pw(2, 'both messages leak', 0.6) });
+      const p2 = S.p(3, 0.5, 0, back);
       E.chip(c, 960, 885, 'under one key, a nonce must never repeat', { col: C.red, size: 28, a: clamp(p2), s: 0.75 + 0.25 * p2 });
     },
   };
@@ -489,7 +491,7 @@
       E.txt(c, '4 × 4 words × 4 bytes = 64 bytes', GX + 500, GY + 4 * CH + 36, { size: 24, w: 700, col: S.col, al: 'center', a: S.pw(0, '64-byte', 0.6) });
       // right: "expa" read little-endian
       const RX = 1170;
-      const pl = S.pw(1, 'little-endian', 0.6);
+      const pl = S.pw(1, 'Little-endian', 0.6);
       E.panel(c, RX, 240, 660, 300, { tint: C.cyan, a: a0 * p1, r: 20 });
       E.txt(c, 'LITTLE-ENDIAN: FIRST BYTE = LOWEST', RX + 30, 278, { size: 18, w: 800, col: C.cyan, ls: 2, a: a0 * p1 });
       const chars = ['e', 'x', 'p', 'a'], bytes = ['65', '78', '70', '61'];
@@ -749,8 +751,7 @@
         E.arrow(c, [[x + 150, 446], [x + 150, 476]], q, { col: C.dim, lw: 2.5 });
         cell(c, x, 480, 300, 50, '16 keystream bytes', C.gold, a0 * q, { size: 19, mono: false, w: 700 });
       }
-      const rules = [['unique nonce', 'unique nonce'], ['malleable', 'malleable'], ['no integrity', 'no integrity']];
-      rules.forEach((r, i) => E.chip(c, 560 + i * 400, 590, r[0], { col: C.red, size: 23, hollow: true, glow: false, a: a0 * S.p(0, 0.5, 1.5 + i * 0.4), w: 300 }));
+      E.chip(c, 960, 590, 'nonce, malleability, limits: the rules of Lecture 6', { col: C.dim, size: 23, hollow: true, glow: false, a: a0 * S.pw(0, 'rules', 0.5), w: 640 });
       // beat 1: speed (illustrative)
       const p1 = S.p(1, 0.6);
       const groups = [['with AES instructions', 'With A E S instructions', [['AES-CTR', 0.95, S.col], ['ChaCha20', 0.6, C.gold]]], ['without them', 'Without them', [['AES-CTR', 0.25, S.col], ['ChaCha20', 0.6, C.gold]]]];
@@ -765,15 +766,6 @@
           c.save(); c.globalAlpha *= a0 * pg; c.fillStyle = rgba(b[2], 0.6); E.rr(c, x + 110, by, 400 * b[1] * ease.out(pg), 34, 8); c.fill(); c.restore();
         });
       });
-      // beat 2: per-nonce limits
-      const p2 = S.p(2, 0.6);
-      const LX = 1270;
-      E.panel(c, LX, 650, 560, 230, { tint: C.gold, a: a0 * p2, r: 18 });
-      E.txt(c, 'PER-NONCE LIMIT', LX + 30, 685, { size: 18, w: 800, col: C.gold, ls: 3, a: a0 * p2 });
-      E.txt(c, 'AES-CTR, 12 B nonce + 4 B counter', LX + 30, 730, { size: 20, w: 700, col: S.col, a: a0 * p2 });
-      E.txt(c, '2³² × 16 B = 64 GB', LX + 30, 765, { size: 26, w: 800, col: C.ink, a: a0 * S.pw(2, '64 gigabytes', 0.5) });
-      E.txt(c, 'ChaCha20, 4 B counter', LX + 30, 815, { size: 20, w: 700, col: C.gold, a: a0 * p2 });
-      E.txt(c, '2³² × 64 B = 256 GB', LX + 30, 850, { size: 26, w: 800, col: C.ink, a: a0 * S.pw(2, 'gets 256', 0.5) });
     },
   };
 
@@ -800,7 +792,7 @@
       const chips = [['key: 32 bytes (256 bits)', 'Since J D K', C.orange], ['nonce: 12 bytes, never reused', 'fresh 12-byte', C.violet], ['counter: the first block number', 'starting counter', C.gold]];
       chips.forEach((ch, i) => E.chip(c, 380 + i * 580, 720, ch[0], { col: ch[2], size: 22, a: S.pw(0, ch[1], 0.5), w: 520 }));
       const p1 = S.p(1, 0.5, 0, back);
-      E.chip(c, 960, 830, 'plain ChaCha20 = confidentiality only: pay 100 → pay 900 still works', { col: C.red, size: 25, a: clamp(p1), s: 0.75 + 0.25 * p1 });
+      E.chip(c, 960, 830, 'plain ChaCha20 = confidentiality only: verify a MAC before decrypting', { col: C.red, size: 25, a: clamp(p1), s: 0.75 + 0.25 * p1 });
     },
   };
 
