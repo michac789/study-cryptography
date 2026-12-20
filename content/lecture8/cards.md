@@ -1,4 +1,4 @@
-<!-- Lecture 8: Stream Ciphers: RC4, ChaCha20 & AES-CTR -->
+<!-- Lecture 8: Stream Ciphers -->
 # From Pad to Stream
 ## From One-Time Pad to Stream Cipher
 - The **one-time pad** (Lecture 1) XORs the message with truly random bytes used once, but the pad must be **as long as the message**

@@ -1,4 +1,4 @@
-/* Lecture 6 video scenes (Block Ciphers & Modes). Registered with LV.def(6); see tools/video/README.md.
+/* Lecture 6 video scenes (Block Ciphers). Registered with LV.def(6); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -136,7 +136,7 @@
       hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 6', E.W / 2, 228 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = ['Block Ciphers', '& Modes'];
+      const lines = ['Block Ciphers'];
       let k = 0;
       lines.forEach((title, li) => {
         const size = 110;
@@ -148,7 +148,7 @@
           const p = back(clamp((t - 0.3 - k * 0.03) / 0.6));
           const col = mixc(mixc(C.cyan, C.gold, clamp(k / 12)), C.orange, clamp((k - 12) / 10));
           c.save();
-          c.translate(x + w / 2, 350 + li * 126 + (1 - p) * 40);
+          c.translate(x + w / 2, 410 + li * 126 + (1 - p) * 40);
           c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
           E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
           c.restore();
@@ -970,7 +970,7 @@
           const rw = i < 4 ? 0 : 1, kk = i % 4;
           E.chip(c, E.W / 2 + (kk - 1.5) * 340, 600 + rw * 70, r, { col: PAL[i % 6], size: 22, a: clamp(p) * fin, s: 0.6 + 0.4 * p, hollow: true });
         });
-        E.txt(c, 'Cryptography for Programmers  ·  Lecture 6  ·  Block Ciphers & Modes', E.W / 2, 810, { size: 24, w: 600, al: 'center', col: C.dim, a: fin * clamp((tt - 1.8) / 0.8), ls: 2 });
+        E.txt(c, 'Cryptography for Programmers  ·  Lecture 6  ·  Block Ciphers', E.W / 2, 810, { size: 24, w: 600, al: 'center', col: C.dim, a: fin * clamp((tt - 1.8) / 0.8), ls: 2 });
       }
     },
   };

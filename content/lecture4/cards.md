@@ -20,25 +20,30 @@
 - **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden. Same Ralph Merkle as the Merkle trees of Lecture 3, but a different construction: a chain, not a tree
 - **Why this design:** designers only have to make one fixed-size f secure. If f is collision-resistant, so is the whole hash, for any input length (the **Merkle–Damgård theorem**; its proof is why the padding includes the length)
 ![A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest. The IV words come from the square roots of the first eight primes](diagrams/md-chain.svg)
-## Inside the Compression Function
-- **Message schedule:** the 512-bit block is cut into **16 words of 32 bits** (W₀ … W₁₅), then stretched to **64 words** (W₁₆ … W₆₃), each made from four earlier words by rotating, shifting, XORing and adding
-- **64 rounds** run over eight **working words a … h**, which start as the incoming state. Round i mixes in one schedule word Wᵢ and one constant **Kᵢ**: the first 32 bits of the fractional parts of the cube roots of the first 64 primes, one per round (K₀ = `0x428a2f98`, from ∛2)
+## Inside the Compression Function: Two Sets of Words
+- f has **two different inputs**: the **incoming state** (256 bits = **8 words**: the previous block's result, or the IV) and the **message block** (512 bits = **16 words**). Inside, they become **two separate lists**: the block becomes the **message schedule W₀ … W₆₃** (**read-only**), and the state becomes the **working words a … h** (the **only** thing the rounds change)
+- **The schedule, built before any round runs:** cut the 512-bit block into 16 words **W₀ … W₁₅**, then compute **W₁₆ … W₆₃**, each from four earlier words: Wₜ = σ₁(Wₜ₋₂) + Wₜ₋₇ + σ₀(Wₜ₋₁₅) + Wₜ₋₁₆, where σ₀ and σ₁ XOR two rotations and a shift. For `abc`: W₀ = `61626380`, W₁ … W₁₄ = 0, W₁₅ = `00000018` (the length), W₁₆ = `61626380`, W₁₇ = `000f0000`
+- **The rounds:** a … h start as the **incoming state**, i.e. stateᵢ₋₁ from the chain (the previous block's result, or the IV for the first block); **round t reads one schedule word Wₜ and one constant Kₜ** and updates a … h. One word per round is why the schedule has exactly 64 words. Kₜ = the first 32 bits of the fractional parts of the cube roots of the first 64 primes (K₀ = `0x428a2f98`, from ∛2)
+- **Why expand, and why 64 rounds:** the expansion spreads every bit of the block across many of the 64 words, so a change anywhere in the message disturbs most rounds. Each round mixes only a little, so 64 of them leave a safety margin: the best known attacks break only cut-down versions with roughly half the rounds
 - Only cheap 32-bit operations: **addition mod 2³²** (add, drop any carry out of the top bit), **rotation** (bits pushed off one end come back at the other), **XOR** (1 where two bits differ)
-- **Ch(e, f, g)**, "choose" (here f is the sixth working word, not the compression function): for each bit position, where e has a 1 take f's bit, where e has a 0 take g's bit. With e = `1100`, f = `0101`, g = `0011`: the first two bits come from f (`01`), the last two from g (`11`), so Ch = `0111`
+![Step 1: the 512-bit block is cut into W0 to W15 and expanded to W16 to W63, a fixed message schedule. Step 2: 64 rounds each read one word Wt and one constant Kt and change only the eight working words a to h, which start as the incoming state; at the end, the incoming state is added back to give the new 256-bit state](diagrams/schedule.svg)
+## One Round, Step by Step
+- **Ch(e, f, g)**, "choose" (here f is the sixth working word, not the compression function): for each bit position, where e has a 1 take f's bit, where e has a 0 take g's bit. With e = `1100`, f = `0101`, g = `0011`: Ch = `0111`
 - **Maj(a, b, c)**, "majority": each output bit is whatever at least two of the three inputs have. With a = `1100`, b = `1010`, c = `0110`: the columns vote 1, 1, 1, 0, so Maj = `1110`
-## One Round and the Feed-Forward
-- **One round in plain words:** compute two temporary sums, T1 = h + Σ1(e) + Ch(e, f, g) + Kᵢ + Wᵢ and T2 = Σ0(a) + Maj(a, b, c), where Σ1(e) XORs three rotations of e (by 6, 11, 25) and Σ0(a) three rotations of a (by 2, 13, 22)
-- Then **only two words get new values**: **new a = T1 + T2** and **new e = d + T1**. The other six **shift one place**: b, c, d take the old a, b, c; f, g, h take the old e, f, g (old d and old h are used up). In round 1 of `abc`, a becomes `0x5d6aebcd` and e becomes `0xfa2a4622`
-- **Feed-forward:** after 64 rounds, the **incoming state is added back** word by word. Why: each round can be **run backwards** if you know Wᵢ (the shifted words give back b, c, d, f, g, h, then T1, T2, the old d and h follow by subtraction). Without the feed-forward, anyone with the output and the block could recover the input state; with it, the state appears on both sides of the addition, and undoing it is infeasible
-- **SHA-512** is the same design with 64-bit words:
+- **Two temporary sums:** T1 = h + Σ1(e) + Ch(e, f, g) + Kₜ + Wₜ and T2 = Σ0(a) + Maj(a, b, c), where Σ1(e) XORs three rotations of e (by 6, 11, 25) and Σ0(a) three rotations of a (by 2, 13, 22)
+- **Only two words get new values:** **new a = T1 + T2** and **new e = d + T1**. The other six **shift one place**: b, c, d take the old a, b, c; f, g, h take the old e, f, g. In round 0 of `abc`, a becomes `0x5d6aebcd` and e becomes `0xfa2a4622`
+![Eight working words a to h before and after one round: a gets T1 + T2, e gets d + T1, and b, c, d, f, g, h take the old a, b, c, e, f, g; the formulas for T1 and T2 are shown](diagrams/round.svg)
+## The Feed-Forward and SHA-512
+- **Feed-forward:** after round 63, the **incoming state** (8 words, **not** the message block) is **added back** word by word to the final a … h: 8 additions mod 2³². That sum is f's output, the new 256-bit state. For `abc`: `6a09e667` (IV word) + `506e3058` (a after 64 rounds) = `ba7816bf`, the first word of SHA-256(`abc`)
+- **Why:** each round can be **run backwards** if you know Wₜ (the shifted words give back b, c, d, f, g, h; then T1, T2 and the old d and h follow by subtraction). Without the feed-forward, anyone with the output and the block could recover the input state; with it, the state appears on both sides of the addition, and undoing it is infeasible
+- **SHA-512** is the same design with 64-bit words and 80 rounds:
 | | SHA-256 | SHA-512 |
 |---|---|---|
 | Word size | 32 bits | 64 bits |
 | Block | 512 bits (16 words) | 1024 bits (16 words) |
+| Schedule and rounds | 64 words, 64 rounds | 80 words, 80 rounds |
 | State and digest | 256 bits (8 words) | 512 bits (8 words) |
 | Length field in padding | 64 bits | 128 bits |
-| Rounds in f | 64 | 80 |
-![Eight working words a to h before and after one round: a gets T1 + T2, e gets d + T1, and b, c, d, f, g, h take the old a, b, c, e, f, g; the formulas for T1 and T2 are shown](diagrams/round.svg)
 
 # Length Extension
 ## Length Extension, Step by Step

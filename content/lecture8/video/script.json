@@ -1,5 +1,5 @@
 {
-  "title": "Stream Ciphers: RC4, ChaCha20 & AES-CTR",
+  "title": "Stream Ciphers",
   "chapters": [
     {
       "id": "pad",

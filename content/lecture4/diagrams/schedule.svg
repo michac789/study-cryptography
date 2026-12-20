@@ -1,0 +1,34 @@
+<svg viewBox="0 0 640 262">
+  <text x="20" y="16" class="h">1. Before any round: cut the block, then expand it</text>
+  <g text-anchor="middle" class="s">
+    <rect class="b" x="20" y="24" width="35" height="22" rx="3"/><text x="37.5" y="39">W0</text>
+    <rect class="b" x="57" y="24" width="35" height="22" rx="3"/><text x="74.5" y="39">W1</text>
+    <rect class="b" x="94" y="24" width="35" height="22" rx="3"/><text x="111.5" y="39">W2</text>
+    <rect class="b" x="131" y="24" width="35" height="22" rx="3"/><text x="148.5" y="39">…</text>
+    <rect class="b" x="168" y="24" width="35" height="22" rx="3"/><text x="185.5" y="39">W15</text>
+  </g>
+  <text x="215" y="39" class="s">16 words of 32 bits = the 512-bit block</text>
+  <text x="20" y="66" class="s">W16 … W63: each = σ1(W[t−2]) + W[t−7] + σ0(W[t−15]) + W[t−16]   (σ = rotations, a shift, XOR)</text>
+  <rect class="b" x="20" y="74" width="148" height="16" rx="3"/>
+  <rect class="a" x="170" y="74" width="450" height="16" rx="3"/>
+  <text x="94" y="86" text-anchor="middle" class="s">W0 … W15</text>
+  <text x="395" y="86" text-anchor="middle" class="s">W16 … W63 (computed)</text>
+  <text x="320" y="106" text-anchor="middle" class="s">the message schedule: 64 words, built once, never changed by the rounds</text>
+  <text x="20" y="136" class="h">2. 64 rounds change only a … h</text>
+  <path class="ln acc" d="M 606 92 C 606 122, 530 124, 527 146" marker-end="url(#ara)"/>
+  <text x="586" y="124" text-anchor="end" class="s ac">round t reads one word Wt and one constant Kt</text>
+  <g text-anchor="middle" class="h">
+    <rect class="g" x="80" y="150" width="52" height="30" rx="5"/><text x="106" y="170">a</text>
+    <rect class="g" x="140" y="150" width="52" height="30" rx="5"/><text x="166" y="170">b</text>
+    <rect class="g" x="200" y="150" width="52" height="30" rx="5"/><text x="226" y="170">c</text>
+    <rect class="g" x="260" y="150" width="52" height="30" rx="5"/><text x="286" y="170">d</text>
+    <rect class="g" x="320" y="150" width="52" height="30" rx="5"/><text x="346" y="170">e</text>
+    <rect class="g" x="380" y="150" width="52" height="30" rx="5"/><text x="406" y="170">f</text>
+    <rect class="g" x="440" y="150" width="52" height="30" rx="5"/><text x="466" y="170">g</text>
+    <rect class="g" x="500" y="150" width="52" height="30" rx="5"/><text x="526" y="170">h</text>
+  </g>
+  <path class="ln" d="M 552 165 H 580 V 192 H 60 V 165 H 78" marker-end="url(#ar)"/>
+  <text x="320" y="206" text-anchor="middle" class="s">repeat for rounds 0, 1, …, 63 (round t uses Wt)</text>
+  <text x="20" y="232" class="s">start: a … h = the incoming state, i.e. the previous block's result (the IV for the first block)</text>
+  <text x="20" y="250" class="s">end: final a … h + incoming state (the feed-forward) = the new 256-bit state</text>
+</svg>

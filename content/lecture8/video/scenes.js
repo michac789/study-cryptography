@@ -1,4 +1,4 @@
-/* Lecture 8 video scenes (Stream Ciphers: RC4, ChaCha20 & AES-CTR). Registered with LV.def(8); see tools/video/README.md.
+/* Lecture 8 video scenes (Stream Ciphers). Registered with LV.def(8); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -158,7 +158,7 @@
       hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 8', E.W / 2, 238 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = [['Stream Ciphers', 110], ['RC4, ChaCha20 & AES-CTR', 76]];
+      const lines = [['Stream Ciphers', 120]];
       let k = 0;
       lines.forEach(([title, size], li) => {
         const total = E.measure(c, title, size, 800);
@@ -169,7 +169,7 @@
           const p = back(clamp((t - 0.3 - k * 0.025) / 0.6));
           const col = mixc(mixc(C.cyan, C.gold, clamp(k / 14)), C.orange, clamp((k - 14) / 20));
           c.save();
-          c.translate(x + w / 2, 360 + li * 120 + (1 - p) * 40);
+          c.translate(x + w / 2, 420 + li * 120 + (1 - p) * 40);
           c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
           E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
           c.restore();
@@ -876,7 +876,7 @@
         const p = S.pw(0, r[1], 0.6, 0, back);
         E.chip(c, E.W / 2, 340 + i * 78, r[0], { col: r[2], size: 28, a: clamp(p), s: 0.8 + 0.2 * p, w: 1000 });
       });
-      E.txt(c, 'Cryptography for Programmers  ·  Lecture 8  ·  Stream Ciphers: RC4, ChaCha20 & AES-CTR', E.W / 2, 800, { size: 24, w: 600, al: 'center', col: C.dim, a: clamp((t - S.w(0, 'banned') - 0.4) / 0.8), ls: 2 });
+      E.txt(c, 'Cryptography for Programmers  ·  Lecture 8  ·  Stream Ciphers', E.W / 2, 800, { size: 24, w: 600, al: 'center', col: C.dim, a: clamp((t - S.w(0, 'banned') - 0.4) / 0.8), ls: 2 });
     },
   };
 })();

@@ -1,4 +1,4 @@
-/* Lecture 9 video scenes (Authenticated Encryption (AEAD)). Registered with LV.def(9); see tools/video/README.md.
+/* Lecture 9 video scenes (Authenticated Encryption). Registered with LV.def(9); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -79,7 +79,7 @@
       hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 9', E.W / 2, 228 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = ['Authenticated', 'Encryption (AEAD)'];
+      const lines = ['Authenticated', 'Encryption'];
       let k = 0;
       lines.forEach((title, li) => {
         const size = 100;
@@ -855,7 +855,7 @@
         c.restore();
       });
       const fin = S.at(S.dur - 2.6, 0.8);
-      E.txt(c, 'Cryptography for Programmers  ·  Lecture 9  ·  Authenticated Encryption (AEAD)', E.W / 2, 860, { size: 24, w: 600, al: 'center', col: C.dim, a: fin, ls: 2 });
+      E.txt(c, 'Cryptography for Programmers  ·  Lecture 9  ·  Authenticated Encryption', E.W / 2, 860, { size: 24, w: 600, al: 'center', col: C.dim, a: fin, ls: 2 });
     },
   };
 })();

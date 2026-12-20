@@ -1,4 +1,4 @@
-<!-- Lecture 6: Block Ciphers & Modes -->
+<!-- Lecture 6: Block Ciphers -->
 # Block Ciphers
 ## Symmetric Encryption and Block Ciphers
 - **Symmetric:** the **same secret key K** encrypts and decrypts; the algorithm is public, only the key is secret (Kerckhoffs, Lecture 1)

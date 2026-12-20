@@ -1,4 +1,4 @@
-<!-- Lecture 9: Authenticated Encryption (AEAD) -->
+<!-- Lecture 9: Authenticated Encryption -->
 # Why One Primitive
 ## Encryption Needs Authentication
 - Encryption alone is **malleable** (Lectures 6 and 8): flip a CTR or ChaCha20 ciphertext bit and the same plaintext bit flips, with no error. A MAC (Lecture 5) detects changes but hides nothing; real systems need **both**, on every message
