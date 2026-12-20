@@ -30,7 +30,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -262,7 +262,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "You'll meet this when choosing an ML-KEM parameter set, reviewing a post-quantum library, or reading a timing-bug advisory.",

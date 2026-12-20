@@ -284,7 +284,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "You'll meet this in disk and backup encryption, and in legacy CBC code: plain AES, a fixed IV, no integrity check.",

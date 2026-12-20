@@ -65,7 +65,7 @@
 | Long-term key's job | Key exchange (and identity) | Authentication only |
 | Forward secrecy | No | **Yes** |
 
-## Where You'll Meet It
+## In Practice
 - **TLS handshakes:** browsers and servers typically send an X25519 `key_share` in TLS 1.3, fresh for each connection
 - **SSH:** `curve25519-sha256` is a widely used key exchange; the `known_hosts` file is how SSH authenticates the server's key
 - **VPNs:** WireGuard is built on Curve25519; IPsec/IKE also runs (EC)DH key exchanges

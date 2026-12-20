@@ -77,7 +77,7 @@
 | Check | the trusted root | equal? Then C is in the tree |
 ![A Merkle tree over four blocks A, B, C and D. The leaf hashes H(A) to H(D) pair up into H_AB and H_CD, which hash into the root. To prove C, the proof sends H(D), on the right, and H_AB, on the left; the verifier computes H_CD and then the root, and compares it with the trusted root](diagrams/merkle-proof.svg)
 
-## Where You'll Meet It
+## In Practice
 - **Download checksums** (`sha256sum`): catch corruption; they stop attackers only if the checksum comes from a trusted place
 - **Git object IDs**: every blob, tree and commit is named by the hash of its content (SHA-1, with SHA-256 repositories supported)
 - **Content-addressed storage**: Docker image digests (`sha256:…`), artifact caches, npm `integrity` fields (`sha512-…`), HTML Subresource Integrity (`sha384-…`)

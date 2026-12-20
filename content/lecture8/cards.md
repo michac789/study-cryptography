@@ -63,7 +63,7 @@
 - A toy ChaCha20 (quarter-round, 10 double rounds, add-back, XOR) reproduces RFC 8439 §2.4.2 (`6e2e359a…`) byte for byte, identical to the JDK's `Cipher`; real code always uses `Cipher`
 - **Plain ChaCha20 has no integrity**: flipped bits decrypt silently, so add a MAC (Lecture 5) and verify it before decrypting (as with Lecture 6's padding oracle)
 
-## Where You'll Meet It
+## In Practice
 - **Phones and small chips without AES hardware:** TLS and VPNs often pick ChaCha20 there; servers with AES instructions prefer AES
 - **Random number generators:** the Linux kernel's generator is built on ChaCha20
 - **Code review:** RC4 anywhere, a fixed or reused nonce, a nonce reset to zero on restart, or encryption with no MAC

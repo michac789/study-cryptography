@@ -73,7 +73,7 @@
 | Removing a member | Easy | Everyone re-sends keys | One path update, about log₂(n) |
 | Fits | Small groups | Medium groups | Large groups, standard interop |
 
-## Where You'll Meet It
+## In Practice
 - **"End-to-end encrypted" claims:** ask who holds the keys, what happens to backups and linked devices, and how users verify keys
 - **Messengers:** the Signal protocol (X3DH plus the double ratchet) is used by Signal and was adopted by other large messengers; MLS is an IETF standard for group messaging and cross-app interoperability
 - **Building chat features:** don't design your own protocol; use a vetted library (libsignal, an MLS implementation such as OpenMLS) and keep the server blind to content

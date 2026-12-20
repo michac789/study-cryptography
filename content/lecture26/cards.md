@@ -56,7 +56,7 @@
 | Gidney & Ekerå (2019) | about 20 million | about 8 hours |
 | Gidney (2025) | under 1 million | under a week |
 
-## Where You'll Meet It
+## In Practice
 - **Reading "quantum breaks RSA" headlines:** ask whether the count is physical or logical qubits, what the error rates are, and what was actually factored
 - **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–15) takes, with resource estimates that keep falling
 - **Choosing key sizes:** Grover is why long-lived data gets AES-256 and SHA-256 or better, not a new symmetric algorithm

@@ -67,7 +67,7 @@
 | RS / HS confusion | Sets `alg: HS256` and HMACs the token with the server's **RSA public key** as the secret | Pin the algorithm and the key type; never let the header choose |
 | Claims before verify | Edits claims a sloppy service reads before (or without) verifying | Verify first, then decode and check `exp`, `iss`, `aud` |
 
-## Where You'll Meet It
+## In Practice
 - **Sign-in tokens:** JWT / JWS access tokens, **OpenID Connect** ID tokens, **SAML** assertions (signed XML from an identity provider)
 - **Code and package signing:** app stores, OS updates, Linux package repositories and Maven Central check signatures before installing
 - **Git:** `git commit -S` signs a commit with an SSH or GPG key, and hosting sites show it as verified

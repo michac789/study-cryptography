@@ -85,7 +85,7 @@
 | AddRoundKey | AddRoundKey (the same XOR) |
 
 # In Practice
-## Where You'll Meet It
+## In Practice
 - **"Hardware-accelerated AES"** in CPU specs and benchmarks: AES-NI-style round instructions
 - **Known-answer tests:** checking a crypto provider, a hardware security module or a port against the FIPS 197 vectors (`69c4e0d8…`)
 - **Choosing AES-128 vs AES-256:** 10 vs 14 rounds, so AES-256 costs roughly 40% more per block; both are far beyond brute force

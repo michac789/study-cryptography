@@ -30,7 +30,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -308,7 +308,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "One warning: fast software AES reads tables at key-dependent positions, so cache timing can leak key bytes. AES-NI runs rounds in hardware, fast and constant-time, and the JDK uses it.",

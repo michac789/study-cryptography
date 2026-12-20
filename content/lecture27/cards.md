@@ -72,7 +72,7 @@
 - **4. Signatures later:** certificates, code signing and tokens move to ML-DSA (or SLH-DSA) as standards, CAs and tools mature
 - **Symmetric:** use **AES-256** (or ChaCha20) and SHA-256 or better for data that must stay secret for a long time; plan for **kilobyte** keys and signatures in headers, databases, cookies and packets
 
-## Where You'll Meet It
+## In Practice
 - **TLS libraries and browsers:** hybrid `X25519MLKEM768` key exchange, often already on by default; you get it by upgrading, not by writing code
 - **SSH:** newer OpenSSH versions also default to a hybrid post-quantum key exchange
 - **Long-lived secrets:** medical, legal and financial records, backups and archives, where harvest now, decrypt later matters most

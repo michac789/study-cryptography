@@ -287,7 +287,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "You'll meet it on phones without AES hardware, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",

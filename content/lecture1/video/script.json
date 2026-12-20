@@ -8,28 +8,33 @@
     },
     {
       "id": "shift",
-      "title": "Shifts & substitutions",
+      "title": "Substitution ciphers",
       "color": "#f08a4b"
     },
     {
       "id": "vig",
-      "title": "Vigenère's repeating key",
+      "title": "Vigenère cipher",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "otp",
-      "title": "The one-time pad",
-      "color": "#a99bf5"
-    },
-    {
       "id": "hist",
-      "title": "Enigma & Kerckhoffs",
+      "title": "Enigma machine",
       "color": "#7aa7f5"
     },
     {
+      "id": "otp",
+      "title": "One-time pad",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "kerck",
+      "title": "Kerckhoffs's principle",
+      "color": "#ee86b4"
+    },
+    {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a"
     }
   ],
@@ -60,6 +65,9 @@
         },
         {
           "text": "The attacker sees only the ciphertext, and wants the message, or better, the key."
+        },
+        {
+          "text": "The simplest idea: swap each letter for another one."
         }
       ]
     },
@@ -133,6 +141,9 @@
         },
         {
           "text": "Lesson two: a huge key space isn't enough. If the ciphertext keeps the plaintext's patterns, it leaks."
+        },
+        {
+          "text": "One fixed swap per letter leaks the letter patterns. So change the swap as you go."
         }
       ]
     },
@@ -179,62 +190,9 @@
         },
         {
           "text": "Lesson three: a repeating key leaks. Never reuse key material."
-        }
-      ]
-    },
-    {
-      "id": "xor",
-      "chapter": "otp",
-      "title": "XOR",
-      "beats": [
-        {
-          "text": "Computers work with bits, and their favourite way to mix in a key is XOR: one if the bits differ, zero if they match.",
-          "tts": "Computers work with bits, and their favourite way to mix in a key is ex-or: one if the bits differ, zero if they match."
         },
         {
-          "text": "XOR the letter H with the key byte K, and you get three.",
-          "tts": "Ex-or the letter H with the key byte K, and you get three."
-        },
-        {
-          "text": "XOR with the same key again, and the H comes back. Encrypting and decrypting are the same operation.",
-          "tts": "Ex-or with the same key again, and the H comes back. Encrypting and decrypting are the same operation."
-        }
-      ]
-    },
-    {
-      "id": "otp",
-      "chapter": "otp",
-      "title": "Perfect secrecy",
-      "beats": [
-        {
-          "text": "The one-time pad XORs the message with a truly random key, as long as the message.",
-          "tts": "The one-time pad ex-ors the message with a truly random key, as long as the message."
-        },
-        {
-          "text": "Claude Shannon proved it has perfect secrecy: the ciphertext reveals nothing about the message except its length."
-        },
-        {
-          "text": "Any message of that length is possible: with the right pad, the same ciphertext decrypts to anything."
-        },
-        {
-          "text": "The catch: the key is as long as the message, must be shared in advance, and must never be used twice."
-        }
-      ]
-    },
-    {
-      "id": "reuse",
-      "chapter": "otp",
-      "title": "Never reuse the pad",
-      "beats": [
-        {
-          "text": "Reuse a pad, and the key cancels out: C one XOR C two equals P one XOR P two.",
-          "tts": "Reuse a pad, and the key cancels out: C one ex-or C two equals P one ex-or P two."
-        },
-        {
-          "text": "Guess a word in one message, and the matching part of the other appears."
-        },
-        {
-          "text": "Reused Soviet pads were read this way, in the Venona project."
+          "text": "The key still repeats every few letters. So make it repeat far less often."
         }
       ]
     },
@@ -306,12 +264,75 @@
         },
         {
           "text": "Lesson four: complexity is not security. Known plaintext and sloppy procedures break ciphers."
+        },
+        {
+          "text": "Even 10²⁰ keys fell. So can any cipher be perfect?",
+          "tts": "Even ten to the twenty keys fell. So can any cipher be perfect?"
+        }
+      ]
+    },
+    {
+      "id": "xor",
+      "chapter": "otp",
+      "title": "XOR",
+      "beats": [
+        {
+          "text": "Computers work with bits, and their favourite way to mix in a key is XOR: one if the bits differ, zero if they match.",
+          "tts": "Computers work with bits, and their favourite way to mix in a key is ex-or: one if the bits differ, zero if they match."
+        },
+        {
+          "text": "XOR the letter H with the key byte K, and you get three.",
+          "tts": "Ex-or the letter H with the key byte K, and you get three."
+        },
+        {
+          "text": "XOR with the same key again, and the H comes back. Encrypting and decrypting are the same operation.",
+          "tts": "Ex-or with the same key again, and the H comes back. Encrypting and decrypting are the same operation."
+        }
+      ]
+    },
+    {
+      "id": "otp",
+      "chapter": "otp",
+      "title": "Perfect secrecy",
+      "beats": [
+        {
+          "text": "The one-time pad XORs the message with a truly random key, as long as the message.",
+          "tts": "The one-time pad ex-ors the message with a truly random key, as long as the message."
+        },
+        {
+          "text": "Claude Shannon proved it has perfect secrecy: the ciphertext reveals nothing about the message except its length."
+        },
+        {
+          "text": "Any message of that length is possible: with the right pad, the same ciphertext decrypts to anything."
+        },
+        {
+          "text": "The catch: the key is as long as the message, must be shared in advance, and must never be used twice."
+        }
+      ]
+    },
+    {
+      "id": "reuse",
+      "chapter": "otp",
+      "title": "Never reuse the pad",
+      "beats": [
+        {
+          "text": "Reuse a pad, and the key cancels out: C one XOR C two equals P one XOR P two.",
+          "tts": "Reuse a pad, and the key cancels out: C one ex-or C two equals P one ex-or P two."
+        },
+        {
+          "text": "Guess a word in one message, and the matching part of the other appears."
+        },
+        {
+          "text": "Reused Soviet pads were read this way, in the Venona project."
+        },
+        {
+          "text": "So real systems use short keys, used again and again, and their security must rest on the key alone."
         }
       ]
     },
     {
       "id": "kerckhoffs",
-      "chapter": "hist",
+      "chapter": "kerck",
       "title": "Kerckhoffs's principle",
       "beats": [
         {

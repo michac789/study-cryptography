@@ -34,7 +34,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -279,7 +279,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "You'll meet AEAD in encrypted database fields and cookies, and in every TLS 1.3 record.",

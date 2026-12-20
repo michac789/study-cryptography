@@ -82,7 +82,7 @@
 | Job | Many independent keys from one | Make every guess expensive |
 | On a password | **Wrong**: guessing stays fast | Right |
 
-## Where You'll Meet It
+## In Practice
 - **Login systems:** `users.password_hash` holding `$argon2id$…` or `$2b$12$…` strings; frameworks such as Spring Security's `DelegatingPasswordEncoder` prefix the algorithm so old hashes can be upgraded at login
 - **"Encrypt with a password":** password managers, encrypted archives and backups, Java keystores (PKCS #12 files use a password-based KDF). The recipe: Argon2id or PBKDF2 with a random salt → 256-bit AES key → AES-GCM (Lecture 9); store `salt || settings || nonce || ciphertext || tag`
 - **Deriving keys:** separate encryption and MAC keys, or per-tenant keys, from one master key with HKDF and distinct info labels; TLS 1.3 derives all its traffic keys with HKDF (RFC 8446)

@@ -78,7 +78,7 @@
 - Finality under proof of work is **probabilistic**: wait for several blocks on top before treating a payment as final
 - If one organisation runs the system anyway, a **signed, Merkle-tree append-only log** (like Certificate Transparency) usually gives the same tamper evidence far more cheaply
 
-## Where You'll Meet It
+## In Practice
 - **Crypto-wallet integrations:** derive receiving addresses from an `xpub` on the server, keep signing keys in hardware or a threshold service, and check every hash and encoding against test vectors
 - **"Blockchain" proposals:** ask who must be prevented from rewriting what; a signed append-only log often suffices
 - **Key-custody design:** seed backups, hardware wallets, multisig and threshold signing, and deterministic or well-tested nonces

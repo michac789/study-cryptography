@@ -29,7 +29,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -309,7 +309,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "Where will you meet MACs? In webhooks: GitHub sends an HMAC-SHA256 of the raw body in a header.",

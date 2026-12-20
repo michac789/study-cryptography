@@ -78,7 +78,7 @@
 - **Vetted libraries:** the JDK's `Signature`, `Cipher`, `Mac` and `KeyAgreement`, or Tink and libsodium, use hardware instructions, ladders and blinding; X25519 and Ed25519 were designed to be easy to implement in constant time
 - **Check for faults:** verify a signature before sending it; keep keys in HSMs or smart cards that resist physical attacks
 - **Reduce what's measurable:** rate limits and lockouts, but these make attacks slower and don't remove the leak
-## Where You'll Meet It
+## In Practice
 - **Reviewing auth code:** `equals` on API keys, session tokens, webhook HMACs, reset tokens, TOTP codes; anything secret compared with an early exit
 - **Hand-rolled crypto:** `BigInteger.modPow` with a private key, home-made AES tables, custom curve arithmetic; replace it with a vetted primitive
 - **Shared hardware:** multi-tenant cloud hosts, browsers running many sites (site isolation and coarser timers came after Spectre)

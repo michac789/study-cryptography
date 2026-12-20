@@ -33,7 +33,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -311,7 +311,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "Payment integrations: hosted fields keep the PAN off your servers. PCI audits: scope, custodians, key blocks.",

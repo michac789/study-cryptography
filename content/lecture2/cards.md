@@ -81,7 +81,7 @@
 | **Salt** | No | A random value stored **next to each password** | Unique per password, so equal passwords look different |
 
 # In Practice
-## Where You'll Meet It
+## In Practice
 - **Session IDs** in cookies, **API keys**, **password reset links**, **CSRF tokens**, email verification and invite links, OAuth `state` values
 - Each is a **bearer secret**: whoever guesses or predicts it acts as you
 - Generate every one with `SecureRandom`, with **at least 128 bits** (OWASP's floor for session IDs is 64 bits of entropy)

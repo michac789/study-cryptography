@@ -91,7 +91,7 @@
 | Valid | Only with that provider | Across the network, limited to a merchant or device |
 | Updates when the card is reissued | No | Yes, the network keeps it current |
 
-## Where You'll Meet It
+## In Practice
 - **Payment integrations:** hosted fields and provider SDKs keep the PAN off your servers; store the provider's token, never the CVV2
 - **PCI audits:** scope diagrams, "where could a PAN be logged?", key custodians, dual control and key-block requirements
 - **Test cards:** test PANs pass the Luhn check but aren't real accounts; EMV test cards use **test keys**, so their cryptograms verify only against test hosts

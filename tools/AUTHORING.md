@@ -131,7 +131,7 @@ A deep-dive or applied lecture may back-reference any earlier lecture. Core lect
 ## Recap cards (`cards.md`)
 - **Format:** `<!-- Lecture N: Title -->`, `# Section` (short, title case), `## Card Title` (title case), `- bullet` lines (3–5 per card), an optional Markdown table (`| a | b |` rows) per card, an optional diagram `![alt](diagrams/x.svg)`.
 - **Length:** very concise, **6–9 cards per lecture**: the core concepts and the classic comparisons, as tables.
-- **"Where You'll Meet It":** every lecture has **one card** with that title, listing concrete developer situations.
+- **"In Practice":** every lecture has **one card** with that title, listing concrete developer situations.
 - **Java:** inline code (`` `Cipher.getInstance("AES/GCM/NoPadding")` ``) is fine in bullets. Longer code belongs in the video and the quizzes.
 - **Diagrams:** only when they clearly help. 640-wide SVG using the classes in `style.css`; see `../study-cs5425/content/lecture9/diagrams/*.svg` (no ids, no inline colours, no `<style>`).
 

@@ -70,7 +70,7 @@
 | Malware on the running laptop | No |
 | A leaked cloud access key | No |
 
-## Where You'll Meet It
+## In Practice
 - **Encrypting backups and exports:** a database dump or customer export sealed with age (or chunked AEAD) to a recipient key kept offline
 - **Laptop encryption policy:** BitLocker or FileVault with hardware-held keys, recovery keys escrowed, screens locked when unattended
 - **Signed releases:** checking a package's or Git tag's PGP signature before trusting it

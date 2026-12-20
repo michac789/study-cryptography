@@ -46,7 +46,7 @@
   },
   {
    "id": "wrap",
-   "title": "Where you'll meet it",
+   "title": "In practice",
    "color": "#f0b349",
    "style": "wrap",
    "start": 329.202,
@@ -417,7 +417,7 @@
   {
    "id": "meet",
    "chapter": "wrap",
-   "title": "Where you'll meet it",
+   "title": "In practice",
    "start": 329.202,
    "end": 346.208,
    "beats": [

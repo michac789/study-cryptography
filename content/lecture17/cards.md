@@ -91,7 +91,7 @@
 - It doesn't stop malware, phishing, tracking cookies or logins that identify you; **DNS** queries can leak outside the tunnel if they aren't routed into it
 - Split tunneling sends only some routes through the tunnel; everything else goes out directly, unprotected by the VPN
 
-## Where You'll Meet It
+## In Practice
 - **Corporate VPNs:** remote access to internal services, usually IKEv2, a TLS-based VPN or WireGuard, with user login on top of the device's key or certificate
 - **Cloud site-to-site links:** IPsec tunnels between an office router and a cloud network's VPN gateway, often with a PSK; generate it long and random
 - **Your own infrastructure:** WireGuard between servers or into a home lab; review AllowedIPs like a firewall rule and rotate keys when people leave

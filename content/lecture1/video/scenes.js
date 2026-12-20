@@ -25,6 +25,12 @@
     E.panel(c, x - w / 2, y - h / 2, w, h, { tint: o.col || C.ink, glow: o.glow ? (o.col || C.ink) : null, glowA: o.glow || 0, a, r: o.r == null ? 10 : o.r, fill: o.fill });
     E.txt(c, ch, x, y + 1, { size: o.size || 30, w: 800, al: 'center', col: o.tc || C.ink, a, mono: true });
   }
+  // A one-line bridge to the next chapter
+  function bridge(c, S, k, text, col, y) {
+    const a = S.p(k, 0.6);
+    if (a <= 0) return;
+    E.chip(c, E.W / 2, y || 849, text, { col, size: 26, a, s: 0.85 + 0.15 * a });
+  }
   // A takeaway banner
   function lesson(c, x, y, w, label, text, col, a, size) {
     if (a <= 0) return;
@@ -146,6 +152,8 @@
         E.txt(c, '…or better, the key', 1430, y + 425, { size: 24, w: 700, col: C.gold, a: S.pw(2, 'or better', 0.5) });
         E.arrow(c, [[1700, y + 76], [1700, y + 244]], clamp(pa), { col: C.red, lw: 2.5, dash: [6, 6], dashOff: -t * 30 });
       }
+      const pb = S.p(3, 0.6);
+      if (pb > 0) E.chip(c, 640, 760, 'simplest idea: swap each letter →', { col: C.cyan, size: 28, a: pb, s: 0.85 + 0.15 * pb });
     },
   };
 
@@ -370,6 +378,7 @@
         E.txt(c, 'LESSON 2', 1530, 580, { size: 20, w: 800, col: C.orange, ls: 3, a: p3 });
         E.para(c, 'A huge key space isn’t enough. Ciphertext must not keep the plaintext’s patterns.', 1530, 625, 270, { size: 23, w: 600, a: p3 });
       }
+      bridge(c, S, 4, 'next: change the swap as you go →', C.orange, 862);
     },
   };
 
@@ -478,7 +487,8 @@
         }
       }
       E.txt(c, 'a real message gives each column hundreds of letters: plenty for counting', 960, py + ph + 30, { size: 20, w: 600, al: 'center', col: C.dim, a: S.pw(4, 'frequency analysis', 0.6, 0.8) * (1 - S.p(5, 0.3)) });
-      lesson(c, 330, 812, 1260, 'LESSON 3', 'a repeating key leaks: never reuse key material', C.gold, S.p(5, 0.7));
+      lesson(c, 330, 812, 1260, 'LESSON 3', 'a repeating key leaks: never reuse key material', C.gold, S.p(5, 0.7) * (1 - S.p(6, 0.4)));
+      bridge(c, S, 6, 'next: make the key repeat far less often →', C.gold);
     },
   };
 
@@ -663,8 +673,9 @@
       // beat 2: Venona
       const p2 = S.p(2, 0.7, 0, back);
       if (p2 > 0) {
-        E.chip(c, 960, 840, 'Venona: reused Soviet pads, read by US codebreakers', { col: C.violet, size: 24, a: clamp(p2), s: 0.8 + 0.2 * p2 });
+        E.chip(c, 960, 840, 'Venona: reused Soviet pads, read by US codebreakers', { col: C.violet, size: 24, a: clamp(p2) * (1 - S.p(3, 0.4)), s: 0.8 + 0.2 * p2 });
       }
+      bridge(c, S, 3, 'real systems: short keys, so security rests on the key alone', C.violet, 840);
     },
   };
 
@@ -928,7 +939,8 @@
         E.txt(c, '8 of 10 positions ruled out by the flaw; the bombe tests settings for the rest', 960, 724, { size: 22, w: 600, al: 'center', col: C.ink, a: S.pw(3, 'ruled out', 0.5) });
         E.txt(c, 'real Enigma I, rotors I-II-III, start AXK, no plugboard: HEUTE WETTER KLAR = "today weather clear"', 960, 762, { size: 17, w: 600, al: 'center', col: C.faint, a: showPlain });
       }
-      lesson(c, 330, 810, 1260, 'LESSON 4', 'complexity is not security', C.blue, S.p(4, 0.7));
+      lesson(c, 330, 810, 1260, 'LESSON 4', 'complexity is not security', C.blue, S.p(4, 0.7) * (1 - S.p(5, 0.4)));
+      bridge(c, S, 5, 'even 10²⁰ keys fell: can any cipher be perfect?', C.blue);
     },
   };
 
@@ -1065,7 +1077,7 @@
         c.save(); c.translate(E.W / 2, 450); c.scale(0.85 + 0.15 * pt, 0.85 + 0.15 * pt);
         E.txt(c, "That's classical cryptography.", 0, 0, { size: 96, w: 800, al: 'center', grad: [C.cyan, C.violet, C.pink, C.orange], a: clamp(pt), glow: 30, glowCol: rgba(C.violet, 0.7) });
         c.restore();
-        const recap = ['Caesar', 'substitution', 'frequency analysis', 'Vigenère + Kasiski', 'XOR', 'one-time pad', 'Enigma rotors', 'Kerckhoffs'];
+        const recap = ['Caesar', 'substitution', 'frequency analysis', 'Vigenère + Kasiski', 'Enigma rotors', 'XOR', 'one-time pad', 'Kerckhoffs'];
         recap.forEach((r, i) => {
           const p = back(clamp((tt - 0.8 - i * 0.09) / 0.5));
           const row = i < 4 ? 0 : 1, k = i % 4;

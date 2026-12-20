@@ -91,7 +91,7 @@
 | Who can make a valid tag? | Everyone who can verify it |
 | Can it convince a third party? | **No**: either key holder could have made it |
 | Keys needed | One shared secret per pair of parties, agreed in advance |
-## Where You'll Meet It
+## In Practice
 - **Webhook signatures:** GitHub sends `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body>`; Stripe MACs `timestamp.body` so stale deliveries can be rejected
 - **Signed cookies and sessions:** `value.tag`, so users can read the value but not change it (still **not** encrypted)
 - **API request signing:** **AWS Signature Version 4** derives a signing key through a chain of HMAC-SHA256 steps (date, region, service) and MACs a canonical form of each request

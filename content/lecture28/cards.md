@@ -72,7 +72,7 @@
 - Correct math isn't enough: use a **vetted, maintained library** (Bouncy Castle on Java 21, your TLS stack), and apply its security updates
 - Don't hand-roll ML-KEM or ML-DSA from the papers; test any library against the official test vectors
 
-## Where You'll Meet It
+## In Practice
 - **Choosing ML-KEM parameter sets:** 768 by default, 1024 for category-5 policies; and budgets for kilobyte keys and ciphertexts in headers, columns and packets
 - **Reviewing PQ libraries:** constant-time decapsulation, FO re-encryption check, implicit rejection, test vectors, maintenance and update history
 - **Timing-bug advisories:** KyberSlash-style reports; understand what leaks, then upgrade the library

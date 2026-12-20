@@ -93,8 +93,8 @@
 | `ssh-rsa` (as a signature algorithm) | RSA with SHA-1 | No: disabled by default |
 | `ssh-dss` | DSA | No: removed |
 
-# Where You'll Meet It
-## Where You'll Meet It
+# In Practice
+## In Practice
 - **Git over SSH:** `git@host:org/repo.git`; the key you sign with picks your account, and the host's fingerprint is published by the hosting site so you can check it on first connect
 - **CI deploy keys:** a per-repository key (read-only unless you allow writes) stored as a CI secret, with the host key **pinned** in a pre-filled `known_hosts`, never `StrictHostKeyChecking=no`
 - **Bastion hosts:** `ProxyJump` instead of agent forwarding; short-lived SSH certificates from a CA instead of long-lived keys in `authorized_keys`

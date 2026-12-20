@@ -93,7 +93,7 @@
 | To secure a connection | TLS 1.3 | `SSLContext`, `HttpClient` | 13 |
 | To encrypt lots of data under a KMS key | Envelope encryption | AES-GCM with a DEK, wrapped by a KMS-held KEK | 23 |
 
-## Where You'll Meet It
+## In Practice
 - **Cloud KMS and secret managers:** encryption keys and database passwords fetched at runtime, every use audited; config files with wrapped values (`db_password: ENC[…]`) only the KMS can open
 - **CI secrets:** deploy tokens masked in build logs, scoped to one environment, and short-lived where the platform allows
 - **Picking a library and signing releases:** FIPS requirements in contracts, which TLS library your runtime ships, signed packages and images in the deploy pipeline

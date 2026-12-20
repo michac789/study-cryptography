@@ -105,7 +105,7 @@
 | `doFinal(plain)` | Ciphertext ‖ tag |
 | `AEADBadTagException` | Tag check failed: nothing decrypted |
 
-## Where You'll Meet It
+## In Practice
 - **Field-level encryption:** a credit card number or tax ID in a database column, sealed with AES-GCM and the row ID + column as AAD
 - **Encrypted cookies and tokens:** session data the client stores but can neither read nor change (`base64(nonce ‖ ciphertext ‖ tag)`)
 - **TLS 1.3:** every record is protected by an AEAD, usually AES-GCM or ChaCha20-Poly1305 (RFC 8446)

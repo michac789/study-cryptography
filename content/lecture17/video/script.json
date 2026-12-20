@@ -30,7 +30,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -226,7 +226,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "You'll meet VPNs as corporate remote access, as IPsec links between an office and a cloud network, as WireGuard between servers, and in consumer-VPN marketing.",

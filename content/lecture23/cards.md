@@ -47,7 +47,7 @@
 - **One (key, nonce) once; fresh IVs;** deterministic nonces (RFC 6979 / EdDSA) remove a whole class of bugs
 - **Trust the generator:** seed from the OS CSPRNG, never a PID or clock; remove dead protocol versions; don't roll your own — use vetted libraries
 
-## Where You'll Meet It
+## In Practice
 - **Code review:** a distinct "bad padding" error, a reused IV/nonce, ECB mode, or RSA PKCS #1 v1.5 decryption are findings to flag
 - **Pentest and CVE reports:** padding-oracle, Bleichenbacher/ROBOT, FREAK/Logjam/POODLE and weak-RNG advisories, and what each requires
 - **"Why we banned that mode":** the reason a team forbids CBC-without-a-MAC, PKCS #1 v1.5, or `new Random()` for secrets

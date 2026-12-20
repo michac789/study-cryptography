@@ -1,0 +1,64 @@
+# Course progress and decisions (hand-off note)
+
+Last updated: 2026-12-20. Read this first when continuing work in a new session.
+
+## Status
+- **28 lectures in 7 parts:** Part 1 = L1–5, Part 2 = L6–10, Part 3 = L11–14, Part 4 = L15–18, Part 5 = L19–22, Part 6 = L23–25, Part 7 = L26–28. **7 tests**, one per part (Test 1 = L1–5, Test 2 = L6–10).
+- **Polished:** L1–L10 (Parts 1 and 2) and Tests 1–2.
+  - Restructured, reworked by agents, given an independent review, and fixed.
+  - Each has card diagrams, slower pacing and verified numbers.
+- **Not yet reworked to the new standard:** L11–L28 and Tests 3–7.
+  - Content is valid and was reviewed earlier, but there are **no card diagrams** and the pacing is the older, denser style.
+  - Only their lecture numbers and cross-references were updated after the restructure.
+- **Validator:** `node tools/validate.js` → 0 errors, 0 warnings (248 cards, 707 questions).
+
+| Lecture | Title | Video | Card diagrams |
+|---|---|---|---|
+| 1 | Classical Ciphers | ~7:45 | 5 |
+| 2 | Goals, Attackers & Randomness | 6:12 | 4 |
+| 3 | Hash Functions | 7:00 | 3 |
+| 4 | Inside SHA-256 (new) | 7:54 | 6 |
+| 5 | MACs | 7:50 | 5 |
+| 6 | Block Ciphers | 6:12 | 5 |
+| 7 | Inside AES | 7:34 | 4 |
+| 8 | Stream Ciphers (new) | 6:14 | 5 |
+| 9 | Authenticated Encryption | 6:45 | 6 |
+| 10 | Passwords & Key Derivation | 6:39 | 5 |
+| 11–28 | (unchanged titles) | 4:30–7:02 | 0 |
+
+## Decisions and preferences (from the user)
+- **Audience:** beginners. Clarity comes first: plain words, then detail; a worked example for each idea; no mechanism named without being explained; every number gets its origin; one idea per beat.
+- **Diagrams:** use card diagrams (SVG) wherever they help, and animate mechanisms in the video.
+- **Length:** completeness beats shortness. The only hard limit is 8:00 per video (validator). Remove true duplicates between lectures; each topic lives in one lecture, and the others back-reference it.
+- **Titles:** keep them short (e.g. "Block Ciphers", "Stream Ciphers", "Authenticated Encryption", "MACs").
+- **Last card and video chapter:** "In Practice" in every lecture (it used to be "Where You'll Meet It").
+- **Rules:** no forward references (brief back-references are fine); quizzes are 10 + 10 per lecture with exactly 2 open-ended questions in Mastery, the correct option is never the longest, and correct letters are spread out.
+- **Lecture 1 structure (2026-12-20):**
+  - Order: Secret Writing → Substitution Ciphers → Vigenère Cipher (Kasiski key length) → Enigma Machine (how it works, then how it was broken) → One-Time Pad (incl. "Why the One-Time Pad Isn't Used") → Kerckhoffs's Principle → In Practice.
+  - Each section ends with the weakness that motivates the next.
+- **Lecture 4:** keep the long video. The compression-function section explains, one idea per beat:
+  - the two inputs (an 8-word incoming state, which is the previous block's result or the IV, vs the 16-word message block);
+  - the schedule W0–W63, built first and read-only;
+  - a–h as the only thing the rounds change;
+  - round t reading Wt and Kt;
+  - the feed-forward, which adds the incoming state and not the message.
+- **Commits:** the user commits and pushes themselves (personal GitHub michac789, no signing, repo-local identity). Command pattern: `git add -A && git commit --no-gpg-sign -m "..." && git push`.
+
+## Open ideas, not done yet
+- **Lecture 6 padding oracle:** consider making the "turn the dial until the server says valid, so the last byte must be 0x01, then X = g ⊕ 0x01, then plaintext = X ⊕ the original previous byte" logic as explicit in the card and video as the chat explanation. The user found this step confusing.
+- **Parts 3–7 (L11–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
+- **Tests 3–7:** refresh them after their parts are reworked.
+
+## How the work was done (reusable)
+- **Agent briefs:** `tools/agent-brief/COMMON.md` (rules, tools, font gotchas, image budget) and `PART2.md` (example part brief with a gap list). Card-diagram preview: `python3 tools/agent-brief/svgpreview.py file.svg out.png`. SHA-256 reference: `tools/agent-brief/sha256_reference.py`.
+- **Workflow per part:**
+  1. Review the gaps.
+  2. Agree a plan with the user.
+  3. Renumber if lectures are added. Watch for: `LV.def(N)`, `timelines[N]`, title-scene "LECTURE N", `(Lecture N)` references, the tests' `lecture:` fields, `exams.yaml` and the app.js test ranges, `lectures.yaml` parts. Never process a file twice.
+  4. Run one agent per lecture.
+  5. Run an independent read-only review.
+  6. Send the fixes back to each lecture's agent.
+  7. Update the test.
+  8. Run the full validation.
+- **Video font gotchas:** the mono font has no ‖ ⇒ ∛ ⊕ ⱼ glyphs; use ||, →, words, or concrete indices.
+- **Agents:** they die on VPN/proxy outages; resume them where they left off. Many agents at once make the laptop hot. Give review agents an image budget (about 25–45 sheet reads).

@@ -83,7 +83,7 @@
 | BLAKE2, BLAKE3 | last block flagged | No |
 
 # In Practice
-## Where You'll Meet It
+## In Practice
 - **The Flickr API (2009):** requests carried a tag computed as **MD5(secret ‖ parameters)**. Researchers Thai Duong and Juliano Rizzo showed that length extension let them add parameters to a tagged call and compute a valid tag without the secret
 - **Code review:** any `sha256(secret + data)` or `md5(key + message)` used as a request tag is reported as a **bug**, because of length extension, even if nobody has exploited it yet; the fix is a construction designed for keys, not a hand-made one
 - **Hardware:** many x86 and ARM CPUs have **SHA-256 instructions** (for example Intel's SHA extensions, the ARMv8 cryptography extensions); the JVM uses them automatically where available, so SHA-256 is fast

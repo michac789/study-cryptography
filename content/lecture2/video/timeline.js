@@ -412,7 +412,7 @@
   {
    "id": "meet",
    "chapter": "wrap",
-   "title": "Where you'll meet it",
+   "title": "In practice",
    "start": 326.478,
    "end": 347.267,
    "beats": [

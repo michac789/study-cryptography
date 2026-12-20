@@ -78,7 +78,7 @@
 | CBC | No | Yes | Decryption only | Yes | **Random and unpredictable** per message |
 | CTR | No | No | Yes | No | **Unique** per message under the key |
 
-## Where You'll Meet It
+## In Practice
 - **Disk and file encryption:** full-disk encryption uses AES in a disk mode (often XTS) so any sector can be read on its own
 - **Databases and backups:** encrypted columns, data files and archives (AES with a random IV per file)
 - **Security scanners:** findings like "3DES / 64-bit block cipher (Sweet32)" or "CBC padding oracle" on old servers

@@ -77,7 +77,7 @@
 | Encrypted claims | No | No | Not before expiry |
 | Random session ID | Only the ID | No | Yes |
 
-## Where You'll Meet It
+## In Practice
 - **"Sign in with …" buttons:** OpenID Connect, authorization code flow, an ID token to verify
 - **API gateways:** verify JWT access tokens against the issuer's JWKS by `kid`, with a pinned algorithm list
 - **Mobile apps and single-page apps:** authorization code + PKCE (S256), with `state` and `nonce`

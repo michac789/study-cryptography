@@ -259,7 +259,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "Where you'll meet this: session IDs, API keys, password reset links, and CSRF tokens.",

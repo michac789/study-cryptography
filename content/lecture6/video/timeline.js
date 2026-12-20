@@ -420,7 +420,7 @@
   {
    "id": "meet",
    "chapter": "wrap",
-   "title": "Where you'll meet it",
+   "title": "In practice",
    "start": 339.591,
    "end": 350.291,
    "beats": [

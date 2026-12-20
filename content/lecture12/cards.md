@@ -74,7 +74,7 @@
 | GCM tag | 16 |
 | Total overhead | **412**, plus the data |
 
-## Where You'll Meet It
+## In Practice
 - **Envelope encryption:** data sealed with a data key, and the data key wrapped by another key
 - **PGP and S/MIME email:** one random session key per message, wrapped for each recipient's public key
 - **Encrypting for a recipient:** a file for a colleague, a secret only one backend service can decrypt, a client encrypting a field for the server

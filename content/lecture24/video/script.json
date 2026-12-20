@@ -30,7 +30,7 @@
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "color": "#f0b349",
       "music": "wrap"
     }
@@ -265,7 +265,7 @@
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "Where you'll meet it",
+      "title": "In practice",
       "beats": [
         {
           "text": "Code review: equals on API keys, tokens, webhook tags and reset links. Hand-rolled big integer crypto.",

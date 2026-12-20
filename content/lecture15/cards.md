@@ -84,8 +84,8 @@
 | Expired certificate | "certificate expired" outage, often of an internal service | Automate renewal (ACME); alert on every not-after date weeks ahead |
 | Clock wrong on the client | Valid certificates look "not yet valid" or expired | Sync clocks (NTP) |
 
-# Where You'll Meet It
-## Where You'll Meet It
+# In Practice
+## In Practice
 - **HTTPS everywhere:** browsers, public APIs, every `HttpClient` call; certificates from ACME CAs such as Let's Encrypt, renewed automatically
 - **Service-to-service mTLS:** service meshes, private CAs, client certificates for partner APIs and internal admin endpoints
 - **Java trust stores:** `keytool`, PKCS #12 files, `-Djavax.net.ssl.trustStore=…`, and the errors `PKIX path building failed` and `No subject alternative DNS name matching … found`
