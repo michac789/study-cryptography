@@ -1,35 +1,31 @@
 {
-  "title": "Payments & Banking Crypto",
+  "title": "Tokens, Identity & Passkeys",
   "chapters": [
     {
       "id": "intro",
-      "title": "Card data",
-      "color": "#5cc8e0",
-      "music": "intro"
+      "title": "Logging in is crypto",
+      "color": "#5cc8e0"
     },
     {
-      "id": "emv",
-      "title": "EMV chips",
-      "color": "#f08a4b",
-      "music": "spark"
+      "id": "jose",
+      "title": "JWS, JWE and PASETO",
+      "color": "#f08a4b"
     },
     {
-      "id": "pins",
-      "title": "PIN blocks",
+      "id": "oauth",
+      "title": "OAuth 2 and OpenID Connect",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "keys",
-      "title": "Payment keys",
-      "color": "#ee86b4",
-      "music": "flink"
+      "id": "bound",
+      "title": "Bearer vs bound tokens",
+      "color": "#ee86b4"
     },
     {
-      "id": "online",
-      "title": "Paying online",
-      "color": "#a99bf5",
-      "music": "time"
+      "id": "passkey",
+      "title": "WebAuthn and passkeys",
+      "color": "#a99bf5"
     },
     {
       "id": "wrap",
@@ -45,266 +41,266 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Tap a card, and a whole chain of cryptography runs in about a second."
+          "text": "Every login hands out tokens: signed tickets that say who you are and what you may do."
         },
         {
-          "text": "A chip computes a MAC, a PIN travels encrypted, and keys change with every transaction.",
-          "tts": "A chip computes a mack, a pin travels encrypted, and keys change with every transaction."
+          "text": "This lecture follows them: how they're signed, encrypted, bound to a key, and replaced by passkeys."
         }
       ]
     },
     {
-      "id": "pci",
-      "chapter": "intro",
-      "title": "Card data and PCI scope",
+      "id": "jws",
+      "chapter": "jose",
+      "title": "JWS and the ES256 gotcha",
       "beats": [
         {
-          "text": "The card number is called the PAN, the primary account number.",
-          "tts": "The card number is called the pan, the primary account number."
+          "text": "Lecture 13 showed the JWT: header, payload and signature, base64url-encoded and joined by dots.",
+          "tts": "Lecture 13 showed the J W T: header, payload and signature, base64 U R L encoded, and joined by dots."
         },
         {
-          "text": "PCI DSS covers every system that stores, processes or transmits it. That set of systems is your scope.",
-          "tts": "P C I D S S covers every system that stores, processes or transmits it. That set of systems is your scope."
+          "text": "Its general form is JWS. With ES256, the signature is 64 bytes: r, then s, 32 bytes each.",
+          "tts": "Its general form is J W S. With E S two fifty-six, the signature is 64 bytes: r, then s, 32 bytes each."
         },
         {
-          "text": "A stored PAN must be unreadable: encrypted, truncated, tokenised, or a keyed hash.",
-          "tts": "A stored pan must be unreadable: encrypted, truncated, tokenised, or a keyed hash."
+          "text": "Java's SHA256withECDSA expects DER instead: a 71-byte structure with tags and lengths.",
+          "tts": "Java's S H A two fifty-six with E C D S A expects D E R instead: a 71-byte structure with tags and lengths."
         },
         {
-          "text": "The CVV2, track data and PIN blocks may never be kept after authorisation, not even encrypted.",
-          "tts": "The C V V two, track data and pin blocks may never be kept after authorisation, not even encrypted."
+          "text": "Feed it the raw 64 bytes and it throws. Use the P1363 format, which takes r and s as they are.",
+          "tts": "Feed it the raw 64 bytes and it throws. Use the P thirteen sixty-three format, which takes r and s as they are."
         }
       ]
     },
     {
-      "id": "stripe",
-      "chapter": "emv",
-      "title": "Stripe vs chip",
+      "id": "jwscode",
+      "chapter": "jose",
+      "title": "Verifying a JWS by hand",
       "beats": [
         {
-          "text": "A magnetic stripe sends the same static data every time. Skim it once, and you can write a clone."
+          "text": "By hand: split on the dots, and check that the header says the algorithm you pinned."
         },
         {
-          "text": "An EMV chip holds a secret key unique to the card, in hardware that won't give it up.",
-          "tts": "An E M V chip holds a secret key unique to the card, in hardware that won't give it up."
+          "text": "The signing input is the first two parts, exactly as received, joined by a dot."
         },
         {
-          "text": "So instead of static data, the chip answers each purchase with a fresh cryptogram."
+          "text": "Decode the signature, verify with the issuer's P-256 key, and act on the boolean.",
+          "tts": "Decode the signature, verify with the issuer's P two fifty-six key, and act on the boolean."
+        },
+        {
+          "text": "On the RFC 7515 example, it prints true.",
+          "tts": "On the R F C seventy-five fifteen example, it prints true."
         }
       ]
     },
     {
-      "id": "arqc",
-      "chapter": "emv",
-      "title": "The ARQC and ARPC",
+      "id": "jwe",
+      "chapter": "jose",
+      "title": "JWE: encrypted tokens",
       "beats": [
         {
-          "text": "The terminal sends the amount, the currency, the date, and an unpredictable number.",
-          "hold": 0.3
+          "text": "A signed token is readable. When claims must stay secret, use JWE: five parts, not three.",
+          "tts": "A signed token is readable. When claims must stay secret, use J W E: five parts, not three."
         },
         {
-          "text": "The card derives a session key from its own key and its transaction counter."
+          "text": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with RSA-OAEP.",
+          "tts": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with R S A O A E P."
         },
         {
-          "text": "Then it computes the ARQC: a MAC over all that data, as we saw in Lecture 4.",
-          "tts": "Then it computes the A R Q C: a mack over all that data, as we saw in Lecture 4."
+          "text": "The content key encrypts the claims with an AEAD such as AES-GCM, with the header as associated data.",
+          "tts": "The content key encrypts the claims with an A E A D such as A E S G C M, with the header as associated data."
         },
         {
-          "text": "The issuer's HSM re-derives the same session key and checks the MAC. A replayed cryptogram fails: the counter and the number have moved on.",
-          "tts": "The issuer's H S M re-derives the same session key and checks the mack. A replayed cryptogram fails: the counter and the number have moved on."
-        },
-        {
-          "text": "The issuer answers with an ARPC, so the card knows the reply really came from its bank.",
-          "tts": "The issuer answers with an A R P C, so the card knows the reply really came from its bank."
+          "text": "alg names the key wrapping, enc the content cipher. Allow only the pairs you expect.",
+          "tts": "alg names the key wrapping, ENC the content cipher. Allow only the pairs you expect."
         }
       ]
     },
     {
-      "id": "pinblock",
-      "chapter": "pins",
-      "title": "ISO 9564 format 0",
+      "id": "jwks",
+      "chapter": "jose",
+      "title": "kid, JWKS and rotation",
       "beats": [
         {
-          "text": "A PIN never travels alone. It's packed into an 8-byte PIN block, defined by ISO 9564.",
-          "tts": "A pin never travels alone. It's packed into an 8-byte pin block, defined by I S O ninety-five sixty-four."
+          "text": "Issuers publish their public keys as a JWKS, a JSON list of keys, each with a key ID, kid.",
+          "tts": "Issuers publish their public keys as a J W K S, a JSON list of keys, each with a key I D, kid."
         },
         {
-          "text": "Format 0, PIN 1234. The PIN field is zero, the length four, the digits, then F fill.",
-          "tts": "Format zero, pin one two three four. The pin field is zero, the length four, the digits, then F fill."
+          "text": "The token's kid picks a key from that trusted list. It never brings its own key or a URL to fetch one.",
+          "tts": "The token's kid picks a key from that trusted list. It never brings its own key, or a U R L to fetch one."
         },
         {
-          "text": "The PAN field is four zeros, then the rightmost 12 digits of the PAN, without the check digit.",
-          "tts": "The pan field is four zeros, then the rightmost twelve digits of the pan, without the check digit."
-        },
-        {
-          "text": "XOR them, digit by digit. 3 4 XOR 9 8 gives A C, and so on.",
-          "tts": "X or them, digit by digit. Three four, X or nine eight, gives A C, and so on.",
-          "hold": 1.2
-        },
-        {
-          "text": "The PIN block is 0412 AC89 ABCD EF67, and the PIN pad encrypts it at once.",
-          "tts": "The pin block is zero four one two, A C eight nine, A B C D, E F six seven, and the pin pad encrypts it at once."
+          "text": "Rotation: publish the new key first, then sign with it, and drop the old one once its tokens have expired."
         }
       ]
     },
     {
-      "id": "pinjava",
-      "chapter": "pins",
-      "title": "Format 0 in Java",
+      "id": "paseto",
+      "chapter": "jose",
+      "title": "PASETO",
       "beats": [
         {
-          "text": "In Java, it's string building and a byte XOR.",
-          "tts": "In Java, it's string building and a byte X or."
+          "text": "PASETO removes the algorithm choice. The prefix v4 dot public means Ed25519, always.",
+          "tts": "Pa-seto removes the algorithm choice. The prefix v4 dot public means Ed twenty-five five nineteen, always."
         },
         {
-          "text": "Note the substring: it skips the check digit at the very end."
-        },
-        {
-          "text": "Format 0 is deterministic: the same PIN under the same key gives the same block. Format 4, for AES, adds random fill.",
-          "tts": "Format zero is deterministic: the same pin under the same key gives the same block. Format four, for A E S, adds random fill."
+          "text": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge.",
+          "tts": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge."
         }
       ]
     },
     {
-      "id": "pinpath",
-      "chapter": "pins",
-      "title": "Never in the clear",
+      "id": "oauth",
+      "chapter": "oauth",
+      "title": "The authorization code flow",
       "beats": [
         {
-          "text": "A hardware security module, an HSM, is a tamper-resistant box that keeps keys and does the crypto inside.",
-          "tts": "A hardware security module, an H S M, is a tamper-resistant box that keeps keys and does the crypto inside."
+          "text": "OAuth 2 lets an app act for a user. The app sends the browser to the identity provider.",
+          "tts": "O Auth 2 lets an app act for a user. The app sends the browser to the identity provider."
         },
         {
-          "text": "Each hop uses its own key. The acquirer's HSM translates the block: decrypt, re-encrypt, in one command.",
-          "tts": "Each hop uses its own key. The acquirer's H S M translates the block: decrypt, re-encrypt, in one command."
+          "text": "The user signs in there, and the provider redirects back with a short-lived code."
         },
         {
-          "text": "The network translates again, and the issuer's HSM verifies the PIN and answers only yes or no.",
-          "tts": "The network translates again, and the issuer's H S M verifies the pin and answers only yes or no."
+          "text": "The app trades the code for tokens: an access token for the API, and with OpenID Connect, an ID token.",
+          "tts": "The app trades the code for tokens: an access token for the A P I, and with Open I D Connect, an I D token."
         },
         {
-          "text": "Your store server only forwards ciphertext. A clear PIN never touches memory, logs or a database.",
-          "tts": "Your store server only forwards ciphertext. A clear pin never touches memory, logs or a database."
+          "text": "The ID token is the signed part: a JWS about the user, for the app. Verify it like any JWS, then check issuer, audience and expiry.",
+          "tts": "The I D token is the signed part: a J W S about the user, for the app. Verify it like any J W S, then check issuer, audience and expiry."
         }
       ]
     },
     {
-      "id": "dukpt",
-      "chapter": "keys",
-      "title": "DUKPT",
+      "id": "pkce",
+      "chapter": "oauth",
+      "title": "PKCE",
       "beats": [
         {
-          "text": "Terminals get stolen. So they use DUKPT: a derived unique key per transaction.",
-          "tts": "Terminals get stolen. So they use duck-putt: a derived unique key per transaction."
+          "text": "What if malware grabs the code on its way back? PKCE makes a stolen code useless.",
+          "tts": "What if malware grabs the code on its way back? Pixie makes a stolen code useless."
         },
         {
-          "text": "The host's HSM keeps a base derivation key. Each terminal gets only an initial key, derived from it and the terminal's serial number.",
-          "tts": "The host's H S M keeps a base derivation key. Each terminal gets only an initial key, derived from it and the terminal's serial number."
+          "text": "The app picks a random verifier, and sends only its SHA-256 hash, base64url, as the challenge.",
+          "tts": "The app picks a random verifier, and sends only its S H A two fifty-six hash, base64 U R L, as the challenge."
         },
         {
-          "text": "Every transaction, the terminal steps forward one way to a new key, and erases the old ones."
+          "text": "At the token step it reveals the verifier. The provider hashes it and compares. A thief has the code, but not the verifier."
         },
         {
-          "text": "It sends its key serial number in the clear, so the host can derive the same key."
-        },
-        {
-          "text": "Steal the terminal, and you get no past keys, no base key, and nothing about other terminals."
+          "text": "That's method S256, shown here with the RFC 7636 test vector. Never use the plain method.",
+          "tts": "That's method S two fifty-six, shown here with the R F C seventy-six thirty-six test vector. Never use the plain method."
         }
       ]
     },
     {
-      "id": "toykeys",
-      "chapter": "keys",
-      "title": "A toy, not real DUKPT",
+      "id": "statenonce",
+      "chapter": "oauth",
+      "title": "state and nonce",
       "beats": [
         {
-          "text": "Here's a toy version with HMAC. It's an illustration only, not the real DUKPT algorithm.",
-          "tts": "Here's a toy version with H MAC. It's an illustration only, not the real duck-putt algorithm."
+          "text": "Two more random values. state goes out on the redirect and must come back unchanged, which stops cross-site request forgery."
         },
         {
-          "text": "Each step derives a transaction key and a next state, then wipes the current state."
-        },
-        {
-          "text": "Real DUKPT, in ANSI X9.24, derives keys along a tree of counter bits, so the host needs only a few steps.",
-          "tts": "Real duck-putt, in an-see X nine point twenty-four, derives keys along a tree of counter bits, so the host needs only a few steps."
+          "text": "nonce goes into the ID token, signed. It ties that token to this login, so an old one can't be replayed."
         }
       ]
     },
     {
-      "id": "keyblock",
-      "chapter": "keys",
-      "title": "Key blocks and components",
+      "id": "bearer",
+      "chapter": "bound",
+      "title": "Bearer tokens",
       "beats": [
         {
-          "text": "Keys move between HSMs as TR-31 key blocks: a header, the encrypted key, and a MAC over both.",
-          "tts": "Keys move between H S Ms as T R thirty-one key blocks: a header, the encrypted key, and a mack over both."
+          "text": "Most access tokens are bearer tokens: whoever holds one can use it, like cash."
         },
         {
-          "text": "The MAC binds the key to its usage, so a PIN key can't be smuggled in as a data key.",
-          "tts": "The mack binds the key to its usage, so a pin key can't be smuggled in as a data key."
-        },
-        {
-          "text": "A new key is often entered as components: C1 XOR C2 XOR C3, each held by a different custodian.",
-          "tts": "A new key is often entered as components: C one, X or C two, X or C three, each held by a different custodian."
-        },
-        {
-          "text": "That's split knowledge and dual control. A key check value confirms the right key loaded."
+          "text": "Leak it in a log or a proxy, and an attacker calls the API as you until it expires.",
+          "tts": "Leak it in a log or a proxy, and an attacker calls the A P I as you until it expires."
         }
       ]
     },
     {
-      "id": "aes",
-      "chapter": "keys",
-      "title": "Why 3DES lasted",
+      "id": "dpop",
+      "chapter": "bound",
+      "title": "Sender-constrained tokens",
       "beats": [
         {
-          "text": "Why so much 3DES? A PIN block is 8 bytes: exactly one DES block. Cards, PIN pads and HSMs were all built around it.",
-          "tts": "Why so much triple DES? A pin block is 8 bytes: exactly one DES block. Cards, pin pads and H S Ms were all built around it."
+          "text": "A sender-constrained token is bound to a key the client holds."
         },
         {
-          "text": "Short messages and keys that change every transaction kept its 64-bit block workable for longer."
+          "text": "With DPoP, the client signs a small proof for every request: method, URL, time and a unique ID.",
+          "tts": "With D pop, the client signs a small proof for every request: method, U R L, time and a unique I D."
         },
         {
-          "text": "Now the standards have AES versions: format 4, AES DUKPT, AES key blocks. Every device in the chain must move.",
-          "tts": "Now the standards have A E S versions: format four, A E S duck-putt, A E S key blocks. Every device in the chain must move."
+          "text": "The token carries a hash of the client's public key, so the API checks the proof against it. A stolen token alone fails.",
+          "tts": "The token carries a hash of the client's public key, so the A P I checks the proof against it. A stolen token alone fails."
+        },
+        {
+          "text": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 15.",
+          "tts": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 15."
         }
       ]
     },
     {
-      "id": "tokens",
-      "chapter": "online",
-      "title": "Tokens",
+      "id": "register",
+      "chapter": "passkey",
+      "title": "Passkeys: registration",
       "beats": [
         {
-          "text": "Online, the best PAN is one you never hold. Tokens replace it.",
-          "tts": "Online, the best pan is one you never hold. Tokens replace it."
+          "text": "Passwords can be phished. A passkey replaces them with a key pair, made for one site only."
         },
         {
-          "text": "A vault token is a random stand-in from your provider. The real PAN stays in its vault.",
-          "tts": "A vault token is a random stand-in from your provider. The real pan stays in its vault."
+          "text": "At registration, the authenticator creates the pair. The private key stays on the device; the site stores the public key."
         },
         {
-          "text": "A network token comes from the card network, works through the whole chain, is tied to a merchant or device, and comes with a per-transaction cryptogram."
-        },
-        {
-          "text": "Phone wallets pay this way: the phone holds a token, never your card number."
+          "text": "The site holds nothing worth stealing: a database leak exposes only public keys."
         }
       ]
     },
     {
-      "id": "threeds",
-      "chapter": "online",
-      "title": "3-D Secure",
+      "id": "login",
+      "chapter": "passkey",
+      "title": "Passkeys: signing in",
       "beats": [
         {
-          "text": "3-D Secure checks the cardholder online. The merchant sends transaction and device data to the issuer.",
-          "tts": "Three D Secure checks the cardholder online. The merchant sends transaction and device data to the issuer."
+          "text": "To sign in, the server sends a random challenge."
         },
         {
-          "text": "Low risk? It's frictionless. Otherwise the issuer asks for a challenge, like a code or the banking app."
+          "text": "The browser adds the origin it is really on. The authenticator signs both, with that site's key."
         },
         {
-          "text": "The result is an authentication value that rides along with the authorisation, and fraud liability usually shifts to the issuer."
+          "text": "The server checks the challenge, the origin, and the signature with the stored public key."
+        },
+        {
+          "text": "On a look-alike phishing site, the browser has no key for that origin. There's nothing to type, so nothing to steal."
+        }
+      ]
+    },
+    {
+      "id": "synced",
+      "chapter": "passkey",
+      "title": "Synced passkeys",
+      "beats": [
+        {
+          "text": "Synced passkeys copy the private key across your devices, end-to-end encrypted, so losing a phone isn't losing the account."
+        },
+        {
+          "text": "Attestation, in one line: an optional signature from the authenticator's maker, saying what model made the key."
+        }
+      ]
+    },
+    {
+      "id": "cookies",
+      "chapter": "wrap",
+      "title": "Session cookies",
+      "beats": [
+        {
+          "text": "After login, a session cookie. Signed with HMAC, it can't be edited, but anyone can read it.",
+          "tts": "After login, a session cookie. Signed with H mack, it can't be edited, but anyone can read it."
+        },
+        {
+          "text": "Encrypted with an AEAD, it is also secret. Or just store a random ID, and keep the session on the server.",
+          "tts": "Encrypted with an A E A D, it is also secret. Or just store a random I D, and keep the session on the server."
         }
       ]
     },
@@ -314,16 +310,12 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "Payment integrations: hosted fields keep the PAN off your servers. PCI audits: scope, custodians, key blocks.",
-          "tts": "Payment integrations: hosted fields keep the pan off your servers. P C I audits: scope, custodians, key blocks."
+          "text": "Where you'll meet it: Sign in with buttons, which are OpenID Connect; API gateways checking JWTs against a JWKS.",
+          "tts": "Where you'll meet it: Sign in with buttons, which are Open I D Connect; A P I gateways checking J W Ts against a J W K S."
         },
         {
-          "text": "Test cards pass the Luhn check but aren't real accounts, and EMV test cards use test keys.",
-          "tts": "Test cards pass the Luhn check but aren't real accounts, and E M V test cards use test keys."
-        },
-        {
-          "text": "In code review, look for PANs in logs, unkeyed PAN hashes, stored CVV2s, and PIN blocks decrypted in app code.",
-          "tts": "In code review, look for pans in logs, unkeyed pan hashes, stored C V V twos, and pin blocks decrypted in app code."
+          "text": "Mobile and single-page apps using PKCE, and adding a passkey button to your own login page.",
+          "tts": "Mobile and single-page apps using pixie, and adding a passkey button to your own login page."
         }
       ]
     },
@@ -333,17 +325,12 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Chips MAC every purchase. PINs travel as encrypted blocks, translated only inside HSMs.",
-          "tts": "Chips mack every purchase. Pins travel as encrypted blocks, translated only inside H S Ms."
+          "text": "Pin algorithms, pick keys by kid from a trusted JWKS, and mind raw versus DER for ES256.",
+          "tts": "Pin algorithms, pick keys by kid from a trusted J W K S, and mind raw versus D E R for E S two fifty-six."
         },
         {
-          "text": "DUKPT gives a fresh key per transaction, key blocks bind keys to their use, and tokens keep the PAN out of your systems.",
-          "tts": "Duck-putt gives a fresh key per transaction, key blocks bind keys to their use, and tokens keep the pan out of your systems."
-        },
-        {
-          "text": "That's payments crypto: the MACs, block ciphers and key handling from earlier lectures, under strict rules.",
-          "tts": "That's payments crypto: the macks, block ciphers and key handling from earlier lectures, under strict rules.",
-          "hold": 1.5
+          "text": "Use PKCE, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords.",
+          "tts": "Use pixie, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords."
         }
       ]
     }

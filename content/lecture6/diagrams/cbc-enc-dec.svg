@@ -1,0 +1,51 @@
+<svg viewBox="0 0 640 336">
+  <text x="10" y="18" class="h">CBC encryption</text>
+  <text x="10" y="36" class="s fa">Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁), C₀ = IV</text>
+  <g text-anchor="middle">
+    <rect class="b" x="205" y="48" width="90" height="24" rx="4"/><text x="250" y="64" class="s">P₁</text>
+    <rect class="a" x="220" y="108" width="60" height="24" rx="4"/><text x="250" y="124" class="s">E(K, ·)</text>
+    <rect class="a" x="205" y="148" width="90" height="24" rx="4"/><text x="250" y="164" class="s">C₁</text>
+    <rect class="b" x="355" y="48" width="90" height="24" rx="4"/><text x="400" y="64" class="s">P₂</text>
+    <rect class="a" x="370" y="108" width="60" height="24" rx="4"/><text x="400" y="124" class="s">E(K, ·)</text>
+    <rect class="a" x="355" y="148" width="90" height="24" rx="4"/><text x="400" y="164" class="s">C₂</text>
+    <rect class="b" x="505" y="48" width="90" height="24" rx="4"/><text x="550" y="64" class="s">P₃</text>
+    <rect class="a" x="520" y="108" width="60" height="24" rx="4"/><text x="550" y="124" class="s">E(K, ·)</text>
+    <rect class="a" x="505" y="148" width="90" height="24" rx="4"/><text x="550" y="164" class="s">C₃</text>
+    <rect class="g" x="80" y="148" width="70" height="24" rx="4"/><text x="115" y="164" class="s">IV = C₀</text>
+  </g>
+  <circle class="ln ink" cx="250" cy="90" r="8"/><path class="ln ink" d="M 242 90 H 258 M 250 82 V 98"/>
+  <path class="ln" d="M 250 72 V 80 M 250 98 V 106 M 250 132 V 146" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="400" cy="90" r="8"/><path class="ln ink" d="M 392 90 H 408 M 400 82 V 98"/>
+  <path class="ln" d="M 400 72 V 80 M 400 98 V 106 M 400 132 V 146" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="550" cy="90" r="8"/><path class="ln ink" d="M 542 90 H 558 M 550 82 V 98"/>
+  <path class="ln" d="M 550 72 V 80 M 550 98 V 106 M 550 132 V 146" marker-end="url(#ar)"/>
+  <path class="ln gl" d="M 115 148 V 90 H 240" marker-end="url(#ar)"/>
+  <path class="ln acc" d="M 295 160 H 325 V 90 H 390" marker-end="url(#ara)"/>
+  <path class="ln acc" d="M 445 160 H 475 V 90 H 540" marker-end="url(#ara)"/>
+  <text x="10" y="94" class="s">XOR first,</text><text x="10" y="110" class="s">then encrypt</text>
+  <text x="10" y="194" class="h">CBC decryption: run it backwards</text>
+  <text x="10" y="212" class="s gd">Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁</text>
+  <g text-anchor="middle">
+    <rect class="a" x="205" y="224" width="90" height="24" rx="4"/><text x="250" y="240" class="s">C₁</text>
+    <rect class="g" x="220" y="264" width="60" height="24" rx="4"/><text x="250" y="280" class="s">D(K, ·)</text>
+    <rect class="b" x="205" y="312" width="90" height="24" rx="4"/><text x="250" y="328" class="s">P₁</text>
+    <rect class="a" x="355" y="224" width="90" height="24" rx="4"/><text x="400" y="240" class="s">C₂</text>
+    <rect class="g" x="370" y="264" width="60" height="24" rx="4"/><text x="400" y="280" class="s">D(K, ·)</text>
+    <rect class="b" x="355" y="312" width="90" height="24" rx="4"/><text x="400" y="328" class="s">P₂</text>
+    <rect class="a" x="505" y="224" width="90" height="24" rx="4"/><text x="550" y="240" class="s">C₃</text>
+    <rect class="g" x="520" y="264" width="60" height="24" rx="4"/><text x="550" y="280" class="s">D(K, ·)</text>
+    <rect class="b" x="505" y="312" width="90" height="24" rx="4"/><text x="550" y="328" class="s">P₃</text>
+    <rect class="g" x="80" y="224" width="70" height="24" rx="4"/><text x="115" y="240" class="s">IV = C₀</text>
+  </g>
+  <circle class="ln ink" cx="250" cy="300" r="8"/><path class="ln ink" d="M 242 300 H 258 M 250 292 V 308"/>
+  <path class="ln" d="M 250 248 V 262 M 250 288 V 290 M 250 308 V 310" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="400" cy="300" r="8"/><path class="ln ink" d="M 392 300 H 408 M 400 292 V 308"/>
+  <path class="ln" d="M 400 248 V 262 M 400 288 V 290 M 400 308 V 310" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="550" cy="300" r="8"/><path class="ln ink" d="M 542 300 H 558 M 550 292 V 308"/>
+  <path class="ln" d="M 550 248 V 262 M 550 288 V 290 M 550 308 V 310" marker-end="url(#ar)"/>
+  <path class="ln gl" d="M 115 248 V 300 H 240" marker-end="url(#ar)"/>
+  <path class="ln acc" d="M 295 236 H 325 V 300 H 390" marker-end="url(#ara)"/>
+  <path class="ln acc" d="M 445 236 H 475 V 300 H 540" marker-end="url(#ara)"/>
+  <text x="10" y="272" class="s">decrypt first,</text><text x="10" y="288" class="s">then XOR</text>
+  <text x="320" y="194" class="s">every Cᵢ is known, so blocks can be decrypted in parallel</text>
+</svg>

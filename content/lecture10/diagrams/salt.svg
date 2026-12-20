@@ -1,0 +1,36 @@
+<svg viewBox="0 0 640 230">
+  <rect class="zr" x="6" y="10" width="310" height="212" rx="8"/>
+  <rect class="zg" x="324" y="10" width="310" height="212" rx="8"/>
+  <g text-anchor="middle">
+    <text x="161" y="32" class="h">No salt: SHA-256(password)</text>
+    <text x="479" y="32" class="h">Random salt per user: slowhash(salt, password)</text>
+  </g>
+  <g class="s">
+    <text x="20" y="58">user</text><text x="80" y="58">password</text><text x="170" y="58">stored hash</text>
+    <text x="20" y="84">alice</text><text x="80" y="84">sunshine</text>
+    <text x="20" y="112">bob</text><text x="80" y="112">hunter2</text>
+    <text x="20" y="140">carol</text><text x="80" y="140">sunshine</text>
+  </g>
+  <rect class="r" x="166" y="70" width="140" height="20" rx="3"/><text x="236" y="84" text-anchor="middle" class="s">a941a4c4fd0c01cd…</text>
+  <rect class="b" x="166" y="98" width="140" height="20" rx="3"/><text x="236" y="112" text-anchor="middle" class="s">f52fbd32b2b3b86f…</text>
+  <rect class="r" x="166" y="126" width="140" height="20" rx="3"/><text x="236" y="140" text-anchor="middle" class="s">a941a4c4fd0c01cd…</text>
+  <text x="20" y="172" class="s bd">equal passwords → equal hashes</text>
+  <text x="20" y="190" class="s bd">a table built in advance looks them up instantly:</text>
+  <text x="20" y="206" class="s bd">"a941a4…" → sunshine, for every user at once</text>
+
+  <g class="s">
+    <text x="338" y="58">user</text><text x="390" y="58">salt (public)</text><text x="500" y="58">stored hash</text>
+    <text x="338" y="84">alice</text>
+    <text x="338" y="112">bob</text>
+    <text x="338" y="140">carol</text>
+  </g>
+  <rect class="a" x="386" y="70" width="100" height="20" rx="3"/><text x="436" y="84" text-anchor="middle" class="s">9f1c07e2…</text>
+  <rect class="a" x="386" y="98" width="100" height="20" rx="3"/><text x="436" y="112" text-anchor="middle" class="s">3b80d4a1…</text>
+  <rect class="a" x="386" y="126" width="100" height="20" rx="3"/><text x="436" y="140" text-anchor="middle" class="s">e6527a9c…</text>
+  <rect class="g" x="496" y="70" width="126" height="20" rx="3"/><text x="559" y="84" text-anchor="middle" class="s">5d03b8e1…</text>
+  <rect class="g" x="496" y="98" width="126" height="20" rx="3"/><text x="559" y="112" text-anchor="middle" class="s">c71e94f0…</text>
+  <rect class="g" x="496" y="126" width="126" height="20" rx="3"/><text x="559" y="140" text-anchor="middle" class="s">08ad2c6b…</text>
+  <text x="338" y="172" class="s gd">alice and carol: same password, unrelated hashes</text>
+  <text x="338" y="190" class="s gd">no table built in advance can include every salt:</text>
+  <text x="338" y="206" class="s gd">each user must be guessed separately</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 230">
+  <rect class="z" x="6" y="8" width="304" height="214" rx="8"/>
+  <rect class="z" x="330" y="8" width="304" height="214" rx="8"/>
+  <text x="158" y="30" text-anchor="middle" class="h">Passive: Eve listens</text>
+  <text x="482" y="30" text-anchor="middle" class="h">Active: Mallory sits in the middle</text>
+  <g text-anchor="middle">
+    <rect class="b" x="20" y="56" width="70" height="30" rx="6"/><text x="55" y="76">Alice</text>
+    <rect class="b" x="226" y="56" width="70" height="30" rx="6"/><text x="261" y="76">Bob</text>
+    <rect class="y" x="123" y="136" width="70" height="30" rx="6"/><text x="158" y="156">Eve</text>
+
+    <rect class="b" x="344" y="56" width="70" height="30" rx="6"/><text x="379" y="76">Alice</text>
+    <rect class="r" x="447" y="56" width="70" height="30" rx="6"/><text x="482" y="76">Mallory</text>
+    <rect class="b" x="550" y="56" width="70" height="30" rx="6"/><text x="585" y="76">Bob</text>
+  </g>
+  <path class="ln" d="M 90 71 H 224" marker-end="url(#ar)"/>
+  <path class="ln wl dash" d="M 158 72 V 134" marker-end="url(#ar)"/>
+  <text x="166" y="108" class="s">copies</text>
+  <path class="ln" d="M 414 71 H 445" marker-end="url(#ar)"/>
+  <path class="ln rl" d="M 517 71 H 548" marker-end="url(#ar)"/>
+  <text x="20" y="190" class="s">Changes nothing, so she is hard to detect</text>
+  <text x="20" y="208" class="s">Defence needed: <tspan class="ac">confidentiality</tspan></text>
+  <g class="s" text-anchor="middle">
+    <text x="482" y="112">can modify, inject, drop,</text>
+    <text x="482" y="128">delay or replay messages</text>
+    <text x="482" y="152" class="wn">replay: resend "pay Bob $100"</text>
+    <text x="482" y="168" class="wn">without reading it, Bob is paid twice</text>
+  </g>
+  <text x="344" y="208" class="s">Hiding the message is not enough: detect changes too</text>
+</svg>

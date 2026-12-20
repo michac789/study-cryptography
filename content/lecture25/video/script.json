@@ -1,31 +1,31 @@
 {
-  "title": "Post-Quantum Cryptography",
+  "title": "Crypto in Production: Keys & Secrets",
   "chapters": [
     {
-      "id": "intro",
-      "title": "The quantum threat",
+      "id": "keys",
+      "title": "Keys in production",
       "color": "#5cc8e0"
     },
     {
-      "id": "threat",
-      "title": "Break or weaken?",
-      "color": "#f08a4b",
-      "music": "fault"
-    },
-    {
-      "id": "nist",
-      "title": "The new standards",
+      "id": "env",
+      "title": "Envelope encryption",
       "color": "#f0b349"
     },
     {
-      "id": "java",
-      "title": "Post-quantum in Java",
-      "color": "#a99bf5"
+      "id": "rot",
+      "title": "Rotation and agility",
+      "color": "#ee86b4"
     },
     {
-      "id": "migrate",
-      "title": "Hybrid TLS and migration",
-      "color": "#ee86b4"
+      "id": "sec",
+      "title": "Secrets out of code",
+      "color": "#a99bf5",
+      "music": "fault"
+    },
+    {
+      "id": "tools",
+      "title": "Choosing the tools",
+      "color": "#7aa7f5"
     },
     {
       "id": "wrap",
@@ -37,240 +37,266 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "keys",
       "title": "Title",
       "beats": [
         {
-          "text": "A large quantum computer would break most of today's public-key crypto. Here's what breaks, what survives, and what replaces it."
+          "text": "You can pick the perfect algorithm and still lose everything through one leaked key. Today: keys and secrets in production."
         }
       ]
     },
     {
-      "id": "machine",
-      "chapter": "intro",
-      "title": "Not a faster laptop",
+      "id": "lifecycle",
+      "chapter": "keys",
+      "title": "The key lifecycle",
       "beats": [
         {
-          "text": "A quantum computer isn't a faster laptop. It runs a few special algorithms far better, and two matter to us."
+          "text": "Kerckhoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key.",
+          "tts": "Kirk hoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key."
         },
         {
-          "text": "Breaking real keys needs a large, error-corrected machine. Today's are far too small, and nobody knows when, or whether, one will exist."
+          "text": "Generate it from a secure random source. Store it somewhere safer than the data it protects."
+        },
+        {
+          "text": "Use it for one purpose, from as few services as possible."
+        },
+        {
+          "text": "Rotate it on a schedule. Retire it, then destroy it, once no data needs it."
         }
       ]
     },
     {
-      "id": "shor",
-      "chapter": "threat",
-      "title": "Shor's algorithm",
+      "id": "kms",
+      "chapter": "keys",
+      "title": "KMS and HSM",
       "beats": [
         {
-          "text": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently.",
-          "tts": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently."
+          "text": "A hardware security module, or HSM, is a tamper-resistant device that makes and uses keys inside. The key never comes out.",
+          "tts": "A hardware security module, or H S M, is a tamper-resistant device that makes and uses keys inside. The key never comes out."
         },
         {
-          "text": "Those are exactly the hard problems behind RSA, Diffie–Hellman and elliptic curves: X25519, ECDSA and Ed25519.",
-          "tts": "Those are exactly the hard problems behind R S A, Diffie Hellman and elliptic curves: X twenty-five five nineteen, E C D S A and Ed twenty-five five nineteen."
+          "text": "A key management service, a KMS, puts this behind an API: AWS KMS, Google Cloud KMS, Azure Key Vault, HashiCorp Vault. Every call is checked and logged.",
+          "tts": "A key management service, a K M S, puts this behind an A P I: A W S K M S, Google Cloud K M S, Azure Key Vault, Hashi Corp Vault. Every call is checked and logged."
         },
         {
-          "text": "Bigger keys barely help, so these schemes are broken, not just weakened."
+          "text": "The catch: each call is a network round trip, with small size limits. You can't push a terabyte through it."
         }
       ]
     },
     {
-      "id": "grover",
-      "chapter": "threat",
-      "title": "Grover's algorithm",
+      "id": "envelope",
+      "chapter": "env",
+      "title": "Envelope encryption",
       "beats": [
         {
-          "text": "The second is Grover's algorithm: a quantum brute-force search. 2¹²⁸ keys take about 2⁶⁴ steps.",
-          "tts": "The second is Grover's algorithm: a quantum brute-force search. Two to the one twenty-eight keys take about two to the sixty-four steps."
+          "text": "The answer is envelope encryption. Generate a fresh data key, a DEK, locally, and seal the data with AES-GCM from Lecture 9.",
+          "tts": "The answer is envelope encryption. Generate a fresh data key, a dek, locally, and seal the data with A E S G C M from Lecture 9."
         },
         {
-          "text": "A square root halves the security bits: AES-128 drops to about 64.",
-          "tts": "A square root halves the security bits: A E S one twenty-eight drops to about 64."
+          "text": "Send only that 32-byte key to the KMS. It wraps it under a key-encryption key, the KEK, which never leaves.",
+          "tts": "Send only that 32 byte key to the K M S. It wraps it under a key-encryption key, the kek, which never leaves."
         },
         {
-          "text": "So double the key length. AES-256 keeps about 128 bits, and SHA-256 stays fine too.",
-          "tts": "So double the key length. A E S two fifty-six keeps about 128 bits, and S H A two fifty-six stays fine too."
+          "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key."
+        },
+        {
+          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 12, with a KMS key in place of RSA.",
+          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 12, with a K M S key in place of R S A."
         }
       ]
     },
     {
-      "id": "map",
-      "chapter": "threat",
-      "title": "The threat map",
+      "id": "javaenv",
+      "chapter": "env",
+      "title": "Envelope encryption in Java",
       "beats": [
         {
-          "text": "The threat map. Broken: every public-key scheme in this course, for key exchange, encryption and signatures."
+          "text": "In Java, hide the KMS behind a small interface: wrap and unwrap, with a key ID.",
+          "tts": "In Java, hide the K M S behind a small interface: wrap and unwrap, with a key I D."
         },
         {
-          "text": "Weakened: 128-bit symmetric keys. Fine: AES-256, ChaCha20, SHA-256, HMAC and Argon2.",
-          "tts": "Weakened: 128-bit symmetric keys. Fine: A E S two fifty-six, Cha Cha twenty, S H A two fifty-six, H MAC and Argon two."
+          "text": "Seal makes a 256-bit AES key and a nonce, and encrypts with GCM, binding the record ID as associated data.",
+          "tts": "Seal makes a 256 bit A E S key and a nonce, and encrypts with G C M, binding the record I D as associated data."
+        },
+        {
+          "text": "Only the key goes to the KMS. A test stand-in can wrap it with AES key wrap, in 40 bytes.",
+          "tts": "Only the key goes to the K M S. A test stand-in can wrap it with A E S key wrap, in 40 bytes."
         }
       ]
     },
     {
-      "id": "harvest",
-      "chapter": "threat",
-      "title": "Harvest now, decrypt later",
+      "id": "shred",
+      "chapter": "env",
+      "title": "Why envelopes win",
       "beats": [
         {
-          "text": "Why act now? Harvest now, decrypt later: an attacker records encrypted traffic today and stores it."
+          "text": "Three wins. Bulk data never crosses the network; only small keys do."
         },
         {
-          "text": "If a quantum computer arrives later, they break the recorded X25519 exchange, and every session key falls with it.",
-          "tts": "If a quantum computer arrives later, they break the recorded X twenty-five five nineteen exchange, and every session key falls with it."
+          "text": "Each object has its own data key, so one leaked key exposes one object, not the database."
         },
         {
-          "text": "So what matters is how long your secrets must stay secret. Signatures are different: forging one needs the machine at the time."
+          "text": "And deleting a key deletes data: destroy one customer's KEK, and their data is unreadable, even in backups. That's crypto-shredding.",
+          "tts": "And deleting a key deletes data: destroy one customer's kek, and their data is unreadable, even in backups. That's crypto shredding."
         }
       ]
     },
     {
-      "id": "standards",
-      "chapter": "nist",
-      "title": "FIPS 203, 204 and 205",
+      "id": "rotate",
+      "chapter": "rot",
+      "title": "Rotation",
       "beats": [
         {
-          "text": "After an open, multi-year competition, NIST published three standards in 2024.",
-          "tts": "After an open, multi-year competition, nist published three standards in 2024."
+          "text": "Rotate keys on a schedule, after a suspected leak, or before a limit like GCM's 2^32 random nonces.",
+          "tts": "Rotate keys on a schedule, after a suspected leak, or before a limit like G C M's two to the thirty-two random nonces."
         },
         {
-          "text": "FIPS 203 is ML-KEM, from Kyber, for key establishment.",
-          "tts": "Fips two oh three is M L KEM, from Kyber, for key establishment."
+          "text": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts."
         },
         {
-          "text": "FIPS 204 is ML-DSA, from Dilithium, the main signature scheme.",
-          "tts": "Fips two oh four is M L D S A, from Dilithium, the main signature scheme."
+          "text": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed."
         },
         {
-          "text": "FIPS 205 is SLH-DSA, from SPHINCS+, a backup signature built only from hashes.",
-          "tts": "Fips two oh five is S L H D S A, from sphinks plus, a backup signature built only from hashes."
+          "text": "Rotating a KEK just rewraps data keys. A leaked data key means re-encrypting its data.",
+          "tts": "Rotating a kek just rewraps data keys. A leaked data key means re-encrypting its data."
         }
       ]
     },
     {
-      "id": "lattice",
-      "chapter": "nist",
-      "title": "Noisy equations",
+      "id": "javarot",
+      "chapter": "rot",
+      "title": "A key ID in every ciphertext",
       "beats": [
         {
-          "text": "ML-KEM and ML-DSA rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once.",
-          "tts": "M L KEM and M L D S A rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once."
+          "text": "So every ciphertext must say which key made it: a format byte, then a four-byte key ID.",
+          "tts": "So every ciphertext must say which key made it: a format byte, then a four-byte key I D."
         },
         {
-          "text": "Add a small random error to each, and recovering s becomes hard: as far as anyone knows, even for quantum computers.",
-          "hold": 0.3
+          "text": "Encrypt uses the primary key. Decrypt reads the ID and looks that key up.",
+          "tts": "Encrypt uses the primary key. Decrypt reads the I D and looks that key up."
+        },
+        {
+          "text": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix."
         }
       ]
     },
     {
-      "id": "kem",
-      "chapter": "nist",
-      "title": "A KEM, not Diffie–Hellman",
+      "id": "agility",
+      "chapter": "rot",
+      "title": "Crypto agility",
       "beats": [
         {
-          "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 10. Bob publishes a public key.",
-          "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 10. Bob publishes a public key."
+          "text": "That format byte buys crypto agility: changing algorithms without breaking stored data."
         },
         {
-          "text": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob."
+          "text": "Format 1 means AES-GCM. Format 2 can mean something new, and readers accept both while data migrates.",
+          "tts": "Format 1 means A E S G C M. Format 2 can mean something new, and readers accept both while data migrates."
         },
         {
-          "text": "Bob decapsulates with his private key and gets the same secret. Then AES-GCM takes over.",
-          "tts": "Bob decapsulates with his private key and gets the same secret. Then A E S G C M takes over."
+          "text": "Algorithms age: MD5, SHA-1, DES and RC4 all had to go, and today's algorithms won't be the last.",
+          "tts": "Algorithms age: M D 5, Shah 1, D E S and R C 4 all had to go, and today's algorithms won't be the last."
         }
       ]
     },
     {
-      "id": "sizes",
-      "chapter": "nist",
-      "title": "Bigger keys and signatures",
+      "id": "secrets",
+      "chapter": "sec",
+      "title": "Where secrets leak",
       "beats": [
         {
-          "text": "The catch is size. An X25519 public key is 32 bytes; ML-KEM-768's is 1184, plus a 1088-byte ciphertext.",
-          "tts": "The catch is size. An X twenty-five five nineteen public key is 32 bytes; M L KEM seven sixty-eight's is eleven eighty-four, plus a ten eighty-eight byte ciphertext."
+          "text": "Passwords and API tokens are secrets too, and they leak in the same places.",
+          "tts": "Passwords and A P I tokens are secrets too, and they leak in the same places."
         },
         {
-          "text": "An Ed25519 signature is 64 bytes; an ML-DSA-65 signature is 3309.",
-          "tts": "An Ed twenty-five five nineteen signature is 64 bytes; an M L D S A sixty-five signature is thirty-three oh nine."
+          "text": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header."
         },
         {
-          "text": "SLH-DSA signatures start at about 7.8 kilobytes. Speed is fine; bytes are the cost.",
-          "tts": "S L H D S A signatures start at about seven point eight kilobytes. Speed is fine; bytes are the cost."
+          "text": "Images: a file deleted in a later layer is still in the earlier one. And CI output and crash dumps.",
+          "tts": "Images: a file deleted in a later layer is still in the earlier one. And C I output and crash dumps."
+        },
+        {
+          "text": "If a secret leaks, rotate it. Deleting the commit isn't enough."
         }
       ]
     },
     {
-      "id": "javakem",
-      "chapter": "java",
-      "title": "ML-KEM in Java",
+      "id": "keystore",
+      "chapter": "sec",
+      "title": "Load keys at runtime",
       "beats": [
         {
-          "text": "Java 21 has the KEM API, but you can't count on ML-KEM inside. So register Bouncy Castle, ask for it by name, and generate an ML-KEM-768 key pair.",
-          "tts": "Java 21 has the KEM API, but you can't count on M L KEM inside. So register Bouncy Castle, ask for it by name, and generate an M L KEM seven sixty-eight key pair."
+          "text": "Instead, inject secrets at runtime, from a secret manager or a mounted file."
         },
         {
-          "text": "Alice's encapsulator returns the key and the 1088-byte encapsulation. Bob's decapsulator recovers the same 32-byte AES key.",
-          "tts": "Alice's encapsulator returns the key and the ten eighty-eight byte encapsulation. Bob's decapsulator recovers the same 32-byte A E S key."
+          "text": "In Java, a KeyStore holds keys in a password-protected PKCS 12 file, made by keytool outside the repository.",
+          "tts": "In Java, a Key Store holds keys in a password-protected P K C S 12 file, made by key tool outside the repository."
         },
         {
-          "text": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the AEAD check fails next.",
-          "tts": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the A E A D check fails next."
+          "text": "The code reads the password from the environment, and the key by its alias. No key in the source."
+        },
+        {
+          "text": "An HSM plugs in the same way, as a PKCS 11 KeyStore.",
+          "tts": "An H S M plugs in the same way, as a P K C S 11 Key Store."
         }
       ]
     },
     {
-      "id": "javadsa",
-      "chapter": "java",
-      "title": "ML-DSA in Java",
+      "id": "rollown",
+      "chapter": "tools",
+      "title": "Don't roll your own",
       "beats": [
         {
-          "text": "Signing uses the Signature class from Lecture 11. Only the names change: ML-DSA, with the ML-DSA-65 parameter set.",
-          "tts": "Signing uses the Signature class from Lecture 11. Only the names change: M L D S A, with the M L D S A sixty-five parameter set."
+          "text": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols."
         },
         {
-          "text": "Sign, verify, check the boolean: 3309 bytes instead of 64. Newer JDKs build in ML-KEM and ML-DSA behind these same APIs.",
-          "tts": "Sign, verify, check the boolean: thirty-three oh nine bytes instead of 64. Newer J D Ks build in M L KEM and M L D S A behind these same APIs."
+          "text": "This course was a list of traps: ECB, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
+          "tts": "This course was a list of traps: E C B, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests."
         }
       ]
     },
     {
-      "id": "hybrid",
-      "chapter": "migrate",
-      "title": "Hybrid key exchange",
+      "id": "library",
+      "chapter": "tools",
+      "title": "Choosing a library",
       "beats": [
         {
-          "text": "The new schemes are young, so TLS hedges with a hybrid: X25519 plus ML-KEM-768, in one key share.",
-          "tts": "The new schemes are young, so T L S hedges with a hybrid: X twenty-five five nineteen plus M L KEM seven sixty-eight, in one key share."
+          "text": "Use a high-level library. Google's Tink hands you an Aead with just encrypt and decrypt.",
+          "tts": "Use a high-level library. Google's Tink hands you an A E A D with just encrypt and decrypt."
         },
         {
-          "text": "Both shared secrets feed the key schedule, so an attacker would have to break both."
+          "text": "It picks nonces, adds key IDs, and keeps a KeysetHandle: keys with one primary, ready to rotate.",
+          "tts": "It picks nonces, adds key I Ds, and keeps a Keyset Handle: keys with one primary, ready to rotate."
         },
         {
-          "text": "It adds about a kilobyte in each direction, and major browsers and TLS libraries already use it.",
-          "tts": "It adds about a kilobyte in each direction, and major browsers and T L S libraries already use it."
+          "text": "libsodium does the same for C and many languages.",
+          "tts": "lib sodium does the same for C and many languages."
+        },
+        {
+          "text": "With plain JCA, keep the safe choices in one small class.",
+          "tts": "With plain J C A, keep the safe choices in one small class."
         }
       ]
     },
     {
-      "id": "migrate",
-      "chapter": "migrate",
-      "title": "Migrating",
+      "id": "cheat",
+      "chapter": "tools",
+      "title": "Which primitive?",
       "beats": [
         {
-          "text": "Migration starts with an inventory: where do you use RSA and elliptic curves, in code, certificates and stored data?",
-          "tts": "Migration starts with an inventory: where do you use R S A and elliptic curves, in code, certificates and stored data?"
+          "text": "The course as a cheat sheet. Tokens: SecureRandom. Fingerprints: SHA-256. Shared-key tags: HMAC.",
+          "tts": "The course as a cheat sheet. Tokens: Secure Random. Fingerprints: Shah 256. Shared-key tags: H mack."
         },
         {
-          "text": "Then crypto agility, from Lecture 23, so you can swap algorithms without a rewrite."
+          "text": "Data: AES-GCM or ChaCha20-Poly1305. Passwords: Argon2id, bcrypt or PBKDF2.",
+          "tts": "Data: A E S G C M, or Cha Cha 20 Poly 1305. Passwords: Argon 2 I D, B crypt, or P B K D F 2."
         },
         {
-          "text": "Start with key exchange, since harvested traffic is today's risk: upgrade TLS libraries and turn hybrid on.",
-          "tts": "Start with key exchange, since harvested traffic is today's risk: upgrade T L S libraries and turn hybrid on."
+          "text": "Agreeing a key: X25519, then HKDF. To a recipient: RSA-OAEP hybrid. Signing: Ed25519.",
+          "tts": "Agreeing a key: X twenty-five five nineteen, then H K D F. To a recipient: R S A O A E P hybrid. Signing: Ed twenty-five five nineteen."
         },
         {
-          "text": "Signatures and certificates follow as tools mature. And use 256-bit symmetric keys for long-lived data."
+          "text": "Connections: TLS 1.3. Lots of data under a KMS key: envelopes.",
+          "tts": "Connections: T L S one point three. Lots of data under a K M S key: envelopes."
         }
       ]
     },
@@ -280,11 +306,16 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this in TLS libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups.",
-          "tts": "You'll meet this in T L S libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups."
+          "text": "You'll meet this in cloud KMSs and secret managers.",
+          "tts": "You'll meet this in cloud K M Ss and secret managers."
         },
         {
-          "text": "And in migration planning: inventories, library upgrades, and room for bigger keys and signatures."
+          "text": "In CI pipelines, where secrets should be masked, scoped and short-lived.",
+          "tts": "In C I pipelines, where secrets should be masked, scoped and short-lived."
+        },
+        {
+          "text": "And in encrypted config files that only the KMS can open.",
+          "tts": "And in encrypted config files that only the K M S can open."
         }
       ]
     },
@@ -294,24 +325,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Shor breaks RSA, Diffie–Hellman and elliptic curves; Grover halves symmetric strength, so use AES-256. Deploy ML-KEM in hybrid now; ML-DSA and SLH-DSA follow.",
-          "tts": "Shor breaks R S A, Diffie Hellman and elliptic curves; Grover halves symmetric strength, so use A E S two fifty-six. Deploy M L KEM in hybrid now; M L D S A and S L H D S A follow.",
+          "text": "Keep the KEK in a KMS, seal data with local data keys, put a key ID in every ciphertext, keep secrets out of code, and don't roll your own.",
+          "tts": "Keep the kek in a K M S, seal data with local data keys, put a key I D in every ciphertext, keep secrets out of code, and don't roll your own.",
           "hold": 1.0
-        }
-      ]
-    },
-    {
-      "id": "farewell",
-      "chapter": "wrap",
-      "title": "Course wrap-up",
-      "beats": [
-        {
-          "text": "That's the journey: from Caesar's shift, through hashes, MACs, AEADs and public keys, to post-quantum.",
-          "tts": "That's the journey: from Caesar's shift, through hashes, MACs, A E A Ds and public keys, to post-quantum."
-        },
-        {
-          "text": "The lesson held throughout: a vetted primitive, from a good library, with the right parameters, ready to change. Thanks for watching.",
-          "hold": 1.5
         }
       ]
     }

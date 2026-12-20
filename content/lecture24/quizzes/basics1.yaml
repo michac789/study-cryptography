@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of qubits (amplitudes, measurement, H, X, CNOT, Bell pairs), Shor's period finding and gcd step for N = 15, Grover's round count, and physical vs logical qubits.
+description: Definitions and one-step applications of side channels, timing statistics, cache and power leaks, faults and constant-time defences.
 questions:
-  - question: A qubit is in the state α|0⟩ + β|1⟩. What is the probability that measuring it gives 1?
+  - question: What is a side-channel attack?
     kind: Definition
     options:
-      - text: β itself, the amplitude of 1
-        explanation: Amplitudes can be negative or complex, so they can't be probabilities themselves. The probability is the squared size of the amplitude.
-      - text: "|β|², the squared size of the amplitude"
+      - text: An attack that finds a mathematical weakness in the algorithm itself, such as a shortcut for factoring
+        explanation: That's cryptanalysis of the algorithm. A side channel attacks an implementation of a sound algorithm.
+      - text: An attack that learns a secret from how the code runs, such as its timing, cache use or power draw
         correct: true
-        explanation: The measurement rule is |α|² for 0 and |β|² for 1, and the two always add up to 1.
-      - text: 1/2, because a qubit is always a fair coin
-        explanation: Only an equal superposition, such as H|0⟩, is a fair coin. The amplitudes decide the odds.
-      - text: The product α × β of the two amplitudes
-        explanation: The product of the two amplitudes isn't a probability. Each outcome's probability depends only on its own amplitude.
+        explanation: The output can be perfectly correct while the time, memory access pattern or power trace still depends on the key.
+      - text: An attack that intercepts traffic on a second network path that the developers forgot to encrypt
+        explanation: That's a missing-encryption problem. A side channel leaks through physical or timing behaviour of the computation.
+      - text: An attack that tricks a user into revealing a password through a fake login page
+        explanation: That's phishing, a social-engineering attack, not a leak from the computation.
 
-  - question: A qubit has amplitudes α = 0.6 and β = 0.8i. What are the probabilities of measuring 0 and 1?
+  - question: A Java service checks the `X-Api-Key` header against a secret API key. Which comparison should it use?
+    kind: Application
+    options:
+      - text: "`expected.equals(received)`, because `String.equals` is implemented natively and is fast"
+        explanation: "`String.equals` returns at the first differing character, so its timing reveals how much of the key is right (Lecture 5)."
+      - text: "`Arrays.equals(expectedBytes, receivedBytes)`, because comparing bytes rather than strings removes the leak"
+        explanation: "`Arrays.equals` exits early too. Bytes are the right input, but the comparison must not stop at the first difference."
+      - text: "`expected.hashCode() == received.hashCode()`, so no secret characters are compared directly"
+        explanation: A 32-bit hash code collides easily, so other keys would be accepted. That is a forgery problem, not a fix.
+      - text: "`MessageDigest.isEqual(expectedBytes, receivedBytes)`, after decoding both to bytes"
+        correct: true
+        explanation: "`MessageDigest.isEqual` reads every byte whatever the content, so its time doesn't depend on where the inputs differ."
+
+  - question: "A textbook RSA implementation uses left-to-right square-and-multiply: for each exponent bit after the leading 1, it squares, and it also multiplies if the bit is 1. For Lecture 12's toy private exponent d = 27 = 11011 in binary, how many multiplies does a power trace show after the leading bit?"
     kind: Calculation
     options:
-      - text: 60% and 80%
-        explanation: Those are the amplitudes, not probabilities; they don't even add up to 100%.
-      - text: 36% and −64%, because i² = −1
-        explanation: The probability uses the squared size |β|² = 0.8² = 0.64, which is never negative. The phase i doesn't change it.
-      - text: 50% and 50%
-        explanation: That would need equal-sized amplitudes. Here |α|² = 0.36 and |β|² = 0.64.
-      - text: 36% and 64%
+      - text: "2"
+        explanation: "After the leading 1, the bits are 1, 0, 1, 1, which contain three 1s."
+      - text: "3"
         correct: true
-        explanation: "|0.6|² = 0.36 and |0.8i|² = 0.64, and 0.36 + 0.64 = 1, as it must."
+        explanation: "The bits after the leading 1 are 1, 0, 1, 1, so the trace is S M, S, S M, S M: four squares and three multiplies, which spells out d."
+      - text: "4"
+        explanation: "There are four squares (one per bit after the leading 1), but only the 1 bits add a multiply."
+      - text: "5"
+        explanation: "d has five bits, but the leading 1 sets up the start value and the 0 bit adds no multiply."
 
-  - question: What does the Hadamard gate H do to a qubit in state |0⟩?
-    kind: Definition
+  - question: An attacker averages n timing samples per guess. By how much must n grow to make the standard error of the mean 10 times smaller?
+    kind: Calculation
     options:
-      - text: It gives the equal superposition (|0⟩ + |1⟩)/√2, so measuring gives 0 or 1 with 50% each
+      - text: 10 times as many samples
+        explanation: "The standard error is σ/√n, so 10 times the samples only reduces it by √10, about 3.2 times."
+      - text: 20 times as many samples
+        explanation: "The error falls with √n, so doubling-style rules don't apply: 20 times gives about 4.5 times smaller."
+      - text: 100 times as many samples
         correct: true
-        explanation: H = (1/√2)·[[1, 1], [1, −1]] maps |0⟩ to both amplitudes 1/√2, and (1/√2)² = 1/2.
-      - text: It flips it to |1⟩
-        explanation: That is the X gate, the quantum NOT, which swaps the two amplitudes.
-      - text: It measures the qubit
-        explanation: A gate is a matrix applied to the amplitudes; it doesn't measure or collapse anything.
-      - text: It copies the qubit into a second qubit
-        explanation: No gate copies an arbitrary qubit. A CNOT on a superposition entangles two qubits instead.
+        explanation: "σ/√(100n) = (σ/√n)/10. Noise costs the attacker more samples, but doesn't stop them."
+      - text: Noise can't be averaged away, so no number of samples helps
+        explanation: Random noise averages out; a fixed, secret-dependent difference doesn't, so it emerges with enough samples.
 
-  - question: "True or false: a quantum computer speeds things up by trying every possible answer at once and then reading off the right one."
+  - question: Why can a software AES that uses lookup tables leak its key through cache timing?
+    kind: Why not?
+    options:
+      - text: Its table indexes are derived from key and plaintext bytes, so which cache lines it touches depends on the key
+        correct: true
+        explanation: Another process on the same CPU can prime or flush the cache and time its own accesses to learn which lines were used.
+      - text: The tables are stored in the cache in plaintext, so another process can read the key from them directly
+        explanation: The tables are public constants. The leak is which entries are accessed, measured through timing, not their contents.
+      - text: Its lookup tables make each round take longer, so the total time reveals the key length
+        explanation: The key length is public anyway (128, 192 or 256 bits). The leak is per key byte, through cache-line access patterns.
+      - text: Lookup tables force AES into ECB mode, whose repeated blocks are visible in the cache
+        explanation: The mode is unrelated. Even AES-GCM leaks if the underlying block cipher uses secret-indexed tables.
+
+  - question: A smart card signs with RSA using the CRT speed-up. A glitch makes one half of the computation wrong, and the card outputs the faulty signature s′. What can an attacker do with s′, the message m and the public key (n, e)?
+    kind: Application
+    options:
+      - text: Nothing useful; a wrong signature fails verification and is simply discarded
+        explanation: It fails verification, but s′ is still right modulo one prime and wrong modulo the other, and that difference is the leak.
+      - text: "Factor n: gcd(s′ᵉ − m, n) is one of the secret primes"
+        correct: true
+        explanation: "s′ᵉ − m is divisible by p but not by q, so the gcd with n gives p, and the whole private key follows. The defence is to verify before output."
+      - text: Forge signatures on new messages without factoring n, by multiplying s′ by other signatures
+        explanation: The fault attack goes further than that; one faulty signature reveals a prime factor of n, and so the whole key.
+      - text: Learn only the hash function the card uses, which narrows down later attacks
+        explanation: The hash is public. The attack recovers a prime factor of n.
+
+  - question: Which attacker can most realistically carry out differential power analysis?
+    kind: Application
+    options:
+      - text: Someone on the internet sending many requests to a public HTTPS API
+        explanation: That attacker can time responses, but can't measure the server CPU's power draw.
+      - text: A passive eavesdropper recording TLS traffic on the network
+        explanation: Traffic shows sizes and timings of packets, not the power consumed by the computation.
+      - text: Another tenant's virtual machine on a different physical host in the same cloud region
+        explanation: A different host shares no CPU, cache or power supply with the victim.
+      - text: Someone holding the device, such as a stolen smart card or hardware wallet, with a probe on its power supply
+        correct: true
+        explanation: DPA (Kocher, Jaffe and Jun, 1999) needs power traces of many operations, so it targets devices the attacker can physically measure.
+
+  - question: "True or false: Java's `BigInteger.modPow` runs in constant time, so a private-key RSA operation written with it doesn't leak through timing."
     kind: True / False
     options:
-      - text: True, because n qubits hold 2ⁿ values in superposition, so all answers are checked in parallel
-        explanation: The state does have 2ⁿ amplitudes, but you can't read them out; a measurement returns one random outcome.
-      - text: True, because measuring a superposition returns the best answer
-        explanation: Measuring returns an outcome at random, with probabilities |amplitude|². Nothing picks out the best one.
-      - text: "False: measuring gives one random outcome, so algorithms rely on interference"
+      - text: True, because `BigInteger` methods are intrinsics that the JIT compiles to fixed-time machine code
+        explanation: Some methods have intrinsics for speed, not for constant time. Their running time still depends on the values.
+      - text: True, because the exponent's bit length is fixed for a given key size
+        explanation: Even with a fixed length, the work per bit and the size of intermediate values depend on the secret data.
+      - text: False, because `BigInteger` arithmetic takes time that depends on the values and their bit lengths
         correct: true
-        explanation: Shor and Grover arrange for the amplitudes of wrong answers to cancel and the right ones to grow, which only works for problems with special structure.
-      - text: False, because qubits can only hold 0 or 1, like bits
-        explanation: Qubits can be in superposition; the myth is about what you can read out, not about what the state holds.
+        explanation: "`BigInteger` isn't designed to be constant-time. Use `Signature` or `Cipher` from a vetted provider, which applies countermeasures such as blinding."
+      - text: False, because `modPow` is only slow for exponents above 2048 bits
+        explanation: The problem isn't overall speed; it's that the time varies with secret values at any size.
 
-  - question: How many complex amplitudes does a classical state-vector simulator need for 20 qubits?
-    kind: Calculation
-    options:
-      - text: "40"
-        explanation: That would be 2 per qubit, as if each qubit were separate. n qubits together need one amplitude per bit string.
-      - text: "400"
-        explanation: That is 20², but the count grows exponentially, not quadratically.
-      - text: 2²⁰ = 1,048,576
-        correct: true
-        explanation: One amplitude per 20-bit string. Every added qubit doubles the count, which is why classical simulation stops at a few dozen qubits.
-      - text: "20"
-        explanation: One number per qubit is enough for classical bits, not for a quantum state.
-
-  - question: Starting from |00⟩, you apply H to the first qubit and then a CNOT with the first qubit as control. What do measurements of both qubits give?
-    kind: Application
-    options:
-      - text: 00, 01, 10 and 11, each 25% of the time
-        explanation: That would be H on both qubits, with no CNOT. The CNOT ties the second qubit to the first.
-      - text: Always 11
-        explanation: The first qubit is in superposition after H, so the result isn't fixed.
-      - text: 01 or 10, each half the time
-        explanation: The CNOT flips the second qubit only when the first is 1, so the two bits always agree.
-      - text: 00 or 11, each half the time
-        correct: true
-        explanation: The result is the Bell pair (|00⟩ + |11⟩)/√2. The qubits are entangled; measuring one tells you the other.
-
-  - question: In Shor's algorithm for N = 15 with a = 7, what is the period r of 7ˣ mod 15?
-    kind: Calculation
-    options:
-      - text: "4"
-        correct: true
-        explanation: 7⁰ = 1, 7¹ = 7, 7² = 49 = 4, 7³ = 343 = 13 and 7⁴ = 2401 = 1 (mod 15), so the values repeat every 4 steps.
-      - text: "2"
-        explanation: 7² = 49 = 4 mod 15, not 1, so the period isn't 2.
-      - text: "15"
-        explanation: 15 is N itself, not the period of 7ˣ mod 15.
-      - text: "7"
-        explanation: 7 is the base a. The sequence 1, 7, 4, 13 repeats every 4 steps.
-
-  - question: With N = 15, a = 7 and the period r = 4, the classical step computes h = 7² mod 15 = 4. Which calculation gives the factors?
-    kind: Application
-    options:
-      - text: 15 / 4 and 15 mod 4
-        explanation: Dividing by h doesn't give factors. The factors come from gcds.
-      - text: gcd(4, 15) and gcd(7, 15)
-        explanation: Both are 1. The step uses h − 1 and h + 1.
-      - text: gcd(4 − 1, 15) and gcd(4 + 1, 15)
-        correct: true
-        explanation: Because h² = 1 mod N, N divides (h − 1)(h + 1), so the gcds split it. In Java that's `BigInteger.gcd`.
-      - text: √15, rounded to 4, then trial division
-        explanation: Trial division is the slow classical method that Shor avoids; it doesn't use the period at all.
-
-  - question: Grover's algorithm searches N items in about (π/4)·√N rounds. About how many rounds does it need for N = 2²⁰ (about a million) items?
-    kind: Calculation
-    options:
-      - text: About 524,000 (N / 2)
-        explanation: N/2 is the average for a classical brute-force search. Grover needs a square root.
-      - text: About 800
-        correct: true
-        explanation: √(2²⁰) = 1024 and (π/4) × 1024 ≈ 804 rounds.
-      - text: About 20 (log₂ N)
-        explanation: A logarithmic count would be a far bigger speed-up than Grover gives; it is a square root.
-      - text: One, because the oracle marks the answer
-        explanation: The oracle only flips the sign of the right amplitude; it takes about (π/4)·√N oracle-plus-diffusion rounds to make it likely.
-
-  - question: What is the difference between a physical qubit and a logical qubit?
+  - question: What does RSA blinding do?
     kind: Definition
     options:
-      - text: A logical qubit is a simulated qubit in software; a physical qubit is real hardware
-        explanation: Both are about hardware. A logical qubit is built from physical qubits by error correction.
-      - text: There is no difference; vendors use the words interchangeably
-        explanation: The distinction matters a lot when reading claims; a thousand physical qubits might make only a handful of logical ones.
-      - text: A physical qubit stores one bit and a logical qubit stores many
-        explanation: Each still holds one qubit's state; the logical one is just far more reliable.
-      - text: A reliable qubit built from many noisy physical qubits by error correction
+      - text: Multiplies the input by rᵉ for a fresh random r before the private-key step, then removes r from the result
         correct: true
-        explanation: Physical qubits pick up errors with every gate; error correction combines many (often hundreds or more) into one logical qubit, which Shor needs at scale.
+        explanation: The private-key operation then works on a random-looking value, so its timing and power trace don't correlate with the real input.
+      - text: Encrypts the private key with AES while it sits in memory, so a memory dump can't read it
+        explanation: That protects the key at rest. Blinding randomises the value being exponentiated.
+      - text: Adds a random sleep after each signature so response times look uniform
+        explanation: A random delay is noise that averages out. Blinding removes the correlation instead.
+      - text: Hides which RSA key size the server uses by padding every response to 4096 bits
+        explanation: The key size is public. Blinding randomises the input to each private-key operation.
+
+  - question: What did the Spectre attacks (2018) show?
+    kind: Definition
+    options:
+      - text: That RSA keys below 2048 bits can be factored on ordinary laptops
+        explanation: Spectre has nothing to do with factoring; it's about how CPUs execute code.
+      - text: That AES has a mathematical weakness when the same key encrypts too many blocks
+        explanation: Spectre isn't an attack on AES. It leaks memory through CPU behaviour.
+      - text: That browser timers are accurate enough to break TLS 1.3 handshakes remotely
+        explanation: Browsers coarsened their timers in response, but Spectre isn't an attack on TLS.
+      - text: That a CPU's speculative execution of code it later discards still leaves traces in the cache, which can leak secrets
+        correct: true
+        explanation: Even code that checks bounds correctly can leak, because the speculated work changes the cache, and cache timing reads it.

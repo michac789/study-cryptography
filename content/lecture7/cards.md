@@ -1,87 +1,99 @@
-<!-- Lecture 7: Authenticated Encryption (AEAD) -->
-# Why One Primitive
-## Encryption Needs Authentication
-- Encryption alone is **malleable** (Lecture 5): flip a CTR ciphertext bit and the same plaintext bit flips, with no error
-- A MAC (Lecture 4) detects changes but hides nothing; real systems need **both**, on every message
-- **Encrypt-then-MAC** (the older recipe): encrypt with key K₁, then HMAC the **IV ‖ ciphertext** with a separate key K₂; the receiver checks the tag (in constant time) **before** decrypting
-- Other orders (MAC-then-encrypt, as in old TLS CBC suites) led to padding-oracle attacks; two keys and two steps are easy to get wrong
-| Order | What the MAC covers | Verdict |
+<!-- Lecture 7: Inside AES -->
+# AES at a Glance
+## The State and the Rounds
+- Lecture 6 used AES as a black box: a **keyed permutation** of one 16-byte block, with an inverse. Here we open it
+- The 16 bytes form the **state**, a 4×4 grid filled **column by column**: byte i goes to row i mod 4, column i / 4 (rounded down)
+- First XOR **round key 0**; then every round runs **SubBytes → ShiftRows → MixColumns → AddRoundKey**, and the **last round skips MixColumns**
+- Why skip it: MixColumns is linear and uses no key, so right before the final key XOR anyone could undo it (it adds no security there); leaving it out also lets decryption mirror encryption step for step
+- Why more rounds for longer keys: a 256-bit key promises 2²⁵⁶ work instead of 2¹²⁸, so the cipher needs a bigger **security margin**; the known shortcut attacks only break versions with fewer rounds
+| Key | Rounds | Round keys (16 bytes each) |
 |---|---|---|
-| **Encrypt-then-MAC** | The ciphertext (and IV) | **Safe**; reject before decrypting |
-| MAC-then-encrypt | The plaintext, then all encrypted | Fragile: padding oracles |
-| Encrypt-and-MAC | The plaintext, MAC sent in clear | Fragile: the MAC can leak about the plaintext |
+| AES-128 | **10** | 11 |
+| AES-192 | **12** | 13 |
+| AES-256 | **14** | 15 |
+![The AES round structure: AddRoundKey with round key 0, then rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, and a last round without MixColumns](diagrams/round-structure.svg)
 
-## AEAD: Authenticated Encryption with Associated Data
-- One primitive, one key: **confidentiality + integrity + authenticity** together
-- Encrypt: (key, **nonce**, plaintext, **associated data**) → **ciphertext ‖ tag** (usually a 16-byte tag; ciphertext as long as the plaintext)
-- Decrypt: the exact plaintext, **or an error**; a changed bit, wrong key, wrong nonce or wrong AAD all fail, and no plaintext is released
-- Use an AEAD wherever you would have reached for plain CBC or CTR
+## Confusion and Diffusion
+- **Confusion** (Shannon): the link between key and ciphertext is tangled and **non-linear**, so you can't write AES as simple equations and solve for the key
+- **Diffusion:** every input bit affects **many output bits**; after **2 rounds** every output byte depends on every input byte
+- Together they give the avalanche effect of Lecture 3: flip one plaintext bit and about half the ciphertext bits flip
+- One round is weak on its own; 10 rounds, each with its own round key, make AES strong
+| Step | Linear? | Uses the key? | Job |
+|---|---|---|---|
+| **SubBytes** | **No**: the only non-linear step | No | Confusion |
+| **ShiftRows** | Yes | No | Moves bytes into other columns |
+| **MixColumns** | Yes | No | Mixes the 4 bytes of a column |
+| **AddRoundKey** | Yes (XOR) | **Yes** | Brings in the key |
 
-# The Standard AEADs and Their MACs
-## AES-GCM and ChaCha20-Poly1305
-- **AES-GCM** (NIST SP 800-38D): AES in counter mode for secrecy + **GHASH**, a fast polynomial MAC over the AAD and ciphertext, for the tag
-- **ChaCha20-Poly1305** (RFC 8439): the ChaCha20 stream cipher + a **one-time Poly1305 key** derived per message (Lecture 4)
-- Both are safe defaults; pick by platform speed, not by security
-| | AES-GCM | ChaCha20-Poly1305 |
-|---|---|---|
-| Key | 128, 192 or 256 bits | 256 bits |
-| Nonce | **96 bits** (12 bytes) | **96 bits** (12 bytes) |
-| Tag | **128 bits** (16 bytes) | **128 bits** (16 bytes) |
-| Fastest on | CPUs with AES instructions | Any CPU, in plain software (phones, small devices) |
-| JCA name | `AES/GCM/NoPadding` | `ChaCha20-Poly1305` (JDK 11+) |
+# Byte Arithmetic
+## Bytes as Polynomials: GF(2⁸)
+- A byte's 8 bits are the **coefficients of a polynomial**: `0x57` = 0101 0111 = x⁶ + x⁴ + x² + x + 1 (bit k is the coefficient of xᵏ)
+- **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and multiply form the field **GF(2⁸)**
+- **xtime** = multiply by x (by `02`): shift left one bit; if bit 7 was set, the x⁸ term is reduced with the AES polynomial x⁸ + x⁴ + x³ + x + 1 (`0x11b`): drop bit 8 and **XOR `0x1b`**. So `57` → `ae` (no overflow), and `ae` → `5c` ⊕ `1b` = `47` (overflow)
+- **Any constant** is a sum of powers of 2: `13` = `10` ⊕ `02` ⊕ `01`, so `57` · `13` = `07` ⊕ `ae` ⊕ `57` = **`fe`** (FIPS 197's own example)
+| ×01 | ×02 | ×04 | ×08 | ×10 |
+|---|---|---|---|---|
+| `57` | `ae` | `47` | `8e` | `07` |
 
-## MACs From a Block Cipher: CBC-MAC and CMAC
-- **CBC-MAC:** run AES in CBC mode (Lecture 5) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
-- **The forgery:** from tags t₁, t₂ of one-block messages m₁, m₂, the two-block message **m₁ ‖ (m₂ ⊕ t₁)** gets tag **t₂**: after m₁ the chain holds t₁, and XORing t₁ in again cancels it. Also never use a random IV, or the encryption key, for CBC-MAC
-- **CMAC** (NIST SP 800-38B, RFC 4493) fixes it: two subkeys come from AES_K(0), and the **last block** is XORed with K₁ (if full) or K₂ (after padding with `80 00…`), so a published tag is never a state anyone can keep chaining from. 16-byte tag; not in JDK 21, Bouncy Castle has `CMac`
-- **AES-CCM** = CTR encryption + CBC-MAC over an input that **starts with the lengths**, which makes CBC-MAC safe: the AEAD in Wi-Fi WPA2 (CCMP) and Bluetooth LE. You'll meet CMAC in payment HSMs, smart cards and 4G/5G integrity checks
-| MAC family | Examples | Where you'll meet it |
-|---|---|---|
-| Block cipher | CBC-MAC (fixed length only), **CMAC** | Payments, smart cards, CCM |
-| Hash | **HMAC** (Lecture 4), KMAC (SHA-3), keyed BLAKE2/3 | APIs, webhooks, libsodium |
-| Polynomial, one-time key | **Poly1305** (Lecture 4), **GHASH** (GCM's tag) | Inside AEADs |
-| Short keyed hash | SipHash | Hash tables, against flooding attacks |
+# The Four Steps
+## SubBytes: The S-Box
+- Every byte b is replaced by **S-box[b]**, a fixed 256-entry table, the same for all 16 bytes and all rounds
+- How the table is built: (1) take the **inverse** of b in GF(2⁸), the byte c with b · c = `01` (`00` has none and maps to `00`); (2) apply a fixed **affine map**: XOR the result with its rotations by 1, 2, 3 and 4 bits, then XOR `0x63`
+- Worked: `53` → inverse `ca` (`53` · `ca` = `01`) → affine map → **`ed`**; and `00` → `00` → **`63`**. In the printed table, row 5, column 3 holds `ed`
+- Inversion is very **non-linear**, which makes SubBytes the **only non-linear step**: without it, all of AES would be linear, and a few known plaintext–ciphertext pairs would give equations that reveal the key
+- The affine map breaks the inverse's neat algebra and leaves no fixed point: no byte maps to itself
 
-## Associated Data (AAD)
-- **Authenticated but not encrypted**: readable context that the ciphertext is bound to
-- Example: user 42's tax ID is encrypted; Mallory copies the ciphertext into **her** row (user 77)
-- **Without AAD** it decrypts fine and the app shows her Alice's data; **with** `"users/42/tax_id"` as AAD, decrypting in row 77 fails the tag check
-- Good AAD: table + row ID + column, a tenant ID, a schema or key version, a header; the reader must rebuild the **same bytes** to decrypt
+## ShiftRows: Moving Bytes Between Columns
+- Row r rotates **left by r** bytes: row 0 stays, row 1 moves 1, row 2 moves 2, row 3 moves 3
+- Effect: the 4 bytes of one column land in **4 different columns**, so the next MixColumns mixes bytes that started apart
+- Worked (FIPS 197, round 1): row 1 `ca 53 60 70` → `53 60 70 ca`; the new column 0 is `63 53 e0 8c`
+- Linear and keyless; **InvShiftRows** rotates right by r
+![The 4×4 state filled column by column, and ShiftRows rotating row r left by r](diagrams/shiftrows.svg)
 
-# The Nonce Rules
-## A Nonce Is Unique per Key
-- **Never encrypt twice with the same (key, nonce)**; the nonce is public, stored next to the ciphertext, and needn't be secret or unpredictable, only unique
-- **Random 96-bit nonces:** by the birthday bound (Lecture 3), repeats become likely after about **2⁴⁸** messages
-- So NIST SP 800-38D caps random nonces at **2³² messages per key**: repeat chance roughly n²/2⁹⁷ = 2⁶⁴/2⁹⁷ = 2⁻³³, below one in 4 billion
-- **Counter nonces** never repeat, if the counter survives restarts and is never shared between servers; past the limit, **rotate the key**
-| Nonce strategy | Pros | Risk |
-|---|---|---|
-| Random 12 bytes from `SecureRandom` | Stateless, easy | Birthday bound: ≤ 2³² messages per key |
-| Counter (0, 1, 2, …) | Never repeats while state is kept | Reset on restart, or two servers with one key |
-| Fixed or reused | — | **Breaks everything** |
+## MixColumns: Matrix Times Column
+- Each column of 4 bytes is multiplied by a fixed matrix, using GF(2⁸) arithmetic (multiply with xtime, add with XOR)
+- Each row of the matrix is the one above it **shifted right by one** (2 3 1 1, then 1 2 3 1, …)
+- Worked (FIPS 197's test column `db 13 53 45`): first byte = 2·`db` ⊕ 3·`13` ⊕ `53` ⊕ `45` = `ad` ⊕ `35` ⊕ `53` ⊕ `45` = **`8e`**; the whole column → `8e 4d a1 bc`
+- Only **×1, ×2, ×3**: ×1 is free, ×2 is one xtime, ×3 = xtime(x) ⊕ x; cheap, yet changing any one input byte changes **all 4** output bytes
+- **Linear over XOR**: Mix(a ⊕ b) = Mix(a) ⊕ Mix(b); it spreads bytes, but only SubBytes stops AES from being solved like equations
+![MixColumns: the fixed matrix times one column gives 8e 4d a1 bc](diagrams/mixcolumns.svg)
 
-## What Nonce Reuse Breaks
-- Same key + nonce → **same keystream**: c₁ ⊕ c₂ = p₁ ⊕ p₂, the two-time pad (Lecture 5); one known message reveals the other
-- **GCM:** two tags under one nonce let an attacker solve for the hash key H, then **forge tags** for messages of her choice
-- **ChaCha20-Poly1305:** the same nonce gives the same Poly1305 key, which was meant for one message only, so forgeries follow
-- One repeat costs **both** confidentiality and authenticity, for that key; the fix is a new key, not a patch
+## AddRoundKey and the Key Schedule
+- **AddRoundKey** XORs the state with a 16-byte round key; XOR undoes itself, so decryption uses the same step
+- The **key schedule** makes 4-byte words w[0], w[1], …; the first **Nk words are the key** (Nk = 4, 6, 8 for AES-128/192/256)
+- Then **w[i] = w[i−Nk] ⊕ temp**, with temp = w[i−1]; when i mod Nk = 0, temp = **SubWord(RotWord(w[i−1])) ⊕ Rcon**; AES-256 also uses temp = SubWord(w[i−1]) when i mod 8 = 4
+- RotWord rotates the 4 bytes left by one; SubWord runs each byte through the S-box; Rcon = [rc, 00, 00, 00] with rc = `01 02 04 08 10 20 40 80 1b 36` (each the xtime of the one before)
+- Worked, FIPS 197 key `000102…0f`: w[3] = `0c0d0e0f` → RotWord `0d0e0f0c` → SubWord `d7ab76fe` → ⊕ Rcon `d6ab76fe` → ⊕ w[0] `00010203` → **w[4] = `d6aa74fd`**
+| Key | Nk | Words = 4 × (rounds + 1) | Round keys |
+|---|---|---|---|
+| AES-128 | 4 | **44** | 11 |
+| AES-192 | 6 | **52** | 13 |
+| AES-256 | 8 | **60** | 15 |
+![The key-schedule rule: each word is the word four back XOR temp, with RotWord, SubWord and Rcon when i is a multiple of 4](diagrams/key-schedule.svg)
+
+# Decrypting and Running AES
+## Decryption: Undo Each Step in Reverse
+- Decryption undoes the steps **in reverse order**, using the round keys **last one first**
+- Order (FIPS 197): AddRoundKey with the last round key; then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns**; the final round has no InvMixColumns, mirroring the missing MixColumns
+- InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3
+- **CTR mode** (Lecture 6) only ever runs AES forwards, on both sides, so the inverse cipher isn't needed there at all
+| Encrypt step | Undone by |
+|---|---|
+| SubBytes | InvSubBytes (the inverse table) |
+| ShiftRows | InvShiftRows (rotate right by r) |
+| MixColumns | InvMixColumns (matrix row `0e 0b 0d 09`) |
+| AddRoundKey | AddRoundKey (the same XOR) |
+
+## A Toy AES and Side Channels
+- A plain-Java toy AES (xtime, the S-box from inverse + affine map, the key schedule, the four steps) matches `Cipher.getInstance("AES/ECB/NoPadding")` on FIPS 197 C.1: key `000102…0f`, plaintext `00112233…ff` → `69c4e0d86a7b0430d8cdb78070b4c55a` (ECB only to test one raw block, never for data; Lecture 6)
+- **Side channel:** fast software AES looks up tables at **secret-dependent** positions; whether an entry is in the CPU cache changes the timing, and many timings can reveal key bytes
+- **AES-NI** (x86) and the ARMv8 crypto extensions run AES rounds in hardware: fast and constant-time; the JDK uses them automatically
+- Rule: toy AES for learning and test vectors; real code always calls `Cipher`
 
 # In Practice
-## AEAD in Java
-- `Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)`; a fresh 12-byte nonce from `SecureRandom` each time
-- `cipher.updateAAD(aad)` **before** `doFinal`; `doFinal` returns **ciphertext ‖ 16-byte tag**; store `nonce ‖ ciphertext ‖ tag`
-- On decrypt, any change throws **`AEADBadTagException`**: treat it as tampering, log it, don't retry or return partial data
-- `Cipher.getInstance("ChaCha20-Poly1305")` with `new IvParameterSpec(nonce)` (12 bytes) and a `KeyGenerator.getInstance("ChaCha20")` key
-- The JDK refuses to re-init the **same** `Cipher` object with the same key and nonce for encryption; a new `Cipher`, a restart or another server isn't stopped: uniqueness is your job
-| Call | Purpose |
-|---|---|
-| `new GCMParameterSpec(128, nonce)` | 128-bit tag, 12-byte nonce |
-| `updateAAD(aad)` | Bind the context (before `doFinal`) |
-| `doFinal(plain)` | Ciphertext ‖ tag |
-| `AEADBadTagException` | Tag check failed: nothing decrypted |
-
 ## Where You'll Meet It
-- **Field-level encryption:** a credit card number or tax ID in a database column, sealed with AES-GCM and the row ID + column as AAD
-- **Encrypted cookies and tokens:** session data the client stores but can neither read nor change (`base64(nonce ‖ ciphertext ‖ tag)`)
-- **TLS 1.3:** every record is protected by an AEAD, usually AES-GCM or ChaCha20-Poly1305 (RFC 8446)
-- **File and backup encryption** in modern tools and libraries: chunks sealed with an AEAD, with the chunk number in the AAD
+- **"Hardware-accelerated AES"** in CPU specs and benchmarks: AES-NI-style round instructions
+- **Known-answer tests:** checking a crypto provider, a hardware security module or a port against the FIPS 197 vectors (`69c4e0d8…`)
+- **Choosing AES-128 vs AES-256:** 10 vs 14 rounds, so AES-256 costs roughly 40% more per block; both are far beyond brute force
+- **Code review:** a hand-written or table-based AES in an app is a red flag; use the platform's `Cipher`
+- **Embedded and smart-card code:** where attackers can measure timing or power, a constant-time AES matters

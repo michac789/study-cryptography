@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of password hashing, salt and pepper, Argon2id, scrypt, bcrypt and PBKDF2, the Java API, and HKDF.
+description: Keystreams, the two-time pad, RC4 and the parts of ChaCha20.
 questions:
-  - question: Why is a single SHA-256 a poor way to store passwords, even though nobody can run SHA-256 backwards?
-    kind: Why not?
-    options:
-      - text: SHA-256 has known collisions, so two passwords can share a hash
-        explanation: No SHA-256 collision has ever been found (Lecture 3), and collisions aren't the problem here.
-      - text: It is fast, so an attacker with the leaked hashes can test billions of guesses per second
-        correct: true
-        explanation: Human passwords are guessable. With a stolen table, the attacker hashes candidates offline, and a fast hash makes every candidate cheap.
-      - text: Its 256-bit output is too short for long passwords
-        explanation: Any length of input maps to 256 bits; the output size is fine. Speed is the issue.
-      - text: SHA-256 is a form of encryption, so the key could leak
-        explanation: A hash has no key and nothing to decrypt (Lecture 3).
-
-  - question: What is the main job of a password salt?
+  - question: What does a stream cipher such as ChaCha20 do with a key and a nonce?
     kind: Definition
     options:
-      - text: To keep the password secret if the database leaks
-        explanation: The salt is stored in the clear next to the hash; it can't hide anything by itself.
-      - text: To make each guess slower for the attacker, by adding work to every hash computation
-        explanation: That is the work factor's job. A salt adds no cost to a single guess.
-      - text: To encrypt the hash so only the server can read it
-        explanation: Nothing is encrypted. The salt is just extra random input to the hash.
-      - text: To make equal passwords hash differently, defeating precomputed tables
+      - text: It encrypts the data in fixed 16-byte blocks and pads the last block
+        explanation: That describes a block cipher in a mode like CBC. A stream cipher needs no padding; the ciphertext has the plaintext's length.
+      - text: It generates a long pseudo-random keystream that is XORed with the data
         correct: true
-        explanation: A random salt per password means Alice's and Carol's "sunshine" give unrelated hashes, and a table of common passwords built in advance is useless.
+        explanation: "C = P ⊕ keystream, and P = C ⊕ keystream to decrypt. It's a one-time pad whose pad is generated from a short key and a nonce."
+      - text: It hashes the data with the key, so the result can't be reversed
+        explanation: Encryption must be reversible by the key holder; a keyed hash is a MAC (Lecture 5), not encryption.
+      - text: It stores a random pad as long as the message, shared ahead of time
+        explanation: That's the one-time pad of Lecture 1. The point of a stream cipher is to avoid storing that long pad.
 
-  - question: "True or false: the salt must be kept secret, like a key."
-    kind: True / False
-    options:
-      - text: True, because an attacker who knows the salt can reverse the hash
-        explanation: Knowing the salt doesn't reverse anything; the attacker still has to guess the password.
-      - text: True, because the salt is what makes the hash slow
-        explanation: The work factor makes the hash slow, not the salt.
-      - text: False, because the salt is stored next to the hash; it only has to be unique per password
-        correct: true
-        explanation: The server needs the salt to verify a login, so it lives in the same row. Its value is uniqueness, not secrecy (Lecture 2 called it a public value).
-      - text: False, because salts are only used with encryption, not with hashing
-        explanation: Salts are exactly for password hashing.
-
-  - question: What is a pepper in password storage?
-    kind: Definition
-    options:
-      - text: A secret key kept outside the database and mixed into every hash
-        correct: true
-        explanation: It is the same for all users and is usually applied with HMAC before the slow hash. A stolen database alone can't be tested against guesses without it. It's an extra layer on top of salt and a slow hash, not a replacement.
-      - text: A second random salt per user, stored in another column of the same table
-        explanation: Anything stored in the same database leaks with it. A pepper's value is that it lives elsewhere.
-      - text: The number of iterations of the password hash
-        explanation: That is the work factor.
-      - text: A list of banned common passwords
-        explanation: Blocklists are useful at sign-up, but they aren't a pepper.
-
-  - question: For a new system with no special compliance rules, which password hash does OWASP recommend first?
-    kind: Definition
-    options:
-      - text: PBKDF2 with HMAC-SHA256
-        explanation: PBKDF2 is acceptable and is the choice when FIPS rules apply, but it isn't memory-hard, so it isn't the first choice.
-      - text: Argon2id
-        correct: true
-        explanation: Argon2id (RFC 9106) is memory-hard with tunable memory, time and parallelism. OWASP's minimum is 19 MiB, 2 iterations, 1 lane.
-      - text: SHA-512 with a random salt
-        explanation: Salted or not, SHA-512 is a fast hash.
-      - text: HKDF-SHA256
-        explanation: HKDF is fast on purpose; it's for high-entropy secrets, not passwords.
-
-  - question: Which of these password hashes is memory-hard?
-    kind: Definition
-    options:
-      - text: PBKDF2
-        explanation: PBKDF2 repeats HMAC many times but needs almost no memory, so GPUs run it in massive parallel.
-      - text: bcrypt
-        explanation: bcrypt uses a small, fixed amount of memory (a few KB). It's slow but not memory-hard.
-      - text: HMAC-SHA256
-        explanation: That's a MAC (Lecture 4), and it's fast.
-      - text: scrypt
-        correct: true
-        explanation: scrypt needs a large block of memory for every guess (128 MiB at OWASP's N = 2^17, r = 8), which limits how many guesses a GPU can run at once. Argon2 is memory-hard too.
-
-  - question: Your service must use FIPS-approved algorithms only, on plain JDK 21 with no extra libraries. Which call computes the password hash?
-    kind: Application
-    options:
-      - text: "`SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA256\")` with a `PBEKeySpec(password, salt, iterations, 256)`"
-        correct: true
-        explanation: PBKDF2 is the NIST-approved password KDF (SP 800-132) and is built into the JDK. OWASP suggests at least 600,000 iterations with HMAC-SHA256.
-      - text: "`MessageDigest.getInstance(\"SHA-256\")` called 600,000 times in a loop"
-        explanation: A hand-rolled loop isn't a standard KDF; use PBKDF2, which does the iteration properly with HMAC and the salt.
-      - text: "`Mac.getInstance(\"HmacSHA256\")` keyed with the password"
-        explanation: One HMAC is a single fast operation, so guessing stays cheap.
-      - text: "`new Argon2BytesGenerator()` from the JDK"
-        explanation: Argon2 isn't in JDK 21; it comes from Bouncy Castle, and it isn't the FIPS choice.
-
-  - question: Why should passwords never be stored encrypted (for example with AES-GCM) instead of hashed?
-    kind: Why not?
-    options:
-      - text: AES-GCM can't encrypt short strings like passwords
-        explanation: AES-GCM encrypts any length (Lecture 7).
-      - text: Encrypted passwords take more disk space than hashes
-        explanation: Size isn't the concern.
-      - text: "Encryption is reversible: whoever gets the key reads every password"
-        correct: true
-        explanation: Login never needs the plaintext. To log someone in you only need to check a guess. A one-way, slow, salted hash does that without keeping anything that can be turned back into passwords that users reuse elsewhere.
-      - text: Encryption is slower than hashing, which makes every login noticeably too slow for users
-        explanation: The opposite is true; a good password hash is deliberately slower than AES.
-
-  - question: An attacker can compute 10^10 SHA-256 hashes per second. A site stores 6-digit PINs as unsalted SHA-256. About how long does it take to try every PIN for one account?
+  - question: "Two messages were encrypted with the same key and the same nonce. At position 0, the ciphertext bytes are `5d` and `58`, and the first plaintext byte is known to be `'a'` (`0x61`). What is the second plaintext's first byte?"
     kind: Calculation
     options:
-      - text: About 100 seconds
-        explanation: That would be 10^4 guesses per second.
-      - text: About a ten-thousandth of a second
+      - text: "`0x05`, the XOR of the two ciphertext bytes"
+        explanation: "`5d ⊕ 58 = 05` is P₁ ⊕ P₂, not P₂ itself; one more XOR with P₁ is needed."
+      - text: "`0x3c`, the keystream byte"
+        explanation: "The keystream byte is `5d ⊕ 61 = 3c`, which is a useful step, but the question asks for the second plaintext byte."
+      - text: "`0x64`, the letter `'d'`"
         correct: true
-        explanation: 10^6 PINs ÷ 10^10 per second = 10^-4 s. Small spaces can't be saved by any hash; even 100,000 times the cost per guess only brings it to about 10 s, which is why PINs rely on attempt limits.
-      - text: About a day
-        explanation: That would be about 12 guesses per second.
-      - text: It's impossible, because SHA-256 can't be reversed
-        explanation: The attacker doesn't reverse it; she hashes every candidate and compares.
+        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ = `05`, so P₂ = `05 ⊕ 61` = `64` = 'd'. The keystream cancelled without ever being needed."
+      - text: It can't be found without the key
+        explanation: Reusing the keystream removes the key from the equation, which is exactly why a nonce must never repeat.
 
-  - question: What does HKDF (RFC 5869) do?
+  - question: What is the best-known bias in RC4's output?
     kind: Definition
     options:
-      - text: It slows down password guessing with a tunable work factor
-        explanation: HKDF is fast. Slowing guesses is the job of password KDFs such as Argon2id.
-      - text: It encrypts a key under a password
-        explanation: HKDF doesn't encrypt anything; it derives new keys.
-      - text: It makes a weak password strong by adding entropy before the password is stored
-        explanation: No function adds entropy. HKDF on a password gives a key that is as guessable as the password.
-      - text: It derives several independent keys from one high-entropy secret
+      - text: The second output byte is 0 with probability about 2/256, twice what it should be
         correct: true
-        explanation: Extract computes PRK = HMAC(salt, input); expand chains HMACs with an info label such as "app v1 enc", so each label gives a different key.
+        explanation: "A fair byte is 0 with probability 1/256. A simulation over a million random keys gives about 1.98/256 for RC4's second byte."
+      - text: Every output byte is even, so half of the values never appear
+        explanation: All 256 values appear; the problem is that some appear slightly more often than they should.
+      - text: The keystream repeats after exactly 256 bytes
+        explanation: RC4's state is a permutation of 256 values plus two indexes; its keystream doesn't repeat that quickly. The problem is bias, not a short period.
+      - text: The first output byte always equals the first key byte
+        explanation: The key setup shuffles the whole table, so no output byte simply copies a key byte.
+
+  - question: In the ChaCha20 state of RFC 8439, what does word 12 hold?
+    kind: Definition
+    options:
+      - text: The first of the three nonce words
+        explanation: The nonce occupies words 13, 14 and 15.
+      - text: The last word of the 256-bit key
+        explanation: The key fills words 4 to 11.
+      - text: A fixed constant from the text "expand 32-byte k"
+        explanation: The constants are words 0 to 3.
+      - text: The 32-bit block counter
+        correct: true
+        explanation: Word 12 counts 64-byte blocks; it goes up by one for each block of the same message.
+
+  - question: "The ChaCha20 constant starts with the bytes `65 78 70 61` (\"expa\"). Which 32-bit word does ChaCha20 read from them?"
+    kind: Application
+    options:
+      - text: "`0x65787061`, the bytes in the order they appear"
+        explanation: That would be big-endian. ChaCha20 reads words little-endian.
+      - text: "`0x61707865`, because the first byte is the lowest part of the word"
+        correct: true
+        explanation: Little-endian puts byte 0 (65) in the lowest 8 bits, so the word reads 61 70 78 65 from the top down.
+      - text: "`0x56870716`, each byte with its hex digits swapped"
+        explanation: Endianness reorders whole bytes; the two hex digits inside a byte stay together.
+      - text: "`0x00000065`, only the first byte"
+        explanation: A 32-bit word holds four bytes, so all four are used.
+
+  - question: Which operations does the ChaCha20 quarter-round use?
+    kind: Definition
+    options:
+      - text: Addition mod 2³², rotation and XOR (ARX)
+        correct: true
+        explanation: "`a += b; d ^= a; d <<<= 16;` and so on, with rotations 16, 12, 8 and 7. No tables and no multiplications."
+      - text: An S-box lookup, a row shift and a column mix
+        explanation: Those are AES's steps (Lecture 7). ChaCha20 uses no lookup tables at all.
+      - text: Multiplication mod a prime, then a modular inverse
+        explanation: Nothing like that appears in ChaCha20; it only adds, rotates and XORs 32-bit words.
+      - text: XOR with the key only, repeated 20 times
+        explanation: XOR alone is linear and easy to undo; ChaCha20 needs addition's carries for non-linearity.
+
+  - question: How are ChaCha20's 20 rounds organised?
+    kind: Definition
+    options:
+      - text: 20 quarter-rounds, each on all 16 words at once
+        explanation: A quarter-round works on 4 words; a round applies it 4 times.
+      - text: 5 rounds of the quarter-round, then 15 rounds of key mixing
+        explanation: All 20 rounds use the same quarter-round; there's no separate key-mixing round.
+      - text: 10 double rounds, each a column round followed by a diagonal round
+        correct: true
+        explanation: "The column round runs QR(0,4,8,12) … QR(3,7,11,15); the diagonal round runs QR(0,5,10,15), QR(1,6,11,12), QR(2,7,8,13), QR(3,4,9,14)."
+      - text: 20 rounds on the key alone, then one XOR with the nonce
+        explanation: The whole 16-word state (constants, key, counter, nonce) is mixed in every round.
+
+  - question: "True or false: ChaCha20 on its own detects any change to the ciphertext."
+    kind: True / False
+    options:
+      - text: True, because the 20 rounds make every output bit depend on every input bit
+        explanation: That diffusion is inside the keystream generator. The data is only XORed with the keystream, so a flipped ciphertext bit flips one plaintext bit.
+      - text: True, because the add-back acts as a checksum
+        explanation: The add-back stops the keystream from revealing the key; it doesn't check the data.
+      - text: True, because the JDK throws an exception when decrypting tampered data
+        explanation: Plain `ChaCha20` in the JDK decrypts tampered data without complaint.
+      - text: False, because plain ChaCha20 is malleable and needs a MAC for integrity
+        correct: true
+        explanation: "XOR a ciphertext byte with `08` and 'pay 100' decrypts as 'pay 900'. A MAC (Lecture 5) is needed to detect changes."
+
+  - question: What does XChaCha20 change compared with ChaCha20?
+    kind: Definition
+    options:
+      - text: It doubles the key to 512 bits
+        explanation: The key stays 256 bits; the change is in the nonce.
+      - text: It uses a 192-bit nonce, so nonces can be picked at random
+        correct: true
+        explanation: A repeat among random 192-bit nonces needs around 2⁹⁶ messages (birthday bound), so random choice is safe.
+      - text: It adds a built-in MAC to every block
+        explanation: XChaCha20 is still a plain stream cipher without integrity.
+      - text: It runs 40 rounds instead of 20 for extra security
+        explanation: It runs the normal ChaCha20 rounds, after deriving a subkey with HChaCha20.
+
+  - question: In Java (JDK 11+), what passes the nonce and the starting block counter to a `ChaCha20` cipher?
+    kind: Application
+    options:
+      - text: "`new IvParameterSpec(nonce)`"
+        explanation: "`IvParameterSpec` is for modes like CBC and CTR; `ChaCha20` expects its own parameter spec with a counter."
+      - text: "`new GCMParameterSpec(128, nonce)`"
+        explanation: That's for AES-GCM; it carries a tag length, not a ChaCha20 counter.
+      - text: "`new ChaCha20ParameterSpec(nonce, counter)`"
+        correct: true
+        explanation: "A 12-byte nonce plus an `int` counter, passed to `cipher.init(Cipher.ENCRYPT_MODE, key, spec)`."
+      - text: "`new SecretKeySpec(nonce, \"ChaCha20\")`"
+        explanation: "`SecretKeySpec` wraps key bytes, not the nonce."

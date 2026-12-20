@@ -1,135 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of MACs, HMAC, Poly1305 and constant-time comparison.
+description: How SHA-256 is built, the sponge and length extension, as definitions and one-step calculations.
 questions:
-  - question: What does a message authentication code (MAC) give you?
+  - question: What does SHA-256's compression function f take in, and what does it return?
     kind: Definition
     options:
-      - text: Confidentiality, because the tag hides the message from anyone without the key
-        explanation: The message travels in the clear next to its tag. A MAC detects changes; it hides nothing.
-      - text: Integrity and authenticity, between parties who share a secret key
+      - text: The whole padded message; it returns the 256-bit digest in one step
+        explanation: f only ever sees one block. The hash calls it once per 512-bit block, chaining the state from call to call.
+      - text: A 512-bit block and a secret key; it returns a 512-bit encrypted block
+        explanation: SHA-256 has no key anywhere, and f's output is a 256-bit state, not an encrypted block.
+      - text: A 256-bit state and one 512-bit block; it returns a new 256-bit state
         correct: true
-        explanation: Only a key holder can make a valid tag, so a matching tag shows the message is unchanged and came from someone with the key.
-      - text: Non-repudiation, because only the sender can produce the tag
-        explanation: The receiver has the same key and could have produced the tag too, so a MAC can't prove to a third party who sent it.
-      - text: Integrity only; anyone can check the tag, but nobody can tell who made it
-        explanation: Checking needs the key, and the tag shows it came from a key holder, which is authenticity.
+        explanation: The first state is the fixed IV, each block updates the state, and the state after the last block is the digest. That chain is the Merkle–Damgård construction.
+      - text: One 256-bit block; it returns that block squeezed down to 128 bits
+        explanation: '"Compression" means 256 + 512 bits in, 256 bits out. The digest is 256 bits, not 128.'
 
-  - question: An API attaches `SHA-256(body)` to every request so the server can detect tampering. Why doesn't this stop an active attacker?
-    kind: Why not?
-    options:
-      - text: SHA-256 has known collisions, so the attacker can find another body with the same digest
-        explanation: No practical SHA-256 collisions are known. The attacker doesn't need one.
-      - text: The digest is too short; a 512-bit hash would stop the attack
-        explanation: Length isn't the issue. Any unkeyed hash can be recomputed by anyone.
-      - text: The digest reveals the body, so the attacker can read the request
-        explanation: A hash doesn't reveal its input in general, and reading isn't the threat here; changing is.
-      - text: There's no key, so the attacker changes the body and simply recomputes the hash
-        correct: true
-        explanation: A hash is public. To detect deliberate changes the check must need a secret, which is what a MAC adds.
-
-  - question: Which JDK 21 call gives you an object that computes HMAC-SHA256?
-    kind: Definition
-    options:
-      - text: "`MessageDigest.getInstance(\"HmacSHA256\")`"
-        explanation: "`MessageDigest` is for unkeyed hashes such as \"SHA-256\"; there is no HMAC algorithm there."
-      - text: "`Cipher.getInstance(\"HmacSHA256\")`"
-        explanation: "`Cipher` is for encryption. HMAC doesn't encrypt."
-      - text: "`Mac.getInstance(\"HmacSHA256\")`"
-        correct: true
-        explanation: "Then `init` it with a `SecretKeySpec(keyBytes, \"HmacSHA256\")` and call `doFinal(bytes)` for the 32-byte tag."
-      - text: "`Signature.getInstance(\"HmacSHA256\")`"
-        explanation: "`Signature` is for schemes with a private and a public key; an HMAC uses one shared secret."
-
-  - question: Why is `tag = SHA-256(key ‖ message)` not a safe MAC?
-    kind: Why not?
-    options:
-      - text: Length extension lets an attacker compute a valid tag for message ‖ padding ‖ extra without the key
-        correct: true
-        explanation: The SHA-256 digest is its final internal state, so hashing can be continued from it. HMAC was designed to prevent this.
-      - text: The key can be read back out of the digest by running SHA-256 in reverse
-        explanation: SHA-256 is one-way; the key isn't recovered. The tag is forged without knowing it.
-      - text: Putting the key first makes the hash slower than HMAC
-        explanation: Speed isn't the problem, and HMAC actually does two hashes.
-      - text: It only works for messages shorter than one 64-byte block
-        explanation: It works for any length. That's exactly what lets an attacker append more data.
-
-  - question: Which description of HMAC (RFC 2104) is correct?
-    kind: Definition
-    options:
-      - text: It encrypts the message with the key and then hashes the ciphertext
-        explanation: HMAC never encrypts. It only hashes, with the key mixed in.
-      - text: It hashes the message, then XORs the digest with the key
-        explanation: That would be easy to undo; XOR the tag with the digest and you get the key.
-      - text: It hashes the key and the message once, with the key at both ends
-        explanation: HMAC hashes twice, nested, with two differently padded copies of the key.
-      - text: It is a new hash function designed to replace SHA-256 for authentication
-        explanation: HMAC isn't a hash function. It is a construction around one (SHA-256, SHA-512, SHA3-256...).
-      - text: "It hashes (key ⊕ ipad) ‖ message, then hashes (key ⊕ opad) ‖ that inner digest"
-        correct: true
-        explanation: ipad is the byte 0x36 repeated and opad is 0x5c repeated. The outer hash needs the key again, which defeats length extension.
-
-  - question: Your HMAC-SHA256 key is 20 random bytes. What does HMAC do with it before XORing it with ipad and opad?
-    kind: Definition
-    options:
-      - text: Hashes it with SHA-256, because every HMAC key is hashed first
-        explanation: Only keys longer than 64 bytes are hashed first. A 20-byte key is used as it is.
-      - text: Rejects it, because HMAC-SHA256 keys must be exactly 32 bytes
-        explanation: HMAC accepts any key length. 32 random bytes or more is the recommendation, not a rule of the algorithm.
-      - text: Pads it with zero bytes to 64 bytes, one SHA-256 block
-        correct: true
-        explanation: K ⊕ ipad and K ⊕ opad are then exactly one block each. A key longer than 64 bytes would be hashed to 32 bytes first and then padded the same way.
-      - text: Repeats it until it is as long as the message
-        explanation: The key's length never depends on the message. It is always fitted to one 64-byte block.
-
-  - question: Your code computes the expected tag and must compare it with the tag from the request. Which comparison should you use?
-    kind: Application
-    options:
-      - text: "`Arrays.equals(expected, received)`"
-        explanation: It returns at the first differing byte, so the time taken leaks how many leading bytes are right.
-      - text: "`HexFormat.of().formatHex(expected).equals(receivedHex)`"
-        explanation: "`String.equals` also stops at the first difference, so it leaks timing in the same way."
-      - text: "`expected == received`"
-        explanation: That compares array references, so it is false even for equal tags.
-      - text: "`MessageDigest.isEqual(expected, received)`"
-        correct: true
-        explanation: It takes the same time wherever the bytes differ, so timing reveals nothing about the correct tag.
-
-  - question: What does Poly1305 compute from a message and its 32-byte key (r, s)?
-    kind: Definition
-    options:
-      - text: SHA-256 of the key and the message, cut down to 16 bytes
-        explanation: Poly1305 uses no hash at all. It is pure arithmetic modulo the prime 2^130 − 5.
-      - text: Its 16-byte chunks as polynomial coefficients, evaluated at r mod 2^130 − 5, plus s
-        correct: true
-        explanation: Each chunk (with a 0x01 byte added) is a number cᵢ, and the tag is (c₁·rⁿ + … + cₙ·r) mod 2^130 − 5, plus s, keeping the low 16 bytes. That's why one key may tag only one message.
-      - text: The message encrypted as a stream with r as the key, then XORed with s to hide the result
-        explanation: Nothing is encrypted. The message is only used as the coefficients of a polynomial.
-      - text: A running XOR of all 16-byte chunks, XORed with r and s
-        explanation: XOR alone would be trivial to forge. Poly1305 multiplies by the secret r modulo a prime, chunk by chunk.
-
-  - question: "True or false: If Bob receives a message with a valid HMAC tag under the key he shares with Alice, he can prove to a judge that Alice sent it."
-    kind: True / False
-    options:
-      - text: False, because Bob has the same key and could have made the tag himself
-        correct: true
-        explanation: A MAC convinces Bob, who knows he didn't make it, but not a third party. Proof that only one party could have signed needs a private key that only the sender holds.
-      - text: True, because the tag can only be produced with the secret key
-        explanation: Both Alice and Bob have the secret key, so the tag could come from either.
-      - text: False, because HMAC tags can be forged by anyone who sees the message
-        explanation: Without the key, forging an HMAC tag is infeasible. The limit is who holds the key.
-      - text: True, as long as the tag is compared in constant time
-        explanation: Constant-time comparison stops timing attacks. It has nothing to do with proving who sent the message.
-
-  - question: A protocol truncates HMAC-SHA256 tags to their first 16 bytes and checks them in constant time. An attacker without the key sends forged messages with guessed tags. What is the chance that one guess is accepted?
+  - question: How many 512-bit blocks does SHA-256 process for a **60-byte** message?
     kind: Calculation
     options:
-      - text: 1 in 2^64, because the birthday bound halves the tag's 128 bits
-        explanation: The birthday bound needs the attacker to compute many tags and compare them, and computing a tag needs the key. Each blind guess is just 1 in 2^128.
-      - text: 1 in 2^256, because the full HMAC is still computed inside
-        explanation: Only the 16 bytes that are sent are checked, so a guess has to match 128 bits, not 256.
-      - text: About 1 in 4,096, because a 16-byte tag can be guessed byte by byte
-        explanation: Byte-by-byte guessing needs a timing leak, and this receiver compares in constant time.
-      - text: 1 in 2^128, because each guess must match all 128 bits
+      - text: "1, because 60 bytes is less than 64"
+        explanation: "Padding needs at least 9 more bytes: the `0x80` byte and the 8-byte length. 60 + 9 = 69 is more than 64."
+      - text: "2, because 60 bytes plus 9 padding bytes is more than 64"
         correct: true
-        explanation: A 16-byte tag is a common, safe truncation (for example HMAC-SHA-256-128 in IPsec). Only short tags, such as 6-digit codes, need rate limits on top.
+        explanation: "⌊(60 + 8) / 64⌋ + 1 = 2. The first block holds the 60 bytes, `0x80` and 3 zeros; the second holds zeros and, in its last 8 bytes, the length 480 bits. Up to 55 bytes fit in one block."
+      - text: "3, because the length always goes in a block of its own"
+        explanation: "The length shares the last block with the zero padding. A separate block only appears when the 9 padding bytes don't fit."
+      - text: "0, because messages shorter than a block are hashed without padding"
+        explanation: Padding is always added, even to the empty message, which becomes exactly one block.
+
+  - question: SHA-256 pads the 5-byte message `hello` into one 64-byte block. What are the byte right after the message and the block's **last 8 bytes**?
+    kind: Calculation
+    options:
+      - text: "`00`, then `00 00 00 00 00 00 00 05` (the length in bytes)"
+        explanation: "The padding starts with a 1 bit, so the next byte is `0x80`, and the length is counted in bits, not bytes."
+      - text: "`80`, then `00 00 00 00 00 00 00 05`"
+        explanation: "`0x80` is right, but the length field holds the number of bits: 5 × 8 = 40."
+      - text: "`01`, then `00 00 00 00 00 00 00 28`"
+        explanation: "The single 1 bit comes first in the byte, so the byte is `1000 0000` = `0x80`, not `0x01`."
+      - text: "`80`, then `00 00 00 00 00 00 00 28`"
+        correct: true
+        explanation: "One 1 bit (`0x80`), then 50 zero bytes, then the length 5 × 8 = 40 bits = `0x28` as a 64-bit number: 5 + 1 + 50 + 8 = 64 bytes."
+
+  - question: Where do SHA-256's eight initial state words (the IV, starting `6a09e667`) come from?
+    kind: Definition
+    options:
+      - text: The fractional parts of the square roots of the first 8 primes, 32 bits each
+        correct: true
+        explanation: "√2 = 1.41421356…, and 0.41421356… × 2³² gives `0x6a09e667`. Anyone can recompute them, so they're \"nothing up my sleeve\" numbers."
+      - text: Random bytes that NIST generated once with a hardware random number generator and then published in the standard
+        explanation: Unexplained random constants would raise the question of whether they hide a weakness. SHA-256's come from a simple public rule.
+      - text: The SHA-256 digest of the empty message
+        explanation: That would be circular, since computing any digest needs the IV first.
+      - text: A secret per-installation value, which makes digests differ between machines
+        explanation: The IV is fixed by the standard; otherwise nobody could compare digests.
+
+  - question: "Compute Ch(e, f, g), SHA-256's \"choose\" function, for the 4-bit words e = `1010`, f = `1100`, g = `0011`."
+    kind: Calculation
+    options:
+      - text: "`1000`, the bits where e and f are both 1"
+        explanation: That's e AND f only. Where e has a 0, Ch takes g's bit, and g contributes a 1 in the last position.
+      - text: "`1001`"
+        correct: true
+        explanation: "Bit by bit: e = 1 takes f's bit, e = 0 takes g's bit. Position 1: f = 1; position 2: g = 0; position 3: f = 0; position 4: g = 1. So `1001`."
+      - text: "`0110`, the opposite of the right answer"
+        explanation: That picks f where e is 0 and g where e is 1, which is the wrong way round.
+      - text: "`1111`, because each position has at least one 1"
+        explanation: Ch doesn't OR the words; it selects one bit per position from f or g.
+
+  - question: In one SHA-256 round, which of the eight working words a … h receive **newly computed** values?
+    kind: Application
+    options:
+      - text: All eight, each from its own formula
+        explanation: Six of them are just copies of their neighbours from before the round.
+      - text: Only h, which is then fed back into a
+        explanation: h is used up in the round (it goes into T1); it doesn't get a new value of its own.
+      - text: a and e; the other six shift one place to the right
+        correct: true
+        explanation: "New a = T1 + T2 and new e = d + T1; b, c, d take the old a, b, c and f, g, h the old e, f, g. In round 1 of \"abc\", a becomes `0x5d6aebcd` and e becomes `0xfa2a4622`."
+      - text: a and b, while the words c to h stay unchanged until the next block starts
+        explanation: The words shift every round, so c to h change each round too, by copying.
+
+  - question: "An API signs requests as `H(secret ‖ msg)`. With which H is this signature open to a **length-extension** forgery?"
+    kind: Application
+    options:
+      - text: SHA3-256
+        explanation: The sponge outputs only 256 of its 1600 state bits; the attacker can't rebuild the state to continue.
+      - text: SHA-512/256
+        explanation: It outputs 256 of SHA-512's 512 state bits, so 256 bits are hidden from the attacker.
+      - text: BLAKE2b
+        explanation: BLAKE2 marks the final block with a flag, so a digest can't be reused as the state for further blocks.
+      - text: SHA-512
+        correct: true
+        explanation: SHA-512 is Merkle–Damgård and its digest is its whole final state, so the attacker can load it and keep hashing, just like with SHA-256.
+
+  - question: In SHA3-256, how is the 1600-bit sponge state split?
+    kind: Definition
+    options:
+      - text: 1344 bits of rate and 256 bits of capacity
+        explanation: That's SHAKE128's split. More rate means faster hashing but a smaller capacity, and less security.
+      - text: 256 bits of rate and 1344 bits of capacity
+        explanation: The 256 bits are the output length, not the rate. Input is absorbed 1088 bits at a time.
+      - text: 1088 bits of rate and 512 of capacity
+        correct: true
+        explanation: The rate is 1088 bits = 136 bytes. Each 136-byte chunk is XORed into the rate part, then the permutation runs. The capacity is never written or read directly (FIPS 202).
+      - text: 800 bits each, since the state is split in half
+        explanation: The split depends on the variant; for SHA3-256 it's 1088 + 512.
+
+  - question: Which statement about SHA-512 compared with SHA-256 is correct?
+    kind: Definition
+    options:
+      - text: It uses the same 512-bit blocks but runs every block twice
+        explanation: SHA-512's blocks are 1024 bits, and each is processed once, by a compression function with 80 rounds.
+      - text: It's a sponge like SHA-3, which is why its digest is longer
+        explanation: SHA-512 is a Merkle–Damgård chain like SHA-256; the sponge is SHA-3's design.
+      - text: It has the same 512-bit blocks, a 256-bit state and 64 rounds, but outputs the state twice
+        explanation: Those mix up SHA-256's numbers. SHA-512 doubles the word size, so the block and state double too.
+      - text: It uses 64-bit words, 1024-bit blocks and 80 rounds
+        correct: true
+        explanation: Same design, with every word twice as wide, so the state is 512 bits and the padding's length field is 128 bits.
+
+  - question: What is SHA-256's final digest?
+    kind: Definition
+    options:
+      - text: The XOR of all the message blocks, encrypted with the IV as the key
+        explanation: SHA-256 doesn't encrypt anything; each block passes through the compression function f.
+      - text: The whole chaining state after the last block
+        correct: true
+        explanation: That's why the digest can be used as a starting state to keep hashing, which is the root of length extension.
+      - text: The first 256 bits of a larger 1600-bit state
+        explanation: That describes SHA3-256's squeeze step, not SHA-256.
+      - text: The last message block after 64 rounds of mixing
+        explanation: The block feeds the rounds, but the output is the 256-bit state, not the 512-bit block.

@@ -1,101 +1,54 @@
-<!-- Lecture 23: Crypto in Production: Keys & Secrets -->
-# Keys in Production
-## The Key Lifecycle
-- By **Kerckhoffs's principle** (Lecture 1) the algorithm is public, so **all the security sits in the key**: a leaked key defeats the best algorithm
-- Every key goes through the same stages; NIST SP 800-57 calls a key's allowed lifetime its **cryptoperiod**
-- **One key, one purpose:** don't reuse an encryption key as a MAC key or across services; derive separate keys with HKDF (Lecture 8) if needed
-| Stage | What good looks like |
-|---|---|
-| Generate | `KeyGenerator` / `SecureRandom` (Lecture 2), full length (AES-256), never typed in or derived from a guessable string |
-| Store | In a KMS or HSM, or wrapped by a key that is; never next to the data in plaintext |
-| Use | One purpose, as few callers as possible, access checked and logged |
-| Rotate | A new **version** on a schedule or after an incident; old versions stay for decryption only |
-| Retire, then destroy | No new encryptions; destroy once no data needs it (and backups have aged out) |
+<!-- Lecture 23: Breaking Things -->
+# Chosen-Ciphertext Attacks
+## The CBC Padding Oracle
+- Decryption alone, with no integrity (Lecture 6), lets an attacker **feed in ciphertext of her choice** and learn from how the server reacts
+- A **padding oracle** answers one bit: was the PKCS #7 padding valid after CBC decryption? (a distinct error, status code, or response time)
+- In CBC, plaintext block Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁; the attacker tweaks bytes of the **previous** block Cᵢ₋₁ and watches the padding bit to solve for D(Cᵢ) one byte at a time
+- Starting from valid padding `01`, then `02 02`, and so on, each byte costs **at most 256 guesses**; the whole message falls **without the key**
+- Our local demo recovers a 3-block secret (`Transfer $10000 to account …`) in a few thousand oracle calls; the lesson is **verify the MAC/tag before decrypting** (encrypt-then-MAC or an AEAD, Lecture 9)
 
-## KMS and HSM
-- A **hardware security module (HSM)** is a tamper-resistant device that generates and uses keys **inside**: data goes in, results come out, and the key bytes **never leave**, not even to an administrator
-- A **key management service (KMS)** puts HSM-backed keys behind an API with **access control and audit logs**; common examples are AWS KMS, Google Cloud KMS, Azure Key Vault and HashiCorp Vault; on-premises HSMs usually speak **PKCS #11**
-- The catch: every call is a **network round trip**, with **small input size limits** and rate limits, so you can't send bulk data through it
-| Where the key lives | Can the key be copied? | Typical use |
-|---|---|---|
-| Hard-coded in source | Yes, by anyone with the repo or the binary | Never |
-| Config file or environment variable | Yes, by anyone who reads the host | Small apps; better with a secret manager |
-| Password-protected keystore file (PKCS #12) | Yes, with the file and its password | A single service, no KMS available |
-| KMS / HSM | **No:** you ask it to use the key | Master keys (KEKs), signing keys |
+## Bleichenbacher: RSA PKCS #1 v1.5
+- RSA encryption padding **PKCS #1 v1.5** builds a block `00 02 ‖ random ‖ 00 ‖ message`; a server that reveals whether a decryption **starts with `00 02`** is an oracle
+- Multiplying a ciphertext by sᵉ multiplies the plaintext by s (RSA is malleable, Lecture 12); a conforming answer means s·m lands in the interval **[2B, 3B)**, where B = 2^(8(k−2))
+- Each conforming s **narrows the range of possible m**; repeat with cleverly chosen s until one value remains — the full plaintext, with no private key
+- Called the **"million-message attack"** (Bleichenbacher, 1998); it keeps returning (DROWN, ROBOT) because TLS carried RSA key transport for years
+- Our toy runs the real algorithm on a 128-bit key and recovers the message in thousands of queries; defences: **OAEP** for new code, and make the error and timing identical whether or not padding is valid
 
-# Envelope Encryption
-## Envelope Encryption: DEK and KEK
-- Generate a fresh **data encryption key (DEK)** locally for each object, and seal the data with **AES-GCM** (Lecture 7), with the record's ID as AAD
-- Send only the 32-byte DEK to the KMS, which **wraps** it under a **key-encryption key (KEK)** that never leaves; store the **wrapped DEK** next to the ciphertext and drop the plaintext DEK
-- To read: the KMS unwraps the DEK, then you decrypt locally; it's the **hybrid encryption** pattern from Lecture 10, with a symmetric KMS key in the RSA key's place
-- Java: hide the KMS behind a small interface (`wrap` / `unwrap` with a key ID); a test stand-in can use AES key wrap (RFC 3394): `Cipher.getInstance("AES/KW/NoPadding")`, `init(Cipher.WRAP_MODE, kek)`, `wrap(dek)` gives 40 bytes
-- **Wins:** bulk data never crosses the network; one leaked DEK exposes one object; **crypto-shredding**: destroy a customer's KEK and all their wrapped DEKs, even in old backups, become unreadable
-| Stored record | Size |
-|---|---|
-| KEK ID | a few bytes |
-| Wrapped DEK (AES key wrap) | 40 bytes |
-| Nonce | 12 bytes |
-| Ciphertext + tag | data length + 16 bytes |
+# Reuse and Structure
+## ECB Cut-and-Paste
+- ECB encrypts each block **independently** (Lecture 6), so equal plaintext blocks give equal ciphertext blocks — and **blocks can be rearranged**
+- No key is needed to **cut and paste** whole blocks between ciphertexts: splice a block encrypting `admin=true` into another message, or swap two records
+- Classic trick: line a field up on a block boundary so a chosen value (`role=user....`) sits in its own block, then replace that block with one you harvested elsewhere
+- The fix is the same as always: an **AEAD** binds every block to the whole message and its context (AAD, Lecture 9), so a spliced block fails the tag check
 
-## Rotation, Key IDs and Crypto Agility
-- **Rotate** on a schedule, when someone with access leaves, after a suspected leak, or before a usage limit (Lecture 7: at most 2^32 random GCM nonces per key)
-- Rotation adds a **new version** as the **primary** for new writes; old versions stay **decrypt-only** until a background job has re-encrypted their data; then retire and destroy them
-- Every ciphertext must say which key made it: a **format byte + 4-byte key ID** header (Tink uses the same 5-byte prefix); decrypt looks the key up by ID
-- **Crypto agility:** the format byte also names the algorithm, so a new algorithm can be rolled in while readers accept both; MD5, SHA-1, DES and RC4 all had to be replaced, and today's algorithms won't be the last to go
-| Event | What to do |
-|---|---|
-| KEK rotated on schedule | **Rewrap** the DEKs (small and fast); the bulk data is untouched |
-| A DEK leaked | **Re-encrypt** that data under a new DEK |
-| A KEK leaked | New KEK, rewrap every DEK, and treat the data as exposed if the wrapped DEKs leaked too |
-| Old key version has no data left | Retire it, then destroy it |
+## Keystream & Nonce Reuse
+- A stream cipher or CTR/GCM with a **repeated (key, nonce)** reuses the keystream: c₁ ⊕ c₂ = p₁ ⊕ p₂, the **two-time pad** (Lectures 6, 9)
+- The XOR of two plaintexts leaks structure; **crib-dragging** a guessed phrase in one message reveals the same bytes of the other, with **no key**
+- Our demo XORs two CTR ciphertexts made under one nonce: guessing `Hello Bob, the ` in the first message prints `Hi Alice! Meet ` from the second
+- **GCM is worse:** two messages under one nonce also leak the polynomial hash key H, so the attacker can **forge** valid tags (Lecture 9) — one repeat costs confidentiality *and* authenticity
 
-# Secrets Out of Code
-## Secrets Out of Code, Logs and Images
-- API tokens, database passwords and signing keys are **secrets** too, and leak in the same places as keys
-- **Git history:** a secret committed once stays in history after you delete it; **logs:** a request dumped with its `Authorization` header; **container images:** a file deleted in a later layer is still in the earlier one; also CI output and crash or heap dumps
-- **If it leaked, rotate it.** Rewriting history doesn't help once anyone may have copied it
-- Inject secrets **at runtime** from a secret manager or a mounted file; run secret scanners in CI; keep secrets out of `toString()` and log statements
-- Java: a `KeyStore.getInstance("PKCS12")` file made with `keytool -genseckey`, loaded with a password from the environment: `ks.load(in, pw)`, `(SecretKey) ks.getKey("data-key", pw)`, then `Arrays.fill(pw, '\0')`; an HSM plugs in the same way as a PKCS #11 `KeyStore`
+# Protocols and Randomness
+## Downgrade Attacks
+- A protocol that still offers **old versions or weak "export" ciphers** lets an active attacker (Mallory, Lecture 2) steer both sides down to the weak option
+- Examples: **export-grade RSA/DH** (FREAK, Logjam) forced 512-bit keys an attacker could break; **POODLE** pushed clients back to SSL 3.0 CBC
+- A negotiation is only as strong as its **weakest enabled option**, and the handshake itself must be authenticated so the choice can't be tampered with
+- Defences: **remove** obsolete versions and ciphers entirely, and authenticate the negotiation (TLS 1.3 fixes the version and signs the transcript, Lecture 15)
 
-# Choosing the Tools
-## Don't Roll Your Own: The Library Landscape
-- **Don't roll your own crypto:** neither your own cipher nor your own protocol; ECB, reused nonces, padding oracles, timing leaks and `alg: none` all passed their authors' tests
-- **Plain JCA:** put the safe choices (AES-256-GCM, fresh random nonces, a versioned format with key IDs) in **one small class**, so the rest of the code calls `seal` / `open` and never touches `Cipher`; **Tink**'s `Aead` (`encrypt(plaintext, associatedData)`) already works this way, with keys in a `KeysetHandle` that a KMS can wrap
-- **FIPS 140-3 validated** means a specific **module version** was tested by an accredited lab and listed by NIST's validation program; "uses AES" isn't enough, and the module must run in its approved mode
-- Under your code, the TLS and crypto work is usually done by one of a handful of libraries
-| Library | What it is | Where you'll meet it |
-|---|---|---|
-| **OpenSSL** | The classic C library for TLS and crypto | Linux distributions, web servers, many language runtimes |
-| **BoringSSL** | Google's fork of OpenSSL, built for its own products | Chrome, Android |
-| **AWS-LC** | AWS's library based on BoringSSL, with FIPS-validated builds | AWS SDKs and services |
-| **libsodium** | A small C library with safe choices made (`crypto_secretbox_easy`, `crypto_sign`) | Bindings for many languages |
-| **Google Tink** | High-level, hard-to-misuse APIs (`Aead`, `KeysetHandle`) | Java, Go, C++ and Python apps |
-| **JCA providers** | The JDK's pluggable providers (SunJCE, SunEC) behind `Cipher` and `Signature`; **Bouncy Castle** adds algorithms the JDK lacks | Every Java app |
+## When the Randomness Fails
+- Crypto assumes unpredictable keys and nonces (Lecture 2); when the generator breaks, strong algorithms give **no protection**
+- **Debian OpenSSL (2008):** a patch removed almost all entropy, so the generator's output depended mostly on the process ID — only tens of thousands of possible keys, all enumerable
+- **Dual_EC_DRBG:** a NIST-listed PRNG whose constants could hide a **backdoor** for whoever chose them; later withdrawn — a caution about trusting unexplained magic numbers
+- **Game-console ECDSA:** a console reused one ECDSA **nonce**, exposing its signing key (Lecture 13); **Android `SecureRandom` (2013):** weak seeding gave some Bitcoin wallets repeated nonces, and coins were stolen
 
-## Code and Supply-Chain Signing
-- Software reaches users through builds, registries and mirrors; **signing** the artifacts (Lecture 11) lets anyone check who published them and that nothing changed on the way
-- **Package signatures:** Maven Central requires a PGP signature (`.asc`) for every artifact, Linux package managers check signed repository metadata, and operating systems check code-signing certificates
-- **Sigstore / cosign:** sign container images and artifacts with a short-lived certificate tied to the CI job's or the developer's identity, and record each signing in a public **transparency log**, a Merkle tree (Lecture 3) like Certificate Transparency (Lecture 13), so a signing can't be hidden
-- **Reproducible builds:** rebuilding the same source gives byte-identical output, so anyone can check that a release's digest matches its source
-- In the pipeline: **verify** signatures before deploying, pin images by digest (`@sha256:…`), and keep signing keys in a KMS or HSM, not on a laptop or a CI disk
-
-## Which Primitive? (The Course as a Cheat Sheet)
-| If you need… | Use | Java 21 | Lecture |
-|---|---|---|---|
-| Random tokens, IDs, keys | CSPRNG | `SecureRandom` | 2 |
-| A fingerprint or checksum | SHA-256 | `MessageDigest.getInstance("SHA-256")` | 3 |
-| A tag with a shared key | HMAC-SHA256 | `Mac.getInstance("HmacSHA256")`, `MessageDigest.isEqual` | 4 |
-| To encrypt data | AES-GCM or ChaCha20-Poly1305 | `Cipher.getInstance("AES/GCM/NoPadding")` | 7 |
-| To store passwords | Argon2id, bcrypt or PBKDF2 | `SecretKeyFactory` (PBKDF2WithHmacSHA256), Bouncy Castle Argon2 | 8 |
-| To agree a key | X25519, then HKDF | `KeyAgreement.getInstance("X25519")` | 9, 8 |
-| To encrypt to a recipient | RSA-OAEP + AES-GCM (hybrid) | `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` | 10 |
-| To prove who signed | Ed25519 | `Signature.getInstance("Ed25519")` | 11 |
-| To secure a connection | TLS 1.3 | `SSLContext`, `HttpClient` | 13 |
-| To encrypt lots of data under a KMS key | Envelope encryption | AES-GCM with a DEK, wrapped by a KMS-held KEK | 23 |
+# In Practice
+## The Lessons
+- **Authenticate first:** reject tampered ciphertext (MAC/tag) **before** decrypting; prefer an AEAD over raw CBC/CTR
+- **Don't leak:** make padding and verification errors — and ideally timing — identical; one distinguishable bit is an oracle
+- **One (key, nonce) once; fresh IVs;** deterministic nonces (RFC 6979 / EdDSA) remove a whole class of bugs
+- **Trust the generator:** seed from the OS CSPRNG, never a PID or clock; remove dead protocol versions; don't roll your own — use vetted libraries
 
 ## Where You'll Meet It
-- **Cloud KMS and secret managers:** encryption keys and database passwords fetched at runtime, every use audited; config files with wrapped values (`db_password: ENC[…]`) only the KMS can open
-- **CI secrets:** deploy tokens masked in build logs, scoped to one environment, and short-lived where the platform allows
-- **Picking a library and signing releases:** FIPS requirements in contracts, which TLS library your runtime ships, signed packages and images in the deploy pipeline
-- **Storage encryption:** cloud disks, buckets and databases "encrypted at rest" use envelope encryption with a KMS key behind the scenes
-- **Code review:** look for keys and passwords in source, secrets in log lines, ciphertexts with no key ID, a single key that "can never be rotated", and home-made ciphers
+- **Code review:** a distinct "bad padding" error, a reused IV/nonce, ECB mode, or RSA PKCS #1 v1.5 decryption are findings to flag
+- **Pentest and CVE reports:** padding-oracle, Bleichenbacher/ROBOT, FREAK/Logjam/POODLE and weak-RNG advisories, and what each requires
+- **"Why we banned that mode":** the reason a team forbids CBC-without-a-MAC, PKCS #1 v1.5, or `new Random()` for secrets
+- **Incident response:** recognising that a leaked nonce, a reused key, or a weak RNG can mean rotating keys, not just patching code

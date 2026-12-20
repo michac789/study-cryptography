@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of AEAD, encrypt-then-MAC, AES-GCM, ChaCha20-Poly1305, associated data, the nonce rules and the Java API.
+description: Definitions and one-step applications of the AES state, rounds per key size, GF(2⁸) addition and xtime, the S-box, ShiftRows, the key schedule's word count, the shorter last round and the decryption order.
 questions:
-  - question: What does an AEAD (authenticated encryption with associated data) give you in one primitive?
+  - question: AES loads a 16-byte block into its 4×4 state. Where does byte number i (counting from 0) go?
     kind: Definition
     options:
-      - text: Encryption that hides the message length as well as its content
-        explanation: AEAD ciphertext is as long as the plaintext plus a fixed tag, so the length still shows.
-      - text: Confidentiality plus integrity and authenticity, with one key
+      - text: Row i ÷ 4 (rounded down), column i mod 4, so the bytes fill the grid row by row
+        explanation: That's row by row. AES fills the state the other way round.
+      - text: Row i mod 4, column i ÷ 4 (rounded down), so the bytes fill the grid column by column
         correct: true
-        explanation: It encrypts and computes a tag together; decryption checks the tag and either returns the exact plaintext or fails.
-      - text: A digital signature that anyone can verify without the key
-        explanation: AEAD is symmetric. Only holders of the shared key can decrypt or check the tag.
-      - text: Encryption that needs no nonce, because the tag replaces it
-        explanation: AEADs such as AES-GCM need a nonce that is unique for every message under a key.
+        explanation: Bytes 0–3 form column 0, bytes 4–7 column 1, and so on. That's why FIPS 197's plaintext 00 11 22 33 … appears down the first column.
+      - text: Wherever the key says; the key decides the layout
+        explanation: The layout is fixed and public. The key enters only through AddRoundKey.
+      - text: Along the diagonals, so that ShiftRows isn't needed
+        explanation: There's no diagonal filling. ShiftRows is still one of the four steps.
 
-  - question: An attacker flips one bit of an AES-GCM ciphertext in transit. What does the receiver's decryption return?
+  - question: How many rounds does AES-256 run?
+    kind: Definition
+    options:
+      - text: "10"
+        explanation: That's AES-128.
+      - text: "12"
+        explanation: That's AES-192.
+      - text: "16"
+        explanation: AES never runs 16 rounds. The counts are 10, 12 and 14.
+      - text: "14"
+        correct: true
+        explanation: AES-128, AES-192 and AES-256 run 10, 12 and 14 rounds. A longer key promises more security, so it gets a bigger safety margin of rounds.
+
+  - question: How many 4-byte words does the AES-128 key schedule produce in total?
+    kind: Calculation
+    options:
+      - text: 44, i.e. 4 words for each of the 11 round keys
+        correct: true
+        explanation: 10 rounds need 11 round keys (one before round 1, then one per round), and each round key is 4 words. 4 × 11 = 44.
+      - text: 40, i.e. 4 words for each of the 10 rounds
+        explanation: That forgets round key 0, which is XORed in before the first round.
+      - text: 4, because the key itself is all you need
+        explanation: The key is only the first 4 words. The schedule stretches it to one round key per round, plus one.
+      - text: 60
+        explanation: "That's AES-256: 15 round keys × 4 words."
+
+  - question: Using xtime (shift left one bit; if bit 7 was set, XOR `0x1b`), what is xtime(`0x57`)?
+    kind: Calculation
+    options:
+      - text: "`0x2b`"
+        explanation: That's a shift to the right. xtime shifts left.
+      - text: "`0x4c`"
+        explanation: That XORs 0x1b although bit 7 of 0x57 is 0. Reduction only happens when a bit falls off the top.
+      - text: "`0xae`"
+        correct: true
+        explanation: 0x57 = 0101 0111. Shifted left it is 1010 1110 = 0xae. Bit 7 was 0, so there's nothing to reduce.
+      - text: "`0x57`"
+        explanation: That's the input. xtime multiplies by 2, which changes every non-zero byte.
+
+  - question: In GF(2⁸), what does adding two bytes mean?
+    kind: Definition
+    options:
+      - text: Ordinary addition mod 256
+        explanation: Ordinary addition has carries. Polynomial coefficients are added mod 2, with no carries.
+      - text: XOR, because coefficients are added mod 2 and 1 + 1 = 0
+        correct: true
+        explanation: Each bit is a coefficient. Adding mod 2 per bit is exactly XOR, so 0x57 + 0x83 = 0x57 ⊕ 0x83 = 0xd4.
+      - text: OR, because a coefficient is set if either byte has it
+        explanation: With OR, 1 + 1 would be 1. In GF(2⁸), 1 + 1 = 0.
+      - text: Multiplying the two bytes and reducing by `0x11b`
+        explanation: That's multiplication. The polynomial 0x11b is only needed to keep a product inside one byte.
+
+  - question: FIPS 197 gives S-box[`00`] = `63`. Why isn't it `00`?
     kind: Application
     options:
-      - text: The plaintext with the same single bit flipped, as in CTR mode
-        explanation: That is what plain CTR does (Lecture 5). GCM's tag check catches the change first.
-      - text: The plaintext with one 16-byte block garbled and every other block intact
-        explanation: That describes CBC tampering. GCM releases no plaintext at all when the tag fails.
-      - text: The correct plaintext, because GCM corrects single-bit errors
-        explanation: GCM detects changes; it doesn't correct them.
-      - text: An error and no plaintext, because the recomputed tag doesn't match
+      - text: "`00` has no inverse, so the first step keeps it `00`; the affine map then XORs in the constant `0x63`"
         correct: true
-        explanation: Any change to the ciphertext, nonce, AAD or tag makes the tag check fail, and decryption returns nothing.
+        explanation: The S-box is the GF(2⁸) inverse followed by an affine map that ends with XOR 0x63. For 00, only that constant is left.
+      - text: The S-box adds the round number to every byte
+        explanation: The S-box is the same fixed table in every round. It never uses the round number.
+      - text: "`63` is the inverse of `00` in GF(2⁸)"
+        explanation: 00 has no inverse at all (nothing times 0 gives 1). AES maps it to 00 before the affine step.
+      - text: The S-box XORs each byte with the first key byte
+        explanation: The S-box uses no key. The key enters only in AddRoundKey.
 
-  - question: What is true of the associated data (AAD) in an AEAD?
+  - question: What does ShiftRows do to row 2 of the state?
     kind: Definition
     options:
-      - text: It is authenticated by the tag but not encrypted
+      - text: Leaves it unchanged
+        explanation: Only row 0 stays put.
+      - text: Rotates it left by one byte
+        explanation: That's row 1.
+      - text: Swaps it with row 1
+        explanation: Rows never swap. Each row rotates within itself.
+      - text: Rotates it left by two bytes
         correct: true
-        explanation: The AAD travels or is stored in the clear, but any change to it makes decryption fail. It binds the ciphertext to its context.
-      - text: It is encrypted along with the plaintext, so it can hold secrets
-        explanation: AAD is never encrypted. Don't put secrets in it.
-      - text: It is the random nonce, renamed
-        explanation: The nonce is a separate input. AAD is context such as a row ID or header.
-      - text: It is ignored on decryption unless the sender sets a flag
-        explanation: The receiver must supply exactly the same AAD bytes, or the tag check fails.
+        explanation: Row r rotates left by r bytes, so row 2 moves by two. In FIPS 197's round 1, row 2 `b7 d0 e0 e1` becomes `e0 e1 b7 d0`.
 
-  - question: Which statement about an AES-GCM nonce is correct?
+  - question: Which step does the last AES round leave out?
     kind: Definition
     options:
-      - text: It must be kept secret, like the key
-        explanation: The nonce is public. It is usually stored right in front of the ciphertext.
-      - text: It can be reused safely as long as the AAD is different each time
-        explanation: The keystream depends on the key and nonce only, so a reused nonce repeats it whatever the AAD.
-      - text: It must never repeat under the same key, but it may be public
+      - text: SubBytes
+        explanation: SubBytes is the non-linear step and is in every round, including the last.
+      - text: AddRoundKey
+        explanation: The last round ends with AddRoundKey, using the last round key. Without it the final steps would be keyless.
+      - text: MixColumns
         correct: true
-        explanation: Uniqueness per key is the one hard rule. Secrecy isn't required.
-      - text: It must be derived from the plaintext so the receiver can recompute it
-        explanation: A nonce derived from the plaintext repeats whenever the plaintext repeats, and it would leak equality.
+        explanation: Just before the final key XOR, a linear, keyless step adds no security, and leaving it out lets decryption mirror encryption.
+      - text: ShiftRows
+        explanation: ShiftRows is in every round, including the last.
 
-  - question: Plain CBC-MAC (AES in CBC mode from a zero IV, last block as the tag) is fine for one fixed message length. What does CMAC change so it is safe for any length?
+  - question: After XORing the last round key, what order of steps does one AES decryption round use (FIPS 197)?
     kind: Definition
     options:
-      - text: It uses a random IV for every message and sends it with the tag
-        explanation: A random IV breaks CBC-MAC further, because an attacker can change the IV to flip bits in the first block. CMAC keeps the zero start.
-      - text: It XORs a secret subkey into the last block before the last AES call
+      - text: SubBytes, ShiftRows, MixColumns, AddRoundKey
+        explanation: That's the encryption order with the forward steps. Decryption needs the inverse steps.
+      - text: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns
         correct: true
-        explanation: "The subkeys come from AES_K(0): K₁ for a full last block, K₂ after padding with 80 00…. So a published tag is never a chain state an attacker can keep extending."
-      - text: It hashes the whole message with SHA-256 first, then encrypts that digest with AES
-        explanation: That would be a different construction. CMAC uses only AES.
-      - text: It encrypts the tag a second time with the same key
-        explanation: An extra encryption with the same key doesn't stop the splice. CMAC changes what goes into the last block.
+        explanation: Each step is undone in reverse order with its inverse, and the round keys are used from last to first.
+      - text: InvMixColumns, InvShiftRows, InvSubBytes, then nothing else
+        explanation: That leaves out the round key. Every decryption round XORs one in.
+      - text: The same four forward steps, with the round keys in reverse order
+        explanation: SubBytes, ShiftRows and MixColumns aren't their own inverses; only the XOR of AddRoundKey is.
 
-  - question: Which Java setup encrypts with AES-GCM correctly?
-    kind: Application
-    options:
-      - text: '`Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)` and a fresh 12-byte nonce'
-        correct: true
-        explanation: GCM is a stream-style mode, so no padding; the spec carries the tag length in bits and the nonce.
-      - text: '`Cipher.getInstance("AES")` with `new IvParameterSpec(nonce)`'
-        explanation: '`"AES"` alone means ECB (Lecture 5), and ECB takes no IV at all.'
-      - text: '`Cipher.getInstance("AES/GCM/PKCS5Padding")` with `new GCMParameterSpec(16, nonce)`'
-        explanation: GCM uses no padding, and the tag length is given in bits (128), not bytes.
-      - text: '`Cipher.getInstance("AES/CBC/PKCS5Padding")` followed by `updateAAD(aad)`'
-        explanation: CBC is not an AEAD mode, so it has no tag to authenticate AAD with.
-
-  - question: In JDK 21, what happens when AES-GCM or ChaCha20-Poly1305 decryption finds a wrong tag?
+  - question: Which AES step is the only non-linear one?
     kind: Definition
     options:
-      - text: "`doFinal` returns an empty array"
-        explanation: It doesn't return at all; it throws.
-      - text: "`doFinal` returns the plaintext and logs a warning"
-        explanation: No plaintext is released when the tag check fails.
-      - text: The Cipher retries with the previous nonce
-        explanation: There is no retry. The caller gets an exception.
-      - text: "`doFinal` throws `AEADBadTagException`"
+      - text: SubBytes
         correct: true
-        explanation: It is a subclass of `BadPaddingException`. Treat it as tampering, not as a glitch to retry.
-
-  - question: In the older encrypt-then-MAC recipe, what does the receiver do first?
-    kind: Definition
-    options:
-      - text: Decrypts the ciphertext, then checks that the plaintext looks valid
-        explanation: Decrypting before checking is how padding oracles happen (Lecture 5).
-      - text: Computes a MAC over the decrypted plaintext and compares it
-        explanation: That is MAC-then-encrypt, the fragile order.
-      - text: Recomputes the HMAC of IV and ciphertext, compares in constant time
-        correct: true
-        explanation: Only if the tag matches does it decrypt, with a separate encryption key. Tampered data never reaches the decryptor.
-      - text: Uses the encryption key to verify the tag, so only one key is needed
-        explanation: Encrypt-then-MAC uses two independent keys, one for each job.
-
-  - question: For random 96-bit nonces, how many messages per key does NIST SP 800-38D allow?
-    kind: Definition
-    options:
-      - text: 2^32 messages, then a new key
-        correct: true
-        explanation: That keeps the chance of a random nonce repeating below about one in 4 billion.
-      - text: 2^96 messages, one for every possible nonce
-        explanation: Random nonces collide long before the space is used up, by the birthday bound.
-      - text: 2^48 messages, the birthday bound itself
-        explanation: Around 2^48, a repeat is already likely. The limit sits far below that.
-      - text: No limit, because random nonces never repeat
-        explanation: Random values can repeat; the birthday bound (Lecture 3) says when that becomes likely.
-
-  - question: Where does almost every developer already rely on an AEAD, often without noticing?
-    kind: Application
-    options:
-      - text: In Git object IDs
-        explanation: Git object IDs are hashes (Lecture 3). Nothing is encrypted.
-      - text: In TLS 1.3, which seals each record with AES-GCM or ChaCha20-Poly1305
-        correct: true
-        explanation: RFC 8446 allows only AEAD cipher suites, so every HTTPS connection over TLS 1.3 uses one.
-      - text: In Base64-encoded configuration files that hold passwords and keys
-        explanation: Base64 is an encoding, not encryption (Lecture 1).
-      - text: In `UUID.randomUUID()`
-        explanation: That produces random identifiers (Lecture 2). It encrypts nothing.
+        explanation: The S-box is built from the GF(2⁸) inverse, which is highly non-linear. ShiftRows, MixColumns and AddRoundKey are all linear over XOR.
+      - text: MixColumns
+        explanation: "MixColumns is a matrix over GF(2⁸): Mix(a ⊕ b) = Mix(a) ⊕ Mix(b), so it's linear."
+      - text: AddRoundKey
+        explanation: XOR with a key is linear.
+      - text: ShiftRows
+        explanation: Moving bytes around is linear.

@@ -1,0 +1,26 @@
+<svg viewBox="0 0 640 236">
+  <text x="10" y="18" class="h">1. The sender makes a tag</text>
+  <g text-anchor="middle">
+    <rect class="b" x="10" y="28" width="130" height="28" rx="5"/><text x="75" y="46" class="s">message "pay Bob 10"</text>
+    <rect class="a" x="10" y="64" width="130" height="28" rx="5"/><text x="75" y="82" class="s">secret key</text>
+    <rect class="a" x="180" y="40" width="60" height="40" rx="6"/><text x="210" y="65" class="h">MAC</text>
+    <rect class="g" x="270" y="46" width="150" height="28" rx="5"/><text x="345" y="64" class="s">tag 9523109f…fa72</text>
+    <rect class="z" x="450" y="28" width="180" height="64" rx="8"/>
+    <text x="540" y="54" class="h">send message + tag</text><text x="540" y="74" class="s">both travel in the clear</text>
+  </g>
+  <path class="ln" d="M 140 42 L 178 54 M 140 78 L 178 66 M 240 60 H 268 M 420 60 H 448" marker-end="url(#ar)"/>
+  <path class="ln dash" d="M 540 92 V 108 H 75 V 140" marker-end="url(#ar)"/>
+  <text x="300" y="103" text-anchor="middle" class="s wn">the network: Mallory may change the message on the way</text>
+  <text x="90" y="132" class="h">2. The receiver recomputes and compares</text>
+  <g text-anchor="middle">
+    <rect class="b" x="10" y="142" width="130" height="28" rx="5"/><text x="75" y="160" class="s">received message</text>
+    <rect class="a" x="10" y="178" width="130" height="28" rx="5"/><text x="75" y="196" class="s">the same secret key</text>
+    <rect class="a" x="180" y="154" width="60" height="40" rx="6"/><text x="210" y="179" class="h">MAC</text>
+    <rect class="b" x="270" y="160" width="150" height="28" rx="5"/><text x="345" y="178" class="s">recomputed tag</text>
+    <rect class="z" x="450" y="142" width="180" height="64" rx="8"/>
+    <text x="540" y="166" class="h">= the received tag?</text>
+    <text x="540" y="188" class="s"><tspan class="gd">yes: accept</tspan>  ·  <tspan class="bd">no: reject</tspan></text>
+  </g>
+  <path class="ln" d="M 140 156 L 178 168 M 140 192 L 178 180 M 240 174 H 268 M 420 174 H 448" marker-end="url(#ar)"/>
+  <text x="320" y="228" text-anchor="middle" class="s">Change one bit and the tags no longer match; a new tag needs the key, which Mallory doesn't have</text>
+</svg>

@@ -1,0 +1,34 @@
+<svg viewBox="0 0 640 236">
+  <text x="10" y="18" class="h">CBC-MAC splice: two tagged one-block messages give a tag for a two-block one</text>
+  <text x="10" y="44" class="s ac">Known (each a one-block message, IV = 0)</text>
+  <rect class="b" x="10" y="54" width="50" height="24" rx="4"/><text x="35" y="70" text-anchor="middle" class="s">m₁</text>
+  <path class="ln" d="M 60 66 H 82" marker-end="url(#ar)"/>
+  <rect class="a" x="84" y="54" width="60" height="24" rx="4"/><text x="114" y="70" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 144 66 H 166" marker-end="url(#ar)"/>
+  <rect class="g" x="168" y="54" width="44" height="24" rx="4"/><text x="190" y="70" text-anchor="middle" class="s">t₁</text>
+  <rect class="b" x="330" y="54" width="50" height="24" rx="4"/><text x="355" y="70" text-anchor="middle" class="s">m₂</text>
+  <path class="ln" d="M 380 66 H 402" marker-end="url(#ar)"/>
+  <rect class="a" x="404" y="54" width="60" height="24" rx="4"/><text x="434" y="70" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 464 66 H 486" marker-end="url(#ar)"/>
+  <rect class="g" x="488" y="54" width="44" height="24" rx="4"/><text x="510" y="70" text-anchor="middle" class="s">t₂</text>
+  <path class="ln thin dash" d="M 10 96 H 630"/>
+  <text x="10" y="116" class="s ac">Forged: the two-block message m₁ ‖ (m₂ ⊕ t₁), never tagged by the key holder</text>
+  <rect class="b" x="10" y="140" width="50" height="24" rx="4"/><text x="35" y="156" text-anchor="middle" class="s">m₁</text>
+  <path class="ln" d="M 60 152 H 82" marker-end="url(#ar)"/>
+  <rect class="a" x="84" y="140" width="60" height="24" rx="4"/><text x="114" y="156" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 144 152 H 166" marker-end="url(#ar)"/>
+  <rect class="b" x="168" y="140" width="80" height="24" rx="4"/><text x="208" y="156" text-anchor="middle" class="s">chain = t₁</text>
+  <path class="ln" d="M 248 152 H 278" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="288" cy="152" r="8"/><path class="ln ink" d="M 280 152 H 296 M 288 144 V 160"/>
+  <text x="288" y="132" text-anchor="middle" class="s fr">m₂ ⊕ t₁</text>
+  <path class="ln rl" d="M 288 136 V 142" marker-end="url(#ar)"/>
+  <path class="ln" d="M 296 152 H 318" marker-end="url(#ar)"/>
+  <rect class="y" x="320" y="140" width="106" height="24" rx="4"/><text x="373" y="156" text-anchor="middle" class="s">t₁ ⊕ m₂ ⊕ t₁ = m₂</text>
+  <path class="ln" d="M 426 152 H 444" marker-end="url(#ar)"/>
+  <rect class="a" x="446" y="140" width="60" height="24" rx="4"/><text x="476" y="156" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 506 152 H 524" marker-end="url(#ar)"/>
+  <rect class="r" x="526" y="140" width="104" height="24" rx="4"/><text x="578" y="156" text-anchor="middle" class="s">t₂: a valid tag</text>
+  <text x="10" y="192" class="s">The second AES call sees exactly m₂, as in the known message, so it outputs the known t₂.</text>
+  <text x="10" y="210" class="s">Safe only at one fixed length. CMAC XORs a secret subkey into the last block; CCM puts the</text>
+  <text x="10" y="226" class="s">lengths first. Either way, a published tag is never a chain state anyone can extend.</text>
+</svg>

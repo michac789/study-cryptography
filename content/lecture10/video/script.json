@@ -1,298 +1,360 @@
 {
-  "title": "Public-Key Crypto II: RSA & Hybrid Encryption",
-  "chapters": [
+ "title": "Passwords & Key Derivation",
+ "chapters": [
+  {
+   "id": "intro",
+   "title": "Why fast hashes fail",
+   "color": "#5cc8e0"
+  },
+  {
+   "id": "salt",
+   "title": "Salt, pepper, no encryption",
+   "color": "#f08a4b"
+  },
+  {
+   "id": "pbkdf2",
+   "title": "Slow hashes: PBKDF2",
+   "color": "#f0b349",
+   "music": "fault"
+  },
+  {
+   "id": "memory",
+   "title": "Memory-hard hashes",
+   "color": "#7aa7f5",
+   "music": "fault"
+  },
+  {
+   "id": "java",
+   "title": "Password hashing in Java",
+   "color": "#a99bf5"
+  },
+  {
+   "id": "hkdf",
+   "title": "Keys from secrets: HKDF",
+   "color": "#ee86b4"
+  },
+  {
+   "id": "wrap",
+   "title": "Where you'll meet it",
+   "color": "#5fd08a",
+   "music": "wrap"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "title",
+   "chapter": "intro",
+   "title": "Title",
+   "beats": [
     {
-      "id": "intro",
-      "title": "Encrypt with a public key",
-      "color": "#5cc8e0"
-    },
-    {
-      "id": "toy",
-      "title": "A toy RSA",
-      "color": "#f08a4b"
-    },
-    {
-      "id": "broken",
-      "title": "Textbook RSA is broken",
-      "color": "#ee86b4",
-      "music": "fault"
-    },
-    {
-      "id": "hybrid",
-      "title": "Hybrid encryption",
-      "color": "#f0b349"
-    },
-    {
-      "id": "java",
-      "title": "RSA in Java",
-      "color": "#a99bf5"
-    },
-    {
-      "id": "wrap",
-      "title": "Where you'll meet it",
-      "color": "#5fd08a",
-      "music": "wrap"
+     "text": "Passwords are the weakest secrets we handle. Today: how to store them, and how to turn secrets into keys."
     }
-  ],
-  "scenes": [
+   ]
+  },
+  {
+   "id": "breach",
+   "chapter": "intro",
+   "title": "The table leaks",
+   "beats": [
     {
-      "id": "title",
-      "chapter": "intro",
-      "title": "Title",
-      "beats": [
-        {
-          "text": "Lock a message for someone using only their public key. That's RSA, and hybrid encryption.",
-          "tts": "Lock a message for someone using only their public key. That's R S A, and hybrid encryption."
-        }
-      ]
+     "text": "Sooner or later, a user table leaks: a backup, a SQL injection, a misplaced dump.",
+     "tts": "Sooner or later, a user table leaks: a backup, a sequel injection, a misplaced dump."
     },
     {
-      "id": "idea",
-      "chapter": "intro",
-      "title": "A public padlock",
-      "beats": [
-        {
-          "text": "Public-key encryption splits the key in two. The public key is an open padlock: hand out copies to anyone."
-        },
-        {
-          "text": "Anyone can snap it shut on a message. Only the private key, which never leaves its owner, opens it again."
-        },
-        {
-          "text": "Diffie–Hellman, from Lecture 9, needs both parties to take part. With RSA, you can encrypt to someone who's offline.",
-          "tts": "Diffie Hellman, from Lecture 9, needs both parties to take part. With R S A, you can encrypt to someone who's offline."
-        }
-      ]
-    },
-    {
-      "id": "keygen",
-      "chapter": "toy",
-      "title": "A toy RSA key",
-      "beats": [
-        {
-          "text": "Let's build a toy RSA key. Pick two secret primes: p is 5, and q is 11.",
-          "tts": "Let's build a toy R S A key. Pick two secret primes: p is 5, and q is 11."
-        },
-        {
-          "text": "Multiply them: n is 55. That's the public modulus."
-        },
-        {
-          "text": "Phi of n is p minus 1, times q minus 1: 4 times 10, which is 40.",
-          "tts": "Fye of n is p minus 1, times q minus 1: 4 times 10, which is 40."
-        },
-        {
-          "text": "Pick a public exponent e of 3, which shares no factor with 40. Then find d, so that e times d is 1, mod 40. d is 27, because 3 times 27 is 81."
-        },
-        {
-          "text": "The public key is n and e: 55 and 3. The private key is d: 27. Keep p and q secret too.",
-          "hold": 0.3
-        }
-      ]
-    },
-    {
-      "id": "encrypt",
-      "chapter": "toy",
-      "title": "Encrypt and decrypt",
-      "beats": [
-        {
-          "text": "To encrypt the message 7, raise it to the power e, mod n. 7 cubed is 343."
-        },
-        {
-          "text": "And 343 mod 55 is 13. The ciphertext is 13."
-        },
-        {
-          "text": "To decrypt, raise 13 to the power d. 13 to the 27, mod 55, gives back 7.",
-          "hold": 0.3
-        },
-        {
-          "text": "Real keys do the same, with numbers hundreds of digits long, and e is usually 65537.",
-          "tts": "Real keys do the same, with numbers hundreds of digits long, and e is usually six five five three seven."
-        }
-      ]
-    },
-    {
-      "id": "factoring",
-      "chapter": "toy",
-      "title": "Why it's hard to break",
-      "beats": [
-        {
-          "text": "Everyone sees n. To find d, you need phi of n, and for that you need p and q. So RSA's security rests on factoring n.",
-          "tts": "Everyone sees n. To find d, you need fye of n, and for that you need p and q. So R S A's security rests on factoring n."
-        },
-        {
-          "text": "Factoring 55 is instant. Factoring a 2048-bit modulus, two 1024-bit primes multiplied, is far beyond any known method."
-        },
-        {
-          "text": "2048 bits is today's minimum, about 112-bit security; 3072 bits gives 128. 1024-bit keys are retired."
-        }
-      ]
-    },
-    {
-      "id": "textbook",
-      "chapter": "broken",
-      "title": "Deterministic",
-      "beats": [
-        {
-          "text": "What we just did is textbook RSA. Never use it as it is. Problem one: it's deterministic.",
-          "tts": "What we just did is textbook R S A. Never use it as it is. Problem one: it's deterministic."
-        },
-        {
-          "text": "The same message always gives the same ciphertext. If the answer is yes or no, an attacker encrypts both with the public key and compares.",
-          "hold": 0.4
-        }
-      ]
-    },
-    {
-      "id": "malleable",
-      "chapter": "broken",
-      "title": "Malleable",
-      "beats": [
-        {
-          "text": "Problem two: it's malleable. Mallory takes our ciphertext, 13, and multiplies it by 2 cubed, which is 8, mod 55."
-        },
-        {
-          "text": "She gets 49, without knowing any key. And 49 decrypts to 14: exactly twice the original message.",
-          "hold": 0.3
-        },
-        {
-          "text": "She changed the plaintext predictably, and nothing noticed, just like CTR mode in Lecture 5.",
-          "tts": "She changed the plaintext predictably, and nothing noticed, just like C T R mode in Lecture 5."
-        }
-      ]
-    },
-    {
-      "id": "oaep",
-      "chapter": "broken",
-      "title": "OAEP",
-      "beats": [
-        {
-          "text": "The fix is padding. OAEP mixes the message with fresh random bytes, through a hash-based mask, before the RSA step.",
-          "tts": "The fix is padding. O A E P mixes the message with fresh random bytes, through a hash-based mask, before the R S A step."
-        },
-        {
-          "text": "Encrypt yes twice, and you get two different ciphertexts. Change the ciphertext, and the padding check fails."
-        },
-        {
-          "text": "The older PKCS #1 version 1.5 padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use OAEP.",
-          "tts": "The older P K C S one, version one point five padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use O A E P."
-        }
-      ]
-    },
-    {
-      "id": "slow",
-      "chapter": "hybrid",
-      "title": "RSA is slow and small",
-      "beats": [
-        {
-          "text": "Even with OAEP, RSA is a poor way to encrypt data: each private-key operation is orders of magnitude slower than AES.",
-          "tts": "Even with O A E P, R S A is a poor way to encrypt data: each private-key operation is orders of magnitude slower than A E S."
-        },
-        {
-          "text": "And it only takes a small message: with a 3072-bit key and SHA-256, at most 318 bytes.",
-          "tts": "And it only takes a small message: with a 3072-bit key and S H A two fifty-six, at most 318 bytes."
-        },
-        {
-          "text": "But 32 bytes is exactly the size of an AES-256 key.",
-          "tts": "But 32 bytes is exactly the size of an A E S two fifty-six key.",
-          "hold": 0.3
-        }
-      ]
-    },
-    {
-      "id": "hybrid",
-      "chapter": "hybrid",
-      "title": "Hybrid encryption",
-      "beats": [
-        {
-          "text": "So we combine them. First, make a fresh random AES key, just for this message.",
-          "tts": "So we combine them. First, make a fresh random A E S key, just for this message."
-        },
-        {
-          "text": "Encrypt the data with AES-GCM, as in Lecture 7: fast, any size, and tamper-evident.",
-          "tts": "Encrypt the data with A E S G C M, as in Lecture 7: fast, any size, and tamper-evident."
-        },
-        {
-          "text": "Then encrypt only that 32-byte key with the recipient's RSA public key, and send the wrapped key along with the ciphertext.",
-          "tts": "Then encrypt only that 32-byte key with the recipient's R S A public key, and send the wrapped key along with the ciphertext."
-        },
-        {
-          "text": "The recipient unwraps the key, then decrypts the data. The two halves are called a KEM, for the key, and a DEM, for the data.",
-          "tts": "The recipient unwraps the key, then decrypts the data. The two halves are called a kem, for the key, and a dem, for the data."
-        },
-        {
-          "text": "For several recipients, wrap the same data key once for each."
-        }
-      ]
-    },
-    {
-      "id": "javaoaep",
-      "chapter": "java",
-      "title": "RSA-OAEP in Java",
-      "beats": [
-        {
-          "text": "In Java, ask KeyPairGenerator for RSA, initialised to 3072 bits.",
-          "tts": "In Java, ask Key Pair Generator for R S A, initialised to 3072 bits."
-        },
-        {
-          "text": "The cipher is RSA, ECB, OAEP with SHA-256 and MGF1 padding. The ECB is a historical label; it isn't ECB mode.",
-          "tts": "The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one padding. The E C B is a historical label; it isn't E C B mode."
-        },
-        {
-          "text": "Always pass an explicit OAEPParameterSpec. The JDK's default here uses SHA-1 inside MGF1, other libraries use SHA-256, and the two sides can't decrypt each other.",
-          "tts": "Always pass an explicit O A E P Parameter Spec. The J D K's default here uses S H A one inside M G F one, other libraries use S H A two fifty-six, and the two sides can't decrypt each other."
-        }
-      ]
-    },
-    {
-      "id": "javahybrid",
-      "chapter": "java",
-      "title": "Hybrid encryption in Java",
-      "beats": [
-        {
-          "text": "Here's the hybrid recipe. Generate a 256-bit AES key and a fresh nonce, and seal the data with GCM.",
-          "tts": "Here's the hybrid recipe. Generate a 256-bit A E S key and a fresh nonce, and seal the data with G C M."
-        },
-        {
-          "text": "Then wrap the AES key with the RSA cipher in wrap mode, and store the wrapped key, nonce and ciphertext together.",
-          "tts": "Then wrap the A E S key with the R S A cipher in wrap mode, and store the wrapped key, nonce and ciphertext together."
-        },
-        {
-          "text": "With a 3072-bit key, that adds 384 bytes of wrapped key, 12 of nonce and 16 of tag: 412 bytes, for a file of any size."
-        },
-        {
-          "text": "To open it, unwrap the key, then decrypt. Tampering still throws AEADBadTagException.",
-          "tts": "To open it, unwrap the key, then decrypt. Tampering still throws an A E A D Bad Tag Exception."
-        }
-      ]
-    },
-    {
-      "id": "meet",
-      "chapter": "wrap",
-      "title": "Where you'll meet it",
-      "beats": [
-        {
-          "text": "You'll meet this as envelope encryption: data sealed with a data key, and that key wrapped by another."
-        },
-        {
-          "text": "In PGP and S/MIME email, where a random session key is wrapped for each recipient's public key.",
-          "tts": "In P G P and S mime email, where a random session key is wrapped for each recipient's public key."
-        },
-        {
-          "text": "And in older TLS, which wrapped the session key with the server's RSA key. TLS 1.3 dropped that: no forward secrecy.",
-          "tts": "And in older T L S, which wrapped the session key with the server's R S A key. T L S one point three dropped that: no forward secrecy."
-        }
-      ]
-    },
-    {
-      "id": "recap",
-      "chapter": "wrap",
-      "title": "Recap",
-      "beats": [
-        {
-          "text": "RSA: n is p times q; encrypt with e, decrypt with d. Use OAEP with explicit parameters and 3072-bit keys, and wrap an AES-GCM key instead of encrypting the data.",
-          "tts": "R S A: n is p times q; encrypt with e, decrypt with d. Use O A E P with explicit parameters and 3072-bit keys, and wrap an A E S G C M key instead of encrypting the data.",
-          "hold": 1.5
-        }
-      ]
+     "text": "The attacker now tests guesses offline: no login page, no rate limit, no lockout."
     }
-  ]
+   ]
+  },
+  {
+   "id": "gpu",
+   "chapter": "intro",
+   "title": "Guesses per second",
+   "beats": [
+    {
+     "text": "Take a password of eight lowercase letters. That's 26 to the 8, about 200 billion possibilities.",
+     "tts": "Take a password of eight lowercase letters. That's 26 to the eighth, about 200 billion possibilities."
+    },
+    {
+     "text": "A single graphics card computes around ten billion SHA-256 hashes a second.",
+     "tts": "A single graphics card computes around ten billion S H A two fifty-six hashes a second."
+    },
+    {
+     "text": "So every one of those passwords falls in about 21 seconds. For passwords, a fast hash is exactly the wrong tool.",
+     "hold": 0.3
+    }
+   ]
+  },
+  {
+   "id": "salt",
+   "chapter": "salt",
+   "title": "Salt",
+   "beats": [
+    {
+     "text": "Without salt, the same password always gives the same hash. Alice and Carol both chose sunshine, and it shows."
+    },
+    {
+     "text": "And a table of common passwords, hashed once in advance, looks up every leaked hash instantly."
+    },
+    {
+     "text": "A salt is 16 random bytes per user, stored next to the hash. Now equal passwords give different hashes, and precomputed tables become useless."
+    },
+    {
+     "text": "Each user must be attacked separately. The salt isn't secret, and it doesn't slow down a single guess."
+    }
+   ]
+  },
+  {
+   "id": "pepper",
+   "chapter": "salt",
+   "title": "Pepper",
+   "beats": [
+    {
+     "text": "A pepper is a secret key kept outside the database. Mix it in with an HMAC before the slow hash.",
+     "tts": "A pepper is a secret key kept outside the database. Mix it in with an H mack before the slow hash."
+    },
+    {
+     "text": "A stolen database alone can't even be tested. It's an extra layer, not a replacement."
+    }
+   ]
+  },
+  {
+   "id": "noencrypt",
+   "chapter": "salt",
+   "title": "Never encrypt passwords",
+   "beats": [
+    {
+     "text": "And never store passwords encrypted. Encryption is reversible: whoever gets the key reads every password at once."
+    },
+    {
+     "text": "Login only needs to check a guess. So store a one-way, slow, salted hash."
+    }
+   ]
+  },
+  {
+   "id": "cost",
+   "chapter": "pbkdf2",
+   "title": "A work factor",
+   "beats": [
+    {
+     "text": "The fix is a deliberately slow hash. PBKDF2 at OWASP's 600,000 iterations computes 600,000 HMACs for every guess.",
+     "tts": "The fix is a deliberately slow hash. P B K D F two, at oh wasp's 600,000 iterations, computes 600,000 H macks for every guess."
+    },
+    {
+     "text": "That is about 1.2 million SHA-256 runs, a million times the work. The graphics card drops to ten thousand guesses a second, and 21 seconds becomes about eight months.",
+     "tts": "That is about 1.2 million S H A two fifty-six runs, a million times the work. The graphics card drops to ten thousand guesses a second, and 21 seconds becomes about eight months."
+    },
+    {
+     "text": "Your server pays that once per login, a fraction of a second. The attacker pays it for every guess."
+    }
+   ]
+  },
+  {
+   "id": "pbkdf2",
+   "chapter": "pbkdf2",
+   "title": "Inside PBKDF2",
+   "beats": [
+    {
+     "text": "How does PBKDF2 do it? It runs HMAC, keyed with the password, over and over.",
+     "tts": "How does P B K D F two do it? It runs H mack, keyed with the password, over and over."
+    },
+    {
+     "text": "Step one: the HMAC of the salt and the block number, one. The result is U1.",
+     "tts": "Step one: the H mack of the salt and the block number, one. The result is U one."
+    },
+    {
+     "text": "Then the HMAC of U1 gives U2, and so on. Each step needs the one before, so the chain cannot be split up.",
+     "tts": "Then the H mack of U one gives U two, and so on. Each step needs the one before, so the chain cannot be split up.",
+     "hold": 0.4
+    },
+    {
+     "text": "All the U values are XORed together. After c steps, that is the first 32-byte output block, T1.",
+     "tts": "All the U values are X ORed together. After c steps, that is the first 32-byte output block, T one."
+    },
+    {
+     "text": "Now the trap. Ask for 64 bytes, and PBKDF2 runs a whole second chain for T2. Your cost doubles.",
+     "tts": "Now the trap. Ask for 64 bytes, and P B K D F two runs a whole second chain for T two. Your cost doubles."
+    },
+    {
+     "text": "But the attacker only computes T1 and compares it with the first 32 stored bytes. So ask for 32 bytes at most.",
+     "tts": "But the attacker only computes T one and compares it with the first 32 stored bytes. So ask for 32 bytes at most."
+    }
+   ]
+  },
+  {
+   "id": "memory",
+   "chapter": "memory",
+   "title": "Memory-hard",
+   "beats": [
+    {
+     "text": "PBKDF2 needs almost no memory, so a graphics card runs thousands of guesses side by side.",
+     "tts": "P B K D F two needs almost no memory, so a graphics card runs thousands of guesses side by side."
+    },
+    {
+     "text": "A memory-hard hash first fills a big array. Each block is the hash of the one before, starting from the password and salt."
+    },
+    {
+     "text": "Then it reads the array back, at positions chosen by the data itself. Nobody knows in advance which block comes next.",
+     "hold": 0.3
+    },
+    {
+     "text": "So every guess must keep the whole array, or recompute missing blocks again and again."
+    },
+    {
+     "text": "At 128 mebibytes per guess, a thousand parallel guesses need 128 gibibytes of fast memory. The graphics card's advantage shrinks."
+    }
+   ]
+  },
+  {
+   "id": "argon2",
+   "chapter": "memory",
+   "title": "Argon2id settings",
+   "beats": [
+    {
+     "text": "Argon2id is OWASP's first choice, and its settings travel in the stored string.",
+     "tts": "Argon two I D is oh wasp's first choice, and its settings travel in the stored string."
+    },
+    {
+     "text": "m is the memory in kibibytes: 19,456 is 19 mebibytes. t is the number of passes over it, and p the number of lanes."
+    },
+    {
+     "text": "Careful: v equals 19 is the version number, hex 13, not memory. Then come the salt and the hash, in Base64.",
+     "tts": "Careful: v equals 19 is the version number, hex one three, not memory. Then come the salt and the hash, in base sixty-four."
+    },
+    {
+     "text": "And i d means a hybrid: reads that ignore the password at first, then data-dependent reads.",
+     "tts": "And I D means a hybrid: reads that ignore the password at first, then data-dependent reads."
+    }
+   ]
+  },
+  {
+   "id": "scryptbcrypt",
+   "chapter": "memory",
+   "title": "scrypt and bcrypt",
+   "beats": [
+    {
+     "text": "scrypt fills N blocks of 128 times r bytes. N of 2 to the 17 and r of 8 give 128 mebibytes.",
+     "tts": "S crypt fills N blocks of 128 times r bytes. N of 2 to the 17, and r of 8, give 128 mebibytes."
+    },
+    {
+     "text": "bcrypt's cost is a power of two: cost 12 means 4,096 rounds of Blowfish's slow key setup. Slow, but not memory-hard.",
+     "tts": "B crypt's cost is a power of two: cost 12 means 4,096 rounds of Blowfish's slow key setup. Slow, but not memory-hard."
+    },
+    {
+     "text": "Its string holds the version, the cost, 22 characters of salt and 31 of hash. And it reads only the first 72 bytes of a password."
+    }
+   ]
+  },
+  {
+   "id": "pbkdf2java",
+   "chapter": "java",
+   "title": "PBKDF2 in Java",
+   "beats": [
+    {
+     "text": "In Java, PBKDF2 is built in. A PBEKeySpec takes the password as a char array, the salt, 600,000 iterations, and 256 bits: one block.",
+     "tts": "In Java, P B K D F two is built in. A P B E Key Spec takes the password as a char array, the salt, 600,000 iterations, and 256 bits: one block."
+    },
+    {
+     "text": "To verify, recompute with the stored salt and compare with MessageDigest.isEqual.",
+     "tts": "To verify, recompute with the stored salt and compare with Message Digest dot is Equal."
+    }
+   ]
+  },
+  {
+   "id": "argon2java",
+   "chapter": "java",
+   "title": "Argon2id in Java",
+   "beats": [
+    {
+     "text": "Argon2 isn't in JDK 21. Use Bouncy Castle's Argon2BytesGenerator, or Spring Security, with at least OWASP's minimum settings.",
+     "tts": "Argon two isn't in J D K 21. Use Bouncy Castle's Argon two Bytes Generator, or Spring Security, with at least oh wasp's minimum settings."
+    },
+    {
+     "text": "Then tune upward over time. When an old hash verifies at login, rehash the password with the new settings."
+    }
+   ]
+  },
+  {
+   "id": "hkdf",
+   "chapter": "hkdf",
+   "title": "Extract and expand",
+   "beats": [
+    {
+     "text": "Sometimes the input is already a strong secret: a random master key, or a secret two parties already share. You need several keys from it."
+    },
+    {
+     "text": "HKDF starts with extract: an HMAC keyed with a salt turns the input into one uniform key, the PRK. The salt needn't be secret.",
+     "tts": "H K D F starts with extract: an H mack keyed with a salt turns the input into one uniform key, the P R K. The salt needn't be secret."
+    },
+    {
+     "text": "Then expand. T1 is the HMAC, under the PRK, of the info label and the byte 1.",
+     "tts": "Then expand. T one is the H mack, under the P R K, of the info label and the byte one."
+    },
+    {
+     "text": "T2 is the HMAC of T1, the info and the byte 2. And so on, one block at a time.",
+     "tts": "T two is the H mack of T one, the info and the byte two. And so on, one block at a time.",
+     "hold": 0.4
+    },
+    {
+     "text": "Join the blocks and keep the first L bytes. The counter is a single byte, so at most 255 blocks: 8,160 bytes with SHA-256.",
+     "tts": "Join the blocks and keep the first L bytes. The counter is a single byte, so at most 255 blocks: 8,160 bytes with S H A two fifty-six."
+    },
+    {
+     "text": "Different info labels give unrelated keys: one for encryption, one for MACs. One secret, many keys.",
+     "tts": "Different info labels give unrelated keys: one for encryption, one for macks. One secret, many keys."
+    }
+   ]
+  },
+  {
+   "id": "hkdfjava",
+   "chapter": "hkdf",
+   "title": "HKDF in Java",
+   "beats": [
+    {
+     "text": "JDK 21 has no HKDF class: build it on Mac, or use Bouncy Castle, and check it against RFC 5869's test vectors.",
+     "tts": "J D K 21 has no H K D F class: build it on Mac, or use Bouncy Castle, and check it against R F C 5869's test vectors."
+    }
+   ]
+  },
+  {
+   "id": "kdfvs",
+   "chapter": "hkdf",
+   "title": "Two kinds of KDF",
+   "beats": [
+    {
+     "text": "HKDF is fast on purpose, for strong secrets. Never use it on passwords.",
+     "tts": "H K D F is fast on purpose, for strong secrets. Never use it on passwords."
+    },
+    {
+     "text": "To encrypt with a password, a password KDF with a random salt gives the AES-GCM key. Store the salt and settings with the ciphertext.",
+     "tts": "To encrypt with a password, a password K D F with a random salt gives the A E S G C M key. Store the salt and settings with the ciphertext."
+    }
+   ]
+  },
+  {
+   "id": "meet",
+   "chapter": "wrap",
+   "title": "Where you'll meet it",
+   "beats": [
+    {
+     "text": "You'll meet this in every login system, and in encrypt-with-a-password features: password managers and encrypted backups."
+    },
+    {
+     "text": "And in key derivation: apps derive separate keys from one master key with HKDF.",
+     "tts": "And in key derivation: apps derive separate keys from one master key with H K D F."
+    }
+   ]
+  },
+  {
+   "id": "recap",
+   "chapter": "wrap",
+   "title": "Recap",
+   "beats": [
+    {
+     "text": "No fast hashes, no encryption. Salt every hash, use Argon2id or PBKDF2 with one output block, and keep HKDF for strong secrets.",
+     "tts": "No fast hashes, no encryption. Salt every hash, use Argon two I D or P B K D F two with one output block, and keep H K D F for strong secrets.",
+     "hold": 1.5
+    }
+   ]
+  }
+ ]
 }

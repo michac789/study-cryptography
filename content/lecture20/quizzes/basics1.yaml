@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Hash-linked blocks, Merkle roots, proof of work, addresses, Keccak versus SHA-3, seed phrases, HD wallets and pseudonymity.
+description: Definitions and one-step applications of age, chunked AEAD, PGP and S/MIME, email in transit, XTS disk encryption and encryption at rest.
 questions:
-  - question: Each block header in a blockchain contains the hash of the previous block header. What happens if someone changes a transaction in an old block?
+  - question: When you encrypt a file with age using a passphrase instead of a recipient's public key, how is the passphrase turned into a key?
     kind: Definition
     options:
-      - text: Nothing visible, because only the newest block is ever hashed
-        explanation: Every header is hashed, and the next header stores that hash.
-      - text: Its hash changes, breaking the next block's link, so every later block must be rebuilt
+      - text: It is hashed once with SHA-256, which is fast and collision resistant
+        explanation: A single fast hash lets an attacker test billions of guesses per second (Lecture 10).
+      - text: With scrypt, a slow, memory-hard password KDF
         correct: true
-        explanation: The Merkle root changes, the header hash changes, and fixing each broken link changes the next hash, all the way to the newest block. That is the chain's tamper evidence.
-      - text: The transaction is decrypted and its sender is revealed
-        explanation: Block contents aren't encrypted; hash links give integrity, not secrecy.
-      - text: The change is accepted as long as the new transaction carries a valid signature from the sender
-        explanation: A valid signature on the new transaction doesn't repair the broken hash links of the block and its successors.
+        explanation: The scrypt-derived key wraps the file key, so every passphrase guess costs time and memory.
+      - text: It is used directly as the ChaCha20 key, padded to 32 bytes
+        explanation: A passphrase has far less entropy than a random 256-bit key, and padding it adds none.
+      - text: With X25519, by treating the passphrase as a private key
+        explanation: X25519 is for public-key recipients. A guessable passphrase would make a guessable private key.
 
-  - question: A block holds 1,024 transactions under one Merkle root. How many sibling hashes does a light client need to check that one transaction is included?
-    kind: Calculation
-    options:
-      - text: "1,024"
-        explanation: That would be all the leaves. An inclusion proof needs only one sibling per level of the tree.
-      - text: "512"
-        explanation: Half the leaves is still far more than a proof needs.
-      - text: "32"
-        explanation: "That's √1024. A Merkle proof grows with log₂(n), not √n."
-      - text: "10"
-        correct: true
-        explanation: "log₂(1024) = 10 levels, so 10 sibling hashes (320 bytes with SHA-256); the client rehashes up to the root in the header (Lecture 3)."
-
-  - question: In proof of work, what is a miner searching for?
-    kind: Definition
-    options:
-      - text: A nonce that makes the hash of the block header fall below the target
-        correct: true
-        explanation: The only known method is to try nonces one by one; checking a found nonce takes a single hash.
-      - text: The private key of the previous block's miner
-        explanation: Mining doesn't touch anyone's keys; it's a hash puzzle.
-      - text: Two transactions with the same SHA-256 hash
-        explanation: That would be a collision search; mining is a search for a small hash value.
-      - text: The shortest possible block, so it spreads through the network fastest
-        explanation: Block size isn't the puzzle; the header hash must be below the target.
-
-  - question: A toy chain requires the SHA-256 of the header to start with 20 zero bits. About how many hashes does mining one block take, on average?
-    kind: Calculation
-    options:
-      - text: "20"
-        explanation: Each extra zero bit halves the chance of success, so the cost grows exponentially, not linearly.
-      - text: About 400, which is 20 squared
-        explanation: The cost is 2 to the number of bits, not the number squared.
-      - text: About 1 million (2^20)
-        correct: true
-        explanation: "Each try succeeds with probability 2^−20, so the expected number of tries is 2^20 ≈ 1,048,576. In general it's 2^256 / target."
-      - text: About 2^236, the size of the target
-        explanation: "2^236 is the target itself (2^256 / 2^20). The expected work is 2^256 divided by the target."
-
-  - question: What does proof of stake replace the mining work with?
-    kind: Definition
-    options:
-      - text: A faster hash function, so that blocks become cheaper and quicker to mine
-        explanation: Proof of stake doesn't make mining cheaper; it removes the hash puzzle altogether.
-      - text: Validators who stake coins, sign blocks, and lose stake for cheating
-        correct: true
-        explanation: Security rests on value at stake rather than on electricity spent. Ethereum moved to proof of stake in 2022.
-      - text: A central server that decides the order of blocks
-        explanation: That's an ordinary database. Proof of stake still spreads the decision across many validators.
-      - text: Encryption of every block, so nobody can change it
-        explanation: Neither proof of work nor proof of stake encrypts blocks.
-
-  - question: How is a classic Bitcoin address derived from a public key?
-    kind: Definition
-    options:
-      - text: The public key encrypted with AES under the owner's wallet password
-        explanation: Addresses are public and hash-based; nothing is encrypted.
-      - text: The last 20 bytes of the Keccak-256 hash of the public key
-        explanation: That is Ethereum's rule.
-      - text: The SHA-256 of the private key
-        explanation: An address must never be computed from (or reveal anything about) the private key.
-      - text: RIPEMD-160 of SHA-256 of the public key, encoded with a checksum
-        correct: true
-        explanation: "This 20-byte \"hash160\" is then written in Base58Check (`1…`) or, for newer addresses, Bech32 (`bc1…`)."
-
-  - question: "True or false: Ethereum's Keccak-256 and NIST's SHA3-256 give the same digest, so `MessageDigest.getInstance(\"SHA3-256\")` can compute Ethereum addresses."
-    kind: True / False
-    options:
-      - text: True, because SHA-3 is the standardised name for Keccak
-        explanation: SHA-3 is based on Keccak, but the final standard changed the padding.
-      - text: False, because FIPS 202 changed Keccak's padding, so the digests differ
-        correct: true
-        explanation: "For the empty input, SHA3-256 starts `a7ffc6f8…` and Keccak-256 starts `c5d24601…`. JDK 21 has no Keccak-256; Bouncy Castle's `KeccakDigest(256)` does."
-      - text: True, because both have a 256-bit output
-        explanation: Equal output length says nothing about equal outputs.
-      - text: False, because Keccak-256 is a Merkle–Damgård hash like SHA-256
-        explanation: Keccak is a sponge, like SHA-3. The difference is the padding, not the structure.
-
-  - question: How does BIP39 turn a 12-word seed phrase into the 64-byte wallet seed?
-    kind: Definition
-    options:
-      - text: A single SHA-256 over the words, joined with single spaces into one string
-        explanation: A single fast hash isn't what BIP39 specifies, and it would give only 32 bytes.
-      - text: AES-encrypts the words with the passphrase
-        explanation: Nothing is encrypted. The words are the input of a key-derivation function.
-      - text: PBKDF2-HMAC-SHA512, salt "mnemonic" + passphrase, 2048 iterations
-        correct: true
-        explanation: "In Java: `SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA512\")` with `new PBEKeySpec(words, salt, 2048, 512)` (Lecture 8)."
-      - text: Argon2id with 19 MiB of memory
-        explanation: Argon2id is a good password hash (Lecture 8), but BIP39 predates it and uses PBKDF2.
-
-  - question: In BIP32, what can a server do with only an extended public key (xpub)?
+  - question: Why does a tool that encrypts multi-gigabyte files split the plaintext into chunks, each sealed with an AEAD?
     kind: Application
     options:
-      - text: Derive new receiving addresses without holding any private key
+      - text: AES-GCM and ChaCha20-Poly1305 only accept inputs of exactly 64 KiB
+        explanation: Both accept any length up to very large limits; 64 KiB is a design choice.
+      - text: Chunking hides the file's total size from an attacker
+        explanation: The number of chunks still reveals the size, to within one chunk.
+      - text: Each chunk can use a weaker key, which makes encryption faster
+        explanation: All chunks use a full-strength key; speed comes from streaming, not weaker keys.
+      - text: To stream the file, checking each piece before releasing it
         correct: true
-        explanation: That's why shops and exchanges keep an xpub on their web servers and keep the signing keys elsewhere.
-      - text: Sign transactions that spend the wallet's coins
-        explanation: Signing needs a private key; an xpub has none.
-      - text: Recover the seed phrase, and with it every key in the wallet
-        explanation: The seed can't be computed from public keys.
-      - text: Derive the hardened child keys at every level of the tree
-        explanation: Hardened children need the parent private key by design.
+        explanation: With one AEAD call over the whole file, nothing could safely be released until the single tag at the end was verified, and the whole file would have to fit in memory.
 
-  - question: "True or false: Bitcoin transactions are anonymous, because addresses don't contain names."
-    kind: True / False
+  - question: A chunked file format includes a "this is the last chunk" flag in each chunk's authenticated data (or nonce). Which attack does the flag stop?
+    kind: Application
     options:
-      - text: True, because addresses are hashes, and hashes can't be reversed
-        explanation: Hashing hides the public key, not the history. Every payment to and from the address is public.
-      - text: "False: transactions are public and addresses are only pseudonymous"
+      - text: "Truncation: cutting chunks off the end of the file"
         correct: true
-        explanation: A blockchain gives tamper evidence, not privacy. One address linked to a person (say, through an exchange) exposes its whole history.
-      - text: True, because transactions are encrypted with the receiver's public key
-        explanation: Transactions are signed, not encrypted; anyone can read amounts and addresses.
-      - text: False, because each address contains the owner's IP address
-        explanation: Addresses don't contain IP addresses; the problem is that the transaction graph is public.
+        explanation: The chunk that ends up last was sealed with the flag off, so its tag check fails. Without the flag, a shortened file would decrypt as if complete.
+      - text: Reordering two chunks in the middle of the file
+        explanation: The chunk index stops reordering; the final flag is about the end of the file.
+      - text: Reading one chunk's plaintext without the file key
+        explanation: The encryption protects secrecy; the flag only authenticates where the file ends.
+      - text: Brute-forcing the file key
+        explanation: The flag has nothing to do with key strength; a random 256-bit key already defeats brute force.
+
+  - question: How does OpenPGP encrypt one email to three recipients?
+    kind: Definition
+    options:
+      - text: It encrypts the whole body three times, once with each recipient's RSA public key
+        explanation: Public-key encryption is slow and takes only small inputs (Lecture 12), so the body is never encrypted with it directly.
+      - text: The three recipients agree a shared password in advance, and the body is encrypted with it
+        explanation: That would be symmetric-only, password-based encryption, not public-key PGP.
+      - text: A random session key encrypts the body once; that key is encrypted to each recipient
+        correct: true
+        explanation: This is hybrid encryption (Lecture 12). Each recipient decrypts their copy of the session key, then the body.
+      - text: The sender signs the body three times, once for each recipient
+        explanation: Signing proves who sent it; it doesn't hide the content.
+
+  - question: What is PGP's "web of trust"?
+    kind: Definition
+    options:
+      - text: A network of key servers that guarantee each key belongs to its owner
+        explanation: Key servers store and distribute keys; they don't verify who owns them.
+      - text: Users sign each other's keys and trust keys vouched for by people they trust
+        correct: true
+        explanation: It replaces certificate authorities with signatures between users.
+      - text: A chain of certificates from a root CA down to the user's certificate
+        explanation: That describes X.509 PKI, which S/MIME uses (Lecture 15).
+      - text: A protocol that encrypts the links between mail servers
+        explanation: That is STARTTLS, which protects mail in transit.
+
+  - question: What does S/MIME use to tell you which public key belongs to a recipient?
+    kind: Definition
+    options:
+      - text: X.509 certificates issued by certificate authorities
+        correct: true
+        explanation: Trust follows the certificate chain to a trusted root, as in TLS (Lecture 15); companies often run their own CA for mailboxes.
+      - text: A web of trust, where users sign each other's keys
+        explanation: That is PGP's model.
+      - text: The recipient's mail server, which looks the key up by DNS on every message
+        explanation: S/MIME doesn't depend on the mail server for keys; the certificate itself carries the public key.
+      - text: Nothing; S/MIME uses a password shared in advance
+        explanation: S/MIME is public-key based.
+
+  - question: SMTP servers use STARTTLS "opportunistically". What does that mean?
+    kind: Definition
+    options:
+      - text: TLS is used only for messages marked confidential by the sender
+        explanation: STARTTLS works per connection, not per message, and doesn't look at the content.
+      - text: The mail is encrypted end to end, but only if both users have keys
+        explanation: STARTTLS protects each hop between servers; every server still sees the plaintext.
+      - text: The server picks a random cipher on each connection to confuse attackers
+        explanation: Cipher choice is negotiated normally; randomness isn't the point.
+      - text: The sender uses TLS if the receiver offers it, otherwise plaintext
+        correct: true
+        explanation: So an active attacker who strips the STARTTLS offer gets plaintext. MTA-STS and DANE let a domain require TLS.
+
+  - question: Why don't full-disk encryption systems simply use AES-GCM for each sector?
+    kind: Why not?
+    options:
+      - text: AES-GCM is too slow for disks
+        explanation: GCM is very fast with AES hardware; speed isn't the obstacle.
+      - text: AES-GCM can't encrypt data whose length is a multiple of 512 bytes
+        explanation: GCM accepts any length.
+      - text: Ciphertext must fit the sector, with no room for a nonce or tag
+        correct: true
+        explanation: The disk exposes fixed-size sectors, so the encryption must be length-preserving. XTS fits, at the cost of integrity.
+      - text: GCM nonces must be secret, and a disk has nowhere secret to keep them
+        explanation: Nonces are public (Lecture 9). The problem is that there's no space for them at all.
+
+  - question: In XTS disk encryption, what is the tweak?
+    kind: Definition
+    options:
+      - text: The sector number, so equal data in two sectors encrypts differently
+        correct: true
+        explanation: The tweak is public and comes from the sector's position, so it needs no storage.
+      - text: A random value stored in a header in front of each sector
+        explanation: There's no room to store per-sector values; that is why XTS uses the position.
+      - text: The user's password, mixed into every 16-byte block
+        explanation: The password unlocks the disk key; it isn't the tweak.
+      - text: A 16-byte authentication tag kept for each sector
+        explanation: XTS has no tag; it provides no integrity.
+
+  - question: A cloud provider says your storage bucket is "encrypted at rest" with keys it manages. What does that mainly protect against?
+    kind: Application
+    options:
+      - text: Someone who steals your cloud access key and downloads the files
+        explanation: The service decrypts for every authorised request, including one made with stolen credentials.
+      - text: Data on a physical drive that is stolen or thrown away
+        correct: true
+        explanation: The bits on the drive are ciphertext. Anyone the service lets in still sees plaintext.
+      - text: A bug in your app that returns other users' files
+        explanation: The app reads through the service, which decrypts transparently.
+      - text: Tampering, because at-rest encryption proves every file is unchanged
+        explanation: "\"Encrypted at rest\" is about secrecy on the media; it says nothing about who may change files through the service."

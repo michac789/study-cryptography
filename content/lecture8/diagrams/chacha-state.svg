@@ -1,0 +1,28 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="20" class="h">The ChaCha20 input state: 16 words × 32 bits = 64 bytes</text>
+  <g text-anchor="middle">
+    <rect class="b" x="10" y="36" width="104" height="40" rx="5"/><text x="62" y="53" class="s">61707865</text><text x="62" y="69" class="s">"expa"</text>
+    <rect class="b" x="120" y="36" width="104" height="40" rx="5"/><text x="172" y="53" class="s">3320646e</text><text x="172" y="69" class="s">"nd 3"</text>
+    <rect class="b" x="230" y="36" width="104" height="40" rx="5"/><text x="282" y="53" class="s">79622d32</text><text x="282" y="69" class="s">"2-by"</text>
+    <rect class="b" x="340" y="36" width="104" height="40" rx="5"/><text x="392" y="53" class="s">6b206574</text><text x="392" y="69" class="s">"te k"</text>
+    <rect class="a" x="10" y="82" width="104" height="40" rx="5"/><text x="62" y="106" class="s">key 0</text>
+    <rect class="a" x="120" y="82" width="104" height="40" rx="5"/><text x="172" y="106" class="s">key 1</text>
+    <rect class="a" x="230" y="82" width="104" height="40" rx="5"/><text x="282" y="106" class="s">key 2</text>
+    <rect class="a" x="340" y="82" width="104" height="40" rx="5"/><text x="392" y="106" class="s">key 3</text>
+    <rect class="a" x="10" y="128" width="104" height="40" rx="5"/><text x="62" y="152" class="s">key 4</text>
+    <rect class="a" x="120" y="128" width="104" height="40" rx="5"/><text x="172" y="152" class="s">key 5</text>
+    <rect class="a" x="230" y="128" width="104" height="40" rx="5"/><text x="282" y="152" class="s">key 6</text>
+    <rect class="a" x="340" y="128" width="104" height="40" rx="5"/><text x="392" y="152" class="s">key 7</text>
+    <rect class="y" x="10" y="174" width="104" height="40" rx="5"/><text x="62" y="198" class="s">counter</text>
+    <rect class="g" x="120" y="174" width="104" height="40" rx="5"/><text x="172" y="198" class="s">nonce 0</text>
+    <rect class="g" x="230" y="174" width="104" height="40" rx="5"/><text x="282" y="198" class="s">nonce 1</text>
+    <rect class="g" x="340" y="174" width="104" height="40" rx="5"/><text x="392" y="198" class="s">nonce 2</text>
+  </g>
+  <text x="460" y="53" class="s">words 0–3: constants,</text>
+  <text x="460" y="69" class="s">"expand 32-byte k"</text>
+  <text x="460" y="106" class="s ac">words 4–11: 256-bit key</text>
+  <text x="460" y="152" class="s ac">(8 words)</text>
+  <text x="460" y="191" class="s wn">word 12: block counter</text>
+  <text x="460" y="207" class="s gd">words 13–15: 96-bit nonce</text>
+  <text x="10" y="238" class="s">Little-endian: bytes 65 78 70 61 ("expa") become the word 0x61707865; key bytes 00 01 02 03 → 0x03020100.</text>
+</svg>

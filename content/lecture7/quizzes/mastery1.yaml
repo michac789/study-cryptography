@@ -1,188 +1,139 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about AEAD in real code, with Java code reviews of nonces, AAD and decrypt order, a nonce-limit calculation, choosing an AEAD, plus 2 open-ended questions.
+description: Reasoning about xtime and GF(2⁸) products, a MixColumns byte, the key schedule for AES-256, the shorter last round, decryption and CTR, with a Java code review, plus 2 open-ended questions.
 questions:
+  - question: Using xtime (shift left one bit; if bit 7 was set, drop bit 8 and XOR `0x1b`), what is xtime(`0xae`)?
+    kind: Calculation
+    options:
+      - text: "`0x5c`"
+        explanation: That's the shift with bit 8 dropped, but without the XOR. A bit fell off the top, so 0x1b must be XORed in.
+      - text: "`0x15c`"
+        explanation: That's 9 bits, which isn't a byte. The overflow bit is dropped and replaced by XORing 0x1b.
+      - text: "`0x47`"
+        correct: true
+        explanation: 0xae = 1010 1110. Shifted left it is 1 0101 1100. Drop bit 8 to get 0x5c, then 0x5c ⊕ 0x1b = 0x47. FIPS 197 uses this example.
+      - text: "`0x57`"
+        explanation: That's xtime run backwards. xtime(0x57) = 0xae, not the other way round.
+
+  - question: "In GF(2⁸), the xtimes of `0x57` are ×02 = `ae`, ×04 = `47`, ×08 = `8e`. What is `0x57` · `0x05`?"
+    kind: Calculation
+    options:
+      - text: "`0x1b3`, which is 0x57 × 5 in ordinary arithmetic"
+        explanation: That's integer multiplication. In GF(2⁸) the parts are combined with XOR and the result stays a byte.
+      - text: "`0x10`"
+        correct: true
+        explanation: 05 = 04 ⊕ 01, so 0x57 · 0x05 = 0x47 ⊕ 0x57 = 0x10.
+      - text: "`0xf9`"
+        explanation: That's 0x57 · 0x03 = 0xae ⊕ 0x57. The constant 05 is 04 ⊕ 01, not 02 ⊕ 01.
+      - text: "`0x9e`"
+        explanation: That's 0x47 + 0x57 with ordinary addition. Products of xtimes are combined with XOR.
+
   - question: |
-      A web app stores the session in an encrypted cookie. `key` is a random 256-bit AES key. What is the most serious problem?
+      MixColumns on the column `db 13 53 45`. The second matrix row is 1 2 3 1, so the second output byte is `db` ⊕ 2·`13` ⊕ 3·`53` ⊕ `45`. You know 2·`13` = `26` and 3·`53` = `f5`. What is the second output byte?
+    kind: Calculation
+    options:
+      - text: "`8e`"
+        explanation: That's the first output byte (row 2 3 1 1).
+      - text: "`a1`"
+        explanation: That's the third output byte (row 1 1 2 3).
+      - text: "`5b`"
+        explanation: That adds the four values with ordinary addition and keeps the low byte. GF(2⁸) adds with XOR.
+      - text: "`4d`"
+        correct: true
+        explanation: db ⊕ 26 = fd, fd ⊕ f5 = 08, 08 ⊕ 45 = 4d. This matches FIPS 197's test column, which maps to 8e 4d a1 bc.
+
+  - question: Why doesn't the last AES round run MixColumns?
+    kind: Why not?
+    options:
+      - text: Right before the final key XOR, a linear step with no key can simply be undone by anyone, so it adds no security; leaving it out lets decryption mirror encryption
+        correct: true
+        explanation: Security comes from mixing between key additions. A keyless linear step at the very end gives an attacker nothing new to overcome.
+      - text: MixColumns would make the ciphertext longer than 16 bytes
+        explanation: MixColumns maps 4 bytes to 4 bytes. It never changes the length.
+      - text: The key schedule runs out of round keys before the last MixColumns
+        explanation: MixColumns uses no key at all, so round keys aren't the reason.
+      - text: MixColumns is the non-linear step, and the last round must be linear
+        explanation: MixColumns is linear; SubBytes is the non-linear step, and it runs in the last round too.
+
+  - question: "In the AES-256 key schedule (Nk = 8), which rule makes word w[12]?"
+    kind: Integrative
+    options:
+      - text: w[12] = w[11] ⊕ w[4], with no extra steps, because 12 isn't a multiple of 8
+        explanation: AES-256 has one more special case besides multiples of 8.
+      - text: w[12] = w[4] ⊕ SubWord(RotWord(w[11])) ⊕ Rcon
+        explanation: RotWord and Rcon are only used when i mod Nk = 0. 12 mod 8 = 4.
+      - text: w[12] = w[4] ⊕ SubWord(w[11]), the extra AES-256 step at i mod 8 = 4
+        correct: true
+        explanation: The word Nk back is w[4]. Because 12 mod 8 = 4, AES-256 runs temp = w[11] through SubWord only (no RotWord, no Rcon).
+      - text: w[12] = w[8] ⊕ w[11], because every key size uses the word 4 back
+        explanation: 'The phrase "the word 4 back" is the AES-128 rule. For AES-256, Nk = 8, so it''s the word 8 back.'
+
+  - question: |
+      A developer writes xtime for a toy AES. The FIPS 197 test vector fails. What's wrong?
 
       ```java
-      private static final byte[] NONCE = new byte[12];
-
-      static String sealCookie(SecretKey key, String session) throws Exception {
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, NONCE));
-          byte[] ct = c.doFinal(session.getBytes(StandardCharsets.UTF_8));
-          return Base64.getUrlEncoder().encodeToString(ct);
+      static int xtime(int b) {
+          int r = b << 1;
+          if ((b & 0x80) != 0) {
+              r ^= 0x1b;
+          }
+          return r;
       }
       ```
     kind: Code review
     options:
-      - text: GCM needs padding, so sessions that aren't a multiple of 16 bytes fail to encrypt
-        explanation: GCM encrypts in counter mode and takes any length; `NoPadding` is the right choice.
-      - text: The cookie should be hex-encoded, because Base64 is reversible
-        explanation: Hex is just as reversible. Encodings aren't the issue; the ciphertext is what protects the data.
-      - text: Every cookie reuses the same nonce, which breaks both secrecy and integrity
+      - text: The test should be `(b & 0x01) != 0`, because the lowest bit decides the reduction
+        explanation: The reduction depends on bit 7, the bit that falls off the top. Testing 0x80 is right.
+      - text: Bit 8 is never dropped, so xtime(`0xae`) returns `0x147` instead of `0x47`
         correct: true
-        explanation: Cookies then leak p₁ ⊕ p₂, and an attacker can recover GCM's hash key and forge cookies. A new `Cipher` per call means the JDK's same-object check never fires. Use a fresh 12-byte `SecureRandom` nonce per cookie and put it in front of the ciphertext.
-      - text: A 128-bit tag is too short for cookies; it should be 256 bits
-        explanation: GCM's tag is at most 128 bits, and 128 is the recommended length.
+        explanation: After the shift the overflow bit is still there. Either XOR `0x11b` instead of `0x1b`, or mask with `& 0xff`.
+      - text: The constant should be `0x63`, the S-box constant
+        explanation: 0x63 belongs to the S-box's affine map. xtime reduces with 0x1b (from 0x11b).
+      - text: Java `int` can't hold a byte value, so `b` must be declared `byte`
+        explanation: An int holds 0–255 fine. Using `byte` would bring sign problems instead.
 
-  - question: |
-      A service encrypts each user's tax ID before writing it to `users.tax_id`. Users can upload a CSV that writes their own `tax_id` column, and can later view their decrypted tax ID. What is the weakness?
-
-      ```java
-      static byte[] encryptTaxId(SecretKey key, long userId, String taxId) throws Exception {
-          byte[] nonce = new byte[12];
-          RNG.nextBytes(nonce);   // RNG is a SecureRandom
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
-          byte[] ct = c.doFinal(taxId.getBytes(StandardCharsets.UTF_8));
-          return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Nothing binds the ciphertext to its row, so ciphertexts can be swapped between rows
-        correct: true
-        explanation: "A user can paste someone else's ciphertext into their own row and see it decrypted. `userId` is never used. Call `c.updateAAD(...)` with the table, row ID and column (e.g. `users/42/tax_id`) when encrypting and decrypting, so a moved ciphertext fails the tag check."
-      - text: The random nonce should be kept secret, but here it is stored in the clear next to the tax ID
-        explanation: Nonces are public. Storing it with the ciphertext is correct.
-      - text: "`SecureRandom` repeats 12-byte values too often for this use"
-        explanation: Random 96-bit nonces are fine up to about 2^32 messages per key, far more than a user table.
-      - text: Tax IDs are short, so GCM leaks them through the tag
-        explanation: The tag reveals nothing useful about the plaintext. The problem is what the tag doesn't cover.
-
-  - question: An API gateway seals 10,000 messages per second under one AES-GCM key with random 96-bit nonces. Roughly when does it reach NIST's 2^32-message limit for that key?
-    kind: Calculation
-    options:
-      - text: After about 5 hours
-        explanation: 5 hours is 18,000 s, which is only 1.8 × 10^8 messages.
-      - text: After about 13 years
-        explanation: That would be the time at 10 messages per second.
-      - text: Never, because 96-bit nonces have 2^96 values
-        explanation: The limit comes from the birthday bound on random values, not from the size of the space.
-      - text: After about 5 days
-        correct: true
-        explanation: 2^32 ≈ 4.3 × 10^9 messages ÷ 10^4 per second ≈ 4.3 × 10^5 s, about 5 days. Rotate the key well before then (or use counter nonces with persistent, unshared state).
-
-  - question: Two servers behind a load balancer share one AES-GCM key. Each builds its nonce from an in-memory counter that starts at 0 when the process starts. What goes wrong?
-    kind: Application
-    options:
-      - text: Nothing; counters never repeat, so the nonces are unique
-        explanation: Each counter is unique only within one process run.
-      - text: Restarts and the second server repeat nonces 0, 1, 2, … under the same key
-        correct: true
-        explanation: That is nonce reuse, which costs both secrecy and authenticity. Use random nonces, a per-server key, or a server ID in the nonce plus a counter that survives restarts.
-      - text: The load balancer sees the counter values in transit and can use them to decrypt the traffic
-        explanation: Seeing nonces doesn't help decrypt; they're public anyway. Repeating them is the problem.
-      - text: GCM rejects counter nonces; nonces must come from `SecureRandom`
-        explanation: GCM accepts any 96-bit nonce. Counters are a legitimate strategy if they never repeat.
-
-  - question: A door controller accepts commands of one or two 16-byte blocks, authenticated with plain AES CBC-MAC (zero IV, last block as the tag). An attacker has recorded the one-block command A = "status" with tag t_A, and the one-block command B = "unlock" with tag t_B. What can they forge without the key?
-    kind: Calculation
-    options:
-      - text: Nothing, because every new tag needs the key
-        explanation: CBC-MAC's chain lets old tags be reused when lengths vary, without the key.
-      - text: The two-block command A ‖ B, with tag t_A ⊕ t_B
-        explanation: "CBC-MAC(A ‖ B) = AES_K(t_A ⊕ B), which isn't t_A ⊕ t_B. The attacker can't compute it."
-      - text: The two-block command B ‖ A, with tag t_A, by swapping the order
-        explanation: "CBC-MAC(B ‖ A) = AES_K(t_B ⊕ A), an unknown value. Swapping blocks doesn't give a known tag."
-      - text: The two-block command A ‖ (B ⊕ t_A), with tag t_B
-        correct: true
-        explanation: "After A the chain holds t_A, and t_A ⊕ (B ⊕ t_A) = B, so the final AES call sees B alone and outputs t_B. The second block is garbage text, but the tag is valid. Fixes: CMAC, fixed-length messages, or HMAC."
-
-  - question: "True or false: because AES-GCM's tag catches any change, reusing a nonce only risks forged messages, not the secrecy of the ones already sent."
+  - question: "True or false: a server that only decrypts AES-CTR messages must implement InvSubBytes and InvMixColumns."
     kind: True / False
     options:
-      - text: True, because the tag check stops attackers before they see any plaintext
-        explanation: The tag check stops tampering, but a passive attacker can still XOR two recorded ciphertexts.
-      - text: True, because GCM mixes the AAD into the keystream
-        explanation: The keystream comes from the key and nonce only. AAD only enters the tag.
-      - text: False, because a reused nonce repeats the counter-mode keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂
+      - text: True, because decryption always runs the inverse cipher
+        explanation: That holds for modes like CBC, where each block goes through D(K, ·). CTR is different.
+      - text: True, because CTR decrypts each block with D(K, ·) and then XORs the counter
+        explanation: CTR never applies D. It encrypts the counter blocks and XORs the keystream.
+      - text: False, because CTR mode doesn't need a key on the decrypting side
+        explanation: Both sides need the same key to make the same keystream.
+      - text: False, because CTR (Lecture 6) runs AES forwards on the counter blocks on both sides, then XORs; the inverse cipher is never used
         correct: true
-        explanation: "Nonce reuse breaks both promises at once: the two-time pad leaks plaintext, and the repeated tags expose the hash key for forgeries."
-      - text: False, because a reused nonce reveals the AES key directly
-        explanation: The AES key stays hidden. What leaks is the keystream relation and GCM's hash key H.
+        explanation: Encrypting and decrypting both XOR the same keystream E(K, counter), so only the forward cipher is needed.
 
-  - question: |
-      A legacy service uses encrypt-then-MAC. Which change matters most?
-
-      ```java
-      static byte[] open(byte[] iv, byte[] ct, byte[] tag) throws Exception {
-          Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
-          c.init(Cipher.DECRYPT_MODE, encKey, new IvParameterSpec(iv));
-          byte[] plain = c.doFinal(ct);              // may throw BadPaddingException
-          Mac mac = Mac.getInstance("HmacSHA256");
-          mac.init(macKey);
-          mac.update(iv);
-          byte[] expected = mac.doFinal(ct);
-          if (!MessageDigest.isEqual(expected, tag)) throw new SecurityException("bad tag");
-          return plain;
-      }
-      ```
-    kind: Code review
+  - question: One byte of a column changes before MixColumns (the other three stay the same). How many of the column's four output bytes change?
+    kind: Application
     options:
-      - text: Replace `MessageDigest.isEqual` with `Arrays.equals`, which is faster
-        explanation: "`MessageDigest.isEqual` is the constant-time comparison (Lecture 4); `Arrays.equals` would add a timing leak."
-      - text: Verify the tag before decrypting, so tampered data never reaches the padding check
+      - text: All four
         correct: true
-        explanation: Here a forged ciphertext is decrypted first, and a padding error can surface before the tag check, which can rebuild a padding oracle. Check the HMAC, then decrypt (or switch to AES-GCM).
-      - text: Use the same key for `encKey` and `macKey`, to simplify key management and rotation
-        explanation: Encrypt-then-MAC should use two independent keys.
-      - text: Stop including the IV in the MAC, since the IV is public
-        explanation: The IV must be covered; otherwise an attacker can change it and flip bits in the first plaintext block.
+        explanation: Every matrix entry is non-zero (1, 2 or 3), so each output byte depends on every input byte; for MixColumns, a change in one input byte always changes all four outputs.
+      - text: Exactly one, the byte in the same row
+        explanation: That would be true for the identity matrix. MixColumns mixes all four bytes.
+      - text: Two, because ×1 entries pass the byte through unchanged
+        explanation: Even through a ×1 entry, the changed byte is XORed into that output, so the output changes.
+      - text: None until the next AddRoundKey
+        explanation: MixColumns changes its outputs immediately; AddRoundKey only XORs a key on top.
 
-  - question: |
-      Messages are stored as `nonce || ciphertext || tag`. This decrypt throws `AEADBadTagException` for every message, even untouched ones. Why?
-
-      ```java
-      static byte[] open(SecretKey key, byte[] box, byte[] aad) throws Exception {
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, box, 0, 12));
-          c.updateAAD(aad);
-          return c.doFinal(box);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "`GCMParameterSpec` can't read the nonce from inside a larger array"
-        explanation: The `(tLen, src, offset, len)` constructor does exactly that.
-      - text: AAD must be supplied after `doFinal`, not before
-        explanation: AAD goes in before the ciphertext; that part is right.
-      - text: Decryption needs a fresh random nonce, not the stored one
-        explanation: Decryption must use the same nonce the sender used.
-      - text: "`doFinal(box)` also feeds the 12 nonce bytes in as ciphertext, so the tag never matches"
-        correct: true
-        explanation: "Pass only the ciphertext and tag: `c.doFinal(box, 12, box.length - 12)`."
-
-  - question: Your team wants to keep session data in a cookie so the servers stay stateless. Design the protection. Say which primitive you'd use, how you'd handle the nonce, what you'd put in the associated data, what the server does when decryption fails, and why AEAD is better than encrypting with AES-CTR alone.
+  - question: Explain why SubBytes is essential to AES. What would an attacker be able to do if AES had no SubBytes step (all other steps and rounds kept)?
     kind: Open-ended
-    answer: "Use an AEAD such as AES-GCM (or ChaCha20-Poly1305) with a random 256-bit key held only by the servers. For every cookie, generate a fresh 12-byte nonce from SecureRandom and send base64(nonce || ciphertext || tag); the nonce is public but must never repeat under the key, and random nonces are fine up to about 2^32 cookies per key, after which (or on a schedule) the key is rotated. Put context in the AAD, such as the cookie name, a format or key version, and perhaps the user ID it was issued for, so a cookie can't be replayed as a different cookie type or moved to another context. On decrypt, if AEADBadTagException is thrown, treat the cookie as tampered: discard it, start a fresh session (or log the user out), log the event, and never use partial data. AES-CTR alone hides the data but is malleable: an attacker can flip bits (e.g. turn a role or user ID into another value) without any error. AEAD detects any change to the ciphertext, nonce or AAD, so the client can store the data but can neither read nor change it. It replaces a hand-built encrypt-then-MAC with one well-tested primitive and one key."
+    answer: |
+      SubBytes is the only non-linear step. ShiftRows (moving bytes), MixColumns (a fixed matrix over GF(2⁸)) and AddRoundKey (XOR) are all linear over XOR. Without SubBytes, the whole cipher, all rounds included, would be one big linear (affine) function of the plaintext and key bits: each ciphertext bit would be an XOR of some plaintext bits and some key bits. An attacker with a few known plaintext–ciphertext pairs could write these as a system of linear equations and solve it for the key with ordinary elimination, quickly. The S-box, built from the GF(2⁸) inverse plus an affine map, gives the confusion that makes such equations impossible to solve.
     points:
-      - AES-GCM or ChaCha20-Poly1305 with a random server-side key
-      - A fresh random 12-byte nonce per cookie, stored with it; rotate before about 2^32 cookies per key
-      - AAD with context (cookie name, version, user), so cookies can't be moved or swapped
-      - On a tag failure, reject the cookie and start over; never use the data
-      - CTR alone is malleable; AEAD makes any change fail and replaces a hand-built encrypt-then-MAC
+      - SubBytes is the only non-linear step; the other three are linear over XOR
+      - Without it, all of AES would be a linear (affine) map of plaintext and key bits
+      - A few known plaintext–ciphertext pairs give linear equations that reveal the key (Gaussian elimination)
+      - The S-box (inverse in GF(2⁸) + affine map) provides the confusion
 
-  - question: |
-      This helper encrypts records in a service that runs on three servers sharing one key. List every problem you can find, explain why each one matters, and say how you'd fix it.
-
-      ```java
-      private static final AtomicLong counter = new AtomicLong();   // starts at 0
-
-      static byte[] seal(SecretKey key, byte[] plain) throws Exception {
-          byte[] nonce = ByteBuffer.allocate(12).putLong(4, counter.getAndIncrement()).array();
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
-          return c.doFinal(plain);
-      }
-      ```
+  - question: For the FIPS 197 AES-128 key `000102…0f`, w[3] = `0c0d0e0f` and w[0] = `00010203`. Walk through how the key schedule computes w[4], naming each step and its result. You're told SubWord(`0d0e0f0c`) = `d7ab76fe`.
     kind: Open-ended
-    answer: "(1) Nonce reuse: the counter lives in memory, so it restarts at 0 on every restart, and all three servers count 0, 1, 2, … under the same key. Repeated (key, nonce) pairs repeat the keystream (c1 xor c2 = p1 xor p2) and let an attacker recover GCM's hash key and forge tags, so both secrecy and authenticity are lost. Fix: use a fresh random 12-byte nonce from SecureRandom (and rotate the key before about 2^32 messages), or give each server its own key or a unique server prefix in the nonce plus a counter persisted across restarts. (2) The nonce is not returned or stored, so nothing can be decrypted unless the reader can rebuild it; store nonce || ciphertext || tag. (3) No associated data: a record's ciphertext can be moved to another row or record type and still decrypt. Add updateAAD with context such as table, record ID and column (and supply the same bytes when decrypting). The transformation, AES/GCM/NoPadding with a 128-bit tag, is otherwise right."
+    answer: |
+      For AES-128, Nk = 4, so w[4] = w[0] ⊕ temp, and because 4 is a multiple of Nk, temp gets the extra steps. Start from temp = w[3] = 0c0d0e0f. RotWord rotates the four bytes left by one: 0d0e0f0c. SubWord runs each byte through the S-box: d7ab76fe. XOR the round constant Rcon = [01, 00, 00, 00] (the first one; the next ones are 02, 04, … by xtime): d6ab76fe. Finally XOR the word Nk back, w[0] = 00010203: d6ab76fe ⊕ 00010203 = d6aa74fd. So w[4] = d6aa74fd, the first word of round key 1, as printed in FIPS 197.
     points:
-      - The in-memory counter restarts at 0 and is shared by three servers, so (key, nonce) pairs repeat
-      - Reuse leaks p₁ ⊕ p₂ and exposes GCM's hash key, so tags can be forged
-      - Fix with random nonces (rotate before about 2^32 per key) or per-server keys/prefixes with a persisted counter
-      - The nonce isn't stored with the ciphertext; prepend it
-      - No AAD, so ciphertexts can be moved between records; bind context with updateAAD
+      - The rule w[i] = w[i − 4] ⊕ temp, with the extra steps because 4 is a multiple of Nk = 4
+      - RotWord gives 0d0e0f0c
+      - SubWord gives d7ab76fe; XOR Rcon 01000000 gives d6ab76fe
+      - XOR w[0] gives w[4] = d6aa74fd

@@ -32,7 +32,7 @@ questions:
       ```
     kind: Code review
     options:
-      - text: The 4-byte key repeats, so XOR-ing the known start `{"us` with the cookie reveals the whole key
+      - text: The 4-byte key repeats, so XOR with the known start `{"us` reveals the key
         correct: true
         explanation: Ciphertext ⊕ known plaintext = key, and the key repeats every 4 bytes, so every cookie can then be read and forged. The key also sits in the source code.
       - text: Base64 should be applied before the XOR, not after, or the cookie can be decoded
@@ -97,7 +97,7 @@ questions:
     options:
       - text: True, because an attacker who doesn't know the algorithm can't even begin to attack it
         explanation: Algorithms leak through reverse engineering, captured devices or insiders. Kerckhoffs's principle says to assume the enemy knows the system.
-      - text: False, because security must rest only on the key; a hidden algorithm just hides its flaws
+      - text: "False: security must rest only on the key; a hidden algorithm just hides its flaws"
         correct: true
         explanation: Published algorithms are attacked by many experts for years, and a leaked key can be replaced while a leaked design cannot. Secrecy of the design adds nothing you can rely on.
       - text: True, as long as the secret algorithm has been tested by its own authors

@@ -1,31 +1,31 @@
 {
-  "title": "Certificates, PKI & TLS",
+  "title": "Digital Signatures",
   "chapters": [
     {
       "id": "intro",
-      "title": "Whose key is this?",
+      "title": "Signing without a shared key",
       "color": "#5cc8e0"
     },
     {
-      "id": "certs",
-      "title": "Certificates and chains",
+      "id": "how",
+      "title": "What a signature proves",
       "color": "#f08a4b"
     },
     {
-      "id": "trust",
-      "title": "Revocation and transparency",
-      "color": "#f0b349",
+      "id": "algos",
+      "title": "RSA-PSS, ECDSA, Ed25519",
+      "color": "#f0b349"
+    },
+    {
+      "id": "nonce",
+      "title": "The ECDSA nonce",
+      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "tls",
-      "title": "The TLS 1.3 handshake",
+      "id": "jwt",
+      "title": "JWT pitfalls",
       "color": "#a99bf5"
-    },
-    {
-      "id": "java",
-      "title": "TLS in Java, and its classic bugs",
-      "color": "#ee86b4"
     },
     {
       "id": "wrap",
@@ -41,271 +41,260 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Whose public key is this? Every HTTPS connection asks. Today: certificates, PKI and TLS.",
-          "tts": "Whose public key is this? Every H T T P S connection asks. Today: certificates, P K I and T L S."
+          "text": "A MAC proves a message wasn't changed, but only to someone who shares the key.",
+          "tts": "A mack proves a message wasn't changed, but only to someone who shares the key."
+        },
+        {
+          "text": "A digital signature needs no shared secret: a private key signs, and anyone with the public key checks."
         }
       ]
     },
     {
-      "id": "problem",
+      "id": "keys",
       "chapter": "intro",
-      "title": "A name for a key",
+      "title": "One key signs, everyone verifies",
       "beats": [
         {
-          "text": "Lecture 9 left a gap: Diffie–Hellman needs authentication, or Mallory sits in the middle.",
-          "tts": "Lecture 9 left a gap: Diffie Hellman needs authentication, or Mallory sits in the middle."
+          "text": "Alice generates a key pair. She keeps the private key, and publishes the public key."
         },
         {
-          "text": "And a signature, from Lecture 11, proves who holds a private key, but not whose name goes with it."
+          "text": "Signing her message with the private key gives a signature."
         },
         {
-          "text": "A certificate closes the gap: a signed statement that this public key belongs to api.example.com, from someone you already trust.",
-          "tts": "A certificate closes the gap: a signed statement that this public key belongs to A P I dot example dot com, from someone you already trust."
+          "text": "Anyone can verify: message, signature and public key go in; yes or no comes out."
+        },
+        {
+          "text": "The public key only checks. Nobody can sign with it."
         }
       ]
     },
     {
-      "id": "x509",
-      "chapter": "certs",
-      "title": "Inside an X.509 certificate",
+      "id": "tamper",
+      "chapter": "how",
+      "title": "Change one bit, and it fails",
       "beats": [
         {
-          "text": "Certificates use the X.509 format. The subject names the owner; the subject alternative names, or SAN, list every host name it covers.",
-          "tts": "Certificates use the X five oh nine format. The subject names the owner; the subject alternative names, or san, list every host name it covers."
+          "text": "Bob receives pay Bob 10, with Alice's signature. It verifies."
         },
         {
-          "text": "Then the public key, the issuer, and a validity window: not before, not after."
+          "text": "Mallory changes it to pay Bob 90. Verification fails, and without the private key she can't sign again."
         },
         {
-          "text": "Extensions say whether it may act as a CA. Last comes the issuer's signature over all of it.",
-          "tts": "Extensions say whether it may act as a C A. Last comes the issuer's signature over all of it."
+          "text": "Every scheme signs a hash of the message, so the hash must resist collisions."
         }
       ]
     },
     {
-      "id": "chain",
-      "chapter": "certs",
-      "title": "A chain to a root",
+      "id": "vsmac",
+      "chapter": "how",
+      "title": "Signatures vs MACs",
       "beats": [
         {
-          "text": "Your client can't know every server. Instead, it ships with a trust store: the root certificates it trusts."
+          "text": "With a MAC, both sides hold the same key, so every verifier can also forge.",
+          "tts": "With a mack, both sides hold the same key, so every verifier can also forge."
         },
         {
-          "text": "Roots sign intermediate CAs, and an intermediate signs the server's leaf certificate.",
-          "tts": "Roots sign intermediate C As, and an intermediate signs the server's leaf certificate."
+          "text": "With a signature, verifiers hold only the public key. That's non-repudiation: Alice can't claim Bob made it up."
         },
         {
-          "text": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the CA flags and the host name. One bad link, and the connection fails.",
-          "tts": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the C A flags and the host name. One bad link, and the connection fails."
+          "text": "The price: signatures are slower and bigger. Between two services that share a key, HMAC is still fine.",
+          "tts": "The price: signatures are slower and bigger. Between two services that share a key, H mack is still fine."
         }
       ]
     },
     {
-      "id": "ca",
-      "chapter": "certs",
-      "title": "What a CA checks",
+      "id": "proves",
+      "chapter": "how",
+      "title": "What it proves, and what it doesn't",
       "beats": [
         {
-          "text": "A public CA first checks that you control the domain, say with a token over HTTP or a DNS record. The ACME protocol automates it.",
-          "tts": "A public C A first checks that you control the domain, say with a token over H T T P or a D N S record. The acme protocol automates it."
+          "text": "A valid signature proves one thing: the holder of this private key signed these exact bytes."
         },
         {
-          "text": "The weak point: any trusted CA can issue for any name. One careless CA can mint a valid certificate for your domain.",
-          "tts": "The weak point: any trusted C A can issue for any name. One careless C A can mint a valid certificate for your domain."
+          "text": "Not who holds the key: that needs a public key you trust, or a signed statement binding a name to a key."
+        },
+        {
+          "text": "Not when: old messages replay, so sign an expiry too. And it hides nothing: it isn't encryption."
         }
       ]
     },
     {
-      "id": "revoke",
-      "chapter": "trust",
-      "title": "Revocation",
+      "id": "schemes",
+      "chapter": "algos",
+      "title": "Three schemes",
       "beats": [
         {
-          "text": "If a server's key leaks, its certificate must die early. That's revocation."
+          "text": "Three schemes cover nearly everything."
         },
         {
-          "text": "A CRL is a signed list of revoked serial numbers. OCSP asks the CA about one certificate; with stapling, the server attaches the answer.",
-          "tts": "A C R L is a signed list of revoked serial numbers. O C S P asks the C A about one certificate; with stapling, the server attaches the answer."
+          "text": "RSA, with the key pairs from Lecture 12: use PSS padding, which adds a random salt.",
+          "tts": "R S A, with the key pairs from Lecture 12: use P S S padding, which adds a random salt."
         },
         {
-          "text": "But many clients soft-fail when no answer arrives, so short lifetimes matter more."
+          "text": "ECDSA on P-256: small keys, 64-byte signatures, and a random nonce per signature.",
+          "tts": "E C D S A on P two fifty-six: small keys, 64-byte signatures, and a random nonce per signature."
+        },
+        {
+          "text": "Ed25519, RFC 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce.",
+          "tts": "Ed twenty-five five nineteen, R F C 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce."
+        },
+        {
+          "text": "For new code, prefer Ed25519; use the others when a standard or partner requires them.",
+          "tts": "For new code, prefer Ed twenty-five five nineteen; use the others when a standard or partner requires them."
         }
       ]
     },
     {
-      "id": "ct",
-      "chapter": "trust",
-      "title": "Certificate Transparency",
+      "id": "java",
+      "chapter": "algos",
+      "title": "Signing in Java",
       "beats": [
         {
-          "text": "Certificate Transparency makes issuing public: certificates go into append-only logs, and browsers require proof of logging."
+          "text": "In Java it's one class, Signature. Ask for Ed25519 and initSign with the private key.",
+          "tts": "In Java it's one class, Signature. Ask for Ed twenty-five five nineteen, and init sign with the private key."
         },
         {
-          "text": "Domain owners watch the logs, and spot certificates they never asked for."
+          "text": "Update with the message; sign returns 64 bytes."
+        },
+        {
+          "text": "To check, initVerify with the public key, update, and verify. It returns a boolean: act on it.",
+          "tts": "To check, init verify with the public key, update, and verify. It returns a boolean: act on it."
+        },
+        {
+          "text": "Change 10 to 90, and verify returns false."
         }
       ]
     },
     {
-      "id": "hello",
-      "chapter": "tls",
-      "title": "Hello and key shares",
+      "id": "javaother",
+      "chapter": "algos",
+      "title": "ECDSA and RSA-PSS in Java",
       "beats": [
         {
-          "text": "Now the TLS 1.3 handshake. ClientHello carries a random value, cipher suites, the server name, and a key share.",
-          "tts": "Now the T L S one point three handshake. Client Hello carries a random value, cipher suites, the server name, and a key share."
+          "text": "ECDSA is SHA256withECDSA, with a P-256 key from KeyPairGenerator EC.",
+          "tts": "E C D S A is S H A two fifty-six with E C D S A, with a P two fifty-six key from KeyPairGenerator E C."
         },
         {
-          "text": "The key share is an ephemeral X25519 public key: the key exchange from Lecture 9.",
-          "tts": "The key share is an ephemeral X twenty-five five nineteen public key: the key exchange from Lecture 9."
+          "text": "RSA-PSS needs a PSSParameterSpec: SHA-256, MGF1, 32-byte salt. Without it, sign throws.",
+          "tts": "R S A P S S needs a P S S parameter spec: S H A two fifty-six, M G F one, 32-byte salt. Without it, sign throws."
         },
         {
-          "text": "ServerHello returns the server's key share. Both sides compute the shared secret, and HKDF derives handshake keys. From here on, everything is encrypted with an AEAD, from Lecture 7.",
-          "tts": "Server Hello returns the server's key share. Both sides compute the shared secret, and H K D F derives handshake keys. From here on, everything is encrypted with an A E A D, from Lecture 7."
+          "text": "Sign twice: ECDSA and PSS differ each time; Ed25519 repeats.",
+          "tts": "Sign twice: E C D S A and P S S differ each time; Ed twenty-five five nineteen repeats."
         }
       ]
     },
     {
-      "id": "proof",
-      "chapter": "tls",
-      "title": "Certificate, CertificateVerify, Finished",
+      "id": "nonce",
+      "chapter": "nonce",
+      "title": "ECDSA's fragile nonce",
       "beats": [
         {
-          "text": "Next, the server sends its Certificate chain, which the client validates."
+          "text": "That ECDSA nonce is a trap. Each signature uses a secret one-time number, k.",
+          "tts": "That E C D S A nonce is a trap. Each signature uses a secret one-time number, k."
         },
         {
-          "text": "Then CertificateVerify: a signature, as in Lecture 11, over a hash of the handshake so far, made with the certificate's private key.",
-          "tts": "Then Certificate Verify: a signature, as in Lecture 11, over a hash of the handshake so far, made with the certificate's private key."
+          "text": "The signature is a pair, r and s. r comes from k alone; s mixes k, the message hash and the private key."
         },
         {
-          "text": "It proves the server holds that key and signed these key shares. Mallory can't swap hers in."
+          "text": "Sign two messages with the same k, and r repeats: two equations, two unknowns."
         },
         {
-          "text": "Finished is an HMAC over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data.",
-          "tts": "Finished is an H mack over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data."
+          "text": "Subtract them and k falls out; the private key follows."
         }
       ]
     },
     {
-      "id": "removed",
-      "chapter": "tls",
-      "title": "What TLS 1.3 removed",
+      "id": "console",
+      "chapter": "nonce",
+      "title": "It really happened",
       "beats": [
         {
-          "text": "TLS 1.3 also dropped RSA key transport, so every full handshake has forward secrecy, plus CBC and RC4. Three AEAD suites are in common use, and newer key exchanges are coming.",
-          "tts": "T L S one point three also dropped R S A key transport, so every full handshake has forward secrecy, plus C B C and R C 4. Three A E A D suites are in common use, and newer key exchanges are coming."
+          "text": "The PlayStation 3 signed its software with ECDSA, but used the same k every time.",
+          "tts": "The PlayStation 3 signed its software with E C D S A, but used the same k every time."
+        },
+        {
+          "text": "Researchers computed the signing key from public signatures, and could sign any code."
+        },
+        {
+          "text": "Wallets with faulty random generators lost Bitcoin the same way."
+        },
+        {
+          "text": "The fix: deterministic nonces. RFC 6979 derives k with HMAC from the key and message; Ed25519 hashes a secret with the message.",
+          "tts": "The fix: deterministic nonces. R F C 6979 derives k with H mack from the key and message; Ed twenty-five five nineteen hashes a secret with the message."
+        },
+        {
+          "text": "A different message gives a different nonce, with no random generator to get wrong."
         }
       ]
     },
     {
-      "id": "mtls",
-      "chapter": "tls",
-      "title": "Mutual TLS",
+      "id": "jwt",
+      "chapter": "jwt",
+      "title": "Inside a JWT",
       "beats": [
         {
-          "text": "In mutual TLS, the server also sends a CertificateRequest, and the client answers with its own Certificate and CertificateVerify.",
-          "tts": "In mutual T L S, the server also sends a Certificate Request, and the client answers with its own Certificate and Certificate Verify."
+          "text": "You'll meet signatures in JWTs: header, payload and signature, base64url-encoded and joined by dots.",
+          "tts": "You'll meet signatures in J W Ts: header, payload and signature, base64 U R L encoded, and joined by dots."
         },
         {
-          "text": "Now the payments service knows the caller really is the orders service. A private CA issues these certificates.",
-          "tts": "Now the payments service knows the caller really is the orders service. A private C A issues these certificates."
+          "text": "The header names the algorithm, say RS256; the payload holds claims, like the user and the expiry.",
+          "tts": "The header names the algorithm, say R S two fifty-six; the payload holds claims, like the user and the expiry."
+        },
+        {
+          "text": "The signature covers the first two parts. The payload isn't encrypted: anyone can read it."
         }
       ]
     },
     {
-      "id": "javacert",
-      "chapter": "java",
-      "title": "Reading a certificate",
+      "id": "algnone",
+      "chapter": "jwt",
+      "title": "alg: none",
       "beats": [
         {
-          "text": "In Java, CertificateFactory parses a PEM file into an X509Certificate.",
-          "tts": "In Java, Certificate Factory parses a pem file into an X five oh nine Certificate."
+          "text": "The trap: whoever made the token wrote the header, alg included. Maybe the attacker."
         },
         {
-          "text": "Getters return the subject, issuer, SAN list and dates. checkValidity throws if it has expired.",
-          "tts": "Getters return the subject, issuer, san list and dates. check Validity throws if it has expired."
+          "text": "JWT allows alg none: an unsecured token with an empty signature.",
+          "tts": "J W T allows alg none: an unsecured token with an empty signature."
+        },
+        {
+          "text": "A library that trusts the header accepts admin true with no signature at all."
         }
       ]
     },
     {
-      "id": "javatls",
-      "chapter": "java",
-      "title": "HttpClient with TLS 1.3",
+      "id": "confusion",
+      "chapter": "jwt",
+      "title": "RS / HS confusion",
       "beats": [
         {
-          "text": "For public sites, a plain HttpClient already checks chains and host names against the JDK's trust store.",
-          "tts": "For public sites, a plain H T T P Client already checks chains and host names against the J D K's trust store."
+          "text": "Subtler: the server verifies RS256 with its RSA public key, which anyone can download.",
+          "tts": "Subtler: the server verifies R S two fifty-six with its R S A public key, which anyone can download."
         },
         {
-          "text": "For a private CA, import its root with keytool, load it into a TrustManagerFactory, and give HttpClient a TLS 1.3 SSLContext.",
-          "tts": "For a private C A, import its root with key tool, load it into a Trust Manager Factory, and give H T T P Client a T L S one point three S S L Context."
+          "text": "The attacker sets alg to HS256 and HMACs the token, using that public key as the secret.",
+          "tts": "The attacker sets alg to H S two fifty-six, and H macks the token, using that public key as the secret."
         },
         {
-          "text": "For mutual TLS, add a KeyManagerFactory holding your own certificate and key.",
-          "tts": "For mutual T L S, add a Key Manager Factory holding your own certificate and key."
+          "text": "A library that follows the header runs HMAC with the same bytes. The tags match: accepted.",
+          "tts": "A library that follows the header runs H mack with the same bytes. The tags match: accepted."
         }
       ]
     },
     {
-      "id": "trustall",
-      "chapter": "java",
-      "title": "The trust-all TrustManager",
+      "id": "jwtfix",
+      "chapter": "jwt",
+      "title": "Verify first, with a fixed algorithm",
       "beats": [
         {
-          "text": "Now code to reject in review: a TrustManager with empty check methods accepts any certificate.",
-          "tts": "Now code to reject in review: a Trust Manager with empty check methods accepts any certificate."
+          "text": "The fix: the server picks the algorithm and key type, never the token. Reject anything else."
         },
         {
-          "text": "Mallory presents a self-signed certificate, and the handshake succeeds. Encrypted, yes, but to her.",
-          "hold": 0.3
+          "text": "Verify the signature over the exact header-dot-payload bytes before trusting any claim."
         },
         {
-          "text": "Never switch the checks off. Add the private CA to a trust store instead.",
-          "tts": "Never switch the checks off. Add the private C A to a trust store instead."
-        }
-      ]
-    },
-    {
-      "id": "hostname",
-      "chapter": "java",
-      "title": "Host name verification",
-      "beats": [
-        {
-          "text": "A valid chain isn't enough: it must name your host. Mallory can get a valid certificate for her own domain."
-        },
-        {
-          "text": "A verifier that always returns true accepts it. And a raw SSLSocket checks no name unless you set the endpoint identification algorithm to HTTPS.",
-          "tts": "A verifier that always returns true accepts it. And a raw S S L Socket checks no name unless you set the endpoint identification algorithm to H T T P S."
-        }
-      ]
-    },
-    {
-      "id": "pinning",
-      "chapter": "java",
-      "title": "Pinning",
-      "beats": [
-        {
-          "text": "Pinning goes further: accept only a known public key, by its SHA-256 hash, whoever signed the certificate.",
-          "tts": "Pinning goes further: accept only a known public key, by its S H A two fifty-six hash, whoever signed the certificate."
-        },
-        {
-          "text": "The cost: change that key without a new pin, and every client is locked out."
-        },
-        {
-          "text": "Browsers dropped website pinning for that reason. If you do pin, keep a backup pin."
-        }
-      ]
-    },
-    {
-      "id": "expired",
-      "chapter": "wrap",
-      "title": "Certificate expired",
-      "beats": [
-        {
-          "text": "Many TLS outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder.",
-          "tts": "Many T L S outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder."
-        },
-        {
-          "text": "Automate renewal, and alert on every not-after date weeks ahead, internal certificates included."
+          "text": "Then check expiry, issuer and audience."
         }
       ]
     },
@@ -315,8 +304,19 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this in HTTPS everywhere, in service-to-service mutual TLS, and in Java trust stores and keytool whenever a private CA appears.",
-          "tts": "You'll meet this in H T T P S everywhere, in service-to-service mutual T L S, and in Java trust stores and key tool whenever a private C A appears."
+          "text": "Where you'll meet it: JWTs and OpenID Connect ID tokens, and SAML's signed XML assertions.",
+          "tts": "Where you'll meet it: J W Ts and Open I D Connect I D tokens, and sam'l's signed X M L assertions."
+        },
+        {
+          "text": "Code and package signing: app stores, OS updates, Linux repositories, Maven Central.",
+          "tts": "Code and package signing: app stores, O S updates, Linux repositories, Maven Central."
+        },
+        {
+          "text": "Git: git commit -S signs with an SSH or GPG key.",
+          "tts": "Git: git commit dash capital S signs with an S S H or G P G key."
+        },
+        {
+          "text": "And key exchange: Diffie-Hellman needs authentication, and a signature provides it."
         }
       ]
     },
@@ -326,9 +326,15 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "A certificate binds a name to a key, chained to a root you trust. TLS 1.3 adds ephemeral key exchange, a signature and an AEAD. Never trust all; always check the host name.",
-          "tts": "A certificate binds a name to a key, chained to a root you trust. T L S one point three adds ephemeral key exchange, a signature and an A E A D. Never trust all; always check the host name.",
-          "hold": 1.0
+          "text": "Private key signs, public key verifies: anyone can check, only the holder can sign."
+        },
+        {
+          "text": "Prefer Ed25519, never reuse an ECDSA nonce, and set the PSS parameters.",
+          "tts": "Prefer Ed twenty-five five nineteen, never reuse an E C D S A nonce, and set the P S S parameters."
+        },
+        {
+          "text": "In JWTs, fix the algorithm and verify before you trust a claim. That's digital signatures.",
+          "tts": "In J W Ts, fix the algorithm, and verify before you trust a claim. That's digital signatures."
         }
       ]
     }

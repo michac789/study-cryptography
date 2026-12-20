@@ -1,143 +1,167 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about padding and Bleichenbacher oracles, nonce reuse and ECB splicing in Java code reviews, downgrade defences and randomness failures, plus 2 open-ended questions.
+description: Reasoning about PIN blocks, PAN storage, DUKPT, key blocks, 3DES and EMV, with Java code review, plus 2 open-ended questions.
 questions:
-  - question: |
-      A web API decrypts an AES-CBC token and processes it. What makes this an exploitable padding oracle?
-
-      ```java
-      byte[] decryptToken(byte[] iv, byte[] ct) {
-          try {
-              Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
-              c.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
-              return c.doFinal(ct);
-          } catch (BadPaddingException e) {
-              throw new ApiException(422, "malformed token padding");
-          } catch (Exception e) {
-              throw new ApiException(400, "bad request");
-          }
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The IV is passed in as a method parameter, and exposing the IV to callers like this is what leaks the AES key
-        explanation: The IV is public by design; the problem is the distinguishable padding error with no integrity check.
-      - text: "`PKCS5Padding` is insecure and should be `NoPadding`"
-        explanation: Removing padding doesn't fix it; CBC without an integrity check is the issue, and NoPadding needs block-aligned input.
-      - text: No integrity check, and bad padding returns a distinct status (422) the attacker can tell apart
-        correct: true
-        explanation: The distinguishable 422 is the oracle. Add an encrypt-then-MAC or switch to AES-GCM, verify first, and return one identical error on any failure.
-      - text: "`doFinal` leaks timing because it is not called in a loop"
-        explanation: Looping isn't the issue; the explicit 422-vs-400 distinction already gives the oracle its bit.
-  - question: |
-      A chat service encrypts every message under one service-wide key like this. What is the most serious problem?
-
-      ```java
-      private static final byte[] IV = new byte[12]; // all zeros
-      static byte[] encrypt(byte[] msg) throws Exception {
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, IV));
-          return c.doFinal(msg);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Every message reuses the same (key, nonce), so the keystream repeats and GCM's authentication can be forged
-        correct: true
-        explanation: "A fixed nonce under one key is the worst GCM failure (Lecture 7): plaintext XOR leaks and the hash key H can be recovered to forge tags. Use a fresh 12-byte nonce per message."
-      - text: A 128-bit tag is too short and should be 256 bits
-        explanation: 128-bit GCM tags are standard; the fatal bug is the fixed nonce.
-      - text: GCM needs a 16-byte IV, not 12 bytes
-        explanation: 12 bytes is the recommended GCM nonce length; the problem is that it never changes.
-      - text: The key should be stretched with PBKDF2 before use, because a raw KeyGenerator key is too weak for GCM here
-        explanation: The key is already a proper key; nonce reuse is the real flaw.
-  - question: A team keeps TLS 1.0 and some export cipher suites enabled "for old clients". Why is this dangerous even though modern clients negotiate strong options?
-    kind: Application
-    options:
-      - text: Old clients would send plaintext, which is unrelated to downgrades
-        explanation: The risk is a forced weak negotiation for everyone, not that old clients avoid TLS.
-      - text: Enabling more cipher suites slows the handshake down enough that it effectively amounts to a denial of service
-        explanation: The danger is cryptographic downgrade, not handshake speed.
-      - text: Modern clients would refuse to connect at all
-        explanation: They connect fine; the problem is the attacker steering the negotiation downward.
-      - text: An active attacker can tamper with the handshake to force both sides onto the weakest enabled option
-        correct: true
-        explanation: Security is capped by the weakest enabled choice (FREAK, Logjam, POODLE). Remove obsolete versions and ciphers; TLS 1.3 also authenticates the negotiation.
-  - question: A CBC padding oracle leaks one bit per query. Roughly how many oracle queries are needed to decrypt a 48-byte (3-block) ciphertext, order of magnitude?
+  - question: "Compute the ISO 9564 format 0 PIN block (before encryption) for PIN `1234` and the test PAN `4111111111111111`."
     kind: Calculation
     options:
-      - text: On the order of 2^48, since the attacker must search the whole intermediate-state space of the cipher
-        explanation: That is brute force over the key/space; the oracle makes the work linear in the bytes.
-      - text: On the order of a few thousand — about 256 guesses per byte times roughly 48 bytes
+      - text: "`041225EEEEEEEEEE`"
         correct: true
-        explanation: 256 × 48 ≈ 12,000 worst case; typically fewer. Our demo recovered a 3-block secret in a few thousand calls.
-      - text: Exactly 48
-        explanation: 48 is the byte count; each byte still costs up to 256 guesses.
-      - text: On the order of 2^128
-        explanation: That is an AES brute force, which the oracle sidesteps completely.
-  - question: "True or false: encrypting RSA messages with OAEP instead of PKCS #1 v1.5 defeats Bleichenbacher-style attacks."
-    kind: True / False
+        explanation: "PIN field 041234FFFFFFFFFF. Dropping the check digit leaves 411111111111111, whose rightmost 12 digits give the PAN field 0000111111111111. XOR: 34 ⊕ 11 = 25 and F ⊕ 1 = E."
+      - text: "`041234FFFFFFFFFF`"
+        explanation: That's only the PIN field. It still has to be XORed with the PAN field.
+      - text: "`450325EEEEEEEEEE`"
+        explanation: "The PAN field starts with four zero digits (0000), so the first two bytes (04 12) pass through unchanged."
+      - text: "`041225EEEEEEEEEF`"
+        explanation: Every PAN-field digit from the fifth on is 1, so every F in the fill becomes E, including the last.
+
+  - question: |
+      This helper builds a format 0 PIN block. For PIN `1234` and PAN `43219876543210987` it returns `0412B39ABCDEF678`. What is wrong?
+
+      ```java
+      static byte[] pinBlock(String pin, String pan) {
+          String pinField = ("0" + Integer.toHexString(pin.length()) + pin
+                  + "FFFFFFFFFFFFFF").substring(0, 16);
+          String panField = "0000" + pan.substring(pan.length() - 12);
+          byte[] a = HexFormat.of().parseHex(pinField);
+          byte[] b = HexFormat.of().parseHex(panField);
+          byte[] block = new byte[8];
+          for (int i = 0; i < 8; i++) block[i] = (byte) (a[i] ^ b[i]);
+          return block;
+      }
+      ```
+    kind: Code review
     options:
-      - text: True, because OAEP's all-or-nothing padding check gives no usable "conforming?" signal to narrow the plaintext
+      - text: The PIN field should be padded with zeros, not F
+        explanation: Format 0 pads the PIN field with F, so that part is right.
+      - text: The PIN length must be written in decimal, so `Integer.toHexString` is wrong
+        explanation: "The length is a single hex digit (4 to C for 4 to 12 PIN digits); for a 4-digit PIN both give 4 anyway."
+      - text: The PAN field includes the check digit; it must be skipped
         correct: true
-        explanation: OAEP (RFC 8017) mixes the message with a random seed through a hash mask, so a tampered ciphertext simply fails. The decoder must still report every failure the same way, in the same time; Manger's attack shows that a leaky OAEP decoder can become an oracle too.
-      - text: False, because OAEP still relies on the same 00 02 prefix structure that PKCS 1 v1.5 encryption uses
-        explanation: OAEP does not use the v1.5 prefix structure; that prefix is exactly what the oracle keys on.
-      - text: True, but only if the RSA key is at least 4096 bits
-        explanation: The defence is the padding design, not the key size.
-      - text: False, because all RSA padding is malleable
-        explanation: RSA is malleable, but OAEP's integrity check means a mauled ciphertext fails cleanly rather than leaking.
-  - question: A service authenticates users by storing an AES-ECB-encrypted cookie containing fields like `user=eve&role=user`. Why is ECB an especially poor choice here?
+        explanation: "The PAN field is 0000 + the rightmost 12 digits excluding the check digit: `pan.substring(pan.length() - 13, pan.length() - 1)`, which gives `0412AC89ABCDEF67`."
+      - text: XOR is reversible, so the block must be hashed before it's sent
+        explanation: The block is reversible on purpose (the issuer's HSM needs the PIN); it's protected by encrypting it at once.
+
+  - question: "To spot repeat customers, a team stores `SHA-256(pan)` for each card and argues that hashes can't be reversed. For a 16-digit PAN whose first 6 digits (the issuer range) are known and whose last digit is the Luhn check digit, how many candidates must an attacker try, and what is the better design?"
+    kind: Calculation
+    options:
+      - text: About 2^256, so the hash is safe as it is
+        explanation: The hash's output size doesn't matter when the input space is tiny. The attacker hashes candidate PANs.
+      - text: About 10^16, which is out of reach, but a salt per row would be better still
+        explanation: "Six digits are known and one is computed, so only 9 are unknown. And per-row salts would break the lookup the team needs."
+      - text: About 10^6; switch to SHA-512
+        explanation: Nine digits are unknown, not six, and a longer hash is just as fast to guess.
+      - text: About 10^9, which takes minutes at most; encrypt the PAN with AES-GCM and compare ciphertexts
+        explanation: "The count is right, but AES-GCM with random nonces gives a different ciphertext each time, so equal PANs can't be matched."
+      - text: About 10^9, which takes minutes at most; use a keyed hash (HMAC with a key held in an HSM) or a token
+        correct: true
+        explanation: 16 − 6 − 1 = 9 unknown digits, so 10^9 SHA-256 guesses. HMAC (Lecture 5) needs the key to test a guess, and PCI DSS asks for keyed hashes of PANs.
+
+  - question: |
+      A subscription service saves cards like this for later charges. What is the problem?
+
+      ```java
+      void saveCard(Connection db, String pan, String expiry, String cvv2) throws Exception {
+          byte[] encPan = aead.encrypt(pan);     // AES-GCM, key held in an HSM
+          byte[] encCvv = aead.encrypt(cvv2);    // "encrypted, so it's safe to keep"
+          PreparedStatement st = db.prepareStatement(
+              "INSERT INTO cards (pan, expiry, cvv2) VALUES (?, ?, ?)");
+          st.setBytes(1, encPan);
+          st.setString(2, expiry);
+          st.setBytes(3, encCvv);
+          st.executeUpdate();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The expiry date is stored in the clear, which PCI DSS forbids
+        explanation: The expiry date may be stored, protected along with the PAN. It's not the main problem.
+      - text: The CVV2 must not be stored after authorisation, even encrypted
+        correct: true
+        explanation: It's sensitive authentication data. Drop the column; better still, let the payment provider keep the card and store only its token.
+      - text: AES-GCM is not allowed for card data; PCI DSS requires 3DES
+        explanation: PCI DSS asks for strong cryptography; AES-GCM qualifies.
+      - text: Using the same AEAD key for the PAN and the CVV2 reuses the nonce
+        explanation: Each `encrypt` call should pick a fresh nonce; using one key for two fields isn't a nonce reuse.
+
+  - question: A thief steals a DUKPT terminal after its 500th transaction and extracts everything stored in it. What can they recover?
+    kind: Application
+    options:
+      - text: The BDK, and with it every terminal's keys
+        explanation: The terminal never holds the BDK, and its initial key can't be turned back into the BDK.
+      - text: All 500 earlier transaction keys, because they're derived from the same initial key
+        explanation: The terminal erased its initial key and the used keys; going back would mean reversing one-way steps.
+      - text: Nothing at all, because the keys are derived freshly each time
+        explanation: The current state is enough to derive the keys of future transactions on this terminal.
+      - text: At most the keys for this terminal's future transactions, not its past ones and not other terminals'
+        correct: true
+        explanation: That's why the terminal is taken out of service and re-injected; past PIN blocks stay protected.
+
+  - question: |
+      A team writes its own "per-transaction keys" for a fleet of terminals. What is the most serious flaw?
+
+      ```java
+      // Runs inside every terminal
+      static byte[] txnKey(byte[] bdk, long serial, long counter) throws Exception {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(bdk, "HmacSHA256"));
+          return mac.doFinal(ByteBuffer.allocate(16).putLong(serial).putLong(counter).array());
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Every terminal holds the base key, so one stolen terminal exposes every key of every terminal, past and future
+        correct: true
+        explanation: DUKPT gives each terminal only an initial key derived from the BDK, then moves forward by one-way steps and erases used keys.
+      - text: HMAC-SHA256 can't be used to derive keys; only 3DES can
+        explanation: An HMAC is a fine key-derivation building block (as in HKDF, Lecture 10). The problem is where the base key lives.
+      - text: The serial and counter should be secret, not sent with the transaction
+        explanation: In DUKPT the key serial number travels in the clear; the security rests on the keys.
+      - text: "`ByteBuffer.allocate(16)` is too small for two longs"
+        explanation: Two 8-byte longs fit exactly in 16 bytes.
+
+  - question: A PIN pad encrypts format 0 PIN blocks under one fixed 3DES key. An insider can type PINs on the pad for a single test card and read the encrypted blocks it sends. Why is this a problem that random-fill formats (such as format 4) avoid?
     kind: Why not?
     options:
-      - text: Because ECB cannot encrypt text containing `=` or `&`
-        explanation: ECB encrypts arbitrary bytes; the separators aren't the issue.
-      - text: Because ECB requires a fresh, unpredictable random IV per message that a stateless cookie has nowhere to keep
-        explanation: ECB has no IV at all; block independence is the weakness.
-      - text: Because ECB blocks are independent, a harvested `role=admin` block can be spliced in, no key needed
+      - text: 3DES keys can be brute-forced from a few thousand ciphertexts
+        explanation: 3DES isn't broken by brute force. The leak comes from the block format.
+      - text: Format 0 sends the PIN digits in the clear in the first byte
+        explanation: The first byte holds the format and length digits, and the whole block is encrypted.
+      - text: Format 0 is deterministic, so the insider can build a block-to-PIN table for that card
         correct: true
-        explanation: Cut-and-paste works precisely because equal plaintext blocks map to equal ciphertext blocks and can be rearranged. Use an AEAD binding the whole token.
-      - text: Because ECB output is always longer than the plaintext
-        explanation: Length isn't the concern; splicing and pattern leakage are.
-  - question: On a public blockchain a wallet signs two different transactions with ECDSA and, through a weak RNG, reuses the nonce k. What is the consequence, and how does this connect to the game-console case?
-    kind: Application
+        explanation: There are only 10,000 four-digit PINs. Random fill makes each encryption of the same PIN look different, so a table built in advance doesn't match.
+      - text: XOR with the PAN can be undone by anyone who knows the PAN, which reveals the key
+        explanation: Undoing the XOR needs the decrypted block first; it doesn't reveal the key.
+
+  - question: "True or false: payment systems kept 3DES for so long because it's as strong as AES-256."
+    kind: True / False
     options:
-      - text: The private key can be computed from the two signatures, as with the game console's reused k (Lecture 11)
+      - text: True, because three DES keys give 168 bits, more than AES-128
+        explanation: "3DES gives about 112 bits of security at best (Lecture 6), and its 64-bit block is a separate limit."
+      - text: "False, because it lasted for practical reasons: the whole chain spoke DES"
         correct: true
-        explanation: Two signatures sharing k share r; from them k and then the private key d follow. Deterministic nonces (RFC 6979 / EdDSA) remove the risk.
-      - text: Only the two transactions signed with the repeated nonce can be forged, while the long-term private key stays safe
-        explanation: "Worse than that: the long-term private key itself is recoverable."
-      - text: Nothing, because ECDSA nonces are public anyway
-        explanation: The nonce k is secret; reusing it is what leaks the key.
-      - text: The attacker learns the message hashes but not the key
-        explanation: The hashes are already public; it is the key that is exposed.
-  - question: A vendor ships a security product whose CSPRNG uses unexplained hard-coded constants it will not justify. Drawing on the Dual_EC_DRBG story, what is the right engineering stance?
-    kind: Application
-    options:
-      - text: Accept it without question, since any random generator that has been standardised must be safe by definition
-        explanation: Dual_EC_DRBG was standardised yet suspect; standardisation alone isn't trust.
-      - text: Treat unexplained generator constants as a red flag; prefer a well-studied CSPRNG with justified parameters
-        correct: true
-        explanation: Dual_EC_DRBG's constants could hide a backdoor for whoever picked them; it was withdrawn. Trust comes from scrutiny, not mystery values.
-      - text: Accept it if the constants are long enough to be unguessable
-        explanation: Length doesn't address a deliberately chosen backdoor relationship.
-      - text: Reject it only if the product is used for payments
-        explanation: A compromised generator undermines keys and nonces everywhere, not just payments.
-  - question: "Explain the CBC padding-oracle attack: what the oracle leaks, how the attacker uses CBC's structure to recover a byte, and the correct defence."
+        explanation: 8-byte PIN blocks fit one DES block, and cards, PIN pads, HSMs and message formats were built around it. Short messages and frequently changing keys (DUKPT) eased the 64-bit block limit; the move to AES (format 4, AES DUKPT, AES key blocks) is slow because every device in the chain must change.
+      - text: True, because payment data is short, which makes any cipher as strong as AES-256
+        explanation: Short messages reduce the block-size concern, but they don't change a cipher's key strength.
+      - text: False, because payment systems never used 3DES; they went straight from DES to AES
+        explanation: 3DES (often two-key) was the payment industry's main cipher for decades.
+
+  - question: Explain how an EMV chip card proves it's genuine during a purchase, and why this stops both card cloning and replaying a recorded transaction. Mention what the issuer sends back and why.
     kind: Open-ended
-    answer: "In CBC, a plaintext block is Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁, where D is the block cipher's decryption and Cᵢ₋₁ is the previous ciphertext block (or the IV). A padding oracle reveals a single bit per query: after decryption, was the PKCS #7 padding valid? The attacker sends a crafted previous block together with the real target block Cᵢ. By varying the last byte of the crafted block through all 256 values until the oracle reports valid padding, she learns the value g for which D(Cᵢ)[last] ⊕ g = 0x01, so D(Cᵢ)[last] = g ⊕ 0x01 — all without the key. She then fixes the tail to look like padding 0x02 0x02 and recovers the next byte, then 0x03 0x03 0x03, and so on, at most 256 guesses per byte, until the whole block of D(Cᵢ) is known; XORing with the genuine Cᵢ₋₁ gives the real plaintext. Repeating per block recovers the entire message in a few thousand queries. The defence is to add integrity that is checked first: use an AEAD such as AES-GCM, or encrypt-then-MAC, and reject any tampered ciphertext before decrypting. Also return one identical error (and avoid timing differences) so no padding-validity signal leaks."
+    answer: "The chip holds a secret key unique to the card (the issuer derives it from its master key and the PAN) in tamper-resistant hardware that won't reveal it. For each purchase the card derives a session key from that key and its application transaction counter, then computes the ARQC: a MAC over the transaction data (amount, currency, date, the counter, and an unpredictable number chosen by the terminal). The issuer's HSM re-derives the session key, recomputes the MAC and approves only if it matches. Cloning fails because the readable data (PAN, expiry) is not enough: making a new ARQC needs the key inside the chip, unlike a magnetic stripe, which sends the same static data every time. Replay fails because a recorded ARQC is bound to an old counter value and an old unpredictable number, so it won't verify for a new transaction. The issuer returns an ARPC, a cryptogram computed with the same card key over its response, so the card can check that the approval really came from its issuer and not from a fake terminal or network."
     points:
-      - "Pᵢ = D(Cᵢ) ⊕ Cᵢ₋₁; the oracle leaks only whether PKCS #7 padding was valid"
-      - "Vary a byte of the crafted previous block until padding is valid → recover D(Cᵢ)[j] without the key"
-      - "Force padding 01, then 02 02, then 03 03 03 …; ≤ 256 guesses per byte, block by block"
-      - "XOR recovered D(Cᵢ) with the real previous block to get the plaintext"
-      - "Defence: AEAD or encrypt-then-MAC, verify before decrypting, and identical errors/timing"
-  - question: Explain why a broken random number generator can defeat otherwise-strong cryptography, using two of the documented case studies to illustrate different failure modes.
+      - A per-card secret key that never leaves the chip
+      - A session key from the card key and the transaction counter
+      - The ARQC is a MAC over amount, date, counter and the terminal's unpredictable number
+      - The issuer recomputes it; cloning static data or replaying an old ARQC fails
+      - The ARPC lets the card authenticate the issuer's response
+
+  - question: "Your team is building an in-store payment flow: a PIN pad, your store server, a payment processor and the card networks. Describe how the PIN should be protected from the keypad to the issuer, and which key-management practices keep it safe."
     kind: Open-ended
-    answer: "Cryptography assumes that keys, IVs and nonces are drawn unpredictably from a huge space (Lecture 2); if the generator is broken, the algorithm is irrelevant because an attacker can predict or enumerate the secrets. Debian OpenSSL (2008) is an entropy-starvation failure: a patch removed almost all the entropy feeding the generator, so its output depended essentially on the process ID — only tens of thousands of possible keys, which anyone could generate and try, so many SSH and TLS keys made in that period were trivially breakable. The game-console and Android (2013) cases are nonce-reuse failures: a weak or repeated source produced the same ECDSA nonce k for different signatures, and because an ECDSA signature's r depends only on k, two signatures sharing k let anyone solve for k and then the long-term private key (Lecture 11) — on Android this cost some Bitcoin wallets their coins. Dual_EC_DRBG is a different, deliberate concern: a standardised generator whose elliptic-curve constants could encode a backdoor for whoever chose them, later withdrawn. The lessons: always seed from the OS CSPRNG (never a PID, clock or counter), use deterministic nonces (RFC 6979 / EdDSA) to remove nonce-reuse risk entirely, and distrust unexplained constants — prefer well-studied generators."
+    answer: "The certified PIN pad builds an ISO 9564 PIN block (format 0 with the PAN, or format 4 for AES) and encrypts it inside its secure hardware at once, ideally under a DUKPT key: the terminal holds only an initial key derived from the processor's BDK and its serial number, derives a fresh key per transaction, erases used keys, and sends its key serial number in the clear. The store server only ever forwards the encrypted block; it never decrypts it, logs it or stores it. The processor's HSM derives the transaction key from the BDK and the key serial number, and translates the block (decrypt and re-encrypt under a zone PIN key shared with the card network) inside the HSM, so the clear PIN never appears in memory. The network translates again for the issuer, whose HSM verifies the PIN and returns only yes or no. Keys are exchanged as TR-31 key blocks, whose MAC binds each key to its usage, and loaded as components held by different custodians (split knowledge and dual control) and checked with key check values."
     points:
-      - Strong algorithms fail if keys/nonces are predictable or enumerable
-      - "Debian OpenSSL 2008: entropy removed → tiny key space (≈ process-ID dependent), keys enumerable"
-      - "Nonce reuse (console / Android 2013): repeated ECDSA k → recover k, then the private key (Lecture 11)"
-      - "Dual_EC_DRBG: suspicious constants could hide a backdoor; withdrawn"
-      - "Lessons: seed from the OS CSPRNG, use deterministic nonces, distrust unexplained constants"
+      - Encrypt the PIN block inside the PIN pad at once (format 0 or 4)
+      - DUKPT per-transaction keys; the terminal never holds the BDK
+      - Your server only forwards the encrypted block; never log or store it
+      - HSMs translate under zone PIN keys and the issuer verifies inside its HSM
+      - Key blocks, key components, split knowledge and dual control

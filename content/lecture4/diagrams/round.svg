@@ -1,0 +1,30 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">One round: two words get new values, the other six shift one place</text>
+  <g text-anchor="middle">
+    <text x="30" y="52" class="s">before</text>
+    <rect class="a" x="64" y="36" width="64" height="26" rx="4"/><text x="96" y="53" class="h">a</text>
+    <rect class="b" x="134" y="36" width="64" height="26" rx="4"/><text x="166" y="53" class="h">b</text>
+    <rect class="b" x="204" y="36" width="64" height="26" rx="4"/><text x="236" y="53" class="h">c</text>
+    <rect class="b" x="274" y="36" width="64" height="26" rx="4"/><text x="306" y="53" class="h">d</text>
+    <rect class="a" x="344" y="36" width="64" height="26" rx="4"/><text x="376" y="53" class="h">e</text>
+    <rect class="b" x="414" y="36" width="64" height="26" rx="4"/><text x="446" y="53" class="h">f</text>
+    <rect class="b" x="484" y="36" width="64" height="26" rx="4"/><text x="516" y="53" class="h">g</text>
+    <rect class="b" x="554" y="36" width="64" height="26" rx="4"/><text x="586" y="53" class="h">h</text>
+    <text x="30" y="172" class="s">after</text>
+    <rect class="g" x="64" y="156" width="64" height="26" rx="4"/><text x="96" y="173" class="s">T1 + T2</text>
+    <rect class="b" x="134" y="156" width="64" height="26" rx="4"/><text x="166" y="173" class="s">old a</text>
+    <rect class="b" x="204" y="156" width="64" height="26" rx="4"/><text x="236" y="173" class="s">old b</text>
+    <rect class="b" x="274" y="156" width="64" height="26" rx="4"/><text x="306" y="173" class="s">old c</text>
+    <rect class="g" x="344" y="156" width="64" height="26" rx="4"/><text x="376" y="173" class="s">d + T1</text>
+    <rect class="b" x="414" y="156" width="64" height="26" rx="4"/><text x="446" y="173" class="s">old e</text>
+    <rect class="b" x="484" y="156" width="64" height="26" rx="4"/><text x="516" y="173" class="s">old f</text>
+    <rect class="b" x="554" y="156" width="64" height="26" rx="4"/><text x="586" y="173" class="s">old g</text>
+  </g>
+  <path class="ln thin" d="M 96 62 L 166 154 M 166 62 L 236 154 M 236 62 L 306 154 M 376 62 L 446 154 M 446 62 L 516 154 M 516 62 L 586 154" marker-end="url(#ar)"/>
+  <rect class="z" x="150" y="88" width="340" height="44" rx="4"/>
+  <text x="160" y="105" class="s fa">T1 = h + Σ1(e) + Ch(e, f, g) + K(i) + W(i)</text>
+  <text x="160" y="124" class="s fa">T2 = Σ0(a) + Maj(a, b, c)</text>
+  <text x="10" y="208" class="s">Σ1(e): e rotated right by 6, 11 and 25, XORed together; Σ0(a): a rotated by 2, 13 and 22</text>
+  <text x="10" y="226" class="s">Every + is addition mod 2³² (drop the carry out of the top bit). Old d and old h are used up.</text>
+  <text x="10" y="244" class="s">Round 1 of "abc": new a = 0x5d6aebcd, new e = 0xfa2a4622</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 270">
+  <path class="ln" d="M 80 196 L 150 142 M 220 196 L 150 142 M 360 196 L 430 142 M 500 196 L 430 142 M 150 116 L 290 66 M 430 116 L 290 66"/>
+  <path class="ln" d="M 80 238 V 222 M 220 238 V 222 M 360 238 V 222 M 500 238 V 222"/>
+  <g text-anchor="middle">
+    <rect class="b" x="50" y="240" width="60" height="24" rx="4"/><text x="80" y="256" class="s">A</text>
+    <rect class="b" x="190" y="240" width="60" height="24" rx="4"/><text x="220" y="256" class="s">B</text>
+    <rect class="g" x="330" y="240" width="60" height="24" rx="4"/><text x="360" y="256" class="s">C</text>
+    <rect class="b" x="470" y="240" width="60" height="24" rx="4"/><text x="500" y="256" class="s">D</text>
+
+    <rect class="b" x="40" y="196" width="80" height="26" rx="5"/><text x="80" y="213" class="s">H(A)</text>
+    <rect class="b" x="180" y="196" width="80" height="26" rx="5"/><text x="220" y="213" class="s">H(B)</text>
+    <rect class="g" x="320" y="196" width="80" height="26" rx="5"/><text x="360" y="213" class="s">H(C)</text>
+    <rect class="a" x="460" y="196" width="80" height="26" rx="5"/><text x="500" y="213" class="s">H(D)</text>
+
+    <rect class="a" x="100" y="116" width="100" height="26" rx="5"/><text x="150" y="133" class="s">H_AB</text>
+    <rect class="g" x="380" y="116" width="100" height="26" rx="5"/><text x="430" y="133" class="s">H_CD</text>
+
+    <rect class="g" x="230" y="40" width="120" height="26" rx="5"/><text x="290" y="57" class="h">root</text>
+  </g>
+  <text x="10" y="20" class="h">Proving C is in the tree</text>
+  <text x="560" y="213" class="s ac">1. sent (right)</text>
+  <text x="10" y="106" class="s ac">2. sent (left)</text>
+  <text x="490" y="128" class="s gd">computed:</text>
+  <text x="490" y="144" class="s">H(H(C) ‖ H(D))</text>
+  <text x="362" y="50" class="s gd">computed: H(H_AB ‖ H_CD)</text>
+  <text x="362" y="68" class="s">compare with the trusted root</text>
+  <text x="10" y="160" class="s">2 hashes for 4 leaves:</text>
+  <text x="10" y="176" class="s">log₂(n) in general</text>
+</svg>

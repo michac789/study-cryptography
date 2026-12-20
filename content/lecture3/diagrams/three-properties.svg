@@ -1,0 +1,35 @@
+<svg viewBox="0 0 640 250">
+  <g text-anchor="middle">
+    <text x="108" y="20" class="h">Preimage</text>
+    <text x="320" y="20" class="h">Second preimage</text>
+    <text x="532" y="20" class="h">Collision</text>
+    <text x="108" y="38" class="s">"you can't go back"</text>
+    <text x="320" y="38" class="s">"you can't forge a twin"</text>
+    <text x="532" y="38" class="s">"you can't make a pair"</text>
+  </g>
+  <rect class="z" x="6" y="50" width="204" height="170" rx="8"/>
+  <rect class="z" x="218" y="50" width="204" height="170" rx="8"/>
+  <rect class="z" x="430" y="50" width="204" height="170" rx="8"/>
+  <g text-anchor="middle">
+    <text x="108" y="70" class="s">given</text>
+    <rect class="g" x="48" y="78" width="120" height="28" rx="5"/><text x="108" y="97" class="s">digest 2cf24dba…</text>
+    <text x="108" y="140" class="s">find any input</text>
+    <rect class="r" x="48" y="150" width="120" height="28" rx="5"/><text x="108" y="169" class="s">input = ?</text>
+    <text x="108" y="206" class="s ac">cost ≈ 2^n</text>
+
+    <text x="320" y="70" class="s">given</text>
+    <rect class="g" x="260" y="78" width="120" height="28" rx="5"/><text x="320" y="97" class="s">installer.dmg</text>
+    <text x="320" y="140" class="s">find a different input</text>
+    <rect class="r" x="260" y="150" width="120" height="28" rx="5"/><text x="320" y="169" class="s">evil.dmg = ?</text>
+    <text x="320" y="206" class="s ac">cost ≈ 2^n</text>
+
+    <text x="532" y="70" class="s">given</text>
+    <text x="532" y="96" class="s">nothing: the attacker</text>
+    <text x="532" y="112" class="s">chooses both inputs</text>
+    <text x="532" y="140" class="s">find any matching pair</text>
+    <rect class="r" x="446" y="150" width="78" height="28" rx="5"/><text x="485" y="169" class="s">input 1 = ?</text>
+    <rect class="r" x="540" y="150" width="78" height="28" rx="5"/><text x="579" y="169" class="s">input 2 = ?</text>
+    <text x="532" y="206" class="s ac">cost ≈ 2^(n/2): cheapest</text>
+  </g>
+  <text x="320" y="242" text-anchor="middle" class="s">The more freedom the attacker has, the cheaper the attack: collision resistance is the first to break</text>
+</svg>

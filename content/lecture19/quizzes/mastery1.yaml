@@ -1,167 +1,163 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about PIN blocks, PAN storage, DUKPT, key blocks, 3DES and EMV, with Java code review, plus 2 open-ended questions.
+description: Reviewing JOSE verification, JWKS and OAuth callback code, rotation, bound tokens, passkey phishing resistance and token formats, plus 2 open-ended questions.
 questions:
-  - question: "Compute the ISO 9564 format 0 PIN block (before encryption) for PIN `1234` and the test PAN `4111111111111111`."
-    kind: Calculation
-    options:
-      - text: "`041225EEEEEEEEEE`"
-        correct: true
-        explanation: "PIN field 041234FFFFFFFFFF. Dropping the check digit leaves 411111111111111, whose rightmost 12 digits give the PAN field 0000111111111111. XOR: 34 ⊕ 11 = 25 and F ⊕ 1 = E."
-      - text: "`041234FFFFFFFFFF`"
-        explanation: That's only the PIN field. It still has to be XORed with the PAN field.
-      - text: "`450325EEEEEEEEEE`"
-        explanation: "The PAN field starts with four zero digits (0000), so the first two bytes (04 12) pass through unchanged."
-      - text: "`041225EEEEEEEEEF`"
-        explanation: Every PAN-field digit from the fifth on is 1, so every F in the fill becomes E, including the last.
-
   - question: |
-      This helper builds a format 0 PIN block. For PIN `1234` and PAN `43219876543210987` it returns `0412B39ABCDEF678`. What is wrong?
+      A service verifies ES256 ID tokens from its identity provider. `issuerKey` is the provider's P-256 public key from its JWKS. Every valid token is rejected. Why?
 
       ```java
-      static byte[] pinBlock(String pin, String pan) {
-          String pinField = ("0" + Integer.toHexString(pin.length()) + pin
-                  + "FFFFFFFFFFFFFF").substring(0, 16);
-          String panField = "0000" + pan.substring(pan.length() - 12);
-          byte[] a = HexFormat.of().parseHex(pinField);
-          byte[] b = HexFormat.of().parseHex(panField);
-          byte[] block = new byte[8];
-          for (int i = 0; i < 8; i++) block[i] = (byte) (a[i] ^ b[i]);
-          return block;
+      static boolean verifyEs256(String jws, PublicKey issuerKey) throws Exception {
+          String[] p = jws.split("\\.");
+          byte[] input = (p[0] + "." + p[1]).getBytes(StandardCharsets.US_ASCII);
+          byte[] sig = B64URL.decode(p[2]);          // 64 bytes from the token
+          Signature v = Signature.getInstance("SHA256withECDSA");
+          v.initVerify(issuerKey);
+          v.update(input);
+          return v.verify(sig);
       }
       ```
     kind: Code review
     options:
-      - text: The PIN field should be padded with zeros, not F
-        explanation: Format 0 pads the PIN field with F, so that part is right.
-      - text: The PIN length must be written in decimal, so `Integer.toHexString` is wrong
-        explanation: "The length is a single hex digit (4 to C for 4 to 12 PIN digits); for a 4-digit PIN both give 4 anyway."
-      - text: The PAN field includes the check digit; it must be skipped
+      - text: The signing input must be the decoded JSON of header and payload, not the base64url text
+        explanation: The JWS signing input is the base64url text exactly as received, joined by a dot. This line is right.
+      - text: JOSE's ES256 signature is raw r ‖ s, but `SHA256withECDSA` expects DER
         correct: true
-        explanation: "The PAN field is 0000 + the rightmost 12 digits excluding the check digit: `pan.substring(pan.length() - 13, pan.length() - 1)`, which gives `0412AC89ABCDEF67`."
-      - text: XOR is reversible, so the block must be hashed before it's sent
-        explanation: The block is reversible on purpose (the issuer's HSM needs the PIN); it's protected by encrypting it at once.
-
-  - question: "To spot repeat customers, a team stores `SHA-256(pan)` for each card and argues that hashes can't be reversed. For a 16-digit PAN whose first 6 digits (the issuer range) are known and whose last digit is the Luhn check digit, how many candidates must an attacker try, and what is the better design?"
-    kind: Calculation
-    options:
-      - text: About 2^256, so the hash is safe as it is
-        explanation: The hash's output size doesn't matter when the input space is tiny. The attacker hashes candidate PANs.
-      - text: About 10^16, which is out of reach, but a salt per row would be better still
-        explanation: "Six digits are known and one is computed, so only 9 are unknown. And per-row salts would break the lookup the team needs."
-      - text: About 10^6; switch to SHA-512
-        explanation: Nine digits are unknown, not six, and a longer hash is just as fast to guess.
-      - text: About 10^9, which takes minutes at most; encrypt the PAN with AES-GCM and compare ciphertexts
-        explanation: "The count is right, but AES-GCM with random nonces gives a different ciphertext each time, so equal PANs can't be matched."
-      - text: About 10^9, which takes minutes at most; use a keyed hash (HMAC with a key held in an HSM) or a token
-        correct: true
-        explanation: 16 − 6 − 1 = 9 unknown digits, so 10^9 SHA-256 guesses. HMAC (Lecture 4) needs the key to test a guess, and PCI DSS asks for keyed hashes of PANs.
+        explanation: It throws a `SignatureException`; use `SHA256withECDSAinP1363Format`. JWS (RFC 7518) defines the ES256 signature as the two 32-byte integers side by side. Java's default ECDSA format is ASN.1 DER, about 70–72 bytes.
+      - text: ES256 needs an RSA key, so `issuerKey` is the wrong type
+        explanation: ES256 is ECDSA on P-256 with SHA-256; an EC public key is correct. RS256 is the RSA one.
+      - text: "`split(\"\\\\.\")` drops the signature part, so `p[2]` is always empty"
+        explanation: The regex `\\.` splits on literal dots, giving three parts for a JWS.
 
   - question: |
-      A subscription service saves cards like this for later charges. What is the problem?
+      A gateway selects the verification key for incoming JWTs with this helper. `header` is the token's decoded header. What is wrong?
 
       ```java
-      void saveCard(Connection db, String pan, String expiry, String cvv2) throws Exception {
-          byte[] encPan = aead.encrypt(pan);     // AES-GCM, key held in an HSM
-          byte[] encCvv = aead.encrypt(cvv2);    // "encrypted, so it's safe to keep"
-          PreparedStatement st = db.prepareStatement(
-              "INSERT INTO cards (pan, expiry, cvv2) VALUES (?, ?, ?)");
-          st.setBytes(1, encPan);
-          st.setString(2, expiry);
-          st.setBytes(3, encCvv);
-          st.executeUpdate();
+      static PublicKey keyFor(Map<String, String> header) {
+          URI jwksUrl = URI.create(header.get("jku"));
+          Jwks jwks = Jwks.fetch(jwksUrl);           // download the key set
+          return jwks.byKid(header.get("kid"));
       }
       ```
     kind: Code review
     options:
-      - text: The expiry date is stored in the clear, which PCI DSS forbids
-        explanation: The expiry date may be stored, protected along with the PAN. It's not the main problem.
-      - text: The CVV2 must not be stored after authorisation, even encrypted
+      - text: Nothing, as long as the download uses HTTPS
+        explanation: HTTPS only proves the attacker's server is the attacker's server. The problem is whose keys they are.
+      - text: "`kid` should be parsed as an integer and range-checked before the lookup"
+        explanation: "`kid` is an arbitrary string; the format isn't the issue."
+      - text: The token picks where keys come from; `jku` can point to the attacker's JWKS
         correct: true
-        explanation: It's sensitive authentication data. Drop the column; better still, let the payment provider keep the card and store only its token.
-      - text: AES-GCM is not allowed for card data; PCI DSS requires 3DES
-        explanation: PCI DSS asks for strong cryptography; AES-GCM qualifies.
-      - text: Using the same AEAD key for the PAN and the CVV2 reuses the nonce
-        explanation: Each `encrypt` call should pick a fresh nonce; using one key for two fields isn't a nonce reuse.
+        explanation: The attacker signs with their own key and publishes it. Fetch the JWKS from the issuer URL in your configuration (or its discovery document), and use `kid` only to select a key from it.
+      - text: Fetching on every request is slow, but it's secure
+        explanation: Caching is worth doing, but the real flaw is trusting a key location chosen by the token.
 
-  - question: A thief steals a DUKPT terminal after its 500th transaction and extracts everything stored in it. What can they recover?
+  - question: |
+      An app's OAuth callback handler is below. It stored a random `state` and a PKCE verifier in the session before redirecting. What is missing?
+
+      ```java
+      static Map<String, String> onCallback(Map<String, String> query, Session session, TokenClient idp) {
+          String code = query.get("code");
+          String verifier = session.get("pkce_verifier");
+          session.remove("pkce_verifier");
+          Map<String, String> tokens = idp.exchange(code, verifier);
+          return tokens;      // then verify the ID token and log the user in
+      }
+      ```
+    kind: Code review
+    options:
+      - text: It never checks the returned `state` against the session (login CSRF)
+        correct: true
+        explanation: Without comparing `query.get("state")` with the stored value, an attacker can send a victim to the callback with the attacker's own code (login CSRF). Compare, reject on mismatch, and then delete the stored state.
+      - text: The verifier must be hashed with SHA-256 before it is sent to the token endpoint
+        explanation: The app sends the raw verifier at the token step; the provider does the hashing and compares it with the challenge.
+      - text: The authorization code should be verified as a JWS before it is exchanged
+        explanation: The code is opaque. The provider checks it when the app exchanges it.
+      - text: Removing the verifier from the session breaks PKCE for the next login
+        explanation: The verifier is single-use; each login makes a fresh one. Removing it is correct.
+
+  - question: An identity provider rotates its signing key. At 10:00 it starts signing with new key `k2`, and adds `k2` to its JWKS in the same deployment. Its ID tokens live for 1 hour, and relying parties cache the JWKS for 6 hours and don't refetch on an unknown `kid`. What happens?
     kind: Application
     options:
-      - text: The BDK, and with it every terminal's keys
-        explanation: The terminal never holds the BDK, and its initial key can't be turned back into the BDK.
-      - text: All 500 earlier transaction keys, because they're derived from the same initial key
-        explanation: The terminal erased its initial key and the used keys; going back would mean reversing one-way steps.
-      - text: Nothing at all, because the keys are derived freshly each time
-        explanation: The current state is enough to derive the keys of future transactions on this terminal.
-      - text: At most the keys for this terminal's future transactions, not its past ones and not other terminals'
+      - text: Nothing breaks, because every token carries its own public key
+        explanation: Tokens don't (and mustn't) carry the key that verifies them.
+      - text: Old `k1` tokens stop verifying at 10:00, but new ones work
+        explanation: "`k1` is still in the cached JWKS, so old tokens keep verifying. The failure is the other way round."
+      - text: Relying parties start accepting tokens signed by any key
+        explanation: An unknown `kid` makes a correct verifier reject the token, not accept it.
+      - text: New `k2` tokens fail for up to 6 hours where the old JWKS is cached
         correct: true
-        explanation: That's why the terminal is taken out of service and re-injected; past PIN blocks stay protected.
+        explanation: Publish `k2` first, wait out the cache, then switch signing. Rotation order is publish, then sign, then retire the old key after its last tokens expire. Refetching on an unknown `kid` (rate-limited) also helps.
 
-  - question: |
-      A team writes its own "per-transaction keys" for a fleet of terminals. What is the most serious flaw?
-
-      ```java
-      // Runs inside every terminal
-      static byte[] txnKey(byte[] bdk, long serial, long counter) throws Exception {
-          Mac mac = Mac.getInstance("HmacSHA256");
-          mac.init(new SecretKeySpec(bdk, "HmacSHA256"));
-          return mac.doFinal(ByteBuffer.allocate(16).putLong(serial).putLong(counter).array());
-      }
-      ```
-    kind: Code review
+  - question: Your company's admin API uses 30-minute bearer access tokens. A security review finds that tokens sometimes appear in a proxy's debug logs. Which change makes a leaked token useless by itself?
+    kind: Application
     options:
-      - text: Every terminal holds the base key, so one stolen terminal exposes every key of every terminal, past and future
+      - text: Encrypt the access tokens as JWE
+        explanation: An encrypted token is still a bearer token. Whoever copies it can present it.
+      - text: Sender-constrained tokens (DPoP or mTLS-bound)
         correct: true
-        explanation: DUKPT gives each terminal only an initial key derived from the BDK, then moves forward by one-way steps and erases used keys.
-      - text: HMAC-SHA256 can't be used to derive keys; only 3DES can
-        explanation: An HMAC is a fine key-derivation building block (as in HKDF, Lecture 8). The problem is where the base key lives.
-      - text: The serial and counter should be secret, not sent with the transaction
-        explanation: In DUKPT the key serial number travels in the clear; the security rests on the keys.
-      - text: "`ByteBuffer.allocate(16)` is too small for two longs"
-        explanation: Two 8-byte longs fit exactly in 16 bytes.
+        explanation: Each request must also prove possession of the client's key. With DPoP (RFC 9449) or mTLS binding (RFC 8705), the token names a key; without the private key, a copied token fails.
+      - text: Sign the tokens with RS256 instead of ES256
+        explanation: The signature algorithm proves who issued the token. It does nothing about who presents it.
+      - text: Add a `nonce` claim to every access token
+        explanation: "`nonce` binds an ID token to a login. It doesn't stop a stolen access token from being reused."
+      - text: Make the tokens longer, 64 random bytes instead of a JWT
+        explanation: Longer tokens are harder to guess, but this one wasn't guessed; it was copied.
 
-  - question: A PIN pad encrypts format 0 PIN blocks under one fixed 3DES key. An insider can type PINs on the pad for a single test card and read the encrypted blocks it sends. Why is this a problem that random-fill formats (such as format 4) avoid?
-    kind: Why not?
-    options:
-      - text: 3DES keys can be brute-forced from a few thousand ciphertexts
-        explanation: 3DES isn't broken by brute force. The leak comes from the block format.
-      - text: Format 0 sends the PIN digits in the clear in the first byte
-        explanation: The first byte holds the format and length digits, and the whole block is encrypted.
-      - text: Format 0 is deterministic, so the insider can build a block-to-PIN table for that card
-        correct: true
-        explanation: There are only 10,000 four-digit PINs. Random fill makes each encryption of the same PIN look different, so a table built in advance doesn't match.
-      - text: XOR with the PAN can be undone by anyone who knows the PAN, which reveals the key
-        explanation: Undoing the XOR needs the decrypted block first; it doesn't reveal the key.
-
-  - question: "True or false: payment systems kept 3DES for so long because it's as strong as AES-256."
+  - question: "True or false: a passkey user who is tricked into visiting `examp1e.com`, a perfect copy of `example.com`, can still be phished if the fake site relays the real site's challenge to them."
     kind: True / False
     options:
-      - text: True, because three DES keys give 168 bits, more than AES-128
-        explanation: "3DES gives about 112 bits of security at best (Lecture 5), and its 64-bit block is a separate limit."
-      - text: "False, because it lasted for practical reasons: the whole chain spoke DES"
+      - text: True, because the authenticator signs whatever challenge the page gives it
+        explanation: It signs the challenge together with data the attacker can't control, which is the point.
+      - text: False, because the passkey is scoped to `example.com` and signatures cover the true origin
         correct: true
-        explanation: 8-byte PIN blocks fit one DES block, and cards, PIN pads, HSMs and message formats were built around it. Short messages and frequently changing keys (DUKPT) eased the 64-bit block limit; the move to AES (format 4, AES DUKPT, AES key blocks) is slow because every device in the chain must change.
-      - text: True, because payment data is short, which makes any cipher as strong as AES-256
-        explanation: Short messages reduce the block-size concern, but they don't change a cipher's key strength.
-      - text: False, because payment systems never used 3DES; they went straight from DES to AES
-        explanation: 3DES (often two-key) was the payment industry's main cipher for decades.
+        explanation: The browser won't offer the `example.com` passkey on `examp1e.com`. WebAuthn binds the credential to the RP ID and puts the origin in `clientDataJSON`. The real server checks both, so a relayed signature fails.
+      - text: True, because the user types the passkey's PIN on the fake site
+        explanation: A local PIN or biometric only unlocks the authenticator on the device; nothing is typed into the website.
+      - text: False, because passkeys are only used on sites with an EV certificate
+        explanation: Certificate type doesn't matter. Origin binding is what stops phishing.
 
-  - question: Explain how an EMV chip card proves it's genuine during a purchase, and why this stops both card cloning and replaying a recorded transaction. Mention what the issuer sends back and why.
-    kind: Open-ended
-    answer: "The chip holds a secret key unique to the card (the issuer derives it from its master key and the PAN) in tamper-resistant hardware that won't reveal it. For each purchase the card derives a session key from that key and its application transaction counter, then computes the ARQC: a MAC over the transaction data (amount, currency, date, the counter, and an unpredictable number chosen by the terminal). The issuer's HSM re-derives the session key, recomputes the MAC and approves only if it matches. Cloning fails because the readable data (PAN, expiry) is not enough: making a new ARQC needs the key inside the chip, unlike a magnetic stripe, which sends the same static data every time. Replay fails because a recorded ARQC is bound to an old counter value and an old unpredictable number, so it won't verify for a new transaction. The issuer returns an ARPC, a cryptogram computed with the same card key over its response, so the card can check that the approval really came from its issuer and not from a fake terminal or network."
-    points:
-      - A per-card secret key that never leaves the chip
-      - A session key from the card key and the transaction counter
-      - The ARQC is a MAC over amount, date, counter and the terminal's unpredictable number
-      - The issuer recomputes it; cloning static data or replaying an old ARQC fails
-      - The ARPC lets the card authenticate the issuer's response
+  - question: An app makes its PKCE `code_verifier` from 32 bytes of `SecureRandom` encoded as base64url without padding. How long is the verifier, and does it meet RFC 7636's 43–128 character rule?
+    kind: Calculation
+    options:
+      - text: 32 characters; too short
+        explanation: Base64 turns every 3 bytes into 4 characters, so 32 bytes become more than 32 characters.
+      - text: 44 characters, including one `=`; it fits, padding included
+        explanation: With padding it would be 44 characters, but the verifier is unpadded, and `=` isn't allowed in a verifier.
+      - text: 43 characters; it fits exactly, with 256 bits of randomness
+        correct: true
+        explanation: 32 bytes = 256 bits; 256 / 6 ≈ 42.7, so 43 base64url characters. This is the RFC's own recommended construction.
+      - text: 64 characters; it fits
+        explanation: 64 characters would be hex encoding (2 characters per byte), not base64url.
 
-  - question: "Your team is building an in-store payment flow: a PIN pad, your store server, a payment processor and the card networks. Describe how the PIN should be protected from the keypad to the issuer, and which key-management practices keep it safe."
+  - question: A service must hand a partner a token carrying a customer's account number. The partner must be sure the service issued it, and the account number mustn't be readable by the browser that carries the token. Which format fits?
+    kind: Integrative
+    options:
+      - text: A JWS signed with the service's Ed25519 key
+        explanation: A JWS proves who issued it, but its payload is only base64url, so the browser can read the account number.
+      - text: A JWT with `alg` set to `none`, sent over TLS
+        explanation: Unsigned, so anyone could forge it, and still readable. TLS doesn't protect it from the browser carrying it.
+      - text: A JWE encrypted to the partner, wrapping a JWS
+        correct: true
+        explanation: The inner JWS gives authenticity; the outer JWE (wrapped key + AEAD) hides the claims from everyone except the partner.
+      - text: A `v4.public` PASETO
+        explanation: "`public` PASETOs are signed and readable. They prove the issuer but don't hide the account number."
+
+  - question: A team is adding "Sign in with our identity provider" to a single-page web app using OpenID Connect. List what the app should generate, send and check, from the redirect to trusting the user's identity, and say which attack each step stops.
     kind: Open-ended
-    answer: "The certified PIN pad builds an ISO 9564 PIN block (format 0 with the PAN, or format 4 for AES) and encrypts it inside its secure hardware at once, ideally under a DUKPT key: the terminal holds only an initial key derived from the processor's BDK and its serial number, derives a fresh key per transaction, erases used keys, and sends its key serial number in the clear. The store server only ever forwards the encrypted block; it never decrypts it, logs it or stores it. The processor's HSM derives the transaction key from the BDK and the key serial number, and translates the block (decrypt and re-encrypt under a zone PIN key shared with the card network) inside the HSM, so the clear PIN never appears in memory. The network translates again for the issuer, whose HSM verifies the PIN and returns only yes or no. Keys are exchanged as TR-31 key blocks, whose MAC binds each key to its usage, and loaded as components held by different custodians (split knowledge and dual control) and checked with key check values."
+    answer: "(1) Before redirecting, generate three random values with a CSPRNG: state, nonce and a PKCE code_verifier (e.g. 32 bytes, base64url, 43 characters); store them with the user's session. (2) Redirect to the provider with response_type=code, client_id, redirect_uri, state, nonce and code_challenge = base64url(SHA-256(verifier)) with method S256 (not plain). (3) On the callback, compare the returned state with the stored one and reject on mismatch; this stops login CSRF (an attacker's code injected into the victim's session). (4) Exchange the code at the token endpoint over TLS, sending the code_verifier; a code stolen on the way back is useless without it. (5) Verify the ID token: algorithm pinned to what the provider uses, key chosen by kid from the provider's JWKS (fetched from the configured issuer, never from the token), signature over the received header.payload bytes. (6) Then check iss (the provider), aud (this client ID), exp, and nonce equal to the stored nonce, which stops replay or injection of an old ID token. (7) Delete the single-use values. Only then treat sub as the user's identity."
     points:
-      - Encrypt the PIN block inside the PIN pad at once (format 0 or 4)
-      - DUKPT per-transaction keys; the terminal never holds the BDK
-      - Your server only forwards the encrypted block; never log or store it
-      - HSMs translate under zone PIN keys and the issuer verifies inside its HSM
-      - Key blocks, key components, split knowledge and dual control
+      - Random state, nonce and PKCE verifier from a CSPRNG, stored per login
+      - Authorize with code_challenge = base64url(SHA-256(verifier)), method S256
+      - Check state on the callback (stops CSRF / code injection)
+      - Send the verifier at the token step (a stolen code is useless)
+      - Verify the ID token signature with a pinned alg and a JWKS key by kid
+      - "Then check iss, aud, exp and nonce (stops replay)"
+
+  - question: Compare a password with a passkey for signing in to a website. Explain what the site stores, what an attacker gains from a database breach and from a convincing phishing site in each case, and what role the browser plays.
+    kind: Open-ended
+    answer: "Password: the site stores a slow, salted hash (Lecture 10). A breach gives offline guessing at the hashes; weak or reused passwords fall. A phishing site simply asks for the password, and the user types it; the attacker can then replay it on the real site, because a password works from any origin. Passkey: at registration the authenticator creates a key pair for that one site (the RP ID); the site stores only a credential ID and the public key. A breach gives public keys, which can't be used to sign in. At sign-in, the server sends a random challenge; the browser builds clientDataJSON with the challenge and the real origin, and the authenticator signs it together with authenticatorData (containing a hash of the RP ID). The server checks challenge, origin, RP ID hash and signature. On a phishing site the browser won't offer the real site's passkey, and a signature relayed from it would name the wrong origin, so the real server rejects it. Nothing secret is typed, so there's nothing to steal. The browser is the trusted party that reports the true origin and enforces the RP ID; that's what makes the scheme phishing-resistant."
+    points:
+      - "Password: site stores a salted slow hash; a breach allows offline guessing"
+      - "Password: a phishing site collects it and it replays anywhere"
+      - "Passkey: per-site key pair; site stores only the public key, so a breach gives nothing usable"
+      - Sign-in signs a fresh challenge plus the origin and RP ID hash
+      - The browser reports the true origin and enforces the RP ID, so a relayed signature fails

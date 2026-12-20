@@ -1,0 +1,42 @@
+<svg viewBox="0 0 640 270">
+  <text x="10" y="18" class="h">MixColumns: a fixed matrix times one column (FIPS 197 test column)</text>
+  <g text-anchor="middle">
+    <rect class="a" x="42" y="42" width="36" height="26" rx="4"/><text x="60" y="60" class="h">2</text>
+    <rect class="a" x="82" y="42" width="36" height="26" rx="4"/><text x="100" y="60" class="h">3</text>
+    <rect class="a" x="122" y="42" width="36" height="26" rx="4"/><text x="140" y="60" class="h">1</text>
+    <rect class="a" x="162" y="42" width="36" height="26" rx="4"/><text x="180" y="60" class="h">1</text>
+    <rect class="a" x="252" y="42" width="46" height="26" rx="4"/><text x="275" y="60" class="h">db</text>
+    <rect class="g" x="352" y="42" width="46" height="26" rx="4"/><text x="375" y="60" class="h">8e</text>
+    <rect class="b" x="42" y="72" width="36" height="26" rx="4"/><text x="60" y="90" class="h">1</text>
+    <rect class="b" x="82" y="72" width="36" height="26" rx="4"/><text x="100" y="90" class="h">2</text>
+    <rect class="b" x="122" y="72" width="36" height="26" rx="4"/><text x="140" y="90" class="h">3</text>
+    <rect class="b" x="162" y="72" width="36" height="26" rx="4"/><text x="180" y="90" class="h">1</text>
+    <rect class="b" x="252" y="72" width="46" height="26" rx="4"/><text x="275" y="90" class="h">13</text>
+    <rect class="b" x="352" y="72" width="46" height="26" rx="4"/><text x="375" y="90" class="h">4d</text>
+    <rect class="b" x="42" y="102" width="36" height="26" rx="4"/><text x="60" y="120" class="h">1</text>
+    <rect class="b" x="82" y="102" width="36" height="26" rx="4"/><text x="100" y="120" class="h">1</text>
+    <rect class="b" x="122" y="102" width="36" height="26" rx="4"/><text x="140" y="120" class="h">2</text>
+    <rect class="b" x="162" y="102" width="36" height="26" rx="4"/><text x="180" y="120" class="h">3</text>
+    <rect class="b" x="252" y="102" width="46" height="26" rx="4"/><text x="275" y="120" class="h">53</text>
+    <rect class="b" x="352" y="102" width="46" height="26" rx="4"/><text x="375" y="120" class="h">a1</text>
+    <rect class="b" x="42" y="132" width="36" height="26" rx="4"/><text x="60" y="150" class="h">3</text>
+    <rect class="b" x="82" y="132" width="36" height="26" rx="4"/><text x="100" y="150" class="h">1</text>
+    <rect class="b" x="122" y="132" width="36" height="26" rx="4"/><text x="140" y="150" class="h">1</text>
+    <rect class="b" x="162" y="132" width="36" height="26" rx="4"/><text x="180" y="150" class="h">2</text>
+    <rect class="b" x="252" y="132" width="46" height="26" rx="4"/><text x="275" y="150" class="h">45</text>
+    <rect class="b" x="352" y="132" width="46" height="26" rx="4"/><text x="375" y="150" class="h">bc</text>
+    <text x="226" y="105" class="h">×</text><text x="325" y="105" class="h">=</text>
+    <text x="120" y="176" class="s fm">each row = the row above, shifted right</text>
+    <text x="275" y="176" class="s fm">column in</text><text x="375" y="176" class="s fm">column out</text>
+  </g>
+  <rect class="z" x="430" y="40" width="200" height="118" rx="6"/>
+  <text x="442" y="60" class="h">only cheap multiplies</text>
+  <text x="442" y="82" class="s">×1 = the byte itself</text>
+  <text x="442" y="102" class="s">×2 = xtime(byte)</text>
+  <text x="442" y="122" class="s">×3 = xtime(byte) ⊕ byte</text>
+  <text x="442" y="144" class="s fa">add = XOR</text>
+  <rect class="za" x="10" y="186" width="620" height="76" rx="6"/>
+  <text x="22" y="206" class="h">Row 1 gives the first output byte:</text>
+  <text x="22" y="226" class="s">2·db ⊕ 3·13 ⊕ 1·53 ⊕ 1·45   with  2·db = xtime(db) = 1b6 → b6 ⊕ 1b = ad,   3·13 = 26 ⊕ 13 = 35</text>
+  <text x="22" y="248" class="s">= ad ⊕ 35 ⊕ 53 ⊕ 45 = 8e.   Change any one input byte and all four output bytes change.</text>
+</svg>

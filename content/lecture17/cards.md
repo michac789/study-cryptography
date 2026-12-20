@@ -1,85 +1,99 @@
-<!-- Lecture 17: Tokens, Identity & Passkeys -->
-
-# JOSE and PASETO
-## JWS and JWE
-- **JWS** (RFC 7515) is the signed form behind the JWT of Lecture 11: `base64url(header).base64url(payload).base64url(signature)`, signed over the first two parts **exactly as received**. Its pitfalls (`alg: none`, RS/HS confusion, claims before verify) are in Lecture 11
-- **JWE** (RFC 7516) encrypts the claims: five parts, `header.encryptedKey.iv.ciphertext.tag`. It's hybrid encryption (Lecture 10): a random content key is **wrapped** for the recipient (`alg`, e.g. `RSA-OAEP-256`, `ECDH-ES`), then encrypts the claims with an **AEAD** (`enc`, e.g. `A256GCM`, Lecture 7) with the header as associated data
-- **Allowlist** `alg` (and for JWE `enc`) in config; reject everything else, whatever the header says
-- **ES256 gotcha:** JOSE sends the ECDSA signature as raw **r ‖ s** (64 bytes). Java's `SHA256withECDSA` wants DER (about 70–72 bytes) and throws on raw input; verify with `Signature.getInstance("SHA256withECDSAinP1363Format")`
-| | JWS | JWE |
+<!-- Lecture 17: How VPNs Work: IPsec & WireGuard -->
+# What a VPN Does
+## Tunnels, Encapsulation and Virtual Interfaces
+- A **VPN** carries private network traffic across an untrusted network (the internet): each inner IP packet is **encrypted, authenticated and wrapped** inside an outer packet
+- **Encapsulation:** the outer packet goes between the two tunnel endpoints; the far end checks it, unwraps it and forwards the inner packet as if it had arrived locally
+- The OS shows the tunnel as a **virtual network interface** (such as `wg0` or a `tun` device) with its own addresses; routes decide which traffic goes into it
+- The crypto is from earlier lectures: an authenticated key exchange (Lectures 11 and 15), then an **AEAD** (Lecture 9) on every packet
+| | Site-to-site | Remote access |
 |---|---|---|
-| Parts | 3 | 5 |
-| Gives | Integrity, authenticity | Confidentiality + integrity |
-| Payload readable by holder | Yes | No |
-| Key for the receiver | Issuer's public key (or a shared HMAC key) | Recipient's private key (or a shared key) |
+| Connects | Two networks (an office and a cloud network) | One device to a network |
+| Endpoints | Two gateways, always on | A laptop or phone client and a gateway |
+| Who authenticates | The gateways (certificates or a PSK) | The device and usually the **user** too |
+| Hosts behind it | Don't know the tunnel exists | Run the VPN client themselves |
 
-## kid, JWKS and Key Rotation
-- An issuer publishes its public keys as a **JWKS** (RFC 7517), `{"keys":[…]}`, each key a JWK with a **`kid`** (key ID); OpenID Connect providers announce its URL (`jwks_uri`) in their discovery document
-- The token's `kid` only **selects** a key from the JWKS you trust; never use a key or a key URL the token carries (`jwk`, `jku`, `x5u` headers)
-- Cache the JWKS; on an unknown `kid`, refetch (rate-limited) rather than fail forever or fetch on every request
-- **Rotation:** publish the new key, then start signing with it, and remove the old key only after the longest-lived token it signed has expired
-
-## PASETO
-- An alternative to JOSE with **no `alg` header**: the prefix names a version and a purpose, and each pair fixes exactly one suite, so there is nothing to negotiate or forge
-- **`local`** = symmetric authenticated encryption; **`public`** = signed, readable payload
-- Token shape: `v4.public.<payload+signature>[.footer]`; a verifier set up for `v4.public` rejects every other prefix
-| Prefix | Purpose | Suite |
+# IPsec
+## ESP: AEAD for IP Packets
+- IPsec protects traffic **at the IP layer**; its workhorse is **ESP**, the Encapsulating Security Payload (RFC 4303); the older AH only authenticates and is rarely used
+- An ESP packet: **SPI** (which security association, 32 bits) + **sequence number** + encrypted payload + padding + **ICV** (the integrity tag)
+- Modern ESP uses an **AEAD**: AES-GCM (RFC 4106) or ChaCha20-Poly1305 (RFC 7634); the SPI and sequence number are authenticated as associated data
+- The receiver keeps an **anti-replay window** of sequence numbers; the counter must never wrap, so the keys are replaced first: Lecture 9's "unique nonce per key" rule
+| | Transport mode | Tunnel mode |
 |---|---|---|
-| `v4.public` | Signed | Ed25519 |
-| `v4.local` | Encrypted | XChaCha20 + keyed BLAKE2b MAC |
-| `v3.public` | Signed | ECDSA P-384 |
-| `v3.local` | Encrypted | AES-256-CTR + HMAC-SHA384 |
+| Protects | The payload of a packet between two hosts | The **whole inner IP packet** |
+| Outer IP header | The original one | A **new** one, gateway to gateway |
+| Hides inner addresses | No | Yes, from anyone on the path |
+| Typical use | Host-to-host links | Site-to-site and remote-access VPNs |
 
-# OAuth 2 and OpenID Connect
-## What's Signed in OAuth 2 and OIDC
-- **OAuth 2** (RFC 6749) delegates access: the browser goes to the identity provider, the user signs in there, the provider redirects back with a short-lived **code**, and the app trades the code for tokens at the token endpoint
-- The **access token** is for the API; it may be opaque (the API asks the provider about it) or a signed JWT
-- **OpenID Connect** adds the **ID token**: a JWS from the provider, for the app, saying who signed in. Verify it like any JWS (Lecture 11), then check `iss`, `aud` (your client ID), `exp` and `nonce`
-- Tokens travel in TLS (Lecture 13); a signature proves who issued a token, not who is presenting it
-
-## PKCE, state and nonce
-- **PKCE** (RFC 7636): the app makes a random **code_verifier** (43–128 characters), sends **code_challenge = base64url(SHA-256(verifier))** with method **`S256`**, and reveals the verifier at the token step. A stolen code alone is useless
-- In Java: `Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(US_ASCII)))`; the RFC 7636 test vector `dBjftJeZ4CVP-…` gives `E9Melhoa2Ow…stw-cM`
-- Avoid the `plain` method: the challenge would equal the verifier. The OAuth security best practice (RFC 9700) recommends PKCE for every client, not just mobile apps
-| Value | Where it goes | Stops |
+## IKEv2: Setting Up Security Associations
+- An ESP **security association (SA)** is the agreed keys, algorithms and sequence counter for **one direction** of traffic, named by its SPI; a tunnel needs a pair
+- **IKEv2** (RFC 7296, UDP port 500, or 4500 through NAT) negotiates the SAs: an ephemeral **(EC)DH** exchange for the keys (Lecture 11), then authentication with a **certificate and signature** (Lectures 13 and 15) or a **pre-shared key (PSK)**
+- Peers **negotiate algorithms**: the initiator proposes lists (cipher, PRF, integrity, DH group) and the responder picks one
+- A PSK is only as strong as its randomness: an attacker who intercepts one handshake (for example by posing as the other gateway) can test guesses against a short PSK offline, so use long random PSKs or, better, certificates
+| Exchange | Messages | What it does |
 |---|---|---|
-| `code_verifier` / `code_challenge` | Hash on the authorize request, verifier on the token request | A stolen or injected authorization code |
-| `state` | Out on the redirect, back on the callback, matched to the session | Cross-site request forgery on the callback |
-| `nonce` | Into the signed ID token | Replay or injection of an old ID token |
+| **IKE_SA_INIT** | 2, in the clear | Algorithm proposals, DH public values, nonces; both derive keys for the **IKE SA** |
+| **IKE_AUTH** | 2, encrypted | Identities, the AUTH payload (signature or PSK-based MAC), certificates, and the first **Child SA** (the ESP keys) |
+| **CREATE_CHILD_SA** | 2, encrypted | **Rekeying** and more Child SAs, optionally with a fresh DH for forward secrecy |
+| INFORMATIONAL | 2, encrypted | Liveness checks, deleting SAs, errors |
 
-## Bearer vs Sender-Constrained Tokens
-- A **bearer** token (RFC 6750) works for whoever holds it: one leak to a log, proxy or browser extension and it's usable until `exp`. Short lifetimes limit the damage
-- A **sender-constrained** token is bound to a key the client holds, so the token alone isn't enough
-- **DPoP** (RFC 9449): per request, the client signs a small proof JWT (`htm` method, `htu` URL, `iat`, unique `jti`) with its private key; the token's `cnf.jkt` holds the SHA-256 thumbprint of that public key
-- **mTLS-bound** (RFC 8705): the token's `cnf` holds the hash of the client's TLS certificate (`x5t#S256`), checked against the mutual-TLS connection (Lecture 13)
-| | Bearer | DPoP | mTLS-bound |
+# WireGuard
+## WireGuard: Keys as Identity and Cryptokey Routing
+- Each peer has a **static Curve25519 key pair**; the **public key is the identity**: no user names and, in the protocol itself, no certificates or CAs
+- Keys are short: 32 bytes, written as **44 Base64 characters**; you share public keys out of band, much like SSH keys
+- **Cryptokey routing:** every peer entry pairs a public key with its **AllowedIPs**
+- **Sending:** the destination IP picks the peer whose AllowedIPs match, and the packet is encrypted for that peer's key
+- **Receiving:** after decryption, the **inner source IP** must be in that peer's AllowedIPs, or the packet is dropped; a source address can't be spoofed across peers
+| Peer | PublicKey | AllowedIPs |
+|---|---|---|
+| office gateway | `UUxM…YS1M=` | `10.0.0.0/16` |
+| laptop | `q3Lf…8Rw0=` | `10.9.0.2/32` |
+
+## The Noise Handshake and Rekeying
+- The handshake comes from the **Noise framework**: `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s`, **one round trip**: an initiation message and a response, over UDP
+- Both sides mix **static and ephemeral X25519** results: the static keys authenticate, the ephemeral keys give **forward secrecy** (Lecture 11); an optional symmetric PSK can be mixed in as well
+- The initiator's static public key travels **encrypted**, so a passive observer can't see who is connecting; an encrypted timestamp stops replayed initiations
+- Data packets: receiver index + a **64-bit counter** + **ChaCha20-Poly1305** ciphertext; the counter is the nonce, so it never repeats under one key
+- **Frequent rekeying:** a fresh handshake about **every two minutes**, and old keys are refused soon after; peers stay **silent** to packets that don't authenticate
+| Message | Carries |
+|---|---|
+| Initiation | Sender index, ephemeral public key, **encrypted** static public key, encrypted timestamp, MACs |
+| Response | Indexes, ephemeral public key, an encrypted empty payload that proves the keys match |
+| Transport data | Receiver index, counter, AEAD ciphertext + 16-byte tag |
+
+## Simplicity Versus Agility
+- **WireGuard has no algorithm negotiation:** one fixed set (Curve25519, ChaCha20-Poly1305, BLAKE2s), so there is no **downgrade** (an attacker can't push the peers onto a weaker option); if one breaks, a **new protocol version** ships and every peer upgrades
+- **IPsec/IKEv2 negotiates:** it can switch algorithms by configuration, but the many options make configuration mistakes and weak choices easier
+- **TLS-based VPNs** (often called SSL VPNs) run the tunnel over TLS (Lecture 15) or DTLS, often on port 443, which gets through restrictive firewalls; they authenticate the server with a normal certificate chain
+| | IPsec / IKEv2 | WireGuard | TLS-based VPN |
 |---|---|---|---|
-| Proof of possession | None | Signed proof per request | TLS client certificate |
-| Stolen token alone | Works | Fails | Fails |
-| Needs | Nothing extra | Client key pair, proof checks | mTLS between client and API |
+| Algorithms | **Negotiated** | **Fixed**, versioned | Negotiated (TLS cipher suites) |
+| Authentication | Certificates, PSK, EAP for users | Static public keys (+ optional PSK) | Server certificate; user login or client certificate |
+| Transport | ESP (its own IP protocol) or UDP | UDP only | TCP or UDP (DTLS) |
+| Strength | Standard, everywhere, interoperable | Small code base, easy to review and configure | Gets through most firewalls |
 
-# Passkeys
-## WebAuthn and Passkeys
-- A **passkey** is a WebAuthn (W3C) / FIDO2 credential: a **key pair made for one site** (the RP ID, e.g. `example.com`). The private key stays in the authenticator; the site stores only the public key
-- **Sign-in:** the server sends a random **challenge**; the browser builds `clientDataJSON` with the challenge and the **origin** it is really on; the authenticator signs `authenticatorData` (which holds a hash of the RP ID) plus a hash of `clientDataJSON`
-- The server checks the challenge, the origin, the RP ID hash and flags, and the signature with the stored public key. WebAuthn's ES256 signatures are **DER**, unlike JOSE
-- **Phishing-resistant:** the browser won't use an `example.com` key on `examp1e.com`, and a relayed signature names the wrong origin. Nothing is typed, so nothing can be stolen; a database leak exposes only public keys
-- **Synced passkeys** copy the private key across a user's devices through a sync provider, which major platforms end-to-end encrypt. **Attestation** (one line): an optional signature from the authenticator maker's key saying which model made the key
+# In Practice
+## WireGuard Keys in Java
+- `KeyPairGenerator.getInstance("X25519").generateKeyPair()` gives the same kind of key pair as `wg genkey`
+- JCA keys are **wrapped**: `getPublic().getEncoded()` is 44 bytes (a 12-byte X.509 header + the 32-byte key); `getPrivate().getEncoded()` is 48 bytes (a 16-byte PKCS #8 header + the 32-byte key)
+- WireGuard wants the **raw 32 bytes**: take the last 32 bytes, then `Base64.getEncoder().encodeToString(raw)` (standard Base64 with `=`, not the URL alphabet), giving 44 characters
+- `wg pubkey` computes X25519(private, base point 9); in Java, a `KeyAgreement` with the base point as the "peer" key gives the same 32 bytes
+- A private key is a secret: generate it with a real CSPRNG (the JCA does), keep it out of logs and Git, and set `0600` file permissions
+| Value | JCA encoding | WireGuard format |
+|---|---|---|
+| Public key | 44-byte X.509 (`302a300506032b656e032100` + key) | 32 bytes → 44 Base64 characters |
+| Private key | 48-byte PKCS #8 (`302e020100300506032b656e04220420` + key) | 32 bytes → 44 Base64 characters |
 
-## Session Cookies: Signed vs Encrypted
-- **Signed** (HMAC, Lecture 4): the client can read the contents but can't change them; never put secrets in it
-- **Encrypted** (AEAD, Lecture 7): the client can neither read nor change it
-- **Random session ID** (Lecture 2) with the session kept on the server: nothing to read, and the server can revoke it at once
-- Self-contained cookies and tokens can't be revoked before `exp` without a server-side list; set `HttpOnly`, `Secure` and `SameSite` either way
-| Cookie holds | Client can read | Client can edit | Server can revoke |
-|---|---|---|---|
-| Signed claims | Yes | No | Not before expiry |
-| Encrypted claims | No | No | Not before expiry |
-| Random session ID | Only the ID | No | Yes |
+## What a VPN Doesn't Protect
+- A VPN protects packets **between the two tunnel endpoints only**; after the far gateway, traffic is as (un)protected as the application made it, so keep TLS
+- It **moves trust**: your ISP or the café Wi-Fi no longer sees your traffic, but the VPN operator now sees all of it
+- It doesn't hide **that you use a VPN**, the gateway's address, or the size and timing of your traffic
+- It doesn't stop malware, phishing, tracking cookies or logins that identify you; **DNS** queries can leak outside the tunnel if they aren't routed into it
+- Split tunneling sends only some routes through the tunnel; everything else goes out directly, unprotected by the VPN
 
 ## Where You'll Meet It
-- **"Sign in with …" buttons:** OpenID Connect, authorization code flow, an ID token to verify
-- **API gateways:** verify JWT access tokens against the issuer's JWKS by `kid`, with a pinned algorithm list
-- **Mobile apps and single-page apps:** authorization code + PKCE (S256), with `state` and `nonce`
-- **High-value APIs** (banking, admin): DPoP or mTLS-bound tokens instead of bearer tokens
-- **Your own login page:** adding passkeys with a WebAuthn library; **code review:** `SHA256withECDSA` on JOSE signatures, keys fetched from `jku`, PKCE with `plain`, secrets in signed cookies
+- **Corporate VPNs:** remote access to internal services, usually IKEv2, a TLS-based VPN or WireGuard, with user login on top of the device's key or certificate
+- **Cloud site-to-site links:** IPsec tunnels between an office router and a cloud network's VPN gateway, often with a PSK; generate it long and random
+- **Your own infrastructure:** WireGuard between servers or into a home lab; review AllowedIPs like a firewall rule and rotate keys when people leave
+- **Consumer-VPN marketing:** "military-grade encryption" and "total anonymity" claims; a VPN changes **who** can see your traffic, it doesn't make you anonymous
+- **Code review:** look for 44-byte DER keys or URL-safe Base64 where WireGuard wants raw 32-byte Base64, private keys in logs or repositories, and short PSKs

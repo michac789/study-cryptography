@@ -1,0 +1,118 @@
+<svg viewBox="0 0 640 290">
+
+  <text x="10" y="18" class="h">English text: how often each letter appears</text>
+  <path class="ln thin" d="M 30 108 H 610"/>
+  <g text-anchor="middle">
+    <rect class="b" x="32" y="58.8" width="16" height="49.2"/>
+    <text x="40" y="122" class="s">A</text>
+    <rect class="b" x="54" y="99.0" width="16" height="9.0"/>
+    <text x="62" y="122" class="s">B</text>
+    <rect class="b" x="76" y="91.2" width="16" height="16.8"/>
+    <text x="84" y="122" class="s">C</text>
+    <rect class="b" x="98" y="82.2" width="16" height="25.8"/>
+    <text x="106" y="122" class="s">D</text>
+    <rect class="a" x="120" y="31.8" width="16" height="76.2"/>
+    <text x="128" y="122" class="s ac">E</text>
+    <rect class="b" x="142" y="94.8" width="16" height="13.2"/>
+    <text x="150" y="122" class="s">F</text>
+    <rect class="b" x="164" y="96.0" width="16" height="12.0"/>
+    <text x="172" y="122" class="s">G</text>
+    <rect class="b" x="186" y="71.4" width="16" height="36.6"/>
+    <text x="194" y="122" class="s">H</text>
+    <rect class="b" x="208" y="66.0" width="16" height="42.0"/>
+    <text x="216" y="122" class="s">I</text>
+    <rect class="b" x="230" y="107.1" width="16" height="0.9"/>
+    <text x="238" y="122" class="s">J</text>
+    <rect class="b" x="252" y="103.2" width="16" height="4.8"/>
+    <text x="260" y="122" class="s">K</text>
+    <rect class="b" x="274" y="84.0" width="16" height="24.0"/>
+    <text x="282" y="122" class="s">L</text>
+    <rect class="b" x="296" y="93.6" width="16" height="14.4"/>
+    <text x="304" y="122" class="s">M</text>
+    <rect class="b" x="318" y="67.8" width="16" height="40.2"/>
+    <text x="326" y="122" class="s">N</text>
+    <rect class="b" x="340" y="63.0" width="16" height="45.0"/>
+    <text x="348" y="122" class="s">O</text>
+    <rect class="b" x="362" y="96.6" width="16" height="11.4"/>
+    <text x="370" y="122" class="s">P</text>
+    <rect class="b" x="384" y="107.4" width="16" height="0.6"/>
+    <text x="392" y="122" class="s">Q</text>
+    <rect class="b" x="406" y="72.0" width="16" height="36.0"/>
+    <text x="414" y="122" class="s">R</text>
+    <rect class="b" x="428" y="70.2" width="16" height="37.8"/>
+    <text x="436" y="122" class="s">S</text>
+    <rect class="b" x="450" y="53.4" width="16" height="54.6"/>
+    <text x="458" y="122" class="s">T</text>
+    <rect class="b" x="472" y="91.2" width="16" height="16.8"/>
+    <text x="480" y="122" class="s">U</text>
+    <rect class="b" x="494" y="102.0" width="16" height="6.0"/>
+    <text x="502" y="122" class="s">V</text>
+    <rect class="b" x="516" y="93.6" width="16" height="14.4"/>
+    <text x="524" y="122" class="s">W</text>
+    <rect class="b" x="538" y="107.1" width="16" height="0.9"/>
+    <text x="546" y="122" class="s">X</text>
+    <rect class="b" x="560" y="96.0" width="16" height="12.0"/>
+    <text x="568" y="122" class="s">Y</text>
+    <rect class="b" x="582" y="107.6" width="16" height="0.4"/>
+    <text x="590" y="122" class="s">Z</text>
+  </g>
+  <text x="152" y="34" class="s ac">E ≈ 12.7 %, then T, A, O, I, N</text>
+  <text x="10" y="158" class="h">Caesar ciphertext, shift 3: the same bars, moved 3 places</text>
+  <path class="ln thin" d="M 30 248 H 610"/>
+  <g text-anchor="middle">
+    <rect class="b" x="32" y="247.1" width="16" height="0.9"/>
+    <text x="40" y="262" class="s">A</text>
+    <rect class="b" x="54" y="236.0" width="16" height="12.0"/>
+    <text x="62" y="262" class="s">B</text>
+    <rect class="b" x="76" y="247.6" width="16" height="0.4"/>
+    <text x="84" y="262" class="s">C</text>
+    <rect class="b" x="98" y="198.8" width="16" height="49.2"/>
+    <text x="106" y="262" class="s">D</text>
+    <rect class="b" x="120" y="239.0" width="16" height="9.0"/>
+    <text x="128" y="262" class="s">E</text>
+    <rect class="b" x="142" y="231.2" width="16" height="16.8"/>
+    <text x="150" y="262" class="s">F</text>
+    <rect class="b" x="164" y="222.2" width="16" height="25.8"/>
+    <text x="172" y="262" class="s">G</text>
+    <rect class="a" x="186" y="171.8" width="16" height="76.2"/>
+    <text x="194" y="262" class="s ac">H</text>
+    <rect class="b" x="208" y="234.8" width="16" height="13.2"/>
+    <text x="216" y="262" class="s">I</text>
+    <rect class="b" x="230" y="236.0" width="16" height="12.0"/>
+    <text x="238" y="262" class="s">J</text>
+    <rect class="b" x="252" y="211.4" width="16" height="36.6"/>
+    <text x="260" y="262" class="s">K</text>
+    <rect class="b" x="274" y="206.0" width="16" height="42.0"/>
+    <text x="282" y="262" class="s">L</text>
+    <rect class="b" x="296" y="247.1" width="16" height="0.9"/>
+    <text x="304" y="262" class="s">M</text>
+    <rect class="b" x="318" y="243.2" width="16" height="4.8"/>
+    <text x="326" y="262" class="s">N</text>
+    <rect class="b" x="340" y="224.0" width="16" height="24.0"/>
+    <text x="348" y="262" class="s">O</text>
+    <rect class="b" x="362" y="233.6" width="16" height="14.4"/>
+    <text x="370" y="262" class="s">P</text>
+    <rect class="b" x="384" y="207.8" width="16" height="40.2"/>
+    <text x="392" y="262" class="s">Q</text>
+    <rect class="b" x="406" y="203.0" width="16" height="45.0"/>
+    <text x="414" y="262" class="s">R</text>
+    <rect class="b" x="428" y="236.6" width="16" height="11.4"/>
+    <text x="436" y="262" class="s">S</text>
+    <rect class="b" x="450" y="247.4" width="16" height="0.6"/>
+    <text x="458" y="262" class="s">T</text>
+    <rect class="b" x="472" y="212.0" width="16" height="36.0"/>
+    <text x="480" y="262" class="s">U</text>
+    <rect class="b" x="494" y="210.2" width="16" height="37.8"/>
+    <text x="502" y="262" class="s">V</text>
+    <rect class="b" x="516" y="193.4" width="16" height="54.6"/>
+    <text x="524" y="262" class="s">W</text>
+    <rect class="b" x="538" y="231.2" width="16" height="16.8"/>
+    <text x="546" y="262" class="s">X</text>
+    <rect class="b" x="560" y="242.0" width="16" height="6.0"/>
+    <text x="568" y="262" class="s">Y</text>
+    <rect class="b" x="582" y="233.6" width="16" height="14.4"/>
+    <text x="590" y="262" class="s">Z</text>
+  </g>
+  <text x="218" y="174" class="s ac">tallest bar is H, so E → H: the shift is 3</text>
+  <text x="10" y="282" class="s">A general substitution shuffles the bars instead of sliding them, but the tallest bar still probably stands for E, the next for T</text>
+</svg>

@@ -1,85 +1,78 @@
-<!-- Lecture 20: Blockchain & Cryptocurrency -->
-# The Chain
-## Hash-Linked Blocks
-- A blockchain is an **append-only log** copied by many nodes; each block's header contains the **hash of the previous header**
-- Change any old block and its hash changes, so the next block's "previous hash" no longer matches; repairing that link changes the next block's hash, and so on up to the newest block: tampering is **evident**
-- The transactions in a block are summarised by a **Merkle root** in the header (Lecture 3): a light client checks that its transaction is included with log₂(n) sibling hashes
-- Bitcoin hashes headers and Merkle nodes with **double SHA-256** (SHA-256 of SHA-256)
-| Header field (Bitcoin) | Purpose |
-|---|---|
-| Previous block hash | Links the chain |
-| Merkle root | Commits to every transaction in the block |
-| Time, target | When, and how hard the puzzle is |
-| Nonce | The counter miners change |
-
-## Proof of Work
-- **Mining:** try nonce after nonce until **hash(header) < target**; the only known method is guessing, like a preimage search (Lecture 3)
-- Each try succeeds with probability **target / 2^256**, so the expected number of hashes is **2^256 / target**: k leading zero bits cost about **2^k** hashes
-- Checking takes **one hash**; the network adjusts the target (Bitcoin: every 2016 blocks, aiming for about 10 minutes per block)
-- Rewriting history means **redoing the work** of every later block and overtaking the honest miners, so an attacker needs most of the hash power (a "51% attack")
-- **Proof of stake** (Ethereum since 2022) replaces work with validators who lock up coins and sign blocks, and lose part of that stake if caught signing conflicting blocks
-| Leading zero bits | Expected hashes |
-|---|---|
-| 16 | 2^16 ≈ 65,000 (a laptop: instant) |
-| 32 | 2^32 ≈ 4.3 billion |
-| Bitcoin today | well over 2^70 per block: the whole network's specialised hardware needs about 10 minutes |
-
-# Keys and Addresses
-## Signatures Authorize Spending
-- A coin is locked to a **public key**; spending it needs a **signature** from the matching private key over the new transaction (Lecture 11)
-- Bitcoin and Ethereum use **ECDSA on the curve secp256k1** (Lecture 12); Bitcoin's Taproot upgrade added **Schnorr signatures** (BIP 340): 64 bytes, 32-byte keys, and keys can be combined (MuSig2) so a group signs as one key
-- There's no password reset: **whoever holds the private key owns the coins**, and a confirmed transfer can't be reversed
-- Every signature stays **public forever**, so scanners search the chain for repeated ECDSA `r` values; a reused or biased nonce has emptied real wallets (Lecture 11)
-- Java: stock OpenJDK 21's SunEC no longer offers `secp256k1`; wallet code uses Bouncy Castle or the C library libsecp256k1
-
-## Addresses Are Hashes of Public Keys
-| Chain | Address is | Encoding |
+<!-- Lecture 20: File, Disk & Email Encryption -->
+# Encrypting Files
+## age: Modern File Encryption
+- **age** is a small, modern file-encryption tool and format: no options to get wrong, one way to do each job
+- **Hybrid encryption** (Lecture 12): a fresh random **file key** per file, wrapped once for each recipient in the header
+- **X25519 recipients** (Lecture 11): a public key such as `age1…`; the sender wraps the file key with an ephemeral X25519 exchange
+- **Passphrase recipient:** the file key is wrapped under a key from **scrypt** (Lecture 10), so guessing is slow
+- **Payload:** ChaCha20-Poly1305 (Lecture 9) in **64 KiB chunks**; the header is protected by an HMAC (Lecture 5)
+| Recipient | Wraps the file key with | Good for |
 |---|---|---|
-| **Bitcoin** (classic) | **RIPEMD-160(SHA-256(public key))**, 20 bytes ("hash160") | Base58Check (`1…`) or Bech32 (`bc1…`), both with a checksum |
-| **Ethereum** | **last 20 bytes of Keccak-256**(64-byte public key x‖y) | Hex `0x…`, with an optional mixed-case checksum (EIP-55) |
-- A short address is easier to share, and with classic Bitcoin addresses the public key itself only appears when the coins are spent
-- **Keccak-256 ≠ SHA3-256:** Ethereum adopted Keccak before NIST finalised SHA-3, and FIPS 202 changed the padding, so the outputs differ
-- Empty input: SHA3-256 = `a7ffc6f8…`, Keccak-256 = `c5d24601…`; `MessageDigest.getInstance("SHA3-256")` gives **wrong** Ethereum addresses
-- JDK 21 has neither RIPEMD-160 nor Keccak-256: use Bouncy Castle (`RIPEMD160Digest`, `KeccakDigest(256)`)
+| X25519 public key | An ephemeral X25519 exchange | Backups to a key kept offline, sending to a colleague |
+| Passphrase | A key from scrypt | One person, no key files to manage |
 
-# Wallets
-## BIP39 Seed Phrases
-- Generate **128–256 bits** of entropy with `SecureRandom`, append a short checksum (the first bits of its SHA-256), and split into **11-bit** chunks, each a word from a 2048-word list
-- 12 words = 128 bits + 4 checksum bits; 24 words = 256 + 8. The checksum catches a mistyped word
-- **Seed = PBKDF2-HMAC-SHA512**(password = the words, salt = `"mnemonic"` + optional passphrase, **2048** iterations, 64 bytes) (Lecture 8)
-- 2048 rounds is light by Lecture 8's standards: the security comes from the **128+ random bits**, not the stretching. A different passphrase silently gives a **different wallet**
-- Java: `SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")` with `new PBEKeySpec(words, salt, 2048, 512)` (NFKD-normalise both strings); check against the official test vectors
-
-## BIP32 Hierarchical Derivation
-- **Master key:** `HMAC-SHA512(key = "Bitcoin seed", seed)`; the left 32 bytes are the master private key, the right 32 bytes the **chain code**
-- **Child keys:** HMAC-SHA512 keyed by the parent's chain code over the parent key and an index; one seed gives a whole tree of keys (paths like `m/44'/0'/0'/0/0`)
-- **Normal** children can be derived from the parent **public** key (an `xpub`): a server can make fresh receiving addresses without any private key
-- **Hardened** children (`'`, index ≥ 2^31) need the parent private key; use them at the top levels, because a leaked normal child private key plus the parent `xpub` reveals the parent private key
-- One backup (the seed phrase) recovers every key, which also means one leak exposes them all
-
-## Custody
-| Approach | How it works | Main risk |
+## Why Large Files Need Chunked AEAD
+- One AEAD call over a 10 GB file needs it all in memory, and no plaintext may be released until the tag at the very end checks out
+- So split the file into chunks and seal each one; but **independent** chunks can be **dropped, reordered, duplicated** or **truncated** and each still decrypts
+- Fix: bind each chunk to its **position** and mark the **last** one; age puts a chunk counter and a last-chunk flag in each nonce
+- Truncation then fails: the new last chunk was sealed as "not final", so its tag check fails
+- In Java: a fresh nonce per chunk, and `updateAAD(fileId ‖ index ‖ finalFlag)` before `doFinal`
+| Attack | Independent chunks | Index + final flag bound in |
 |---|---|---|
-| Hot wallet | Keys on an online server or phone | Malware, server compromise |
-| **Hardware wallet** | Key stays in a small device that signs inside and shows the transaction on its own screen | Losing the device and the seed backup |
-| **Multisig** | The chain itself requires m of n signatures (e.g. 2-of-3) | More complex setup; visible on-chain |
-| **Threshold signing** | Parties hold key **shares** and jointly make one ordinary signature (e.g. FROST for Schnorr); no one ever holds the whole key | Complex protocols; implementation bugs |
-- Nonce-reuse thefts are a custody failure too: in 2013 a flaw in Android's random generator gave some Bitcoin wallet apps repeated ECDSA nonces, and coins were stolen
-- Back up the seed **offline**; never type it into a website or store it in plain cloud notes
+| Reorder chunks 1 and 2 | Decrypts, scrambled file | **Tag fails** |
+| Drop the last chunk | Decrypts, silently short | **Tag fails** |
+| Splice a chunk from another file | Decrypts | **Tag fails** (file ID or key differs) |
 
-# What It Gives
-## What a Blockchain Gives and Doesn't
-| Gives | Doesn't give |
+# Email
+## PGP and GPG
+- **OpenPGP** (RFC 4880, revised by RFC 9580); **GnuPG** (`gpg`) is the common implementation
+- **Hybrid:** a random session key per message encrypts the body; the session key is encrypted to **each recipient's** public key
+- **Web of trust:** instead of CAs, users **sign each other's keys** after checking fingerprints; you trust a key that people you trust have signed
+- **Hard to use:** key management, fingerprint checks and expiry are left to users; long-term keys give **no forward secrecy**; subject lines and headers usually travel unencrypted
+- Signing is where PGP is still common: **Linux package repositories** (apt, rpm) and **signed Git tags and commits**
+
+## S/MIME and the Two Kinds of Email Protection
+- **S/MIME** does the same job as PGP with **X.509 certificates** from CAs (Lecture 15), so trust follows certificate chains, not a web of trust
+- Common in companies, where an internal CA can issue certificates to every mailbox
+- **In transit:** SMTP servers upgrade with **STARTTLS** (RFC 3207), hop by hop; it's **opportunistic**, so an attacker who strips the STARTTLS offer gets plaintext
+- **MTA-STS** (RFC 8461) and **DANE** let a domain demand TLS; still, every mail server on the way sees the plaintext
+| | TLS in transit (STARTTLS) | End to end (PGP, S/MIME) |
+|---|---|---|
+| Who can read it | Every mail server it passes | Only the recipients |
+| Protects against | Eavesdroppers on each link | Eavesdroppers and the mail servers |
+| Setup | The mail providers | Every sender and recipient manages keys |
+| Stored mail | Plaintext on the servers | Still encrypted |
+
+# Disks and Storage
+## Disk Encryption: XTS
+- A disk reads and writes **fixed-size sectors** (512 or 4096 bytes), and encrypted sectors must be the **same size**: no room for a **nonce or a tag**
+- **XTS** (IEEE 1619, NIST SP 800-38E) is a **tweakable** mode: the **sector number** is the tweak, so identical data in different sectors encrypts differently
+- **No integrity:** a changed ciphertext block decrypts to random garbage without any error, and an old copy of a sector can be put back
+- **Deterministic:** the same data written to the same sector gives the same ciphertext, so someone who sees the disk at two times learns which blocks changed
+- Full-disk tools (BitLocker, FileVault, Linux LUKS) commonly use XTS-AES; it protects a disk that is **lost or stolen while powered off**
+
+## Unlocking and the Evil-Maid Attack
+- The disk is encrypted with a **random key**; a **password** (through a slow KDF, Lecture 10) or a **hardware-held key** unlocks it, so changing the password doesn't re-encrypt the disk
+- **Hardware unlock:** a TPM or secure chip keeps the key and releases it only to an **unmodified boot**, and can limit password guesses
+- **Evil maid:** someone with brief access to an unattended laptop tampers with the unencrypted **boot code** to capture the password at the next login, then returns
+- Defences: verified (secure) boot, hardware-held keys bound to the boot state, a PIN at boot, and not leaving devices unattended
+- Disk encryption doesn't help **while the machine is running and unlocked**: malware and logged-in users see plaintext
+
+## Encryption at Rest in the Cloud
+- Cloud storage and databases offer **encryption at rest**: the provider encrypts the data on its disks with keys it manages, usually on by default
+- Protects against **stolen or discarded drives** and some insider access to raw storage
+- **Doesn't** protect against anyone the service lets in: leaked credentials, an over-broad access policy, an app bug; the service decrypts for every authorised request
+- For more, encrypt **client-side** before upload (age, or an AEAD in your code), so the provider only stores ciphertext
+| Threat | Disk / at-rest encryption helps? |
 |---|---|
-| **Tamper evidence** through hash links, made costly to rewrite by work (or stake) | **Privacy**: every transaction is public; addresses are **pseudonymous**, and chain analysis links them |
-| Agreement on one history among parties who don't trust one operator | **Truth** of the data put in ("garbage in, forever") |
-| Anyone can verify signatures and work | Recovery of lost keys or reversal of mistaken transfers |
-| Censorship resistance (to a degree) | Speed or cheap storage: every node keeps everything |
-- Finality under proof of work is **probabilistic**: wait for several blocks on top before treating a payment as final
-- If one organisation runs the system anyway, a **signed, Merkle-tree append-only log** (like Certificate Transparency) usually gives the same tamper evidence far more cheaply
+| A stolen laptop, powered off | **Yes** |
+| A discarded or stolen cloud drive | **Yes** |
+| Malware on the running laptop | No |
+| A leaked cloud access key | No |
 
 ## Where You'll Meet It
-- **Crypto-wallet integrations:** derive receiving addresses from an `xpub` on the server, keep signing keys in hardware or a threshold service, and check every hash and encoding against test vectors
-- **"Blockchain" proposals:** ask who must be prevented from rewriting what; a signed append-only log often suffices
-- **Key-custody design:** seed backups, hardware wallets, multisig and threshold signing, and deterministic or well-tested nonces
-- **Code review:** SHA3-256 where Keccak-256 is needed, `new Random()` for wallet entropy, a missing `"mnemonic"` salt prefix, and treating addresses as anonymous
+- **Encrypting backups and exports:** a database dump or customer export sealed with age (or chunked AEAD) to a recipient key kept offline
+- **Laptop encryption policy:** BitLocker or FileVault with hardware-held keys, recovery keys escrowed, screens locked when unattended
+- **Signed releases:** checking a package's or Git tag's PGP signature before trusting it
+- **Email:** checking that your domain's mail servers require TLS (MTA-STS), and using S/MIME or PGP when the content must stay secret from the servers
+- **"Encrypted at rest" checkboxes:** knowing what they cover (lost disks) and what they don't (anyone with access)

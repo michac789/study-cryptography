@@ -1,135 +1,135 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of block and stream ciphers, DES to AES, RC4 to ChaCha20, the ECB, CBC and CTR modes, padding and IVs.
+description: Definitions and one-step applications of MACs, HMAC, Poly1305 and constant-time comparison.
 questions:
-  - question: What makes an encryption scheme "symmetric"?
+  - question: What does a message authentication code (MAC) give you?
     kind: Definition
     options:
-      - text: The ciphertext is always exactly as long as the plaintext
-        explanation: That holds for stream ciphers and CTR, but CBC adds padding. Length has nothing to do with the name.
-      - text: The same secret key is used to encrypt and to decrypt
+      - text: Confidentiality, because the tag hides the message from anyone without the key
+        explanation: The message travels in the clear next to its tag. A MAC detects changes; it hides nothing.
+      - text: Integrity and authenticity, between parties who share a secret key
         correct: true
-        explanation: Both sides share one key. The algorithm itself is public, as Kerckhoffs's principle (Lecture 1) says it should be.
-      - text: Encrypting twice with the same key gives back the plaintext
-        explanation: That is true of a plain XOR with a fixed pad, but not of AES. It isn't what "symmetric" means.
-      - text: The algorithm is kept secret by both parties, so only they can decrypt
-        explanation: The algorithm is public (AES, ChaCha20). Only the key is secret.
+        explanation: Only a key holder can make a valid tag, so a matching tag shows the message is unchanged and came from someone with the key.
+      - text: Non-repudiation, because only the sender can produce the tag
+        explanation: The receiver has the same key and could have produced the tag too, so a MAC can't prove to a third party who sent it.
+      - text: Integrity only; anyone can check the tag, but nobody can tell who made it
+        explanation: Checking needs the key, and the tag shows it came from a key holder, which is authenticity.
 
-  - question: Which statement correctly contrasts a block cipher with a stream cipher?
-    kind: Definition
-    options:
-      - text: A block cipher encrypts any length in one go; a stream cipher needs padding to a fixed size
-        explanation: It's the other way round. A block cipher handles one fixed-size block, and some modes need padding.
-      - text: Block ciphers are symmetric and stream ciphers are not
-        explanation: "Both are symmetric: the same key encrypts and decrypts."
-      - text: A block cipher hides the data's length, and a stream cipher doesn't
-        explanation: Neither hides the length in general; CBC padding only rounds it up to whole blocks.
-      - text: A block cipher scrambles fixed-size blocks; a stream cipher XORs the data with a keystream
-        correct: true
-        explanation: AES works on 16-byte blocks and needs a mode for longer data. ChaCha20 generates a keystream and XORs it, like a generated one-time pad.
-
-  - question: What are AES's block size and key sizes?
-    kind: Definition
-    options:
-      - text: A 128-bit block, with 128-, 192- or 256-bit keys
-        correct: true
-        explanation: Per FIPS 197. The block is always 16 bytes; only the key length (and the number of rounds) changes.
-      - text: A 64-bit block, with a 56-bit key
-        explanation: That is DES, which AES replaced.
-      - text: A 256-bit block, with a 128-bit key
-        explanation: AES's block is 128 bits whatever the key size. "AES-256" refers to the key.
-      - text: A 128-bit block, with any key length from 40 to 2048 bits
-        explanation: "AES allows exactly three key sizes: 128, 192 and 256 bits."
-
-  - question: Why is DES considered broken today?
+  - question: An API attaches `SHA-256(body)` to every request so the server can detect tampering. Why doesn't this stop an active attacker?
     kind: Why not?
     options:
-      - text: Its design was secret, and was leaked
-        explanation: DES was a published standard. Its weakness is the key size, not secrecy.
-      - text: It can only encrypt text, not binary data
-        explanation: DES encrypts 64-bit blocks of any bytes.
-      - text: Its 56-bit key is small enough to search; hardware did it in days in the late 1990s
+      - text: SHA-256 has known collisions, so the attacker can find another body with the same digest
+        explanation: No practical SHA-256 collisions are known. The attacker doesn't need one.
+      - text: The digest is too short; a 512-bit hash would stop the attack
+        explanation: Length isn't the issue. Any unkeyed hash can be recomputed by anyone.
+      - text: The digest reveals the body, so the attacker can read the request
+        explanation: A hash doesn't reveal its input in general, and reading isn't the threat here; changing is.
+      - text: There's no key, so the attacker changes the body and simply recomputes the hash
         correct: true
-        explanation: 2^56 keys at 10^12 a second takes under a day. Modern ciphers use at least 128-bit keys.
-      - text: It is a stream cipher, and its keystream starts repeating after a few megabytes of output
-        explanation: DES is a block cipher with 64-bit blocks.
+        explanation: A hash is public. To detect deliberate changes the check must need a secret, which is what a MAC adds.
 
-  - question: A team is replacing RC4 in an old protocol and the target devices have no AES hardware instructions. Which cipher fits best?
+  - question: Which JDK 21 call gives you an object that computes HMAC-SHA256?
+    kind: Definition
+    options:
+      - text: "`MessageDigest.getInstance(\"HmacSHA256\")`"
+        explanation: "`MessageDigest` is for unkeyed hashes such as \"SHA-256\"; there is no HMAC algorithm there."
+      - text: "`Cipher.getInstance(\"HmacSHA256\")`"
+        explanation: "`Cipher` is for encryption. HMAC doesn't encrypt."
+      - text: "`Mac.getInstance(\"HmacSHA256\")`"
+        correct: true
+        explanation: "Then `init` it with a `SecretKeySpec(keyBytes, \"HmacSHA256\")` and call `doFinal(bytes)` for the 32-byte tag."
+      - text: "`Signature.getInstance(\"HmacSHA256\")`"
+        explanation: "`Signature` is for schemes with a private and a public key; an HMAC uses one shared secret."
+
+  - question: Why is `tag = SHA-256(key ‖ message)` not a safe MAC?
+    kind: Why not?
+    options:
+      - text: "Length extension: from the tag alone, an attacker can tag message ‖ padding ‖ extra"
+        correct: true
+        explanation: The SHA-256 digest is its final internal state (Lecture 4), so hashing can be continued from it. HMAC was designed to prevent this.
+      - text: The key can be read back out of the digest by running SHA-256 in reverse
+        explanation: SHA-256 is one-way; the key isn't recovered. The tag is forged without knowing it.
+      - text: Putting the key first makes the hash slower than HMAC, which matters for high-traffic APIs
+        explanation: Speed isn't the problem, and HMAC actually does two hashes.
+      - text: It only works for messages shorter than one 64-byte block
+        explanation: It works for any length. That's exactly what lets an attacker append more data.
+
+  - question: Which description of HMAC (RFC 2104) is correct?
+    kind: Definition
+    options:
+      - text: It encrypts the message with the key and then hashes the ciphertext
+        explanation: HMAC never encrypts. It only hashes, with the key mixed in.
+      - text: It hashes the message, then XORs the digest with the key
+        explanation: That would be easy to undo; XOR the tag with the digest and you get the key.
+      - text: It hashes the key and the message once, with the key at both ends
+        explanation: HMAC hashes twice, nested, with two differently padded copies of the key.
+      - text: It is a newer hash function, designed to replace SHA-256 whenever a message needs authenticating
+        explanation: HMAC isn't a hash function. It is a construction around one (SHA-256, SHA-512, SHA3-256...).
+      - text: "It hashes (key ⊕ ipad) ‖ message, then hashes (key ⊕ opad) ‖ that inner digest"
+        correct: true
+        explanation: ipad is the byte 0x36 repeated and opad is 0x5c repeated. The outer hash needs the key again, which defeats length extension.
+
+  - question: Your HMAC-SHA256 key is 20 random bytes. What does HMAC do with it before XORing it with ipad and opad?
+    kind: Definition
+    options:
+      - text: Hashes it with SHA-256, because every HMAC key is hashed first
+        explanation: Only keys longer than 64 bytes are hashed first. A 20-byte key is used as it is.
+      - text: Rejects it, because HMAC-SHA256 keys must be exactly 32 bytes
+        explanation: HMAC accepts any key length. 32 random bytes or more is the recommendation, not a rule of the algorithm.
+      - text: Pads it with zero bytes to 64 bytes, one SHA-256 block
+        correct: true
+        explanation: K ⊕ ipad and K ⊕ opad are then exactly one block each. A key longer than 64 bytes would be hashed to 32 bytes first and then padded the same way.
+      - text: Repeats it until it is as long as the message
+        explanation: The key's length never depends on the message. It is always fitted to one 64-byte block.
+
+  - question: Your code computes the expected tag and must compare it with the tag from the request. Which comparison should you use?
     kind: Application
     options:
-      - text: 3DES, because running DES three times is stronger than RC4 and needs no special hardware
-        explanation: 3DES is slow in software, has 64-bit blocks and is retired by NIST. It's for legacy data only.
-      - text: RC4 with a longer key
-        explanation: RC4's weakness is its biased keystream, which a longer key doesn't fix.
-      - text: DES, because it is fast on small devices
-        explanation: DES's 56-bit key can be brute-forced.
-      - text: Base64-encode the data before sending it
-        explanation: Base64 is an encoding, not encryption (Lecture 1). Anyone can decode it.
-      - text: ChaCha20, a modern stream cipher that is fast and constant-time in plain software
+      - text: "`Arrays.equals(expected, received)`"
+        explanation: It returns at the first differing byte, so the time taken leaks how many leading bytes are right.
+      - text: "`HexFormat.of().formatHex(expected).equals(receivedHex)`"
+        explanation: "`String.equals` also stops at the first difference, so it leaks timing in the same way."
+      - text: "`expected == received`"
+        explanation: That compares array references, so it is false even for equal tags.
+      - text: "`MessageDigest.isEqual(expected, received)`"
         correct: true
-        explanation: ChaCha20 (RFC 8439) uses a 256-bit key and a 96-bit nonce, and only needs additions, rotations and XORs, so it is fast without AES hardware.
+        explanation: It takes the same time wherever the bytes differ, so timing reveals nothing about the correct tag.
 
-  - question: A bitmap image is encrypted with AES in ECB mode, and the outline of the picture is still visible in the ciphertext. Why?
-    kind: Application
+  - question: What does Poly1305 compute from a message and its 32-byte key (r, s)?
+    kind: Definition
     options:
-      - text: AES-128 is too weak for images; AES-256 would hide the outline
-        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
-      - text: In ECB, equal plaintext blocks always give equal ciphertext blocks
+      - text: SHA-256 of the key and the message, cut down to 16 bytes
+        explanation: Poly1305 uses no hash at all. It is pure arithmetic modulo the prime 2^130 − 5.
+      - text: Its 16-byte chunks as polynomial coefficients, evaluated at r mod 2^130 − 5, plus s
         correct: true
-        explanation: Each block is encrypted on its own with the same key, so areas of one colour, and any other repeats, stay visible. This is the famous ECB penguin.
-      - text: The image header wasn't encrypted, and the header contains the picture
-        explanation: The header holds sizes and formats, not the picture. The outline comes from the repeated blocks.
-      - text: ECB only encrypts every other block
-        explanation: ECB encrypts every block, but each one independently.
+        explanation: Each chunk (with a 0x01 byte added) is a number cᵢ, and the tag is (c₁·rⁿ + … + cₙ·r) mod 2^130 − 5, plus s, keeping the low 16 bytes. That's why one key may tag only one message.
+      - text: The message encrypted as a stream with r as the key, then XORed with s to hide the result
+        explanation: Nothing is encrypted. The message is only used as the coefficients of a polynomial.
+      - text: A running XOR of all 16-byte chunks, XORed with r and s
+        explanation: XOR alone would be trivial to forge. Poly1305 multiplies by the secret r modulo a prime, chunk by chunk.
 
-  - question: A 32-byte message is encrypted with `AES/CBC/PKCS5Padding`. How long is the ciphertext (not counting the IV)?
-    kind: Calculation
-    options:
-      - text: 32 bytes, because 32 is already a multiple of 16
-        explanation: "PKCS #7 padding always adds at least one byte, so the receiver can always remove it."
-      - text: 33 bytes, one byte of padding
-        explanation: CBC outputs whole 16-byte blocks; 33 isn't a multiple of 16.
-      - text: 64 bytes, because the IV is mixed into every block
-        explanation: The IV is stored separately and doesn't add to each block.
-      - text: 48 bytes, because a full block of sixteen `0x10` bytes is added
-        correct: true
-        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block. 32 + 16 = 48."
-
-  - question: In AES-CBC code, what should the 16 bytes passed to `new IvParameterSpec(iv)` be?
-    kind: Application
-    options:
-      - text: Fresh random bytes from `SecureRandom` for each message, stored with the ciphertext
-        correct: true
-        explanation: The CBC IV must be unpredictable and new each time. It isn't secret, so it is usually stored in front of the ciphertext.
-      - text: A secret value kept alongside the key, and never stored or sent next to the ciphertext
-        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
-      - text: Sixteen zero bytes, so that both sides know it without storing it
-        explanation: A fixed IV makes equal messages (and equal starts of messages) encrypt the same way.
-      - text: The first 16 bytes of the key
-        explanation: That ties the IV to the key, so it's the same for every message, and may leak key material.
-
-  - question: A 64 KB file (2^16 bytes) is encrypted with AES in CTR mode. How many counter values does it use?
-    kind: Calculation
-    options:
-      - text: 65,536, one per byte
-        explanation: The counter goes up once per 16-byte block, not per byte.
-      - text: 1, because CTR uses a single counter for the whole file
-        explanation: "Each block gets its own counter value: nonce‖0, nonce‖1, and so on."
-      - text: 4,096, one per 16-byte block
-        correct: true
-        explanation: 2^16 bytes ÷ 2^4 bytes per block = 2^12 = 4,096 blocks, each encrypting its own counter value to make keystream.
-      - text: 512, one per 128-bit key
-        explanation: The key is the same for every block. The counter counts blocks of 16 bytes.
-
-  - question: "True or false: data encrypted with AES in CTR mode can't be changed by someone without the key."
+  - question: "True or false: If Bob receives a message with a valid HMAC tag under the key he shares with Alice, he can prove to a judge that Alice sent it."
     kind: True / False
     options:
-      - text: True, because without the key an attacker can't predict the keystream, so can't edit it
-        explanation: They don't need to. Flipping a ciphertext bit flips the same plaintext bit, whatever the keystream is.
-      - text: False, because flipping a ciphertext bit flips the same plaintext bit, with no error
+      - text: False, because Bob has the same key and could have made the tag himself
         correct: true
-        explanation: Encryption is malleable. "pay 100" can become "pay 900" without the key. Encryption alone doesn't prove integrity; that needs an integrity check like the MACs of Lecture 4.
-      - text: True, because AES-CTR detects any change and throws an exception
-        explanation: CTR has no integrity check; it decrypts changed data without complaint.
-      - text: False, because AES-CTR leaks the key after enough messages
-        explanation: CTR doesn't leak the key. The problem is that ciphertext can be edited in a controlled way.
+        explanation: A MAC convinces Bob, who knows he didn't make it, but not a third party. Proof that only one party could have signed needs a private key that only the sender holds.
+      - text: True, because the tag can only be produced with the secret key
+        explanation: Both Alice and Bob have the secret key, so the tag could come from either.
+      - text: False, because HMAC tags can be forged by anyone who sees both the message and its tag
+        explanation: Without the key, forging an HMAC tag is infeasible. The limit is who holds the key.
+      - text: True, as long as the tag is compared in constant time
+        explanation: Constant-time comparison stops timing attacks. It has nothing to do with proving who sent the message.
+
+  - question: A protocol truncates HMAC-SHA256 tags to their first 16 bytes and checks them in constant time. An attacker without the key sends forged messages with guessed tags. What is the chance that one guess is accepted?
+    kind: Calculation
+    options:
+      - text: 1 in 2^64, because the birthday bound halves the tag's 128 bits
+        explanation: The birthday bound (Lecture 3) needs the attacker to compute many tags and compare them, and computing a tag needs the key. Each blind guess is just 1 in 2^128.
+      - text: 1 in 2^256, because the full HMAC is still computed inside
+        explanation: Only the 16 bytes that are sent are checked, so a guess has to match 128 bits, not 256.
+      - text: About 1 in 4,096, because a 16-byte tag can be guessed byte by byte
+        explanation: Byte-by-byte guessing needs a timing leak, and this receiver compares in constant time.
+      - text: 1 in 2^128, because each guess must match all 128 bits
+        correct: true
+        explanation: A 16-byte tag is a common, safe truncation (for example HMAC-SHA-256-128 in IPsec). Only short tags, such as 6-digit codes, need rate limits on top.

@@ -31,7 +31,7 @@ questions:
   - question: Which of these describes a passive attacker?
     kind: Definition
     options:
-      - text: Someone who copies traffic on a public Wi-Fi network but never changes or sends anything
+      - text: Someone who copies public Wi-Fi traffic but never changes or sends anything
         correct: true
         explanation: A passive attacker (Eve) only listens. Because she changes nothing, she is hard to detect.
       - text: Someone who sits between client and server and rewrites the amounts in requests
@@ -100,14 +100,14 @@ questions:
   - question: Why shouldn't `java.util.Random` generate session IDs, even when it's seeded with `System.nanoTime()`?
     kind: Why not?
     options:
-      - text: Its internal state is only 48 bits, and its outputs reveal it, so later values can be predicted
+      - text: Its 48-bit state leaks through its outputs, so later values can be predicted
         correct: true
         explanation: Each `nextInt()` returns 32 of the 48 state bits. From two outputs an attacker tries the 2^16 missing bits, recovers the state and predicts every next value.
       - text: It can only produce numbers between 0 and 1
         explanation: That's `Math.random()`'s range. `Random` can produce ints, longs and bytes.
-      - text: It isn't thread-safe, so two requests could get the same ID
+      - text: It isn't thread-safe, so two requests at the same moment could get the same ID
         explanation: "`Random` is thread-safe (just slow under contention). The problem is that it's predictable."
-      - text: Seeding with the time makes it repeat the same sequence every day
+      - text: Seeding it with the time makes it repeat the same sequence of IDs every day
         explanation: Different seeds give different sequences; the weakness is that any sequence can be predicted from its outputs.
 
   - question: What does `UUID.randomUUID()` return in Java?
@@ -117,7 +117,7 @@ questions:
         explanation: That describes a time-based (version 1) UUID, which `randomUUID()` doesn't generate.
       - text: A UUID computed from a name, so the same input gives the same result
         explanation: That's `UUID.nameUUIDFromBytes(...)`, a name-based (version 3) UUID.
-      - text: A version 4 UUID with 122 random bits from a cryptographically strong generator
+      - text: A version 4 UUID with 122 random bits from a secure generator
         correct: true
         explanation: The Javadoc says it uses a cryptographically strong pseudo-random generator. 6 of the 128 bits are fixed to mark the version and variant.
       - text: A version 4 UUID from `java.util.Random`, so it's unique but predictable

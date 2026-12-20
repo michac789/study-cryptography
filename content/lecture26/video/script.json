@@ -1,32 +1,31 @@
 {
-  "title": "Lattice Crypto Hands-On",
+  "title": "Inside the Quantum Threat: Qubits, Shor & Grover",
   "chapters": [
     {
-      "id": "lattices",
-      "title": "Lattices",
+      "id": "intro",
+      "title": "Why look inside?",
       "color": "#5cc8e0"
     },
     {
-      "id": "lwe",
-      "title": "Learning with errors by hand",
+      "id": "qubits",
+      "title": "Qubits and gates",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "shor",
+      "title": "Shor: factoring by period finding",
       "color": "#f08a4b",
       "music": "fault"
     },
     {
-      "id": "mlkem",
-      "title": "From the toy to ML-KEM",
+      "id": "grover",
+      "title": "Grover: amplitude amplification",
       "color": "#f0b349"
     },
     {
-      "id": "mldsa",
-      "title": "ML-DSA signatures",
-      "color": "#a99bf5"
-    },
-    {
-      "id": "attacks",
-      "title": "Attacks and implementation",
-      "color": "#ee86b4",
-      "music": "fault"
+      "id": "reality",
+      "title": "Reality check",
+      "color": "#ee86b4"
     },
     {
       "id": "wrap",
@@ -38,224 +37,210 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "lattices",
+      "chapter": "intro",
       "title": "Title",
       "beats": [
         {
-          "text": "In Lecture 25, ML-KEM was a black box with a Java API. Let's open it: lattices, noisy equations, and a toy scheme you can run.",
-          "tts": "In Lecture 25, M L KEM was a black box with a Java API. Let's open it: lattices, noisy equations, and a toy scheme you can run."
+          "text": "Shor's algorithm would break the RSA, Diffie-Hellman and elliptic curves of Lectures 11 to 14, and Grover's would weaken AES. Now let's look inside: qubits, the two algorithms, and how far away the threat really is.",
+          "tts": "Shor's algorithm would break the R S A, Diffie-Hellman and elliptic curves of Lectures 11 to 14, and Grover's would weaken A E S. Now let's look inside: qubits, the two algorithms, and how far away the threat really is."
         }
       ]
     },
     {
-      "id": "lattice",
-      "chapter": "lattices",
-      "title": "A lattice and its bases",
+      "id": "myth",
+      "chapter": "intro",
+      "title": "Not every answer at once",
       "beats": [
         {
-          "text": "A lattice is every integer combination of a few basis vectors. Here, b1 is (2, 1) and b2 is (−1, 3).",
-          "tts": "A lattice is every integer combination of a few basis vectors. Here, b one is 2, 1, and b two is minus 1, 3."
+          "text": "A popular story says a quantum computer tries every answer at once. That's wrong."
         },
         {
-          "text": "Three times b1 plus b2 lands on (5, 6). Every dot is reached this way, and nothing in between.",
-          "tts": "Three times b one plus b two lands on 5, 6. Every dot is reached this way, and nothing in between."
-        },
-        {
-          "text": "The long, nearly parallel vectors (5, 13) and (4, 9) build exactly the same dots. That's a bad basis.",
-          "tts": "The long, nearly parallel vectors 5, 13 and 4, 9 build exactly the same dots. That's a bad basis."
+          "text": "Measuring gives you one random outcome. The trick is interference: arranging for wrong answers to cancel and the right one to grow."
         }
       ]
     },
     {
-      "id": "hard",
-      "chapter": "lattices",
-      "title": "Shortest and closest vectors",
+      "id": "qubit",
+      "chapter": "qubits",
+      "title": "A qubit",
       "beats": [
         {
-          "text": "Two hard problems. Shortest vector: find the shortest non-zero dot. Closest vector: find the dot nearest a target point."
+          "text": "A qubit is a vector of two complex numbers, alpha and beta, called amplitudes: one for zero and one for one."
         },
         {
-          "text": "In two dimensions you can see the answers. In hundreds of dimensions, with only a bad basis, nobody knows a fast way, quantum or classical."
+          "text": "When you measure, you get zero with probability alpha squared, and one with probability beta squared. They always add up to one.",
+          "tts": "When you measure, you get zero with probability, the size of alpha, squared, and one with probability, the size of beta, squared. They always add up to one."
+        },
+        {
+          "text": "Measurement also collapses the qubit: afterwards it simply is the value you saw."
         }
       ]
     },
     {
-      "id": "keygen",
-      "chapter": "lwe",
-      "title": "Learning with errors: the key",
+      "id": "gates",
+      "chapter": "qubits",
+      "title": "Gates are matrices",
       "beats": [
         {
-          "text": "Now learning with errors, by hand, modulo 17. The secret is s equals (2, 5).",
-          "tts": "Now learning with errors, by hand, modulo 17. The secret is s equals 2, 5."
+          "text": "Gates are small matrices that multiply the vector. X swaps the two amplitudes: it's a quantum NOT."
         },
         {
-          "text": "Pick random rows a. Compute a dot s, then add a tiny error e of minus 1, 0 or 1.",
-          "tts": "Pick random rows a. Compute a dot s, then add a tiny error e of minus 1, 0 or 1."
+          "text": "The Hadamard gate, H, turns zero into an equal superposition: both amplitudes one over root two, so a fifty-fifty coin."
         },
         {
-          "text": "The public key is A and b equals A s plus e, mod 17. Without e, elimination finds s; with e, it's hidden.",
-          "tts": "The public key is A, and b equals A s plus e, mod 17. Without e, elimination finds s; with e, it's hidden."
+          "text": "Apply H again and you get zero, every time. The two paths to one have opposite signs, so they cancel. That's interference."
         }
       ]
     },
     {
-      "id": "encrypt",
-      "chapter": "lwe",
-      "title": "Encrypting one bit",
+      "id": "bell",
+      "chapter": "qubits",
+      "title": "Entanglement",
       "beats": [
         {
-          "text": "To encrypt one bit, add up a random subset of rows: here rows 1, 2 and 4."
+          "text": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n.",
+          "tts": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n."
         },
         {
-          "text": "The a parts sum to u equals (10, 6). The b parts sum to 17, which is 0 mod 17.",
-          "tts": "The a parts sum to u equals 10, 6. The b parts sum to 17, which is 0 mod 17."
+          "text": "Apply H to the first qubit, then a CNOT, which flips the second qubit when the first is one.",
+          "tts": "Apply H to the first qubit, then a C NOT, which flips the second qubit when the first is one."
         },
         {
-          "text": "To send a 1, add half of q: v equals 0 plus 8, so v is 8. The ciphertext is u and v.",
-          "tts": "To send a 1, add half of q: v equals 0 plus 8, so v is 8. The ciphertext is u and v."
+          "text": "The result is a Bell pair: half zero zero, half one one. Measure one qubit, and you know the other. That's entanglement."
         }
       ]
     },
     {
-      "id": "decrypt",
-      "chapter": "lwe",
-      "title": "Decrypting by rounding",
+      "id": "simcode",
+      "chapter": "qubits",
+      "title": "A simulator in Java",
       "beats": [
         {
-          "text": "To decrypt, compute v minus u dot s: 8 minus 16, which is 9 mod 17. That's 8 plus the noise, 1.",
-          "tts": "To decrypt, compute v minus u dot s: 8 minus 16, which is 9 mod 17. That's 8 plus the noise, 1."
+          "text": "You can simulate this in plain Java: two double arrays for the real and imaginary parts, two to the n entries each."
         },
         {
-          "text": "Round on the circle: near 0 means 0, near half of q means 1. So 9 decrypts to 1."
+          "text": "H mixes each pair of amplitudes into their sum and difference over root two. Probabilities are the squared sizes."
         },
         {
-          "text": "If the errors added up to 5 instead, we'd get 13, which rounds to 0: the wrong bit. Total noise must stay under q over 4.",
-          "tts": "If the errors added up to 5 instead, we'd get 13, which rounds to 0: the wrong bit. Total noise must stay under q over 4."
-        }
-      ]
-    },
-    {
-      "id": "toycode",
-      "chapter": "lwe",
-      "title": "The toy in Java",
-      "beats": [
-        {
-          "text": "The same scheme in plain Java: q is 97, eight secret numbers, twenty rows, and SecureRandom for everything.",
-          "tts": "The same scheme in plain Java: q is 97, eight secret numbers, twenty rows, and Secure Random for everything."
-        },
-        {
-          "text": "With errors from minus 1 to 1, ten thousand bits decrypt perfectly. With errors up to 10, about one in five comes out wrong.",
-          "tts": "With errors from minus 1 to 1, ten thousand bits decrypt perfectly. With errors up to 10, about one in five comes out wrong."
-        },
-        {
-          "text": "That's the trade-off: enough noise to hide s, little enough to decrypt. Never use this toy for real: 8 numbers is trivially breakable."
-        }
-      ]
-    },
-    {
-      "id": "ring",
-      "chapter": "mlkem",
-      "title": "Polynomials and modules",
-      "beats": [
-        {
-          "text": "Kyber, now ML-KEM, uses the same idea with bigger pieces. Each number becomes a polynomial with 256 coefficients, mod 3329.",
-          "tts": "Kyber, now M L KEM, uses the same idea with bigger pieces. Each number becomes a polynomial with 256 coefficients, mod thirty-three twenty-nine."
-        },
-        {
-          "text": "Products wrap around with x to the 256 equal to minus 1, so one polynomial multiply mixes 256 values at once.",
-          "tts": "Products wrap around with x to the 256 equal to minus 1, so one polynomial multiply mixes 256 values at once."
-        },
-        {
-          "text": "A module is a small matrix of these polynomials: 2 by 2, 3 by 3 or 4 by 4, for ML-KEM 512, 768 and 1024.",
-          "tts": "A module is a small matrix of these polynomials: 2 by 2, 3 by 3 or 4 by 4, for M L KEM five twelve, seven sixty-eight and ten twenty-four."
-        },
-        {
-          "text": "Compression then drops low bits of the ciphertext. That adds a little noise, which the budget already allows for."
-        }
-      ]
-    },
-    {
-      "id": "fo",
-      "chapter": "mlkem",
-      "title": "Fujisaki–Okamoto",
-      "beats": [
-        {
-          "text": "The noisy scheme alone isn't safe against tampered ciphertexts. The Fujisaki–Okamoto transform fixes that.",
-          "tts": "The noisy scheme alone isn't safe against tampered ciphertexts. The Fujisaki Okamoto transform fixes that."
-        },
-        {
-          "text": "Decapsulation decrypts, then re-encrypts the result and compares it with the ciphertext it received."
-        },
-        {
-          "text": "A match gives the real key. A mismatch gives a key hashed from a secret value: the implicit rejection from Lecture 25."
-        }
-      ]
-    },
-    {
-      "id": "aborts",
-      "chapter": "mldsa",
-      "title": "Fiat–Shamir with aborts",
-      "beats": [
-        {
-          "text": "ML-DSA, from Dilithium, signs with Fiat–Shamir with aborts. First, pick a random short mask y, and commit to A y.",
-          "tts": "M L D S A, from Dilithium, signs with Fiat Shamir with aborts. First, pick a random short mask y, and commit to A y."
-        },
-        {
-          "text": "Hash the commitment with the message to get a challenge c. The answer is z equals y plus c times the secret."
-        },
-        {
-          "text": "If z is too big, it could leak the secret, so the signer throws it away and retries. Signing loops a few times; verifying never does."
+          "text": "The catch is memory: fifty qubits already need about two to the fifty amplitudes. That's why real quantum hardware matters."
         }
       ]
     },
     {
       "id": "reduce",
-      "chapter": "attacks",
-      "title": "Lattice reduction",
+      "chapter": "shor",
+      "title": "Factoring becomes period finding",
       "beats": [
         {
-          "text": "The main attack is lattice reduction: turn a bad basis into a good one. In 2D, Gauss reduction works like Euclid's algorithm for vectors.",
-          "tts": "The main attack is lattice reduction: turn a bad basis into a good one. In 2 D, Gauss reduction works like Euclid's algorithm for vectors."
+          "text": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N.",
+          "tts": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N."
         },
         {
-          "text": "Subtract the nearest whole multiple of the shorter vector, swap, repeat. (5, 13) and (4, 9) shrink back to (2, 1) and (−1, 3).",
-          "tts": "Subtract the nearest whole multiple of the shorter vector, swap, repeat. 5, 13 and 4, 9 shrink back to 2, 1 and minus 1, 3."
+          "text": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats.",
+          "tts": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats."
         },
         {
-          "text": "LLL and BKZ do this in many dimensions. They crush toy sizes, but their cost explodes as dimension and noise grow.",
-          "tts": "L L L and B K Z do this in many dimensions. They crush toy sizes, but their cost explodes as dimension and noise grow."
+          "text": "So the period r is four. Classically, finding the period of a huge N is as hard as factoring it."
         }
       ]
     },
     {
-      "id": "params",
-      "chapter": "attacks",
-      "title": "Choosing a parameter set",
+      "id": "qft",
+      "chapter": "shor",
+      "title": "The quantum Fourier transform",
       "beats": [
         {
-          "text": "ML-KEM 512, 768 and 1024 target NIST security categories 1, 3 and 5. All share 32-byte keys.",
-          "tts": "M L KEM five twelve, seven sixty-eight and ten twenty-four target nist security categories 1, 3 and 5. All share 32-byte keys."
+          "text": "The quantum part puts every x from zero to fifteen in superposition, and computes seven to the x, mod fifteen, alongside."
         },
         {
-          "text": "768 is the common default, and the one hybrid TLS uses. Pick 1024 when policy demands the top category.",
-          "tts": "Seven sixty-eight is the common default, and the one hybrid T L S uses. Pick ten twenty-four when policy demands the top category."
+          "text": "Then the quantum Fourier transform makes the amplitudes interfere. Only rhythms that match the period survive."
+        },
+        {
+          "text": "Measuring gives zero, four, eight or twelve, each a quarter of the time: multiples of sixteen over r. From four or twelve, r equals four."
         }
       ]
     },
     {
-      "id": "slash",
-      "chapter": "attacks",
-      "title": "Constant time and KyberSlash",
+      "id": "gcd",
+      "chapter": "shor",
+      "title": "The classical gcd step",
       "beats": [
         {
-          "text": "Sound math can still leak through timing. Decapsulation touches the secret key, so it must run in constant time."
+          "text": "The rest is classical. With r equals four, compute seven squared, mod fifteen: that's four."
         },
         {
-          "text": "In 2023 and 2024, the KyberSlash bugs found several Kyber implementations dividing secret-dependent values by q. Division time varies, and that leaked key bits.",
-          "tts": "In 2023 and 2024, the Kyber slash bugs found several Kyber implementations dividing secret-dependent values by q. Division time varies, and that leaked key bits."
+          "text": "Then gcd of three and fifteen is three, and gcd of five and fifteen is five. Fifteen is three times five.",
+          "tts": "Then the G C D of three and fifteen is three, and the G C D of five and fifteen is five. Fifteen is three times five."
         },
         {
-          "text": "The fix was a multiply and shift. The lesson: use a vetted, maintained library, and apply its security updates."
+          "text": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few BigInteger calls.",
+          "tts": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few Big Integer calls."
+        }
+      ]
+    },
+    {
+      "id": "grover",
+      "chapter": "grover",
+      "title": "Amplitude amplification",
+      "beats": [
+        {
+          "text": "Grover searches N items with no structure. Start with all amplitudes equal."
+        },
+        {
+          "text": "The oracle flips the sign of the right answer. Then the diffusion step reflects every amplitude about the mean."
+        },
+        {
+          "text": "Each round, the marked amplitude grows. After about pi over four times root N rounds, measuring finds it with high probability."
+        }
+      ]
+    },
+    {
+      "id": "halves",
+      "chapter": "grover",
+      "title": "Why it only halves key bits",
+      "beats": [
+        {
+          "text": "For a key of n bits, root N is two to the n over two. So AES-128 drops to about sixty-four bits.",
+          "tts": "For a key of n bits, root N is two to the n over two. So A E S one twenty-eight drops to about sixty-four bits."
+        },
+        {
+          "text": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. AES-256 stays fine.",
+          "tts": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. A E S two fifty-six stays fine."
+        }
+      ]
+    },
+    {
+      "id": "logical",
+      "chapter": "reality",
+      "title": "Physical vs logical qubits",
+      "beats": [
+        {
+          "text": "Real qubits are noisy: every gate, and every moment of waiting, adds a small chance of error."
+        },
+        {
+          "text": "Error correction combines many physical qubits into one reliable logical qubit, often hundreds or more each."
+        },
+        {
+          "text": "Shor on RSA-2048 needs on the order of a thousand or more logical qubits, and billions of gate operations.",
+          "tts": "Shor on R S A twenty forty-eight needs on the order of a thousand or more logical qubits, and billions of gate operations."
+        }
+      ]
+    },
+    {
+      "id": "estimates",
+      "chapter": "reality",
+      "title": "How big a machine?",
+      "beats": [
+        {
+          "text": "Published estimates keep falling. In 2019, Gidney and Ekerå estimated about twenty million noisy physical qubits, for about eight hours.",
+          "tts": "Published estimates keep falling. In twenty nineteen, Gidney and Ekera estimated about twenty million noisy physical qubits, for about eight hours."
+        },
+        {
+          "text": "In 2025, Gidney estimated under a million noisy qubits, running for under a week.",
+          "tts": "In twenty twenty-five, Gidney estimated under a million noisy qubits, running for under a week."
+        },
+        {
+          "text": "Today's machines are far smaller and noisier. But the gap is closing from both sides, which is why migration starts now."
         }
       ]
     },
@@ -265,11 +250,10 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this when choosing an ML-KEM parameter set, reviewing a post-quantum library, or reading a timing-bug advisory.",
-          "tts": "You'll meet this when choosing an M L KEM parameter set, reviewing a post-quantum library, or reading a timing-bug advisory."
+          "text": "You'll meet this when reading headlines: ask how many logical qubits, what error rates, and what was actually factored."
         },
         {
-          "text": "And in size budgets: noise and dimension are why lattice keys are kilobytes, not 32 bytes."
+          "text": "And when planning a migration timeline: compare how long your data must stay secret with how fast those estimates are falling."
         }
       ]
     },
@@ -279,9 +263,8 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Lattices hide short vectors behind bad bases. LWE adds small noise; rounding removes it. ML-KEM adds polynomials, modules and Fujisaki–Okamoto; ML-DSA retries until safe; and implementations must be constant time.",
-          "tts": "Lattices hide short vectors behind bad bases. L W E adds small noise; rounding removes it. M L KEM adds polynomials, modules and Fujisaki Okamoto; M L D S A retries until safe; and implementations must be constant time.",
-          "hold": 1.2
+          "text": "Amplitudes, gates and interference. Shor: period finding plus a gcd. Grover: about root N rounds, so double your key length. And a big gap between today's machines and RSA.",
+          "tts": "Amplitudes, gates and interference. Shor: period finding plus a G C D. Grover: about root N rounds, so double your key length. And a big gap between today's machines and R S A."
         }
       ]
     }

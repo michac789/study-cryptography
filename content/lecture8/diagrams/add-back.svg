@@ -1,0 +1,18 @@
+<svg viewBox="0 0 640 230">
+  <text x="10" y="20" class="h">The add-back: keystream block = rounds(input) + input</text>
+  <g text-anchor="middle">
+    <rect class="b" x="10" y="44" width="130" height="54" rx="6"/><text x="75" y="66" class="h">input state</text><text x="75" y="86" class="s">key, counter, nonce</text>
+    <rect class="a" x="190" y="44" width="130" height="54" rx="6"/><text x="255" y="66" class="h">20 rounds</text><text x="255" y="86" class="s">10 double rounds</text>
+    <rect class="a" x="370" y="52" width="38" height="38" rx="19"/><text x="389" y="76" class="h">+</text>
+    <rect class="g" x="460" y="44" width="170" height="54" rx="6"/><text x="545" y="66" class="h">64 keystream bytes</text><text x="545" y="86" class="s">16 words, little-endian</text>
+  </g>
+  <path class="ln" d="M 140 71 H 186" marker-end="url(#ar)"/>
+  <path class="ln" d="M 320 71 H 366" marker-end="url(#ar)"/>
+  <path class="ln acc" d="M 408 71 H 456" marker-end="url(#ara)"/>
+  <path class="ln acc dash" d="M 75 98 V 124 H 389 V 94" marker-end="url(#ara)"/>
+  <text x="150" y="140" class="s ac">the original input, added word by word (mod 2³²)</text>
+  <text x="10" y="172" class="s bd">Without the +: every round step can be undone (subtract, XOR, rotate right), so one</text>
+  <text x="10" y="188" class="s bd">keystream block would run backwards to the input state, and the key sits in words 4–11.</text>
+  <text x="10" y="210" class="s gd">With it: undoing needs the input you would subtract, which contains the key.</text>
+  <text x="10" y="226" class="s">Same idea as SHA-256's feed-forward (Lecture 4).</text>
+</svg>

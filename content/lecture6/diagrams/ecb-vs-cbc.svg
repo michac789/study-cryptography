@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 236">
+  <text x="10" y="18" class="h">Same key, same four plaintext blocks</text>
+  <text x="10" y="52" class="s">plaintext</text>
+  <g text-anchor="middle">
+    <rect class="b" x="110" y="36" width="110" height="24" rx="4"/><text x="165" y="52" class="s">YES</text>
+    <rect class="b" x="240" y="36" width="110" height="24" rx="4"/><text x="295" y="52" class="s">NO</text>
+    <rect class="b" x="370" y="36" width="110" height="24" rx="4"/><text x="425" y="52" class="s">YES</text>
+    <rect class="b" x="500" y="36" width="110" height="24" rx="4"/><text x="555" y="52" class="s">YES</text>
+  </g>
+  <text x="10" y="96" class="h">ECB</text>
+  <text x="10" y="112" class="s">each block alone</text>
+  <g text-anchor="middle">
+    <rect class="r" x="110" y="88" width="110" height="24" rx="4"/><text x="165" y="104" class="s">3a 9f 07 c1 …</text>
+    <rect class="b" x="240" y="88" width="110" height="24" rx="4"/><text x="295" y="104" class="s">e2 51 0c 6d …</text>
+    <rect class="r" x="370" y="88" width="110" height="24" rx="4"/><text x="425" y="104" class="s">3a 9f 07 c1 …</text>
+    <rect class="r" x="500" y="88" width="110" height="24" rx="4"/><text x="555" y="104" class="s">3a 9f 07 c1 …</text>
+  </g>
+  <text x="110" y="132" class="s bd">equal blocks in give equal blocks out: the pattern YES NO YES YES shows</text>
+  <text x="10" y="168" class="h">CBC</text>
+  <text x="10" y="184" class="s">chained + IV</text>
+  <g text-anchor="middle">
+    <rect class="g" x="110" y="160" width="110" height="24" rx="4"/><text x="165" y="176" class="s">7b 1e d0 42 …</text>
+    <rect class="g" x="240" y="160" width="110" height="24" rx="4"/><text x="295" y="176" class="s">c8 33 9a 05 …</text>
+    <rect class="g" x="370" y="160" width="110" height="24" rx="4"/><text x="425" y="176" class="s">04 f6 2b e9 …</text>
+    <rect class="g" x="500" y="160" width="110" height="24" rx="4"/><text x="555" y="176" class="s">91 a8 5c 7e …</text>
+  </g>
+  <text x="110" y="204" class="s gd">each block also depends on everything before it, so the repeats vanish</text>
+  <text x="10" y="228" class="s">A bitmap is full of equal blocks (one colour), so ECB keeps the outline: the famous "ECB penguin".</text>
+</svg>

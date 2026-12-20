@@ -1,31 +1,31 @@
 {
-  "title": "How SSH Works",
+  "title": "Elliptic Curves for Real",
   "chapters": [
     {
       "id": "intro",
-      "title": "One connection, three layers",
+      "title": "A curve you can do by hand",
       "color": "#5cc8e0"
     },
     {
-      "id": "kex",
-      "title": "The key exchange",
+      "id": "arith",
+      "title": "Adding points",
       "color": "#f08a4b"
     },
     {
-      "id": "trust",
-      "title": "Trusting the server",
-      "color": "#f0b349",
+      "id": "curves",
+      "title": "The named curves",
+      "color": "#f0b349"
+    },
+    {
+      "id": "ecdsa",
+      "title": "ECDSA and the reused nonce",
+      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "login",
-      "title": "Logging in",
+      "id": "attacks",
+      "title": "Invalid points",
       "color": "#a99bf5"
-    },
-    {
-      "id": "more",
-      "title": "Tunnels and key types",
-      "color": "#7aa7f5"
     },
     {
       "id": "wrap",
@@ -41,226 +41,264 @@
       "title": "Title",
       "beats": [
         {
-          "text": "You type ssh, and seconds later you have a shell on a machine across the world. Today: how SSH does it, step by step.",
-          "tts": "You type S S H, and seconds later you have a shell on a machine across the world. Today: how S S H does it, step by step."
+          "text": "In Lecture 11, an elliptic curve was a black box: adding a point to itself is easy, undoing it is hard."
+        },
+        {
+          "text": "Now we open the box, on a curve small enough to work by hand."
         }
       ]
     },
     {
-      "id": "layers",
+      "id": "curve",
       "chapter": "intro",
-      "title": "Three layers",
+      "title": "The toy curve",
       "beats": [
         {
-          "text": "SSH runs over one TCP connection, in three layers.",
-          "tts": "S S H runs over one T C P connection, in three layers."
+          "text": "Our curve: y² = x³ + 2x + 2. Over the real numbers, it's a smooth curve.",
+          "tts": "Our curve: y squared equals x cubed, plus 2 x, plus 2. Over the real numbers, it's a smooth curve."
         },
         {
-          "text": "The transport layer does the key exchange, authenticates the server, and encrypts every packet."
+          "text": "Mod the prime 17, it becomes 18 scattered points, mirrored: y and 17 − y.",
+          "tts": "Mod the prime 17, it becomes 18 scattered points, mirrored: y and 17 minus y."
         },
         {
-          "text": "Inside it, the user authentication layer proves who you are."
-        },
-        {
-          "text": "And the connection layer carries channels: your shell, sftp, and forwarded ports, all side by side.",
-          "tts": "And the connection layer carries channels: your shell, S F T P, and forwarded ports, all side by side."
+          "text": "Plus the point at infinity, O, which acts as zero: 19 points in all."
         }
       ]
     },
     {
-      "id": "kex",
-      "chapter": "kex",
-      "title": "curve25519-sha256",
+      "id": "add",
+      "chapter": "arith",
+      "title": "Point addition",
       "beats": [
         {
-          "text": "First, both sides send a KEXINIT list of algorithms. For each slot, the client's first choice the server also supports wins.",
-          "tts": "First, both sides send a kex init list of algorithms. For each slot, the client's first choice the server also supports wins."
+          "text": "To add two points, draw the line through them, find the third point it hits, and flip it."
         },
         {
-          "text": "A widely used choice is curve25519-sha256: the client sends a fresh X25519 public key, just as in Lecture 9.",
-          "tts": "A widely used choice is curve twenty-five five nineteen, S H A two fifty-six: the client sends a fresh X twenty-five five nineteen public key, just as in Lecture 9."
+          "text": "Mod 17 it's arithmetic. G = (5, 1) plus (6, 3): the slope is (3 − 1) / (6 − 5) = 2.",
+          "tts": "Mod 17 it's arithmetic. G, 5 1, plus 6 3: the slope is 3 minus 1, over 6 minus 5: 2."
         },
         {
-          "text": "The server answers with its own ephemeral key, its long-term host key, and a signature."
-        },
-        {
-          "text": "Both sides now share a secret, and the eavesdropper has only seen public keys."
+          "text": "x = 2² − 5 − 6 = 10, and y = 2 × (5 − 10) − 1 = 6, mod 17. The sum is (10, 6).",
+          "tts": "x is 4 minus 5 minus 6, which is 10 mod 17. y is 2 times 5 minus 10, minus 1, which is 6. The sum is 10 6."
         }
       ]
     },
     {
-      "id": "sessionid",
-      "chapter": "kex",
-      "title": "The exchange hash and session ID",
+      "id": "double",
+      "chapter": "arith",
+      "title": "Point doubling",
       "beats": [
         {
-          "text": "What does the server sign? The exchange hash, H: a SHA-256 over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret.",
-          "tts": "What does the server sign? The exchange hash, H: a S H A two fifty-six over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret."
+          "text": "To double, use the tangent: slope (3x² + a) / 2y. For G, that's 77 / 2.",
+          "tts": "To double, use the tangent: slope 3 x squared plus a, over 2 y. For G, that's 77 over 2."
         },
         {
-          "text": "The first H becomes the session ID. It's unique to this connection, and it never changes, even when the connection re-keys."
+          "text": "Dividing mod 17 means multiplying by an inverse: 2 × 9 = 18 = 1, so the slope is 9 × 9 = 13.",
+          "tts": "Dividing mod 17 means multiplying by an inverse: 2 times 9 is 18, which is 1. So the slope is 9 times 9, which is 13."
         },
         {
-          "text": "The keys for each direction are hashed from the secret and H. Then packets go out under an AEAD such as ChaCha20-Poly1305.",
-          "tts": "The keys for each direction are hashed from the secret and H. Then packets go out under an A E A D such as ChaCha twenty Poly thirteen oh five."
+          "text": "That gives 2G = (6, 3). And a point plus its mirror image is O.",
+          "tts": "That gives 2 G, 6 3. And a point plus its mirror image is O."
         }
       ]
     },
     {
-      "id": "tofu",
-      "chapter": "trust",
-      "title": "Trust on first use",
+      "id": "cycle",
+      "chapter": "arith",
+      "title": "Every multiple of G",
       "beats": [
         {
-          "text": "The signature proves the server holds some private key. But is that host key really this server's?"
+          "text": "Keep adding G. The points jump around the grid with no visible pattern."
         },
         {
-          "text": "TLS asks a CA, through a chain to a root. Plain SSH asks you.",
-          "tts": "T L S asks a C A, through a chain to a root. Plain S S H asks you."
+          "text": "After 18 steps G has visited every point, and 19G is O: G has order n = 19.",
+          "tts": "After 18 steps G has visited every point, and 19 G is O: G has order n, 19."
         },
         {
-          "text": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known_hosts.",
-          "tts": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known hosts."
-        },
-        {
-          "text": "Every later connect must present the same key. That's trust on first use: only the first connection is unprotected."
+          "text": "Scalars work mod n: 20G is G again.",
+          "tts": "Scalars work mod n: 20 G is G again."
         }
       ]
     },
     {
-      "id": "changed",
-      "chapter": "trust",
-      "title": "Host key changed",
+      "id": "dbladd",
+      "chapter": "arith",
+      "title": "Double-and-add",
       "beats": [
         {
-          "text": "If the key ever differs, SSH stops: remote host identification has changed.",
-          "tts": "If the key ever differs, S S H stops: remote host identification has changed."
+          "text": "Real keys are 256-bit numbers, so we use double-and-add. 13 is 1101 in binary.",
+          "tts": "Real keys are 256-bit numbers, so we use double-and-add. 13 is 1 1 0 1 in binary."
         },
         {
-          "text": "Either the server was rebuilt, or someone is in the middle. Check the new fingerprint through another channel before you accept it."
+          "text": "For each bit, double; for a 1, also add G: G, 2G, 3G, 6G, 12G, 13G = (16, 4).",
+          "tts": "For each bit, double; for a 1, also add G: G, 2 G, 3 G, 6 G, 12 G, 13 G, which is 16 4."
         },
         {
-          "text": "And never silence it with StrictHostKeyChecking=no. That switches off server authentication.",
-          "tts": "And never silence it with strict host key checking equals no. That switches off server authentication."
+          "text": "A 256-bit scalar takes about 256 doublings and 128 additions."
         }
       ]
     },
     {
-      "id": "fingerprint",
-      "chapter": "trust",
-      "title": "Computing a fingerprint",
+      "id": "javatoy",
+      "chapter": "arith",
+      "title": "The toy curve in Java",
       "beats": [
         {
-          "text": "A public key line has three fields: the type, a Base64 blob, and a comment.",
-          "tts": "A public key line has three fields: the type, a base sixty-four blob, and a comment."
+          "text": "In Java, BigInteger does it all: modInverse for division, one branch each for tangent and chord, null for O.",
+          "tts": "In Java, BigInteger does it all: mod inverse for division, one branch each for tangent and chord, null for O."
         },
         {
-          "text": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed25519 key.",
-          "tts": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed twenty-five five nineteen key."
-        },
-        {
-          "text": "Hash it with SHA-256, and write the hash in Base64 without padding.",
-          "tts": "Hash it with S H A two fifty-six, and write the hash in base sixty-four without padding."
-        },
-        {
-          "text": "Five lines of Java, and the result matches ssh-keygen exactly.",
-          "tts": "Five lines of Java, and the result matches S S H keygen exactly."
+          "text": "Run mul from 1 to 19 and you get every point, then O."
         }
       ]
     },
     {
-      "id": "userauth",
-      "chapter": "login",
-      "title": "Password vs public key",
+      "id": "ecdlp",
+      "chapter": "arith",
+      "title": "The elliptic-curve discrete log",
       "beats": [
         {
-          "text": "Now the user. With a password, it travels encrypted, but the server sees it. Trust a fake host key once, and the attacker has your password."
+          "text": "The hard direction: given Q = (0, 6), find d with d × G = Q. Here, try them all: d = 7.",
+          "tts": "The hard direction: given Q, 0 6, find d, with d times G equal to Q. Here, try them all: d is 7."
         },
         {
-          "text": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized_keys.",
-          "tts": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized keys."
-        },
-        {
-          "text": "No secret is sent, and a man in the middle has a different session ID, so he can't replay the signature."
+          "text": "On a 256-bit curve the best attacks take about √n: 2¹²⁸ steps, as strong as 3072-bit RSA.",
+          "tts": "On a 256-bit curve the best attacks take about the square root of n: two to the one twenty-eight steps, as strong as 3072-bit R S A."
         }
       ]
     },
     {
-      "id": "agent",
-      "chapter": "login",
-      "title": "Agent forwarding vs ProxyJump",
+      "id": "named",
+      "chapter": "curves",
+      "title": "The named curves",
       "beats": [
         {
-          "text": "ssh-agent keeps your decrypted keys in memory and signs on request. The keys never leave it.",
-          "tts": "S S H agent keeps your decrypted keys in memory and signs on request. The keys never leave it."
+          "text": "P-256, the NIST curve, has a = −3: the most widely supported ECDSA curve, behind JWT's ES256.",
+          "tts": "P two fifty-six, the NIST curve, has a equal to minus 3: the most widely supported E C D S A curve, behind J W T's E S two fifty-six."
         },
         {
-          "text": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you.",
-          "tts": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you."
+          "text": "secp256k1, y² = x³ + 7, signs Bitcoin and Ethereum. The JDK's built-in provider lacks it; Bouncy Castle has it.",
+          "tts": "sec P two fifty-six K one, y squared equals x cubed plus 7, signs Bitcoin and Ethereum. The J D K's built-in provider lacks it; Bouncy Castle has it."
         },
         {
-          "text": "ProxyJump is the safer path: your client tunnels its own SSH session to the target, and the bastion only relays ciphertext.",
-          "tts": "Proxy jump is the safer path: your client tunnels its own S S H session to the target, and the bastion only relays ciphertext."
+          "text": "Curve25519, mod 2²⁵⁵ − 19, underlies X25519 and Ed25519.",
+          "tts": "Curve twenty-five five nineteen, mod two to the two fifty-five minus 19, underlies X twenty-five five nineteen and Ed twenty-five five nineteen."
         }
       ]
     },
     {
-      "id": "certs",
-      "chapter": "login",
-      "title": "SSH certificates",
+      "id": "ladder",
+      "chapter": "curves",
+      "title": "X25519 and the Montgomery ladder",
       "beats": [
         {
-          "text": "With hundreds of servers, copying keys and trusting on first use don't scale. So OpenSSH has certificates."
+          "text": "X25519 keeps only x, and multiplies with the Montgomery ladder: for every bit, one add and one double.",
+          "tts": "X twenty-five five nineteen keeps only x, and multiplies with the Montgomery ladder: for every bit, one add and one double."
         },
         {
-          "text": "An SSH CA is just a key pair. It signs a user's key with a key ID, principals, the allowed login names, and a validity window of hours.",
-          "tts": "An S S H C A is just a key pair. It signs a user's key with a key I D, principals, the allowed login names, and a validity window of hours."
+          "text": "0 bits and 1 bits do the same work, so timing doesn't reveal the key."
         },
         {
-          "text": "Servers trust one CA key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts.",
-          "tts": "Servers trust one C A key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts."
-        },
-        {
-          "text": "There are no chains: one CA signs directly, and short lifetimes do most of the revocation.",
-          "tts": "There are no chains: one C A signs directly, and short lifetimes do most of the revocation."
+          "text": "The curve has a cofactor of 8, so X25519 clears the key's low three bits.",
+          "tts": "The curve has a cofactor of 8, so the key's low three bits are cleared."
         }
       ]
     },
     {
-      "id": "forward",
-      "chapter": "more",
-      "title": "Channels and port forwarding",
+      "id": "edwards",
+      "chapter": "curves",
+      "title": "Ed25519 and the Edwards form",
       "beats": [
         {
-          "text": "Port forwarding is just more channels. With ssh -L, your local port 5432 is carried through the tunnel to the bastion.",
-          "tts": "Port forwarding is just more channels. With S S H dash L, your local port fifty-four thirty-two is carried through the tunnel to the bastion."
+          "text": "Ed25519 writes the same curve in Edwards form, with one complete formula: no special cases for doubling or O.",
+          "tts": "Ed twenty-five five nineteen writes the same curve in Edwards form, with one complete formula: no special cases for doubling or O."
         },
         {
-          "text": "The bastion opens the connection on to the database. That last hop isn't protected by SSH.",
-          "tts": "The bastion opens the connection on to the database. That last hop isn't protected by S S H."
-        },
-        {
-          "text": "Dash R forwards the other way, and dash D gives you a local SOCKS proxy.",
-          "tts": "Dash R forwards the other way, and dash D gives you a local socks proxy."
+          "text": "A public key is y plus one sign bit for x: 32 bytes."
         }
       ]
     },
     {
-      "id": "keytypes",
-      "chapter": "more",
-      "title": "Key types",
+      "id": "sign",
+      "chapter": "ecdsa",
+      "title": "ECDSA on the toy curve",
       "beats": [
         {
-          "text": "For new keys, pick Ed25519: small, fast, with no random nonce to get wrong.",
-          "tts": "For new keys, pick Ed twenty-five five nineteen: small, fast, with no random nonce to get wrong."
+          "text": "ECDSA on the toy curve works mod n = 19. Private key d = 7; public key Q = 7G = (0, 6).",
+          "tts": "E C D S A on the toy curve works mod n, 19. Private key d is 7; public key Q is 7 G, 0 6."
         },
         {
-          "text": "RSA keys still work, signing with rsa-sha2-256 or 512.",
-          "tts": "R S A keys still work, signing with R S A S H A two, two fifty-six, or five twelve."
+          "text": "Nonce k = 3: 3G = (10, 6), so r = 10.",
+          "tts": "Nonce k is 3: 3 G is 10 6, so r is 10."
         },
         {
-          "text": "But the old ssh-rsa signature means SHA-1. Once SHA-1 collisions became practical, OpenSSH switched it off by default. Upgrade the old side; don't re-enable it.",
-          "tts": "But the old S S H R S A signature means S H A one. Once S H A one collisions became practical, open S S H switched it off by default. Upgrade the old side; don't re-enable it."
+          "text": "s = (z + r·d) / k. For toy hash z = 4: (4 + 70) / 3 = 17 × 13 = 12 mod 19.",
+          "tts": "s equals z plus r d, over k. For toy hash z equals 4: 74 over 3, which is 17 times 13, which is 12 mod 19."
+        },
+        {
+          "text": "A second message, z = 11, with the same k: s = 8. Both verify.",
+          "tts": "A second message, z equals 11, with the same k: s is 8. Both verify."
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "chapter": "ecdsa",
+      "title": "Recovering the key by hand",
+      "beats": [
+        {
+          "text": "The attacker sees (10, 12) and (10, 8). Same r, so same k.",
+          "tts": "The attacker sees 10 12, and 10 8. Same r, so same k."
+        },
+        {
+          "text": "k = (z1 − z2) / (s1 − s2) = −7 / 4 = 12 × 5 = 3 mod 19.",
+          "tts": "k equals z1 minus z2, over s1 minus s2: minus 7 over 4, which is 12 times 5, which is 3 mod 19."
+        },
+        {
+          "text": "d = (s1·k − z1) / r = 32 / 10 = 13 × 2 = 7 mod 19.",
+          "tts": "d equals s1 k minus z1, over r: 32 over 10, which is 13 times 2, which is 7 mod 19."
+        },
+        {
+          "text": "Check: 7G = (0, 6), the public key. Recovered from public data.",
+          "tts": "Check: 7 G is 0 6, the public key. Recovered from public data."
+        }
+      ]
+    },
+    {
+      "id": "recjava",
+      "chapter": "ecdsa",
+      "title": "The same attack in Java",
+      "beats": [
+        {
+          "text": "In Java it's two lines of BigInteger, and they break a real P-256 or secp256k1 key just the same.",
+          "tts": "In Java it's two lines of BigInteger, and they break a real P two fifty-six or sec P two fifty-six K one key just the same."
+        },
+        {
+          "text": "Wallets were emptied this way. The fix: deterministic nonces, as in RFC 6979 and Ed25519.",
+          "tts": "Wallets were emptied this way. The fix: deterministic nonces, as in R F C 6979 and Ed twenty-five five nineteen."
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "chapter": "attacks",
+      "title": "Invalid-curve attacks",
+      "beats": [
+        {
+          "text": "The formulas use a, but never b, so they happily add points from a different curve."
+        },
+        {
+          "text": "Mallory sends Bob (8, 1). It's not on our curve, since 1 ≠ 3, but on y² = x³ + 2x it has order 5.",
+          "tts": "Mallory sends Bob 8 1. It's not on our curve, since 1 is not 3, but on y squared equals x cubed plus 2 x, it has order 5."
+        },
+        {
+          "text": "Bob's key 7 times it gives (9, 4), which is 2 times the point: d mod 5 = 2. A point of order 3 gives d mod 3 = 1, so d = 7.",
+          "tts": "Bob's key, 7, times it gives 9 4, which is 2 times the point: d mod 5 is 2. A point of order 3 gives d mod 3 is 1, so d is 7."
+        },
+        {
+          "text": "The defence: check the curve equation and reject O before using any point. The JDK's ECDH does; X25519 is designed so any 32 bytes are safe.",
+          "tts": "The defence: check the curve equation, and reject O, before using any point. The J D K's E C D H does; X twenty-five five nineteen is designed so any 32 bytes are safe."
         }
       ]
     },
@@ -270,15 +308,11 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "Git over SSH: the key you sign with picks your account. Check the host's published fingerprint on first connect.",
-          "tts": "Git over S S H: the key you sign with picks your account. Check the host's published fingerprint on first connect."
+          "text": "You'll meet it choosing a curve, in key formats, where a P-256 point is 65 bytes or 33 compressed, and in wallet and signing bugs.",
+          "tts": "You'll meet it choosing a curve, in key formats, where a P two fifty-six point is 65 bytes, or 33 compressed, and in wallet and signing bugs."
         },
         {
-          "text": "CI deploy keys, with a pinned known_hosts file. Bastions, with ProxyJump and short-lived certificates.",
-          "tts": "C I deploy keys, with a pinned known hosts file. Bastions, with proxy jump and short-lived certificates."
-        },
-        {
-          "text": "And rotating host keys: plan it, so people don't learn to click yes."
+          "text": "In review, flag repeated r values, hand-written curve maths, and points nobody validated."
         }
       ]
     },
@@ -288,12 +322,11 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Recap: an ephemeral X25519 exchange, a host key signature over H, and H as the session ID.",
-          "tts": "Recap: an ephemeral X twenty-five five nineteen exchange, a host key signature over H, and H as the session ID."
+          "text": "Chords and tangents mod a prime; double-and-add makes d × G fast, and undoing it is the hard problem.",
+          "tts": "Chords and tangents mod a prime; double-and-add makes d times G fast, and undoing it is the hard problem."
         },
         {
-          "text": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use ProxyJump, not agent forwarding; certificates at scale.",
-          "tts": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use proxy jump, not agent forwarding; certificates at scale."
+          "text": "A reused nonce gives up the key in two lines; unvalidated points leak it piece by piece. That's elliptic curves for real."
         }
       ]
     }

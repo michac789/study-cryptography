@@ -1,171 +1,188 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about RSA and hybrid encryption, with toy-RSA calculations, Java code reviews of padding, OAEP parameters and hybrid designs, a deterministic-encryption scenario, plus 2 open-ended questions.
+description: Reasoning about password storage and key derivation in real code, with Java code reviews of salts, hashes and KDFs, a work-factor calculation, a migration plan, choosing HKDF, plus 2 open-ended questions.
 questions:
-  - question: A toy RSA key uses p = 7, q = 13 and the public exponent e = 5. What is the private exponent d?
-    kind: Calculation
-    options:
-      - text: "17"
-        explanation: 5 × 17 = 85 = 72 + 13, which is 13 mod 72, not 1.
-      - text: "65"
-        explanation: 5 × 65 = 325 = 4 × 72 + 37, so this doesn't work either. Use φ(n) = 6 × 12 = 72.
-      - text: "29"
-        correct: true
-        explanation: φ(n) = (7 − 1)(13 − 1) = 72, and 5 × 29 = 145 = 2 × 72 + 1, so e × d = 1 (mod 72). Check with n = 91 and m = 10 → c = 10⁵ mod 91 = 82, and 82²⁹ mod 91 = 10.
-      - text: "73"
-        explanation: That is the inverse of 5 mod n = 91 (5 × 73 = 365 = 4 × 91 + 1). d must be found mod φ(n) = 72.
-
-  - question: With the toy key (n, e, d) = (55, 3, 27), Bob receives c = 13, the encryption of m = 7. Mallory, who only has the public key, replaces it with c' = 13 × 3³ mod 55. What does Bob's decryption return?
-    kind: Calculation
-    options:
-      - text: "21"
-        correct: true
-        explanation: 3³ = 27 and 13 × 27 = 351 = 6 × 55 + 21, so c' = 21, which is the encryption of 3 × 7 = 21. Textbook RSA is malleable — (3m)ᵉ = 3ᵉ × mᵉ — and decryption gives no error.
-      - text: "7, because Mallory doesn't know d"
-        explanation: She doesn't need d. Multiplying by 3ᵉ, computed with the public e, multiplies the plaintext by 3.
-      - text: "10, because the change adds 3 to the message"
-        explanation: Multiplying ciphertexts multiplies plaintexts; it doesn't add.
-      - text: An error, because the ciphertext was modified
-        explanation: Textbook RSA has no padding or tag to check, so any number below n decrypts to something.
-
   - question: |
-      A service encrypts password-reset tokens for another service with its RSA public key. What is the main weakness?
+      A sign-up service stores passwords like this. `checkPassword` is used at login. What is the most serious problem?
 
       ```java
-      static byte[] encryptToken(PublicKey serverKey, String token) throws GeneralSecurityException {
-          Cipher c = Cipher.getInstance("RSA");
-          c.init(Cipher.ENCRYPT_MODE, serverKey);
-          return c.doFinal(token.getBytes(StandardCharsets.UTF_8));
+      static String storePassword(String password) throws GeneralSecurityException {
+          MessageDigest md = MessageDigest.getInstance("SHA-256");
+          byte[] h = md.digest(password.getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(h);        // saved in users.password_hash
+      }
+
+      static boolean checkPassword(String attempt, String storedHex) throws GeneralSecurityException {
+          byte[] expected = HexFormat.of().parseHex(storedHex);
+          byte[] actual = HexFormat.of().parseHex(storePassword(attempt));
+          return MessageDigest.isEqual(expected, actual);
       }
       ```
     kind: Code review
     options:
-      - text: "`\"RSA\"` means no padding at all, so this is textbook RSA and the same token always encrypts to the same bytes"
-        explanation: "In the JDK, plain `\"RSA\"` defaults to PKCS #1 v1.5 padding, which is randomized but has its own problem."
-      - text: RSA can't encrypt tokens; it can only encrypt keys
-        explanation: RSA can encrypt any short input. A token is short enough.
-      - text: The token should be hashed before encryption so it can be decrypted faster
-        explanation: A hash can't be decrypted at all, and speed isn't the issue.
-      - text: "`\"RSA\"` defaults to PKCS #1 v1.5 padding, open to Bleichenbacher-style padding oracles; ask for OAEP"
+      - text: Hex encoding is reversible, so the stored value reveals the password
+        explanation: Hex just spells out the digest's bytes. Decoding it gives the digest, not the password.
+      - text: "`MessageDigest.isEqual` leaks timing; `Arrays.equals` would be safer"
+        explanation: It's the other way round. `MessageDigest.isEqual` is the constant-time comparison (Lecture 5).
+      - text: The hash is fast and unsalted, so a leaked table falls to offline guessing
         correct: true
-        explanation: "Use `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` with an explicit `OAEPParameterSpec`. Never rely on a provider default for the padding."
+        explanation: Equal passwords also share a hash. A GPU tests billions of SHA-256 guesses a second, and precomputed tables match common passwords instantly. Use Argon2id (or PBKDF2) with a random salt per user, and store the salt and settings with the hash.
+      - text: SHA-256 should be replaced with SHA-512, the recommended hash for passwords
+        explanation: SHA-512 is just as fast. Swapping one fast hash for another changes nothing.
 
   - question: |
-      A Java service encrypts secrets for a partner whose library uses RSA-OAEP with SHA-256 for both the hash and MGF1. The partner reports that every message fails with a padding error. Why?
+      A team "fixed" their password storage with PBKDF2. What weakness remains?
 
       ```java
-      static byte[] encryptForPartner(PublicKey partnerKey, byte[] secret) throws GeneralSecurityException {
-          Cipher c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-          c.init(Cipher.ENCRYPT_MODE, partnerKey);
-          return c.doFinal(secret);
+      private static final byte[] SALT = "myapp-2024".getBytes(StandardCharsets.UTF_8);
+
+      static byte[] hashPassword(char[] password) throws GeneralSecurityException {
+          PBEKeySpec spec = new PBEKeySpec(password, SALT, 600_000, 256);
+          SecretKeyFactory f = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+          return f.generateSecret(spec).getEncoded();
       }
       ```
     kind: Code review
     options:
-      - text: The partner's key is too small for SHA-256
-        explanation: A 2048- or 3072-bit key easily fits OAEP with SHA-256.
-      - text: Without an `OAEPParameterSpec`, the JDK uses SHA-1 inside MGF1 for this name, so the two sides' padding doesn't match
+      - text: "One salt for every user: equal passwords get equal hashes"
         correct: true
-        explanation: "Pass `new OAEPParameterSpec(\"SHA-256\", \"MGF1\", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT)` to `init` so both sides use SHA-256 throughout."
-      - text: OAEP is randomized, so the partner can never decrypt the same ciphertext twice, and every retry after a timeout fails
-        explanation: Randomness only affects encryption. Any OAEP ciphertext decrypts with matching parameters and the private key.
-      - text: The secret must be Base64-encoded before RSA encryption
-        explanation: RSA takes raw bytes; encoding has nothing to do with the padding error.
+        explanation: Each guess is also tested against all users at once. A salt only works if it's unique per password. Generate 16 random bytes with `SecureRandom` for each password and store them next to the hash.
+      - text: 600,000 iterations is far too many and will lock users out at peak login times
+        explanation: It's OWASP's suggested minimum for PBKDF2-HMAC-SHA256; one hash takes a fraction of a second.
+      - text: A 256-bit output is too short; PBKDF2 should produce 512 bits
+        explanation: Asking for more than the hash's 32-byte output multiplies the server's cost but not the attacker's, who can check just the first 32 bytes.
+      - text: "`PBEKeySpec` should take a `String`, not a `char[]`"
+        explanation: "`char[]` is the right type: it can be wiped with `spec.clearPassword()`, unlike a `String`."
 
   - question: |
-      This method encrypts a nightly backup (about 2 MB) for the admin's public key. What happens, and what is the fix?
+      A help-desk tool needs to "read the password out to users who forget it", so passwords are stored like this (`dbKey` is a random AES-256 key from the app config). What is the right review comment?
 
       ```java
-      static byte[] encryptBackup(PublicKey adminKey, Path file) throws Exception {
-          byte[] data = Files.readAllBytes(file);            // about 2 MB
-          Cipher c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-          c.init(Cipher.ENCRYPT_MODE, adminKey, OAEP);       // explicit SHA-256 spec
+      static byte[] savePassword(SecretKey dbKey, String password) throws GeneralSecurityException {
+          byte[] nonce = new byte[12];
+          RNG.nextBytes(nonce);
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, dbKey, new GCMParameterSpec(128, nonce));
+          byte[] ct = c.doFinal(password.getBytes(StandardCharsets.UTF_8));
+          return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Use a fixed nonce, so the same password always gives the same ciphertext and logins can compare ciphertexts
+        explanation: A fixed nonce breaks AES-GCM (Lecture 9), and the passwords would still be readable with the key.
+      - text: Switch to AES-CBC, because GCM's tag makes stored passwords too long
+        explanation: The 16-byte tag isn't a problem, and CBC would still be reversible.
+      - text: The code is fine because AES-GCM with a random nonce is a safe AEAD
+        explanation: The AEAD is used correctly, but encryption is the wrong tool for passwords.
+      - text: Passwords must not be recoverable; store a salted Argon2id hash and offer resets
+        correct: true
+        explanation: Anyone who gets `dbKey` (from config, a backup or an insider) decrypts every password at once, and users reuse them elsewhere. Login only needs to check a guess, and the help desk should send a reset link instead.
+
+  - question: A legacy app stores 2 million passwords as PBKDF2-HMAC-SHA256 with 10,000 iterations, each with its own salt. You want to move everyone to Argon2id. What is the standard approach?
+    kind: Application
+    options:
+      - text: Run a migration job tonight that reads every password and rehashes it with Argon2id
+        explanation: The app doesn't have the passwords, only their hashes, so there is nothing to rehash.
+      - text: After each successful login, rehash the typed password with Argon2id
+        correct: true
+        explanation: Verify with the old settings first, then save the new Argon2id string. This is why the algorithm and settings are stored with each hash. For accounts that never log in, you can wrap the old hash in Argon2id meanwhile, or force a reset later.
+      - text: Raise the iteration count in each stored record to 600,000; PBKDF2 will accept it
+        explanation: The stored hash was computed with 10,000 iterations; changing the number doesn't change the hash, so every login would fail.
+      - text: Decrypt the old hashes with the PBKDF2 key and hash the result with Argon2id
+        explanation: PBKDF2 is one-way. There is no key that decrypts it.
+
+  - question: |
+      A developer says "HKDF is a KDF, so it's fine for passwords" and writes this login hash with Bouncy Castle. `salt` is 16 random bytes per user, stored in the row. What's wrong?
+
+      ```java
+      static byte[] hashLogin(String password, byte[] salt) {
+          HKDFBytesGenerator hkdf = new HKDFBytesGenerator(new SHA256Digest());
+          hkdf.init(new HKDFParameters(password.getBytes(StandardCharsets.UTF_8), salt,
+                  "login".getBytes(StandardCharsets.UTF_8)));
+          byte[] out = new byte[32];
+          hkdf.generateBytes(out, 0, out.length);
+          return out;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The salt must be secret when used with HKDF
+        explanation: HKDF's salt needn't be secret, and secrecy isn't what's missing here.
+      - text: The info label must be random, not the constant "login"
+        explanation: The info label is meant to be a fixed, descriptive context string.
+      - text: "HKDF is fast on purpose: each guess costs only a few HMACs"
+        correct: true
+        explanation: HKDF assumes a high-entropy input and has no work factor; use Argon2id or PBKDF2 for passwords. Here one guess takes microseconds even in plain Java, and far less on a GPU.
+      - text: The output must be 64 bytes, because HKDF output shorter than its input is insecure
+        explanation: 32 bytes of output is normal; the length doesn't fix the speed problem.
+
+  - question: An attacker's GPU computes 10^10 SHA-256 hashes per second. You switch to a password hash that costs the attacker about 10^6 times as much per guess. About how long does trying every 8-letter lowercase password (26^8 ≈ 2.1 × 10^11) now take for one hash?
+    kind: Calculation
+    options:
+      - text: About 8 months
+        correct: true
+        explanation: The attacker now manages 10^10 ÷ 10^6 = 10^4 guesses per second, and 2.1 × 10^11 ÷ 10^4 = 2.1 × 10^7 s ≈ 243 days. With a random salt per user, that is per user, not for the whole table.
+      - text: About 21 seconds
+        explanation: That is the time with plain SHA-256.
+      - text: About 24 days
+        explanation: That's the cost at 10^5 times, not 10^6.
+      - text: About 2,000 years
+        explanation: That would need another factor of about 3,000.
+
+  - question: "True or false: with bcrypt, letting users choose a 100-character passphrase gives more protection than its first 72 bytes alone."
+    kind: True / False
+    options:
+      - text: True, because every extra character multiplies the number of guesses
+        explanation: Only for characters the hash actually reads.
+      - text: True, because bcrypt hashes long inputs in several blocks
+        explanation: bcrypt has no block chaining for long inputs; its input is cut off.
+      - text: False, because bcrypt rejects any input longer than 16 characters
+        explanation: bcrypt reads up to 72 bytes.
+      - text: False, because classic bcrypt ignores everything after the first 72 bytes
+        correct: true
+        explanation: Two passphrases that share their first 72 bytes verify as the same password (some libraries now reject longer input instead). Argon2id has no such limit. In UTF-8, 72 bytes can be fewer than 72 characters.
+
+  - question: Your service already has a random 256-bit master key in a secrets manager. You want an AES key for encryption and a separate HMAC key for encrypt-then-MAC (Lecture 9), without storing two more secrets. What fits best?
+    kind: Application
+    options:
+      - text: Hash the master key with Argon2id twice, once for each key
+        explanation: A slow password hash adds nothing to a random 256-bit key; it only costs time.
+      - text: HKDF over the master key with two different info labels, such as "app v1 enc" and "app v1 mac"
+        correct: true
+        explanation: The input is already high-entropy, so a fast KDF is right. Different labels give independent keys, and versioned labels make rotation easy.
+      - text: Use the master key directly for both AES and HMAC
+        explanation: Reusing one key for two algorithms is poor practice; encrypt-then-MAC calls for two independent keys.
+      - text: Split the 32-byte master key into two 16-byte halves
+        explanation: That halves the strength of each key and doesn't scale to a third key.
+
+  - question: You are building the login system for a new web app. Describe how you would store and check passwords. Say which algorithm and settings you'd use, how you'd handle salt and pepper, what you store in the database, how you check a login, how you'd raise the settings later, and why you wouldn't encrypt the passwords.
+    kind: Open-ended
+    answer: "Use Argon2id (OWASP's first choice; RFC 9106), at least at OWASP's minimum of 19 MiB memory, 2 iterations and 1 lane, tuned upward until one hash takes as long as login traffic allows on our servers (PBKDF2-HMAC-SHA256 with at least 600,000 iterations if FIPS rules apply). For each password, generate a fresh 16-byte salt with SecureRandom; the salt is public and stored with the hash, and makes equal passwords hash differently and defeats precomputed tables. Optionally add a pepper: a secret key kept outside the database (secrets manager or HSM), applied with HMAC(pepper, password) before Argon2id, so a stolen database alone can't be tested; it's an extra layer, not a replacement, and is hard to rotate. Store one string per user in the standard format, e.g. $argon2id$v=19$m=19456,t=2,p=1$salt$hash, so the algorithm and settings travel with the hash. To check a login, parse the string, rerun Argon2id on the typed password with the same salt and settings, and compare with MessageDigest.isEqual (constant time). When the settings are raised, rehash the password with the new settings after a successful login and save the new string. Don't encrypt passwords: encryption is reversible, so whoever obtains the key reads every password at once (and users reuse them), while login only needs to verify a guess. Rate-limit online attempts as well."
+    points:
+      - Argon2id with at least OWASP's minimum settings, tuned upward (PBKDF2 at 600,000+ iterations under FIPS)
+      - A fresh random salt per password from SecureRandom, stored with the hash; a pepper outside the database as an optional extra layer
+      - Store algorithm, settings, salt and hash together (the PHC string)
+      - Verify by recomputing with the stored salt and settings and comparing in constant time
+      - Rehash at login when settings rise; never encrypt, because it's reversible and login only needs to verify
+
+  - question: |
+      This helper encrypts a user's file with a password they type. List every problem you can find, explain why each one matters, and say how you'd fix it.
+
+      ```java
+      static byte[] encryptFile(String password, byte[] data) throws GeneralSecurityException {
+          byte[] k = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));
+          SecretKey key = new SecretKeySpec(k, "AES");
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, new byte[12]));
           return c.doFinal(data);
       }
       ```
-    kind: Code review
-    options:
-      - text: It works but is slow; add a thread pool to encrypt faster
-        explanation: It doesn't work at all, and parallel RSA would still be the wrong tool.
-      - text: It works, because "ECB" in the cipher name tells the JDK to split the file into 318-byte blocks and encrypt each one
-        explanation: The RSA cipher handles one block only; "ECB" is just a label.
-      - text: "`doFinal` throws `IllegalBlockSizeException` (the limit is 318 bytes for RSA-3072); use hybrid encryption: AES-GCM for the file, RSA-OAEP to wrap the AES key"
-        correct: true
-        explanation: The wrapped key, nonce and tag add only 412 bytes (with RSA-3072), and the file is encrypted at AES speed.
-      - text: It silently encrypts only the first 318 bytes; loop over the file in 318-byte chunks instead
-        explanation: The JDK throws rather than truncating. Chunked RSA is slow, and nothing would detect reordered or dropped chunks.
-
-  - question: |
-      A team's hybrid encryption helper is below. What is the most serious problem?
-
-      ```java
-      static byte[] sealFor(PublicKey recipient, byte[] plain) throws GeneralSecurityException {
-          KeyGenerator kg = KeyGenerator.getInstance("AES");
-          kg.init(256);
-          SecretKey dek = kg.generateKey();
-          Cipher aes = Cipher.getInstance("AES/ECB/PKCS5Padding");
-          aes.init(Cipher.ENCRYPT_MODE, dek);
-          byte[] ct = aes.doFinal(plain);
-          Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-          rsa.init(Cipher.WRAP_MODE, recipient, OAEP);   // explicit SHA-256 spec
-          byte[] wrapped = rsa.wrap(dek);
-          return ByteBuffer.allocate(wrapped.length + ct.length).put(wrapped).put(ct).array();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The data is encrypted with AES in ECB mode, which leaks repeated blocks and has no integrity; use AES-GCM with a fresh nonce
-        correct: true
-        explanation: The RSA half is fine. The data half needs an AEAD (Lecture 7), so a tampered ciphertext fails with `AEADBadTagException` instead of decrypting to altered data.
-      - text: The RSA cipher's "ECB" must also be changed to GCM
-        explanation: "\"ECB\" in the RSA name is a historical label; `RSA/GCM/...` doesn't exist."
-      - text: A fresh AES key per message is wasteful; generate one at startup and reuse it
-        explanation: A fresh data key per message is the normal hybrid pattern and costs almost nothing.
-      - text: "`wrap` exposes the AES key, because the wrapped bytes are stored in the clear next to the ciphertext, where anyone can read them"
-        explanation: Only the holder of the recipient's private key can unwrap it; storing the wrapped key in the clear is the design.
-
-  - question: An HR survey app encrypts each employee's answer ("yes" or "no") with textbook RSA under the HR team's public key, which is published on the intranet. What can a curious employee who reads the encrypted answers do?
-    kind: Application
-    options:
-      - text: Nothing, because they don't have HR's private key
-        explanation: They don't need it. The public key is enough to encrypt guesses.
-      - text: Encrypt "yes" and "no" with the public key and compare, which reveals every answer
-        correct: true
-        explanation: Textbook RSA is deterministic, so equal plaintexts give equal ciphertexts. OAEP's random seed makes each encryption different and stops this.
-      - text: Factor n quickly, because the messages are short
-        explanation: Factoring difficulty depends on n, not on the message.
-      - text: Read the answers only if the key is smaller than 3072 bits
-        explanation: Key size doesn't help here. Even a 4096-bit textbook key leaks the answers by comparison.
-
-  - question: "True or false: if Bob receives a message that decrypts correctly with his RSA-OAEP private key, he knows it came from Alice."
-    kind: True / False
-    options:
-      - text: True, because only Alice knows Bob's public key
-        explanation: A public key is meant to be published; anyone can have it.
-      - text: True, because OAEP's padding check fails for anyone except the sender Bob expects, so a valid message proves who encrypted it
-        explanation: The padding check only proves the ciphertext wasn't altered after someone made it. Anyone can make a valid one.
-      - text: False, because OAEP messages can only be decrypted by the sender
-        explanation: It's the other way round. Only the private-key holder (Bob) can decrypt.
-      - text: False, because anyone with Bob's public key can create a valid ciphertext; encryption hides the message but doesn't identify the sender
-        correct: true
-        explanation: Proving the sender needs something else, such as a MAC with a shared key (Lecture 4). RSA can also sign, which is a different operation.
-
-  - question: Your team must encrypt each nightly database backup so that any one of three on-call admins can restore it, using each admin's RSA public key. Backups are several GB. Design the scheme. Say which primitives and parameters you'd use, what you store with the backup, how each admin decrypts, how tampering is detected, and why you wouldn't simply RSA-encrypt the file.
     kind: Open-ended
-    answer: "Use hybrid encryption. For each backup, generate a fresh random 256-bit AES key (the data key) and a fresh 12-byte nonce from SecureRandom, and encrypt the backup once with AES-GCM, with a context such as the backup name and date as AAD. For a multi-GB backup, encrypt it in chunks (each with its own nonce and tag, and the chunk number in the AAD), because a single AES-GCM Cipher in the JDK buffers the whole plaintext when decrypting before it releases any of it. Then wrap the data key three times, once with each admin's RSA public key, using RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec (SHA-256 for both the hash and MGF1). The admin keys should be at least 2048 bits, preferably 3072. Store a header with a format version, one entry per admin (an admin or key ID plus the 384-byte wrapped key), the nonce (or one per chunk), then the ciphertext and the 16-byte GCM tag (one per chunk). To restore, an admin finds their entry, unwraps the data key with their private key, and decrypts with AES-GCM using the same nonce and AAD. If any byte of the ciphertext, nonce, AAD or tag was changed, decryption throws AEADBadTagException, and the restore stops. Encrypting the file directly with RSA isn't possible: RSA-OAEP takes at most 318 bytes per operation with a 3072-bit key, it is orders of magnitude slower than AES, and chunking would leave no integrity across chunks. With hybrid encryption the data is encrypted only once, and adding an admin adds only one wrapped key."
+    answer: "(1) The key comes from a single fast SHA-256 of the password. An attacker with an encrypted file can guess passwords offline at billions per second, trying each candidate key against the GCM tag. Fix: derive the key with a password KDF, Argon2id (Bouncy Castle) or PBKDF2WithHmacSHA256 with at least 600,000 iterations, producing a 256-bit AES key. (2) There is no salt, so the same password always gives the same key: precomputed tables of common passwords work, and equal passwords are visible across users and files. Fix: a fresh random 16-byte salt from SecureRandom for every file, fed into the KDF. (3) The nonce is a fixed all-zero array. Because the same password gives the same key, every file encrypted with that password reuses the same (key, nonce) pair, which repeats the keystream (c1 xor c2 = p1 xor p2) and exposes GCM's hash key so tags can be forged (Lecture 9). Fix: a fresh random 12-byte nonce per encryption (a per-file salt also gives a new key each time). (4) Nothing needed for decryption is stored. Fix: output salt || KDF settings || nonce || ciphertext || tag, so the reader can rebuild the key and nonce. AES-GCM itself is the right choice: a wrong password then simply fails the tag check."
     points:
-      - A fresh random AES-256 data key and nonce per backup; the backup sealed once with AES-GCM (an AEAD)
-      - The data key wrapped with RSA-OAEP for each of the three admins' public keys, with an explicit SHA-256 OAEPParameterSpec and 2048+ (ideally 3072) bit keys
-      - Stored with the backup are the wrapped keys (with admin IDs), the nonce, the ciphertext and the tag, plus a version
-      - An admin unwraps with their private key, then decrypts; any tampering fails the GCM tag check
-      - Direct RSA fails because of the size limit (318 bytes) and the speed; chunked RSA has no overall integrity
-
-  - question: "A colleague says: \"Padding just wastes space. A 4096-bit RSA key with no padding is the safest option, because the big key is what makes RSA secure.\" Explain what is wrong, using a concrete example, and say what you'd use instead and why."
-    kind: Open-ended
-    answer: "Key size only protects against factoring n; it does nothing about the structural flaws of textbook RSA (c = mᵉ mod n with no padding), which exist at every key size. First, it is deterministic: the same message always gives the same ciphertext, so if the possible messages are few (yes/no, a small amount, a known status), an attacker encrypts each guess with the public key and compares. Second, it is malleable: multiplying a ciphertext by kᵉ mod n multiplies the plaintext by k. With the toy key n = 55, e = 3, the ciphertext 13 of m = 7 becomes 13 × 8 mod 55 = 49, which decrypts to 14, with no key and no error. Small messages with a small e can even be recovered by taking an ordinary e-th root. Instead, use RSA-OAEP (RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec), which mixes a fresh random seed into every message through a hash-based mask: equal messages encrypt differently, and a tampered ciphertext fails the padding check. Avoid PKCS #1 v1.5 encryption padding, whose padding errors enabled Bleichenbacher's oracle attack. 3072 bits gives 128-bit security; 4096 is fine but slower. The 66 bytes of padding are a small cost, and for real data you'd use hybrid encryption anyway: AES-GCM for the data, and RSA-OAEP only to wrap the AES key."
-    points:
-      - Key size defends against factoring only; the flaws of textbook RSA exist at any size
-      - Deterministic, so guessable messages are found by encrypting guesses with the public key
-      - Malleable, with an example such as 13 × 2³ mod 55 = 49 decrypting to 14 = 2 × 7
-      - "Use OAEP with explicit SHA-256 parameters (random seed, padding check); avoid PKCS #1 v1.5"
-      - For real data, use hybrid encryption (AES-GCM plus an RSA-wrapped key); 3072-bit keys suffice
+      - A single fast SHA-256 of the password allows fast offline guessing; use Argon2id or PBKDF2 to derive the key
+      - No salt, so the same password always gives the same key; add a random per-file salt
+      - The fixed zero nonce plus a repeated key means nonce reuse, losing secrecy and integrity; use a random 12-byte nonce
+      - Store salt, KDF settings and nonce with the ciphertext and tag
+      - AES-GCM is right; a wrong password fails the tag check

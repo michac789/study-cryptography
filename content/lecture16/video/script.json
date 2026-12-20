@@ -1,31 +1,31 @@
 {
-  "title": "Secure Messaging: Signal & MLS",
+  "title": "How SSH Works",
   "chapters": [
     {
       "id": "intro",
-      "title": "The threat model",
+      "title": "One connection, three layers",
       "color": "#5cc8e0"
     },
     {
-      "id": "x3dh",
-      "title": "Starting a conversation",
+      "id": "kex",
+      "title": "The key exchange",
       "color": "#f08a4b"
     },
     {
-      "id": "ratchet",
-      "title": "The double ratchet",
+      "id": "trust",
+      "title": "Trusting the server",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "trust",
-      "title": "Trust and leaks",
-      "color": "#ee86b4"
+      "id": "login",
+      "title": "Logging in",
+      "color": "#a99bf5"
     },
     {
-      "id": "groups",
-      "title": "Groups",
-      "color": "#a99bf5"
+      "id": "more",
+      "title": "Tunnels and key types",
+      "color": "#7aa7f5"
     },
     {
       "id": "wrap",
@@ -41,219 +41,226 @@
       "title": "Title",
       "beats": [
         {
-          "text": "A chat app relays your messages through its servers. Today: how messengers keep those servers from reading them, even years later."
+          "text": "You type ssh, and seconds later you have a shell on a machine across the world. Today: how SSH does it, step by step.",
+          "tts": "You type S S H, and seconds later you have a shell on a machine across the world. Today: how S S H does it, step by step."
         }
       ]
     },
     {
-      "id": "threat",
+      "id": "layers",
       "chapter": "intro",
-      "title": "The threat model",
+      "title": "Three layers",
       "beats": [
         {
-          "text": "With plain TLS, a message is encrypted to the server. The server decrypts it, stores it, and could read it.",
-          "tts": "With plain T L S, a message is encrypted to the server. The server decrypts it, stores it, and could read it."
+          "text": "SSH runs over one TCP connection, in three layers.",
+          "tts": "S S H runs over one T C P connection, in three layers."
         },
         {
-          "text": "End-to-end encryption treats the server as untrusted. Only the two phones hold the keys; the server just relays ciphertext."
+          "text": "The transport layer does the key exchange, authenticates the server, and encrypts every packet."
         },
         {
-          "text": "And we want more than secrecy: old messages stay safe if a phone is stolen later, and new ones become safe again after a break-in."
+          "text": "Inside it, the user authentication layer proves who you are."
+        },
+        {
+          "text": "And the connection layer carries channels: your shell, sftp, and forwarded ports, all side by side.",
+          "tts": "And the connection layer carries channels: your shell, S F T P, and forwarded ports, all side by side."
         }
       ]
     },
     {
-      "id": "prekeys",
-      "chapter": "x3dh",
-      "title": "Prekeys",
+      "id": "kex",
+      "chapter": "kex",
+      "title": "curve25519-sha256",
       "beats": [
         {
-          "text": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie–Hellman exchange is impossible.",
-          "tts": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie Hellman exchange is impossible."
+          "text": "First, both sides send a KEXINIT list of algorithms. For each slot, the client's first choice the server also supports wins.",
+          "tts": "First, both sides send a kex init list of algorithms. For each slot, the client's first choice the server also supports wins."
         },
         {
-          "text": "So Bob uploads prekeys in advance: a long-term identity key, a signed prekey, and a batch of one-time prekeys."
+          "text": "A widely used choice is curve25519-sha256: the client sends a fresh X25519 public key, just as in Lecture 11.",
+          "tts": "A widely used choice is curve twenty-five five nineteen, S H A two fifty-six: the client sends a fresh X twenty-five five nineteen public key, just as in Lecture 11."
         },
         {
-          "text": "Alice fetches Bob's bundle, checks the signature with his identity key, and can start right away."
+          "text": "The server answers with its own ephemeral key, its long-term host key, and a signature."
+        },
+        {
+          "text": "Both sides now share a secret, and the eavesdropper has only seen public keys."
         }
       ]
     },
     {
-      "id": "x3dh",
-      "chapter": "x3dh",
-      "title": "X3DH",
+      "id": "sessionid",
+      "chapter": "kex",
+      "title": "The exchange hash and session ID",
       "beats": [
         {
-          "text": "This handshake is X3DH. Alice makes a fresh ephemeral key, and runs up to four X25519 exchanges.",
-          "tts": "This handshake is X 3 D H. Alice makes a fresh ephemeral key, and runs up to four X twenty-five five nineteen exchanges."
+          "text": "What does the server sign? The exchange hash, H: a SHA-256 over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret.",
+          "tts": "What does the server sign? The exchange hash, H: a S H A two fifty-six over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret."
         },
         {
-          "text": "Her identity key with Bob's signed prekey, and her ephemeral key with Bob's identity key: together they authenticate both sides."
+          "text": "The first H becomes the session ID. It's unique to this connection, and it never changes, even when the connection re-keys."
         },
         {
-          "text": "Her ephemeral key with the signed prekey, and with a one-time prekey: those add forward secrecy."
-        },
-        {
-          "text": "A KDF over all four outputs gives the shared key. Bob computes the same one when he comes online.",
-          "tts": "A K D F over all four outputs gives the shared key. Bob computes the same one when he comes online."
+          "text": "The keys for each direction are hashed from the secret and H. Then packets go out under an AEAD such as ChaCha20-Poly1305.",
+          "tts": "The keys for each direction are hashed from the secret and H. Then packets go out under an A E A D such as ChaCha twenty Poly thirteen oh five."
         }
       ]
     },
     {
-      "id": "chain",
-      "chapter": "ratchet",
-      "title": "The KDF chain",
-      "beats": [
-        {
-          "text": "Now the double ratchet. The first ratchet is a symmetric KDF chain, one step per message.",
-          "tts": "Now the double ratchet. The first ratchet is a symmetric K D F chain, one step per message."
-        },
-        {
-          "text": "From the chain key, HMAC with the byte 1 gives a message key. HMAC with the byte 2 gives the next chain key.",
-          "tts": "From the chain key, H mack with the byte 1 gives a message key. H mack with the byte 2 gives the next chain key."
-        },
-        {
-          "text": "The message key encrypts one message, then it's deleted. So is the old chain key."
-        },
-        {
-          "text": "HMAC is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
-          "tts": "H mack is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
-          "hold": 0.4
-        }
-      ]
-    },
-    {
-      "id": "java",
-      "chapter": "ratchet",
-      "title": "A toy chain in Java",
-      "beats": [
-        {
-          "text": "In Java, it's two calls to an HmacSHA256 Mac, with different constants.",
-          "tts": "In Java, it's two calls to an H mack S H A two fifty-six Mac, with different constants."
-        },
-        {
-          "text": "Wipe the old chain key, keep the new one, and return the message key. On the JVM, wiping is best effort.",
-          "tts": "Wipe the old chain key, keep the new one, and return the message key. On the J V M, wiping is best effort."
-        },
-        {
-          "text": "Run it on both sides from the same start key, and both derive the same keys, message after message."
-        }
-      ]
-    },
-    {
-      "id": "dhratchet",
-      "chapter": "ratchet",
-      "title": "The DH ratchet",
-      "beats": [
-        {
-          "text": "The second ratchet uses Diffie–Hellman. Every message header carries the sender's current ratchet public key.",
-          "tts": "The second ratchet uses Diffie Hellman. Every message header carries the sender's current ratchet public key."
-        },
-        {
-          "text": "When the conversation changes direction, the new sender makes a fresh ratchet key pair."
-        },
-        {
-          "text": "The new DH output is mixed into a root key, which starts fresh sending and receiving chains.",
-          "tts": "The new D H output is mixed into a root key, which starts fresh sending and receiving chains."
-        },
-        {
-          "text": "So the symmetric ratchet turns per message, and the DH ratchet turns per round trip.",
-          "tts": "So the symmetric ratchet turns per message, and the D H ratchet turns per round trip."
-        }
-      ]
-    },
-    {
-      "id": "healing",
-      "chapter": "ratchet",
-      "title": "Forward secrecy and healing",
-      "beats": [
-        {
-          "text": "Suppose an attacker copies the keys off Alice's phone once, then leaves."
-        },
-        {
-          "text": "Earlier messages stay safe: their keys were deleted. That's forward secrecy."
-        },
-        {
-          "text": "For a short while, the attacker can follow along: the rest of the current chain, and Bob's reply."
-        },
-        {
-          "text": "Then Alice's phone makes a fresh ratchet key the attacker never saw, and the session heals. That's post-compromise security."
-        },
-        {
-          "text": "Healing needs the attacker to be gone. Malware that stays on the phone keeps reading."
-        }
-      ]
-    },
-    {
-      "id": "order",
-      "chapter": "ratchet",
-      "title": "Out-of-order messages",
-      "beats": [
-        {
-          "text": "Networks reorder messages. Each header carries a message number, so Bob knows message 5 arrived before 3 and 4."
-        },
-        {
-          "text": "He steps the chain forward, and stores the skipped keys for 3 and 4, up to a fixed limit."
-        },
-        {
-          "text": "When they arrive, he uses each stored key once and deletes it."
-        }
-      ]
-    },
-    {
-      "id": "safety",
+      "id": "tofu",
       "chapter": "trust",
-      "title": "Safety numbers",
+      "title": "Trust on first use",
       "beats": [
         {
-          "text": "The server hands out identity keys. A malicious server could give Alice its own key instead of Bob's: a man in the middle."
+          "text": "The signature proves the server holds some private key. But is that host key really this server's?"
         },
         {
-          "text": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a QR code.",
-          "tts": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a Q R code."
+          "text": "TLS asks a CA, through a chain to a root. Plain SSH asks you.",
+          "tts": "T L S asks a C A, through a chain to a root. Plain S S H asks you."
         },
         {
-          "text": "If a contact's key changes, the app warns you. Usually it's a new phone, but that's also exactly what an attack looks like."
+          "text": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known_hosts.",
+          "tts": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known hosts."
+        },
+        {
+          "text": "Every later connect must present the same key. That's trust on first use: only the first connection is unprotected."
         }
       ]
     },
     {
-      "id": "leaks",
+      "id": "changed",
       "chapter": "trust",
-      "title": "What isn't hidden",
+      "title": "Host key changed",
       "beats": [
         {
-          "text": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which IP address.",
-          "tts": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which I P address."
+          "text": "If the key ever differs, SSH stops: remote host identification has changed.",
+          "tts": "If the key ever differs, S S H stops: remote host identification has changed."
         },
         {
-          "text": "Every device has its own keys, and senders encrypt to each one. A forgotten linked laptop is another reader."
+          "text": "Either the server was rebuilt, or someone is in the middle. Check the new fingerprint through another channel before you accept it."
         },
         {
-          "text": "And a cloud backup encrypted with the provider's key hands the whole history back to the provider."
+          "text": "And never silence it with StrictHostKeyChecking=no. That switches off server authentication.",
+          "tts": "And never silence it with strict host key checking equals no. That switches off server authentication."
         }
       ]
     },
     {
-      "id": "groups",
-      "chapter": "groups",
-      "title": "Sender keys and MLS",
+      "id": "fingerprint",
+      "chapter": "trust",
+      "title": "Computing a fingerprint",
       "beats": [
         {
-          "text": "Groups. With sender keys, each member sends a chain key to everyone once, then encrypts each message only once."
+          "text": "A public key line has three fields: the type, a Base64 blob, and a comment.",
+          "tts": "A public key line has three fields: the type, a base sixty-four blob, and a comment."
         },
         {
-          "text": "But sender keys only ratchet forward, so they heal poorly, and removing a member means everyone sends new keys to everyone."
+          "text": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed25519 key.",
+          "tts": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed twenty-five five nineteen key."
         },
         {
-          "text": "MLS, RFC 9420, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch.",
-          "tts": "M L S, R F C ninety-four twenty, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch."
+          "text": "Hash it with SHA-256, and write the hash in Base64 without padding.",
+          "tts": "Hash it with S H A two fifty-six, and write the hash in base sixty-four without padding."
         },
         {
-          "text": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the DH ratchet.",
-          "tts": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the D H ratchet.",
-          "hold": 0.4
+          "text": "Five lines of Java, and the result matches ssh-keygen exactly.",
+          "tts": "Five lines of Java, and the result matches S S H keygen exactly."
+        }
+      ]
+    },
+    {
+      "id": "userauth",
+      "chapter": "login",
+      "title": "Password vs public key",
+      "beats": [
+        {
+          "text": "Now the user. With a password, it travels encrypted, but the server sees it. Trust a fake host key once, and the attacker has your password."
+        },
+        {
+          "text": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized_keys.",
+          "tts": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized keys."
+        },
+        {
+          "text": "No secret is sent, and a man in the middle has a different session ID, so he can't replay the signature."
+        }
+      ]
+    },
+    {
+      "id": "agent",
+      "chapter": "login",
+      "title": "Agent forwarding vs ProxyJump",
+      "beats": [
+        {
+          "text": "ssh-agent keeps your decrypted keys in memory and signs on request. The keys never leave it.",
+          "tts": "S S H agent keeps your decrypted keys in memory and signs on request. The keys never leave it."
+        },
+        {
+          "text": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you.",
+          "tts": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you."
+        },
+        {
+          "text": "ProxyJump is the safer path: your client tunnels its own SSH session to the target, and the bastion only relays ciphertext.",
+          "tts": "Proxy jump is the safer path: your client tunnels its own S S H session to the target, and the bastion only relays ciphertext."
+        }
+      ]
+    },
+    {
+      "id": "certs",
+      "chapter": "login",
+      "title": "SSH certificates",
+      "beats": [
+        {
+          "text": "With hundreds of servers, copying keys and trusting on first use don't scale. So OpenSSH has certificates."
+        },
+        {
+          "text": "An SSH CA is just a key pair. It signs a user's key with a key ID, principals, the allowed login names, and a validity window of hours.",
+          "tts": "An S S H C A is just a key pair. It signs a user's key with a key I D, principals, the allowed login names, and a validity window of hours."
+        },
+        {
+          "text": "Servers trust one CA key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts.",
+          "tts": "Servers trust one C A key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts."
+        },
+        {
+          "text": "There are no chains: one CA signs directly, and short lifetimes do most of the revocation.",
+          "tts": "There are no chains: one C A signs directly, and short lifetimes do most of the revocation."
+        }
+      ]
+    },
+    {
+      "id": "forward",
+      "chapter": "more",
+      "title": "Channels and port forwarding",
+      "beats": [
+        {
+          "text": "Port forwarding is just more channels. With ssh -L, your local port 5432 is carried through the tunnel to the bastion.",
+          "tts": "Port forwarding is just more channels. With S S H dash L, your local port fifty-four thirty-two is carried through the tunnel to the bastion."
+        },
+        {
+          "text": "The bastion opens the connection on to the database. That last hop isn't protected by SSH.",
+          "tts": "The bastion opens the connection on to the database. That last hop isn't protected by S S H."
+        },
+        {
+          "text": "Dash R forwards the other way, and dash D gives you a local SOCKS proxy.",
+          "tts": "Dash R forwards the other way, and dash D gives you a local socks proxy."
+        }
+      ]
+    },
+    {
+      "id": "keytypes",
+      "chapter": "more",
+      "title": "Key types",
+      "beats": [
+        {
+          "text": "For new keys, pick Ed25519: small, fast, with no random nonce to get wrong.",
+          "tts": "For new keys, pick Ed twenty-five five nineteen: small, fast, with no random nonce to get wrong."
+        },
+        {
+          "text": "RSA keys still work, signing with rsa-sha2-256 or 512.",
+          "tts": "R S A keys still work, signing with R S A S H A two, two fifty-six, or five twelve."
+        },
+        {
+          "text": "But the old ssh-rsa signature means SHA-1. Once SHA-1 collisions became practical, OpenSSH switched it off by default. Upgrade the old side; don't re-enable it.",
+          "tts": "But the old S S H R S A signature means S H A one. Once S H A one collisions became practical, open S S H switched it off by default. Upgrade the old side; don't re-enable it."
         }
       ]
     },
@@ -263,14 +270,15 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this when judging 'end-to-end encrypted' claims: ask who holds the keys, and what happens to backups and linked devices."
+          "text": "Git over SSH: the key you sign with picks your account. Check the host's published fingerprint on first connect.",
+          "tts": "Git over S S H: the key you sign with picks your account. Check the host's published fingerprint on first connect."
         },
         {
-          "text": "In messengers built on the Signal protocol, and in MLS, the IETF standard for groups.",
-          "tts": "In messengers built on the Signal protocol, and in M L S, the I E T F standard for groups."
+          "text": "CI deploy keys, with a pinned known_hosts file. Bastions, with ProxyJump and short-lived certificates.",
+          "tts": "C I deploy keys, with a pinned known hosts file. Bastions, with proxy jump and short-lived certificates."
         },
         {
-          "text": "And when you build chat features: use a vetted library, and keep the server blind."
+          "text": "And rotating host keys: plan it, so people don't learn to click yes."
         }
       ]
     },
@@ -280,9 +288,12 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Prekeys and X3DH start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
-          "tts": "Prekeys and X 3 D H start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
-          "hold": 1.5
+          "text": "Recap: an ephemeral X25519 exchange, a host key signature over H, and H as the session ID.",
+          "tts": "Recap: an ephemeral X twenty-five five nineteen exchange, a host key signature over H, and H as the session ID."
+        },
+        {
+          "text": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use ProxyJump, not agent forwarding; certificates at scale.",
+          "tts": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use proxy jump, not agent forwarding; certificates at scale."
         }
       ]
     }

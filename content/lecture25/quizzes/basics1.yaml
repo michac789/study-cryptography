@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of post-quantum cryptography (Shor and Grover, harvest now decrypt later, the NIST standards ML-KEM, ML-DSA and SLH-DSA, KEMs, sizes, hybrid TLS and Java 21 with Bouncy Castle).
+description: The key lifecycle, KMS and HSM, envelope encryption, rotation and key IDs, crypto agility, keeping secrets out of code, and picking the right primitive.
 questions:
-  - question: Which of these would a large quantum computer running Shor's algorithm break?
+  - question: In envelope encryption, what is the job of the key-encryption key (KEK)?
     kind: Definition
     options:
-      - text: AES-256 encryption, because Shor speeds up every key search
-        explanation: Shor attacks factoring and discrete logarithms. AES has neither structure; only Grover's generic search applies, and AES-256 keeps about 128-bit security.
-      - text: RSA, Diffie–Hellman and elliptic curves (X25519, ECDSA, Ed25519)
+      - text: It encrypts the bulk data directly, inside the KMS
+        explanation: Sending bulk data to the KMS is what envelope encryption avoids. A local data key (DEK) encrypts the data.
+      - text: It wraps (encrypts) the data keys and never leaves the KMS
         correct: true
-        explanation: Their security rests on factoring (RSA) or discrete logarithms (DH and elliptic curves), which Shor's algorithm solves efficiently.
-      - text: SHA-256 hashing, because Shor finds collisions in any hash
-        explanation: Hash functions aren't built on factoring or discrete logs. Grover gives at most a square-root speed-up on preimages, so SHA-256 stays fine.
-      - text: HMAC-SHA256, because its shared key works like Diffie–Hellman
-        explanation: HMAC is a symmetric construction; Shor doesn't apply, and a 256-bit key keeps about 128 bits against Grover.
+        explanation: Each object has its own DEK, which encrypts the data locally with AES-GCM. The KEK only wraps those small DEKs, and it never leaves the KMS.
+      - text: It is stored next to each ciphertext so the reader can decrypt
+        explanation: That's the wrapped DEK. Storing the KEK itself next to the data would defeat the point.
+      - text: It derives a nonce for each AES-GCM encryption
+        explanation: Nonces come from SecureRandom or a counter (Lecture 9), not from the KEK.
 
-  - question: Grover's algorithm searches N possible keys in about √N steps. What is the approximate security of AES-128 against an attacker running it?
-    kind: Calculation
+  - question: What is the defining property of a hardware security module (HSM)?
+    kind: Definition
     options:
-      - text: About 127 bits
-        explanation: That would be a tiny loss. Grover takes a square root of the search space, which halves the number of bits.
-      - text: About 32 bits
-        explanation: That would be a fourth root. √(2¹²⁸) = 2⁶⁴.
-      - text: About 64 bits
+      - text: It stores keys in an encrypted database table, decrypted on each request
+        explanation: An encrypted table still hands the key to whoever decrypts it. An HSM never hands the key out.
+      - text: It speeds up AES, so that bulk data can be sent to it for encryption
+        explanation: HSMs can do crypto, but they aren't built for bulk throughput; that's why envelope encryption exists.
+      - text: It generates random passwords for users
+        explanation: Generating passwords isn't what makes it an HSM.
+      - text: Keys are made and used inside tamper-resistant hardware, never exported
         correct: true
-        explanation: √(2¹²⁸) = 2⁶⁴, so AES-128 drops to about 64-bit security, which is why AES-256 is the post-quantum recommendation for long-lived data.
-      - text: Zero bits; AES-128 is completely broken
-        explanation: Grover only weakens symmetric ciphers; it doesn't break them the way Shor breaks RSA.
+        explanation: Your code sends data in and gets results back (a wrapped key, a signature). Not even an administrator can export the key, which is what makes it the safest home for a KEK or a signing key.
 
-  - question: You want about 128-bit security for a symmetric key even against a quantum attacker using Grover. What key length should you use?
+  - question: Your service needs to encrypt 2 GB backup files with a key held in a cloud KMS. What's the standard approach?
     kind: Application
     options:
-      - text: 256 bits, such as AES-256
+      - text: Split each file into small chunks and send every chunk to the KMS's encrypt call
+        explanation: That's millions of network round trips against rate limits. Envelope encryption needs one KMS call per file.
+      - text: Ask the KMS to export the key once, and cache it in the service
+        explanation: A KMS key that can be exported loses the main benefit of the KMS. The point is that the KEK never leaves.
+      - text: Encrypt locally with a fresh AES-256 data key; the KMS wraps only that key
         correct: true
-        explanation: Grover halves the bits, so a 256-bit key leaves about 2¹²⁸ steps. This is the "double the key length" rule.
-      - text: 128 bits, since Grover only matters for hashes
-        explanation: Grover is a generic search; it applies to any key search, ciphers included, so 128-bit keys drop to about 64 bits.
-      - text: 3072 bits, like an RSA key
-        explanation: That is an RSA modulus size (Lecture 10), unrelated to symmetric keys; and RSA itself falls to Shor at any size.
-      - text: 512 bits, because Grover quarters the security
-        explanation: Grover takes a square root, which halves the bits; 256 bits is enough. AES doesn't offer 512-bit keys anyway.
+        explanation: That's envelope encryption. Only 32 bytes cross the network; the wrapped data key is stored with the backup, and the KMS unwraps it at restore time.
+      - text: Hash the file with SHA-256 and store the hash in the KMS
+        explanation: A hash isn't encryption (Lecture 3); it can't be reversed to restore the backup.
 
-  - question: What does "harvest now, decrypt later" mean?
+  - question: Your KMS rotates a key by adding version 2 as the new primary. What happens to version 1?
     kind: Definition
     options:
-      - text: Stealing password hashes now and cracking them later with faster GPUs
-        explanation: That is offline password guessing (Lecture 8), unrelated to quantum computers.
-      - text: Servers caching TLS session keys so that old traffic can be decrypted for debugging
-        explanation: That describes key logging, not an attack model.
-      - text: Encrypting data now and rotating its key at some later date
-        explanation: That is key rotation (Lecture 23), not an attack.
-      - text: Recording encrypted traffic now, to decrypt it if a quantum computer arrives later
+      - text: It is deleted immediately, so nothing can use it
+        explanation: Then every ciphertext made with version 1 would become unreadable at once.
+      - text: It keeps encrypting new data alongside version 2
+        explanation: New encryptions use the primary only. Two active encryption keys would make rotation pointless.
+      - text: It becomes decrypt-only, then is retired once no data needs it
         correct: true
-        explanation: The recording contains the classical key exchange (e.g. X25519), which Shor could break later, exposing the session keys and every recorded message.
+        explanation: Old ciphertexts name version 1, so it must stay available to decrypt. A background job re-encrypts (or rewraps) old data under version 2; when nothing refers to version 1, it can go.
+      - text: It is renamed to version 2, so old ciphertexts work with the new key
+        explanation: A new version is a new random key. Old ciphertexts only decrypt with the key that made them.
 
-  - question: Which NIST standard defines ML-KEM, the post-quantum key-encapsulation mechanism derived from Kyber?
+  - question: Why should a stored ciphertext begin with a key ID?
     kind: Definition
     options:
-      - text: FIPS 197
-        explanation: FIPS 197 is AES.
-      - text: FIPS 203
+      - text: So decryption can find the right key version
         correct: true
-        explanation: FIPS 203 (2024) is ML-KEM. FIPS 204 is ML-DSA and FIPS 205 is SLH-DSA.
-      - text: FIPS 204
-        explanation: FIPS 204 is ML-DSA, the lattice-based signature scheme from Dilithium.
-      - text: FIPS 205
-        explanation: FIPS 205 is SLH-DSA, the hash-based signature scheme from SPHINCS+.
+        explanation: With several versions in the keyring, the reader looks up the key by the ID in the header. Without it, old data becomes unreadable the moment a new key becomes primary.
+      - text: To make the ciphertext harder to brute-force
+        explanation: The key ID is public. It identifies the key; it doesn't hide or strengthen anything.
+      - text: Because AES-GCM refuses to decrypt without one
+        explanation: AES-GCM knows nothing about key IDs. It's a convention in your format (or in a library such as Tink).
+      - text: So the key itself can be recovered from the ID if it's lost
+        explanation: The ID is a label, not the key. A lost key can't be recovered from it.
 
-  - question: What is SLH-DSA (FIPS 205) built from, and why is it there alongside ML-DSA?
-    kind: Definition
-    options:
-      - text: Elliptic curves, because they give the smallest signatures
-        explanation: Elliptic-curve schemes are exactly what Shor breaks.
-      - text: Lattices, like ML-DSA, but with smaller signatures
-        explanation: SLH-DSA isn't lattice-based, and its signatures are larger (about 7.8 KB at the smallest), not smaller.
-      - text: Only hash functions; a conservative backup in case lattices fall
-        correct: true
-        explanation: Its security rests only on the hash function, which is well understood; the price is large signatures and slow signing.
-      - text: Large prime numbers, as a quantum-safe version of RSA
-        explanation: Any scheme based on factoring falls to Shor; SLH-DSA uses no number theory at all.
-
-  - question: In ML-KEM, what does Alice get when she encapsulates to Bob's public key?
-    kind: Definition
-    options:
-      - text: Bob's private key, encrypted
-        explanation: Private keys never travel. Bob keeps his private key and uses it to decapsulate.
-      - text: A fresh 32-byte shared secret, plus a ciphertext to send to Bob
-        correct: true
-        explanation: That is the KEM pattern from Lecture 10's KEM/DEM. The shared secret then keys an AEAD such as AES-GCM.
-      - text: A signature over her message
-        explanation: Signing is ML-DSA's job. A KEM establishes a shared key; it doesn't sign.
-      - text: Her own public key, which Bob combines with his, as in Diffie–Hellman
-        explanation: ML-KEM isn't a Diffie–Hellman exchange; only Bob's key pair is involved. Alice sends a ciphertext, not a public key.
-
-  - question: Roughly how big is an ML-DSA-65 signature, compared with an Ed25519 signature?
-    kind: Definition
-    options:
-      - text: The same, 64 bytes
-        explanation: Post-quantum signatures are much bigger; ML-DSA-65 produces 3309 bytes.
-      - text: About 128 bytes, twice Ed25519
-        explanation: "Far bigger than that: about 50 times."
-      - text: About 1 MB
-        explanation: Far too big. ML-DSA-65 signatures are about 3.3 KB.
-      - text: 3309 bytes, versus 64 bytes for Ed25519
-        correct: true
-        explanation: Post-quantum schemes are fast, but keys and signatures grow from tens of bytes to kilobytes. Its public key is 1952 bytes, versus 32 for Ed25519.
-
-  - question: TLS libraries and browsers deploy a hybrid key exchange, X25519 + ML-KEM-768. What does an attacker need to break to learn the session keys?
-    kind: Application
-    options:
-      - text: Both, because both shared secrets feed the key schedule
-        correct: true
-        explanation: X25519 needs a quantum computer, and ML-KEM would need a new mathematical attack (or a broken implementation). Either one alone still protects the session.
-      - text: Either one; the weaker of the two decides
-        explanation: Hybrid combines the secrets, so the stronger one decides, which is the point of the design.
-      - text: Only X25519, because ML-KEM is used just for the signature
-        explanation: ML-KEM is a KEM, not a signature. Both parts contribute to the key.
-      - text: Only ML-KEM-768, because X25519 is sent unencrypted
-        explanation: Every key share is public by design; that isn't a weakness. The X25519 secret still needs a discrete-log break.
-
-  - question: "True or false: a Java 21 program can reliably use ML-KEM by calling `KEM.getInstance(\"ML-KEM\")` with no extra library."
+  - question: "True or false: a developer committed an API token to a Git repository, then deleted it in the next commit. The token is safe again."
     kind: True / False
     options:
-      - text: True, because Java 21 introduced the KEM API specifically for ML-KEM
-        explanation: The `javax.crypto.KEM` API exists in Java 21, but the baseline release doesn't promise an ML-KEM implementation behind it.
-      - text: True, because all JDK providers have supported ML-KEM since Java 8
-        explanation: ML-KEM was only standardised in 2024; older JDKs certainly don't have it.
-      - text: False, because you can't count on it in Java 21; use Bouncy Castle's "BC" provider
+      - text: True, because the token is no longer in the latest version of the code
+        explanation: Every earlier commit is still in the history and in every clone and fork.
+      - text: True, if the second commit was pushed within a few minutes
+        explanation: Automated scanners look for secrets in public repositories quickly. A short window isn't safety.
+      - text: False, because it's still in Git history, so it must be revoked
         correct: true
-        explanation: Register `BouncyCastleProvider` and call `KEM.getInstance("ML-KEM", "BC")` with an `MLKEMParameterSpec.ml_kem_768` key pair. The same JDK APIs carry the built-in versions in newer JDKs.
-      - text: False, because Java can't do key encapsulation at all; you must call a native library
-        explanation: Java 21 has the `KEM` API, and Bouncy Castle provides ML-KEM behind it in pure Java.
+        explanation: Anyone with a clone, a fork or a CI cache has it. The fix is to rotate the token (revoke the old one, issue a new one, inject it at runtime), then optionally clean the history.
+      - text: False, because Git encrypts tokens and the encryption key is also in the repo
+        explanation: Git doesn't encrypt file contents. The token sits in history in plain text.
+
+  - question: What is crypto agility?
+    kind: Definition
+    options:
+      - text: Using the fastest available algorithm on each CPU
+        explanation: Picking by speed is a performance choice. Agility is about being able to change.
+      - text: Encrypting each record with a different algorithm, chosen at random per write
+        explanation: Random algorithm choice adds complexity without adding security.
+      - text: Rotating keys every day
+        explanation: Rotation changes the key. Agility is about changing the algorithm.
+      - text: Designing so an algorithm can be swapped without breaking data or callers
+        correct: true
+        explanation: For example, a format byte that names the algorithm, readers that accept old and new formats during a migration, and algorithm choices kept in one place. MD5, SHA-1, DES and RC4 all had to be replaced.
+
+  - question: A SaaS company gives each customer their own KEK in its KMS, and wraps every data key for that customer's data with it. A customer leaves and asks for their data to be erased, including from backups. What does destroying their KEK achieve?
+    kind: Application
+    options:
+      - text: Nothing, because the data keys are stored in plaintext next to the data
+        explanation: In envelope encryption the data keys are stored wrapped, not in plaintext.
+      - text: All their wrapped data keys, and so all their data, become permanently unreadable, even in old backups
+        correct: true
+        explanation: That's crypto-shredding. The ciphertext may still exist in backups, but no one can unwrap the DEKs without the destroyed KEK. It only works if the KEK really has no other copies.
+      - text: It deletes the customer's rows from the database
+        explanation: Destroying a key doesn't delete any rows. It makes the encrypted data unreadable.
+      - text: It re-encrypts their data under a new key
+        explanation: Destruction is the opposite of re-encryption; nothing will be able to decrypt the data again.
+
+  - question: Using the course's cheat sheet, which pairing is correct?
+    kind: Application
+    options:
+      - text: "Storing user passwords: AES-GCM"
+        explanation: Passwords are hashed with a slow, salted function (Lecture 10), never stored encrypted.
+      - text: "Proving who signed a release: HMAC-SHA256"
+        explanation: An HMAC needs a shared key, so every verifier could forge. Signing needs a private key, such as Ed25519 (Lecture 13).
+      - text: "Storing user passwords: Argon2id, bcrypt or PBKDF2"
+        correct: true
+        explanation: Slow, salted password hashes (Lecture 10). Argon2id is OWASP's first choice; PBKDF2 is the FIPS-friendly option that's built into the JDK.
+      - text: "Generating a session token: SHA-256 of the current time"
+        explanation: The time is guessable. Session tokens come from SecureRandom (Lecture 2).
+
+  - question: A customer contract requires "FIPS 140-3 validated cryptography". What does "validated" mean?
+    kind: Definition
+    options:
+      - text: A specific version of the crypto module was tested by an accredited lab and listed by NIST's validation program
+        correct: true
+        explanation: The listing names the module, its version and its approved mode; using an unlisted build, or running outside the approved mode, doesn't count.
+      - text: The code uses AES and SHA-256, which are FIPS algorithms
+        explanation: Approved algorithms are necessary but not enough; the module that implements them must itself be tested and listed.
+      - text: The library is open source, so anyone can review its code
+        explanation: Public code helps review, but validation is a formal test of a specific module by an accredited lab.
+      - text: Your security team has reviewed how the library is called
+        explanation: An internal review is useful, but it isn't the formal validation that the contract asks for.

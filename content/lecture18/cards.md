@@ -1,78 +1,80 @@
-<!-- Lecture 18: File, Disk & Email Encryption -->
-# Encrypting Files
-## age: Modern File Encryption
-- **age** is a small, modern file-encryption tool and format: no options to get wrong, one way to do each job
-- **Hybrid encryption** (Lecture 10): a fresh random **file key** per file, wrapped once for each recipient in the header
-- **X25519 recipients** (Lecture 9): a public key such as `age1…`; the sender wraps the file key with an ephemeral X25519 exchange
-- **Passphrase recipient:** the file key is wrapped under a key from **scrypt** (Lecture 8), so guessing is slow
-- **Payload:** ChaCha20-Poly1305 (Lecture 7) in **64 KiB chunks**; the header is protected by an HMAC (Lecture 4)
-| Recipient | Wraps the file key with | Good for |
+<!-- Lecture 18: Secure Messaging: Signal & MLS -->
+# The Threat Model
+## End-to-End Encryption's Threat Model
+- With plain TLS (Lecture 15), messages are encrypted **to the server**, which decrypts, stores and can read them
+- **End-to-end (E2E) encryption** treats the server as **untrusted**: only the sender's and recipients' devices hold the keys; the server just relays ciphertext
+- The server still matters: it stores public keys, queues messages for offline phones, and could **lie about whose key is whose** (a man in the middle, Lecture 11)
+- Goals beyond confidentiality: **forward secrecy** (old messages stay safe if a device is stolen later) and **post-compromise security** (new messages become safe again after a break-in)
+| | TLS to the server | End-to-end |
 |---|---|---|
-| X25519 public key | An ephemeral X25519 exchange | Backups to a key kept offline, sending to a colleague |
-| Passphrase | A key from scrypt | One person, no key files to manage |
+| Who can read messages | Sender, server, recipient | Sender and recipient only |
+| A breached or subpoenaed server leaks | Message content | Metadata, not content |
+| Who holds the keys | Server and client | Only the users' devices |
 
-## Why Large Files Need Chunked AEAD
-- One AEAD call over a 10 GB file needs it all in memory, and no plaintext may be released until the tag at the very end checks out
-- So split the file into chunks and seal each one; but **independent** chunks can be **dropped, reordered, duplicated** or **truncated** and each still decrypts
-- Fix: bind each chunk to its **position** and mark the **last** one; age puts a chunk counter and a last-chunk flag in each nonce
-- Truncation then fails: the new last chunk was sealed as "not final", so its tag check fails
-- In Java: a fresh nonce per chunk, and `updateAAD(fileId ‖ index ‖ finalFlag)` before `doFinal`
-| Attack | Independent chunks | Index + final flag bound in |
+# Starting a Conversation
+## Prekeys and X3DH
+- Problem: Alice wants to send Bob a first message while **Bob's phone is offline**, so a live Diffie–Hellman exchange is impossible
+- Bob uploads **prekeys** to the server in advance: a long-term **identity key** IK_B, a **signed prekey** SPK_B (signed with IK_B, Lecture 13, and replaced now and then) and a batch of **one-time prekeys** OPK_B
+- Alice fetches Bob's bundle, checks the signature, makes an **ephemeral key** EK_A, and runs up to four X25519 exchanges; she sends her first message with IK_A, EK_A and which OPK she used
+| Exchange | Keys | What it adds |
 |---|---|---|
-| Reorder chunks 1 and 2 | Decrypts, scrambled file | **Tag fails** |
-| Drop the last chunk | Decrypts, silently short | **Tag fails** |
-| Splice a chunk from another file | Decrypts | **Tag fails** (file ID or key differs) |
+| DH1 | IK_A with SPK_B | Authenticates Alice |
+| DH2 | EK_A with IK_B | Authenticates Bob |
+| DH3 | EK_A with SPK_B | Forward secrecy |
+| DH4 (if an OPK is left) | EK_A with OPK_B | Extra forward secrecy and replay protection for the first message |
+- The shared key is **KDF(DH1 ‖ DH2 ‖ DH3 ‖ DH4)**; the server deletes each one-time prekey once it's handed out
 
-# Email
-## PGP and GPG
-- **OpenPGP** (RFC 4880, revised by RFC 9580); **GnuPG** (`gpg`) is the common implementation
-- **Hybrid:** a random session key per message encrypts the body; the session key is encrypted to **each recipient's** public key
-- **Web of trust:** instead of CAs, users **sign each other's keys** after checking fingerprints; you trust a key that people you trust have signed
-- **Hard to use:** key management, fingerprint checks and expiry are left to users; long-term keys give **no forward secrecy**; subject lines and headers usually travel unencrypted
-- Signing is where PGP is still common: **Linux package repositories** (apt, rpm) and **signed Git tags and commits**
+# The Double Ratchet
+## The Symmetric KDF Chain
+- After X3DH, each direction has a **chain key**; every message steps the chain once: **message key = HMAC(chain key, 0x01)**, **next chain key = HMAC(chain key, 0x02)** (HMAC from Lecture 5)
+- The message key encrypts **one message** with an AEAD (Lecture 9), then it's **deleted**; the old chain key is deleted too
+- HMAC is one-way, so a stolen chain key gives **future** keys of that chain but **no past** ones
+- Java: `Mac.getInstance("HmacSHA256")`, `mac.init(new SecretKeySpec(chainKey, "HmacSHA256"))`, `mac.doFinal(new byte[] { 0x01 })`; wipe old keys with `Arrays.fill` (best effort on the JVM)
+- **Out-of-order messages:** each message header carries its number N; a receiver that gets message 5 before 3 steps ahead and **stores the skipped keys** for 3 and 4, up to a limit, and deletes each once used
 
-## S/MIME and the Two Kinds of Email Protection
-- **S/MIME** does the same job as PGP with **X.509 certificates** from CAs (Lecture 13), so trust follows certificate chains, not a web of trust
-- Common in companies, where an internal CA can issue certificates to every mailbox
-- **In transit:** SMTP servers upgrade with **STARTTLS** (RFC 3207), hop by hop; it's **opportunistic**, so an attacker who strips the STARTTLS offer gets plaintext
-- **MTA-STS** (RFC 8461) and **DANE** let a domain demand TLS; still, every mail server on the way sees the plaintext
-| | TLS in transit (STARTTLS) | End to end (PGP, S/MIME) |
-|---|---|---|
-| Who can read it | Every mail server it passes | Only the recipients |
-| Protects against | Eavesdroppers on each link | Eavesdroppers and the mail servers |
-| Setup | The mail providers | Every sender and recipient manages keys |
-| Stored mail | Plaintext on the servers | Still encrypted |
+## The DH Ratchet
+- Each message header also carries the sender's current **ratchet public key** (X25519)
+- When the conversation **changes direction**, the new sender makes a **fresh ratchet key pair**; the new DH output is mixed into a **root key** (with a KDF) to start new sending and receiving chains
+- So there are two ratchets: the **symmetric** one turns **per message**, the **DH** one turns **per round trip**
+| Ratchet | Turns | Input | Gives |
+|---|---|---|---|
+| Symmetric (KDF chain) | Every message | The previous chain key | Forward secrecy within a chain |
+| Diffie–Hellman | Every change of speaker | A fresh X25519 exchange | New chains an attacker can't predict |
 
-# Disks and Storage
-## Disk Encryption: XTS
-- A disk reads and writes **fixed-size sectors** (512 or 4096 bytes), and encrypted sectors must be the **same size**: no room for a **nonce or a tag**
-- **XTS** (IEEE 1619, NIST SP 800-38E) is a **tweakable** mode: the **sector number** is the tweak, so identical data in different sectors encrypts differently
-- **No integrity:** a changed ciphertext block decrypts to random garbage without any error, and an old copy of a sector can be put back
-- **Deterministic:** the same data written to the same sector gives the same ciphertext, so someone who sees the disk at two times learns which blocks changed
-- Full-disk tools (BitLocker, FileVault, Linux LUKS) commonly use XTS-AES; it protects a disk that is **lost or stolen while powered off**
+## Forward Secrecy and Post-Compromise Security
+- **Forward secrecy:** steal a phone's keys today and you **can't decrypt yesterday's recorded messages**, because those message and chain keys were deleted
+- **Post-compromise security** ("self-healing"): after a one-time key theft, the attacker can follow along briefly, but once the compromised device starts using a **fresh ratchet key** the attacker never saw (within about a round trip), **later messages are safe again**
+- Healing needs the attacker to be **gone**: one who keeps control of the device, or actively impersonates it, keeps reading
+- Neither property protects messages **kept on the device**: a stolen, unlocked phone still shows its chat history
 
-## Unlocking and the Evil-Maid Attack
-- The disk is encrypted with a **random key**; a **password** (through a slow KDF, Lecture 8) or a **hardware-held key** unlocks it, so changing the password doesn't re-encrypt the disk
-- **Hardware unlock:** a TPM or secure chip keeps the key and releases it only to an **unmodified boot**, and can limit password guesses
-- **Evil maid:** someone with brief access to an unattended laptop tampers with the unencrypted **boot code** to capture the password at the next login, then returns
-- Defences: verified (secure) boot, hardware-held keys bound to the boot state, a PIN at boot, and not leaving devices unattended
-- Disk encryption doesn't help **while the machine is running and unlocked**: malware and logged-in users see plaintext
+# Trust and Leaks
+## Safety Numbers and Key Verification
+- The server hands out identity keys, so a malicious server could hand Alice **its own key** for Bob: a man in the middle
+- **Safety numbers** (Signal shows 60 digits, or a QR code) are a fingerprint of **both identity keys**; compare them in person or over another channel
+- If they match, no one is in the middle; the app warns when a contact's identity key **changes**
+- A changed key is usually a **new phone or a reinstall**, but it's exactly what an attack looks like too; most users never verify, which is why **key transparency** logs are being added by some apps
 
-## Encryption at Rest in the Cloud
-- Cloud storage and databases offer **encryption at rest**: the provider encrypts the data on its disks with keys it manages, usually on by default
-- Protects against **stolen or discarded drives** and some insider access to raw storage
-- **Doesn't** protect against anyone the service lets in: leaked credentials, an over-broad access policy, an app bug; the service decrypts for every authorised request
-- For more, encrypt **client-side** before upload (age, or an AEAD in your code), so the provider only stores ciphertext
-| Threat | Disk / at-rest encryption helps? |
-|---|---|
-| A stolen laptop, powered off | **Yes** |
-| A discarded or stolen cloud drive | **Yes** |
-| Malware on the running laptop | No |
-| A leaked cloud access key | No |
+## What E2E Doesn't Hide: Metadata, Devices, Backups
+- **Metadata** stays visible to the server: who talks to whom, when, how often, message sizes, IP addresses, often the contact list; some apps reduce it (e.g. Signal's sealed sender hides the sender from the server)
+- **Multi-device:** every phone, laptop and tablet has its own keys, and senders encrypt to **each device**; a linked device you forgot about is another reader
+- **Backups:** a chat history backed up to the cloud **without** E2E encryption gives the provider (or whoever breaches it) a readable copy
+- **The endpoint:** malware, screenshots, notifications on a lock screen and the other person forwarding the message are all outside the protocol
+
+# Groups
+## Sender Keys vs MLS
+- **Sender keys:** each member makes a sender chain key (plus a signing key) and sends it to every other member over the pairwise 1:1 sessions; then each message is **encrypted once** and the server fans it out
+- Sender keys ratchet only **symmetrically**: forward secrecy yes, but weak post-compromise security, and **removing a member** means everyone sends new sender keys to everyone
+- **MLS** (Messaging Layer Security, **RFC 9420**) puts members at the leaves of a **binary tree of key pairs** (TreeKEM); each member knows the keys on its path to the root, and the root gives the group secret for the current **epoch**
+- An add, remove or key update re-keys **one leaf-to-root path**: about **log₂(n)** encryptions, not n, and it heals after compromise like the DH ratchet
+| | Pairwise 1:1 sessions | Sender keys | MLS (RFC 9420) |
+|---|---|---|---|
+| Encrypt one message | n − 1 times | Once | Once |
+| Post-compromise security | Yes | Weak | Yes (after an update) |
+| Removing a member | Easy | Everyone re-sends keys | One path update, about log₂(n) |
+| Fits | Small groups | Medium groups | Large groups, standard interop |
 
 ## Where You'll Meet It
-- **Encrypting backups and exports:** a database dump or customer export sealed with age (or chunked AEAD) to a recipient key kept offline
-- **Laptop encryption policy:** BitLocker or FileVault with hardware-held keys, recovery keys escrowed, screens locked when unattended
-- **Signed releases:** checking a package's or Git tag's PGP signature before trusting it
-- **Email:** checking that your domain's mail servers require TLS (MTA-STS), and using S/MIME or PGP when the content must stay secret from the servers
-- **"Encrypted at rest" checkboxes:** knowing what they cover (lost disks) and what they don't (anyone with access)
+- **"End-to-end encrypted" claims:** ask who holds the keys, what happens to backups and linked devices, and how users verify keys
+- **Messengers:** the Signal protocol (X3DH plus the double ratchet) is used by Signal and was adopted by other large messengers; MLS is an IETF standard for group messaging and cross-app interoperability
+- **Building chat features:** don't design your own protocol; use a vetted library (libsignal, an MLS implementation such as OpenMLS) and keep the server blind to content
+- **Code review:** message keys or chain keys kept "for debugging", one key reused for many messages, no limit on stored skipped keys, and identity-key changes accepted silently

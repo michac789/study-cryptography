@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: JWE, kid and JWKS, PASETO, the ID token, PKCE, state and nonce, DPoP, passkeys and session cookies.
+description: Definitions and one-step applications of tunnels and encapsulation, IPsec's ESP and IKEv2, WireGuard's keys, cryptokey routing and handshake, the WireGuard key format, and what a VPN doesn't protect.
 questions:
-  - question: A JWS has three base64url parts. How is a JWE in compact form built?
+  - question: An office and a cloud network are joined by an IPsec VPN in tunnel mode. What does ESP protect in each packet?
     kind: Definition
     options:
-      - text: The same three parts as a JWS, with the payload Base64-encoded twice
-        explanation: Base64 is an encoding, not encryption. Encoding twice hides nothing.
-      - text: "Five parts: header, wrapped key, IV, ciphertext and tag"
+      - text: Only the TCP or UDP payload, while the original IP header stays visible on the internet
+        explanation: That describes transport mode, where the original IP header is kept and only the payload is protected.
+      - text: The whole inner IP packet, carried behind a new outer IP header between the two gateways
         correct: true
-        explanation: RFC 7516. A random content key is wrapped for the recipient (`alg`), and it encrypts the claims with an AEAD (`enc`), with the header as associated data.
-      - text: Two parts, the RSA-encrypted claims and a signature over them
-        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 10).
-      - text: Four parts, a header, the claims, a password-derived salt and a MAC
-        explanation: JWE usually doesn't use a password. Its fifth part is the AEAD tag, and there's also a wrapped key and an IV.
+        explanation: Tunnel mode encrypts and authenticates the complete inner packet, including its addresses; the outer header only names the two gateways (RFC 4303).
+      - text: Only the IP header, so routers can't see the real addresses, while the payload relies on TLS
+        explanation: ESP protects payloads, never just a header. In tunnel mode the inner header is protected along with the rest of the inner packet.
+      - text: Nothing is encrypted; ESP only adds an integrity tag so that changed packets are dropped
+        explanation: That is closer to AH, the older header that only authenticates. ESP encrypts as well, and modern ESP uses an AEAD.
 
-  - question: An API gateway receives a JWT whose header is `{"alg":"ES256","kid":"k2"}`. What is `kid` for?
+  - question: When an IPsec gateway receives an ESP packet, what does the SPI field in the header tell it?
     kind: Definition
     options:
-      - text: It's a nonce the gateway must remember, so the token can't be replayed
-        explanation: Replay protection comes from `exp`, `jti` or a `nonce` claim. `kid` names a key.
-      - text: It's the key itself, Base64-encoded, so the gateway can verify without configuration
-        explanation: A key that arrives in the token proves nothing; the attacker would send their own. `kid` is only a name.
-      - text: It names the hash function, so it overrides `alg`
-        explanation: "`kid` says nothing about the algorithm, and the gateway's config, not the header, fixes the algorithm."
-      - text: It picks which public key in the issuer's trusted JWKS should verify this token
+      - text: Which security association (keys, algorithms, counter) to use
         correct: true
-        explanation: "The issuer publishes several keys (`{\"keys\":[…]}`) during rotation; `kid` selects one of the keys you already trust."
+        explanation: The 32-bit Security Parameters Index names the SA on the receiving side, so the gateway knows which keys to verify and decrypt with.
+      - text: The packet's position in the stream, used to detect replays
+        explanation: That is the sequence number, the field right after the SPI.
+      - text: The nonce for the AEAD, which must be unique for each packet
+        explanation: The SPI stays the same for every packet of an SA, so it can't be a nonce. With AES-GCM the per-packet IV is a separate field.
+      - text: The address of the host behind the gateway that should receive the packet
+        explanation: In tunnel mode that address is in the encrypted inner IP header, not in the SPI.
 
-  - question: In OpenID Connect, which token is the signed statement, for the app, about who signed in?
+  - question: What is exchanged in IKEv2's first exchange, IKE_SA_INIT?
     kind: Definition
     options:
-      - text: The ID token, a JWS from the provider that the app verifies
+      - text: The peers' certificates and signatures, encrypted under a pre-shared key
+        explanation: Certificates and the AUTH payload come in the second exchange, IKE_AUTH, which is already encrypted with keys from the first exchange.
+      - text: The ESP keys themselves, sent across encrypted with the responder's RSA public key
+        explanation: IKEv2 never sends keys across. Both sides derive them from a Diffie–Hellman shared secret.
+      - text: Algorithm proposals, Diffie–Hellman public values and nonces, sent in the clear
         correct: true
-        explanation: Verify its signature with the provider's JWKS key, then check `iss`, `aud` (your client ID), `exp` and `nonce`.
-      - text: The authorization code, which is signed with the user's password
-        explanation: The code is a short-lived, opaque value the app trades for tokens. It isn't a signed statement.
-      - text: The access token, which must always be a JWT readable by the app
-        explanation: The access token is for the API, not the app, and it may be opaque.
-      - text: The `state` value, which the provider signs on the way back
-        explanation: "`state` is a random value the app generated itself; nobody signs it."
+        explanation: Per RFC 7296, IKE_SA_INIT negotiates the algorithms and runs the (EC)DH exchange; both sides then derive the keys of the IKE SA, which protect everything after it.
+      - text: User names and passwords, so the gateway can decide which tunnel to build
+        explanation: User login, if any, happens later, inside the encrypted IKE_AUTH exchange (for example with EAP).
 
-  - question: With PKCE method `S256`, how is the `code_challenge` computed from the `code_verifier`?
+  - question: In WireGuard, what identifies a peer and decides whether its handshake is accepted?
     kind: Definition
     options:
-      - text: HMAC-SHA256 of the verifier, keyed with the client secret
-        explanation: PKCE uses no key at all, which is why it works for mobile apps that can't keep a secret.
-      - text: The verifier itself, sent unchanged
-        explanation: That's the `plain` method. A thief who sees the authorize request then knows the verifier too.
-      - text: base64url (without padding) of SHA-256 of the verifier's ASCII bytes
+      - text: An X.509 certificate, checked against a CA in the configuration
+        explanation: WireGuard's protocol has no certificates or CAs. A tool can distribute keys, but the protocol only sees keys.
+      - text: A user name and password, checked inside the encrypted handshake
+        explanation: WireGuard has no user login. The device's key is the identity.
+      - text: The peer's source IP address and UDP port
+        explanation: The endpoint address can change (roaming); WireGuard updates it from authenticated packets but doesn't trust it as identity.
+      - text: Its static Curve25519 public key, listed in the configuration
         correct: true
-        explanation: "RFC 7636: the verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` gives `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`."
-      - text: The verifier encrypted with the provider's public key
-        explanation: No encryption is involved. A one-way hash is enough, because only the app can later show a value that hashes to it.
+        explanation: Each peer entry is a 32-byte public key; a handshake succeeds only if the other side proves it holds the matching private key.
 
-  - question: What does the OAuth `state` parameter protect against?
-    kind: Definition
-    options:
-      - text: Eavesdropping on the token response
-        explanation: TLS protects the token response. `state` is about whose login the callback belongs to.
-      - text: Cross-site request forgery on the callback, where an attacker's code is fed into your session
-        correct: true
-        explanation: The app stores a random `state` in the user's session, sends it on the redirect, and rejects a callback whose `state` doesn't match.
-      - text: Brute-forcing the user's password at the identity provider
-        explanation: Password guessing at the provider isn't affected by anything the app sends.
-      - text: An expired ID token being accepted
-        explanation: That's what checking `exp` is for.
-
-  - question: In OpenID Connect, the app puts a random `nonce` in the authorize request. Where does it come back, and why?
+  - question: A WireGuard server has a peer with `AllowedIPs = 10.9.0.2/32`. A packet from that peer decrypts correctly, but its inner source address is 10.9.0.7. What happens?
     kind: Application
     options:
-      - text: In the URL fragment, so the browser can delete it after use
-        explanation: The nonce matters because it comes back inside something signed, not in the URL.
-      - text: In the access token, so the API can rate-limit the client
-        explanation: The nonce is for the app, not the API, and rate limiting is unrelated.
-      - text: Nowhere; the provider only stores it in its own logs
-        explanation: If it never came back, the app couldn't check it.
-      - text: Inside the signed ID token, tying the token to this login
+      - text: It's forwarded, because the packet authenticated, so it came from a trusted peer
+        explanation: Authentication says which peer sent it; cryptokey routing also checks that this peer may use that source address.
+      - text: It's dropped, because 10.9.0.7 isn't in that peer's AllowedIPs
         correct: true
-        explanation: Because the nonce sits inside the signature, an attacker can't change it on an old token. The app checks it matches the one it stored.
+        explanation: On receipt, WireGuard checks the inner source IP against the AllowedIPs of the peer whose key decrypted it. This stops one peer spoofing another's address.
+      - text: The peer's AllowedIPs is widened to 10.9.0.0/24 so the packet fits
+        explanation: AllowedIPs only changes by configuration, never from traffic.
+      - text: A new handshake starts, because the address change looks like roaming
+        explanation: Roaming updates the outer endpoint (the peer's public IP and port), not the inner addresses it may use.
 
-  - question: An API accepts DPoP-bound access tokens. Why does a token copied from a log file not work for an attacker?
-    kind: Application
-    options:
-      - text: Each request needs a proof signed by the client's private key
-        correct: true
-        explanation: "RFC 9449: the token's `cnf.jkt` is the SHA-256 thumbprint of the client's public key. Without the private key, no valid proof."
-      - text: DPoP tokens are encrypted, so the attacker can't read the claims
-        explanation: Readability isn't the issue; a bearer token works even unread. The binding to a key is what stops reuse.
-      - text: DPoP tokens expire after one second
-        explanation: DPoP doesn't require tiny lifetimes. The proof is fresh per request; the token can last longer.
-      - text: The API only accepts tokens from IP addresses it has seen before
-        explanation: DPoP is a cryptographic binding to a key, not an IP allowlist.
-
-  - question: A website adds passkeys. What does its database store for each passkey?
-    kind: Definition
-    options:
-      - text: A salted Argon2 hash of the private key
-        explanation: The private key never reaches the site, so there's nothing of it to hash.
-      - text: The private key, encrypted with a key held in the site's KMS
-        explanation: The private key stays in the user's authenticator (or their synced keychain); the site never sees it.
-      - text: A credential ID and the public key that verifies sign-ins
-        correct: true
-        explanation: That's why a database leak exposes nothing an attacker can log in with.
-      - text: The user's fingerprint template
-        explanation: Biometrics, if used, only unlock the authenticator on the device; they're never sent to the site.
-
-  - question: "Why can't a PASETO token be forged with an `alg: none` style trick?"
-    kind: Why not?
-    options:
-      - text: PASETO tokens are always encrypted, so the attacker can't edit them
-        explanation: "`public` tokens are signed and readable, not encrypted. The protection is elsewhere."
-      - text: PASETO verifiers try every algorithm and accept the strongest result
-        explanation: That would be worse. A PASETO verifier is set up for one version and purpose.
-      - text: PASETO signatures are longer than JWS signatures
-        explanation: Length has nothing to do with it.
-      - text: "No `alg` header: the prefix, e.g. `v4.public`, fixes one suite"
-        correct: true
-        explanation: "`v4.public` always means Ed25519. A verifier configured for it rejects any other prefix, so there's nothing to negotiate or downgrade."
-
-  - question: "True or false: a session cookie signed with HMAC-SHA256 keeps its contents secret from the user's browser."
+  - question: "True or false: two WireGuard peers whose CPUs have AES instructions can agree to use AES-GCM instead of ChaCha20-Poly1305."
     kind: True / False
     options:
-      - text: True, because HMAC is a keyed hash and the browser doesn't have the key
-        explanation: The key stops the browser from making a valid tag, not from reading the cookie's contents.
-      - text: False, because HMAC can be reversed by anyone who knows the algorithm
-        explanation: HMAC isn't reversible. The contents are readable simply because they're sent alongside the tag.
-      - text: False, because signing gives integrity, not secrecy
+      - text: True, because the handshake lists the ciphers each side supports and picks one, as TLS does
+        explanation: That is how TLS and IKEv2 work. WireGuard's handshake has no cipher list.
+      - text: True, because the cipher is a configuration setting on each peer
+        explanation: There is no such setting; the algorithms are fixed by the protocol.
+      - text: False, because the suite is fixed and never negotiated; a change means a new protocol version
         correct: true
-        explanation: A signed cookie is the payload plus a tag (Lecture 4), so anyone holding it can decode the payload. Use an AEAD-encrypted cookie or a server-side session for secret contents.
-      - text: True, because cookies marked `HttpOnly` are encrypted by the browser
-        explanation: "`HttpOnly` only hides the cookie from page JavaScript. It doesn't encrypt anything."
+        explanation: WireGuard deliberately uses only Curve25519, ChaCha20-Poly1305 and BLAKE2s. This removes negotiation and downgrade risks, at the cost of agility.
+      - text: False, because AES-GCM is unsafe for network packets
+        explanation: AES-GCM is fine for packets; IPsec and TLS use it everywhere. WireGuard simply chose one suite.
+
+  - question: A WireGuard key is 32 raw bytes. How many characters is it in WireGuard's standard Base64 format?
+    kind: Calculation
+    options:
+      - text: 44, because 32 bytes take 11 groups of 3 bytes (the last one padded), and each group becomes 4 characters
+        correct: true
+        explanation: ceil(32 / 3) = 11 groups, 11 × 4 = 44 characters, ending in one "=" of padding.
+      - text: 64, because each byte becomes two characters
+        explanation: That is hex encoding, not Base64.
+      - text: 43, because Base64 never uses padding
+        explanation: Standard Base64 pads to a multiple of 4 characters; WireGuard keys end with "=". 43 would be unpadded.
+      - text: 60, because the key includes its 12-byte X.509 header
+        explanation: 60 characters is the Base64 of Java's 44-byte encoded key. WireGuard wants only the raw 32 bytes.
+
+  - question: Which is a remote-access VPN rather than a site-to-site VPN?
+    kind: Definition
+    options:
+      - text: An office router with a permanent IPsec tunnel to a cloud network's VPN gateway
+        explanation: Two networks joined by two gateways is site-to-site.
+      - text: Two data centres whose core routers encrypt all traffic between them
+        explanation: "Again two networks and two gateways: site-to-site."
+      - text: A TLS 1.3 connection from a browser to a bank's website
+        explanation: That protects one application connection, not network traffic in general; it isn't a VPN.
+      - text: A developer's laptop whose VPN client connects it to the company network
+        correct: true
+        explanation: Remote access joins one device to a network, and usually authenticates the user as well as the device.
+
+  - question: You use a VPN on café Wi-Fi to reach public websites. Who can no longer see your traffic's contents?
+    kind: Application
+    options:
+      - text: The VPN operator, because the tunnel is encrypted end to end, all the way to each site
+        explanation: The tunnel ends at the VPN operator's gateway, which decrypts everything. You moved trust to it.
+      - text: The websites you visit, which now can't tell who you are
+        explanation: The sites see everything you send them, including logins and cookies that identify you.
+      - text: The café's Wi-Fi operator and anyone else on the local network
+        correct: true
+        explanation: Between your device and the gateway, everything is inside the encrypted tunnel. They can still see that you use a VPN, the gateway's address, and the size and timing of your traffic.
+      - text: Anyone at all, because a VPN makes the traffic anonymous
+        explanation: A VPN changes who can see your traffic; it doesn't make it invisible or anonymous.
+
+  - question: WireGuard runs a fresh handshake about every two minutes. What does each handshake's ephemeral X25519 key pair add?
+    kind: Definition
+    options:
+      - text: Authentication of the peer, since the ephemeral key proves who is connecting each time
+        explanation: The static keys authenticate. An ephemeral key is new each time and proves nothing about identity.
+      - text: Forward secrecy, so a later-stolen static key can't decrypt recorded traffic
+        correct: true
+        explanation: The session keys depend on ephemeral keys that are deleted afterwards (Lecture 11). Frequent rekeying also limits how much traffic any one key protects.
+      - text: Compression, because ephemeral keys are shorter than static keys
+        explanation: Both are 32 bytes, and keys have nothing to do with compression.
+      - text: A different cipher for each session, chosen at random
+        explanation: The cipher is always ChaCha20-Poly1305; only the keys change.

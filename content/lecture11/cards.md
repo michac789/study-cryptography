@@ -1,75 +1,73 @@
-<!-- Lecture 11: Digital Signatures -->
+<!-- Lecture 11: Public-Key Crypto I: Key Exchange -->
+# The Key-Distribution Problem
+## Why Shared Keys Are Hard
+- AES-GCM (Lecture 9) and HMAC (Lecture 5) both assume the two sides **already share a secret key**; they say nothing about how it got there
+- Meeting in person or using a courier doesn't scale: **n people need n(n−1)/2 pairwise keys** (1,000 people: 499,500 keys)
+- On a network, a passive attacker (Lecture 2) reads every message, so the key can't simply be sent
+- **Key exchange** solves it: two parties who have never met agree on a shared secret **in public**, and an eavesdropper can't compute it
+- Each party has a **key pair**: a **private key** it never shares, and a **public key** it can send to anyone
 
-# Sign and Verify
-## How Signatures Work
-- Generate a **key pair**: the **private key** signs and stays secret; the **public key** verifies and can be published
-- **sign(private key, message) → signature**; **verify(public key, message, signature) → true / false**
-- Change one bit of the message (or the signature) and verification fails; without the private key nobody can make a new valid signature
-- Every scheme signs a **hash** of the message, so the hash must be collision-resistant (Lecture 3): a collision would let one signature cover two messages
-- A signature is **not encryption**: the message is still readable. Sign for integrity and authenticity; encrypt separately for secrecy
+# Diffie–Hellman
+## Diffie–Hellman Step by Step
+- Published by Diffie and Hellman in 1976; the picture is **mixing paint**: a public colour + a secret colour, swap the mixtures, add your own secret again, and both get the same final colour
+- Public values: a large prime **p** and a generator **g**; each side picks a random secret exponent and sends **g^secret mod p**
+- Both compute the same value because **(g^a)^b = (g^b)^a = g^(ab) mod p**
+| Step | Alice | Public (Eve sees) | Bob |
+|---|---|---|---|
+| Agree | | p = 23, g = 5 | |
+| Pick a secret | a = 6 | | b = 15 |
+| Send | A = 5^6 mod 23 = **8** | A = 8, B = 19 | B = 5^15 mod 23 = **19** |
+| Combine | 19^6 mod 23 = **2** | | 8^15 mod 23 = **2** |
+- The shared secret 2 = 5^90 mod 23 was never sent; Eve only saw 23, 5, 8 and 19
 
-## Signatures vs MACs
-- A MAC (Lecture 4) uses **one shared key**, so every verifier can also forge, and nobody else can tell who made a tag
-- A signature splits the roles: only the private-key holder can sign, anyone with the public key can check
-- That gives **non-repudiation** (Lecture 2): a third party can be shown that Alice signed, as long as her private key stayed private
-- Signatures are slower and bigger, so between two services that already share a secret, HMAC is still the right tool
-| | MAC (HMAC-SHA256) | Signature (Ed25519) |
+## The Discrete Logarithm
+- To find the secret, Eve must solve **g^a mod p = A for a**: the **discrete logarithm problem**
+- Powers of g mod p jump around with no visible pattern (5^x mod 23: 5, 2, 10, 4, 20, **8**, 17, …), so the only general approach is a search or a cleverer, still-huge computation
+- With p = 23 that's at most 22 tries; with a **2048-bit or larger** prime no known method finds the exponent in practical time
+- The pattern behind all public-key crypto: the **forward** direction is fast (g^a mod p), the **backward** direction is infeasible
+- Real parameters are standard, vetted groups; secrets come from `SecureRandom` (Lecture 2) and are used once
+
+## Man in the Middle
+- Plain Diffie–Hellman proves nothing about **who** sent a public value: it beats a **passive** eavesdropper, not an **active** attacker
+- **Mallory** swaps in her own public value both ways: Alice shares one key with her, Bob another, and she decrypts, reads, re-encrypts and forwards everything
+- Fix: **authenticate the exchange**, so each side checks that the public value really came from the other
+- SSH remembers each server's key on first connect (`known_hosts`) and warns if it changes; messengers let users compare **safety numbers**; on the web, a **trusted third party** vouches for the server's key
+- An "encrypted" channel with an unauthenticated key exchange can still be fully read by whoever sits in the middle
+
+# Elliptic Curves and X25519
+## Elliptic Curves and Key Sizes
+- **Elliptic-curve Diffie–Hellman (ECDH)** plays the same game with **points on a curve**: adding a point to itself n times is fast; recovering n from the result is hard
+- The best known attacks on good curves are much slower than on mod-p groups, so **keys are far smaller** and the maths is faster
+- No need to understand the curve maths: pick a **standard, well-reviewed curve** and a mainstream library
+| Key exchange | Key size for about 128-bit security | Notes |
 |---|---|---|
-| Keys | One shared secret | Private key + public key |
-| Who can verify | Only key holders | Anyone with the public key |
-| Who can create | Everyone who can verify | Only the private-key holder |
-| Non-repudiation | No | Yes |
-| Size | 32-byte tag | 64-byte signature |
+| Diffie–Hellman mod a prime (finite field) | about **3072 bits** | Big numbers, slower; 2048 bits is the usual minimum |
+| ECDH on P-256 | 256 bits | NIST curve, widely supported |
+| **X25519** | **256 bits (32-byte keys)** | Today's default; Curve25519, RFC 7748 |
 
-## What a Signature Proves
-- **Exactly this:** the holder of this private key signed these exact bytes
-- **Not who** the holder is: you need a public key you already trust, or a signed statement binding a name to a key
-- **Not when:** an old signed message replays fine, so put an expiry, timestamp or unique ID **inside** the signed data and check it
-- **Not that you checked it:** `Signature.verify` returns a **boolean**; code that ignores it accepts anything
-- Verify against a key **you** chose in advance, never a key that arrives with the message
+## X25519 in Java
+- **X25519** is Diffie–Hellman on **Curve25519** (RFC 7748): 32-byte private and public keys, fast, and designed to be **hard to implement wrongly** (natural constant-time code; any 32-byte string works as a public key)
+- Java 21: `KeyPairGenerator.getInstance("X25519").generateKeyPair()`, then send `getPublic().getEncoded()` (44 bytes: an X.509 header + the 32-byte key)
+- Rebuild the peer's key with `KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(bytes))`
+- `KeyAgreement ka = KeyAgreement.getInstance("X25519"); ka.init(myPrivate); ka.doPhase(theirPublic, true); byte[] shared = ka.generateSecret();` gives 32 bytes, the same on both sides; the JDK rejects small-order (degenerate) public keys with `InvalidKeyException`
+- **Never use the raw shared secret as a key:** run it through **HKDF** (Lecture 10) with an `info` label per key ("enc", "mac", one per direction), then use AES-GCM
 
-# The Schemes
-## RSA-PSS, ECDSA, Ed25519
-- **RSA-PSS:** RSA key pairs (Lecture 10, 2048 or 3072 bits) with the randomised **PSS** padding. The older **PKCS #1 v1.5** signatures (`SHA256withRSA`, JWT `RS256`) are deterministic and still widely used; prefer PSS for new designs
-- **ECDSA** (usually on **P-256**): small keys and signatures, but needs a fresh secret **nonce** for every signature
-- **Ed25519** (EdDSA, RFC 8032): fast, small, and its nonce is **derived**, not random, so there's no random generator to get wrong
-- For new code prefer **Ed25519**; use ECDSA P-256 or RSA-PSS when a standard, a partner or a compliance rule requires them
-| Scheme | Public key | Signature | Nonce | JWT `alg` |
-|---|---|---|---|---|
-| RSA-PSS, 3072-bit | 384 bytes | 384 bytes | Random salt | `PS256` |
-| ECDSA P-256 | 64 bytes raw (x‖y; 65 with the `04` prefix) | 64 bytes (about 70–72 as DER) | Random `k`, every signature | `ES256` |
-| Ed25519 | 32 bytes | 64 bytes | Derived from key + message | `EdDSA` |
-
-## Signatures in Java
-- One class for all schemes: `Signature.getInstance("Ed25519")`, then `initSign(privateKey)`, `update(msg)`, `sign()` (64 bytes)
-- Verify: `initVerify(publicKey)`, `update(msg)`, `verify(sig)`; **check the boolean** it returns
-- ECDSA: `KeyPairGenerator.getInstance("EC")` with `new ECGenParameterSpec("secp256r1")`, then `Signature.getInstance("SHA256withECDSA")` (DER output; `SHA256withECDSAinP1363Format` gives the raw 64 bytes that JWS expects)
-- RSA-PSS: `Signature.getInstance("RSASSA-PSS")` plus `setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1))`; without parameters, `sign()` throws a `SignatureException`
-- Sign the same message twice: ECDSA and PSS give **different** signatures (both valid); Ed25519 gives the **same** one
-
-# Nonces
-## ECDSA Nonce Reuse
-- Each ECDSA signature is a pair **(r, s)**: r comes from the secret nonce **k** alone; s = (z + r · d) / k mod n, with z the message hash and d the private key
-- Reuse k for two different messages and **r repeats**: two equations, two unknowns. Then k = (z1 − z2) / (s1 − s2), and d = (s1 · k − z1) / r
-- **The game-console case:** the PlayStation 3 signed its software with ECDSA using the same k every time, so its private signing key was computed from public signatures
-- Wallets with faulty random generators lost Bitcoin the same way; even a **slightly biased** k, over many signatures, can leak the key
-- **Fix: deterministic nonces.** RFC 6979 derives k from the private key and the message hash with HMAC; Ed25519 hashes a secret prefix with the message. Same message, same nonce; different message, different nonce
-
-# JWT
-## JWT Pitfalls
-- A JWT (RFC 7519) is `base64url(header).base64url(payload).base64url(signature)`; the signature covers `header + "." + payload`
-- The payload is **encoded, not encrypted**: anyone holding the token can read the claims
-- The header, `alg` included, is written by **whoever made the token**, possibly the attacker
-- **Safe check:** pin the algorithm and key in server config, reject any other `alg`, verify the signature over the exact bytes, and only then read the claims and check `exp`, `iss` and `aud`
-| Pitfall | What the attacker does | Fix |
+# Forward Secrecy
+## Ephemeral Keys and Forward Secrecy
+- A **static** key pair is reused for months or years; an **ephemeral** key pair is generated **fresh for one session** and deleted afterwards
+- With a static key, an attacker who **records traffic today** and steals the key **later** decrypts every recorded session
+- **Forward secrecy:** with ephemeral keys, a later leak of the long-term key reveals **no past session**; the long-term key is only used to **authenticate**
+- TLS 1.3 dropped static key exchange: its certificate-based handshakes always use **ephemeral (EC)DH**
+| | Static key exchange | Ephemeral key exchange |
 |---|---|---|
-| `alg: none` | Sends an unsigned token (`{"alg":"none"}`, empty signature) | Never accept `none`; require the configured algorithm |
-| RS / HS confusion | Sets `alg: HS256` and HMACs the token with the server's **RSA public key** as the secret | Pin the algorithm and the key type; never let the header choose |
-| Claims before verify | Edits claims a sloppy service reads before (or without) verifying | Verify first, then decode and check `exp`, `iss`, `aud` |
+| Key pair lifetime | Months or years | One session |
+| Long-term key leaks later | **All recorded sessions** decrypted | Past sessions stay safe |
+| Long-term key's job | Key exchange (and identity) | Authentication only |
+| Forward secrecy | No | **Yes** |
 
 ## Where You'll Meet It
-- **Sign-in tokens:** JWT / JWS access tokens, **OpenID Connect** ID tokens, **SAML** assertions (signed XML from an identity provider)
-- **Code and package signing:** app stores, OS updates, Linux package repositories and Maven Central check signatures before installing
-- **Git:** `git commit -S` signs a commit with an SSH or GPG key, and hosting sites show it as verified
-- **Key exchange:** Diffie–Hellman needs authentication (Lecture 9); signing the exchange provides it
-- **Code review:** look for an ignored `verify()` result, `alg` read from the token, a verification key taken from the message, and `RSASSA-PSS` without `setParameter`
+- **TLS handshakes:** browsers and servers typically send an X25519 `key_share` in TLS 1.3, fresh for each connection
+- **SSH:** `curve25519-sha256` is a widely used key exchange; the `known_hosts` file is how SSH authenticates the server's key
+- **VPNs:** WireGuard is built on Curve25519; IPsec/IKE also runs (EC)DH key exchanges
+- **End-to-end encrypted messengers:** keep running fresh X25519 exchanges as you chat, so a key stolen later can't decrypt old recorded messages; safety numbers authenticate the other person
+- **Code review:** look for a raw `generateSecret()` used directly as an AES key, key pairs saved and reused "for efficiency", and public keys accepted without any authentication

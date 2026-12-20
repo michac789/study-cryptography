@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of SSH's three layers, the key exchange and session ID, host keys and trust on first use, fingerprints, public-key login, the agent and ProxyJump, SSH certificates, port forwarding and key types.
+description: The curve equation, the point at infinity, adding and doubling points, the order of G, double-and-add, the discrete log, and the named curves.
 questions:
-  - question: SSH runs as three layers. Which one authenticates the **server**?
+  - question: On an elliptic curve used in crypto, what role does the extra point O (the "point at infinity") play?
     kind: Definition
     options:
-      - text: The user authentication layer
-        explanation: That layer proves who the user is, and it runs only after the server has already been authenticated.
-      - text: The transport layer, using the server's host key
+      - text: It is the generator G, the point that every public key is a multiple of
+        explanation: The generator is an ordinary point, such as (5, 1) on the toy curve. O is a separate, extra point.
+      - text: It acts as zero, so P + O = P
         correct: true
-        explanation: The transport layer (RFC 4253) runs the key exchange, and the server signs the exchange hash with its host private key. The client checks the signature and that the host key is the right one for this server.
-      - text: The connection layer, when it opens the first channel
-        explanation: The connection layer multiplexes channels such as shells and forwarded ports; authentication is already done by then.
-      - text: None of them; SSH relies on the TCP connection to the right IP address
-        explanation: An IP address proves nothing to an active attacker. SSH authenticates the server cryptographically with its host key.
+        explanation: "O is the identity element of point addition. P + (−P) gives a vertical line that never meets the curve again, and the sum is defined to be O."
+      - text: It is the private key, kept secret by its owner
+        explanation: A private key is a number d, not a point. The public key is the point d × G.
+      - text: It marks a point that failed validation
+        explanation: O is a normal member of the group. Validation should still reject O as a public key, but O itself isn't an error marker.
 
-  - question: What does **trust on first use** mean for an SSH client?
-    kind: Definition
-    options:
-      - text: The client trusts any server whose key is signed by a CA in the operating system's trust store
-        explanation: That is how TLS with X.509 works (Lecture 13). Plain SSH host keys aren't signed by anyone.
-      - text: The client trusts a server only after the user has logged in with a password once
-        explanation: User authentication says nothing about the server's identity, and a password sent to a fake server is simply stolen.
-      - text: It saves the host key on the first connect, then insists on the same key later
-        correct: true
-        explanation: The first connection is the weak point; every later connection is checked against the saved key, and a different key triggers a loud warning.
-      - text: The client trusts the first cipher the server offers
-        explanation: Algorithm negotiation is a separate step; trust on first use is about the server's host key.
-
-  - question: "How is an OpenSSH `SHA256:` fingerprint computed from a line `ssh-ed25519 AAAAC3Nza… alice@laptop`?"
-    kind: Definition
-    options:
-      - text: Base64-decode the middle field to get the key blob, take its SHA-256, and write the hash in Base64 without padding
-        correct: true
-        explanation: That gives the 43-character value after `SHA256:` that `ssh-keygen -lf` prints.
-      - text: Take the SHA-256 of the whole line, including the type and the comment, and write it in hex
-        explanation: The type and comment aren't hashed (the comment can change freely), and the format is unpadded Base64, not hex.
-      - text: Take the SHA-256 of the Base64 text itself, without decoding it
-        explanation: The hash is over the decoded bytes of the blob; hashing the text gives a different value.
-      - text: Encrypt the key with the server's host key and keep the first 32 bytes
-        explanation: A fingerprint is a hash, not an encryption; anyone can compute it from the public key alone.
-
-  - question: In SSH, what is the **session ID**?
-    kind: Definition
-    options:
-      - text: A random number the client picks and sends in the clear
-        explanation: The session ID isn't chosen by one side; it comes out of the key exchange.
-      - text: The server's host key fingerprint
-        explanation: The host key is one of the inputs, but the session ID is unique to each connection.
-      - text: The user's name plus the connection's port number
-        explanation: Neither is secret or unique enough; the session ID is a hash.
-      - text: The exchange hash H of the first key exchange
-        correct: true
-        explanation: It stays the same when the connection re-keys, and it is included in every user's public-key signature, which binds that signature to this connection.
-
-  - question: During public-key user authentication, what does the client do?
-    kind: Definition
-    options:
-      - text: It sends its private key to the server, encrypted under the session keys
-        explanation: The private key never leaves the client (or its agent); only a signature is sent.
-      - text: It signs data including the session ID; the server checks it with `authorized_keys`
-        correct: true
-        explanation: This is the publickey method of RFC 4252. Because the session ID is in the signed data, the signature is only good for this connection.
-      - text: It encrypts the user's password with the server's public key
-        explanation: That describes neither SSH password nor public-key login; public-key login involves no password.
-      - text: It sends the SHA-256 fingerprint of its public key, which the server compares with its list
-        explanation: A fingerprint is public, so sending it proves nothing. The client must prove it holds the private key, with a signature.
-
-  - question: What does `ssh-agent` do?
-    kind: Definition
-    options:
-      - text: It copies your private keys to every server you log in to, so you don't need them locally
-        explanation: Copying private keys to servers is exactly what you should avoid; the agent keeps keys on your machine.
-      - text: It checks host keys against `known_hosts` on behalf of the client
-        explanation: The SSH client checks host keys itself; the agent is about user keys.
-      - text: It keeps decrypted keys in memory and signs requests on your behalf
-        correct: true
-        explanation: You type the passphrase once; the client asks the agent for a signature through `SSH_AUTH_SOCK` whenever it logs in.
-      - text: It generates a new key pair for every connection
-        explanation: Ephemeral keys for the key exchange are made by the client itself; the agent stores long-term user keys.
-
-  - question: You need to reach `app1` through a bastion host. Which option keeps the bastion from using your credentials?
+  - question: G = (5, 1) is on the toy curve y² = x³ + 2x + 2 mod 17. Which point is −G, the mirror image of G?
     kind: Application
     options:
-      - text: "`ssh -J bastion app1` (ProxyJump)"
+      - text: (−5, −1)
+        explanation: Coordinates live mod 17, so they are always 0 to 16. Only y changes sign, and −1 is written as 16.
+      - text: (12, 1)
+        explanation: The mirror image keeps x and negates y, not the other way round.
+      - text: (5, 16)
         correct: true
-        explanation: The bastion only relays encrypted bytes. Your agent and keys stay on your machine, and app1's host key is checked by your own client.
-      - text: "`ssh -A bastion`, then `ssh app1` from there"
-        explanation: Agent forwarding lets anyone with root on the bastion ask your agent to sign logins as you while you're connected.
-      - text: Copy your private key to the bastion, protected by a passphrase
-        explanation: The key is now on a shared machine, where its file can be copied and the passphrase captured or guessed offline.
-      - text: Use password login to app1 from the bastion
-        explanation: Your password is typed on the bastion, where a compromised host can capture it.
+        explanation: "−(x, y) = (x, p − y) = (5, 17 − 1). It's also 18G: since G has order 19, 18G + G = O."
+      - text: (1, 5)
+        explanation: Swapping the coordinates gives a different point that isn't on the curve (5² = 25 ≡ 8, but 1³ + 2 + 2 = 5).
 
-  - question: In an OpenSSH certificate, what are the **principals**?
+  - question: The doubling formula needs to divide by 2 mod 17. What is 2⁻¹ mod 17?
+    kind: Calculation
+    options:
+      - text: "9"
+        correct: true
+        explanation: "2 · 9 = 18 ≡ 1 (mod 17), so multiplying by 9 is the same as dividing by 2. In Java: `BigInteger.TWO.modInverse(BigInteger.valueOf(17))`."
+      - text: "8.5"
+        explanation: Mod p there are no fractions; the inverse is the whole number that multiplies with 2 to give 1.
+      - text: "15"
+        explanation: 15 ≡ −2, the negative of 2, not its inverse. 2 · 15 = 30 ≡ 13.
+      - text: "1"
+        explanation: 2 · 1 = 2, not 1.
+
+  - question: How does the geometric picture of point doubling (P + P) differ from adding two different points?
     kind: Definition
     options:
-      - text: The CA's private keys
-        explanation: The CA's private key signs certificates and is never inside one.
-      - text: The intermediate CAs between the certificate and the root
-        explanation: OpenSSH certificates have no chains; one CA signs each certificate directly.
-      - text: The ciphers the certificate holder may use
-        explanation: Ciphers are negotiated by the transport layer, not set by certificates.
-      - text: The user or host names the certificate is valid for
+      - text: Doubling reflects P over the y-axis
+        explanation: Reflection over the x-axis (flipping y) is the last step of both rules; it doesn't replace the line.
+      - text: Doubling always gives O
+        explanation: Only P + (−P) gives O. 2G on the toy curve is (6, 3).
+      - text: Doubling multiplies both coordinates by 2 mod p
+        explanation: Point arithmetic isn't coordinate-wise. 2 · (5, 1) = (10, 2) isn't even on the toy curve.
+      - text: It uses the tangent line at P instead of a line through two points
         correct: true
-        explanation: They are set with `-n` when signing; a server accepts a user certificate only for a login name listed in its principals (by default).
+        explanation: "With only one point there's no chord; the tangent's slope comes from the curve equation. For G = (5, 1) it's 77/2 ≡ 13 (mod 17), giving 2G = (6, 3)."
 
-  - question: "What does `ssh -L 5432:db.internal:5432 bastion` do?"
+  - question: On the toy curve, G has order 19 and 2G = (6, 3). What is 21G?
+    kind: Calculation
+    options:
+      - text: O
+        explanation: 19G is O. 21G is two steps further.
+      - text: (6, 3)
+        correct: true
+        explanation: "Scalars work mod the order: 21 ≡ 2 (mod 19), so 21G = 19G + 2G = O + 2G = (6, 3)."
+      - text: (5, 1)
+        explanation: That's G, which equals 20G. 21G is one more step.
+      - text: It isn't defined, because 21 is larger than the number of points
+        explanation: Any integer multiple is defined; you just reduce the scalar mod n.
+
+  - question: Double-and-add computes 6G, with 6 = 110 in binary. Which sequence of points does it produce?
     kind: Application
     options:
-      - text: It makes `bastion` listen on port 5432 and send connections back to your machine
-        explanation: That is remote forwarding (`-R`).
-      - text: Your local port 5432 is carried through SSH to `bastion`, which connects on to `db.internal:5432`
+      - text: G, 2G, 4G, 6G
+        explanation: Doubling 2G gives 4G, but the second bit is 1, so an "add G" comes first, giving 3G, then the final doubling gives 6G.
+      - text: G, 2G, 3G, 4G, 5G, 6G
+        explanation: That's repeated addition, which takes n − 1 steps and is hopeless for 256-bit keys.
+      - text: G, 2G, 3G, 6G
         correct: true
-        explanation: This is local forwarding, a `direct-tcpip` channel. Only the leg between you and the bastion is protected by SSH.
-      - text: It encrypts the database's traffic all the way from your machine to `db.internal`
-        explanation: SSH protects the leg to the bastion; from the bastion to `db.internal` the traffic is whatever the database protocol uses.
-      - text: It starts a SOCKS proxy on port 5432
-        explanation: A SOCKS proxy is dynamic forwarding (`-D`).
+        explanation: "Bit 1: start at G. Bit 1: double to 2G, add to 3G. Bit 0: double to 6G. Three operations instead of five."
+      - text: 6G directly, from a lookup table of all multiples
+        explanation: A table of every multiple is impossible for real curves (about 2²⁵⁶ entries).
 
-  - question: Which hash does the `ssh-rsa` **signature algorithm** use, the reason OpenSSH disabled it by default?
+  - question: What is the elliptic-curve discrete logarithm problem that ECDH and ECDSA rely on?
     kind: Definition
     options:
-      - text: MD5
-        explanation: MD5 appears in old fingerprint displays, not in the `ssh-rsa` signature algorithm.
-      - text: SHA-256
-        explanation: RSA with SHA-256 is the newer `rsa-sha2-256` algorithm (RFC 8332), which is still fine.
-      - text: SHA-1
+      - text: Given G and Q = d × G, find d
         correct: true
-        explanation: Once SHA-1 collisions became practical (Lecture 3), signatures over SHA-1 couldn't be trusted. RSA keys keep working with `rsa-sha2-256` or `rsa-sha2-512`.
-      - text: No hash; it signs the raw message
-        explanation: Every practical signature scheme signs a hash of the message (Lecture 11).
+        explanation: Computing d × G is fast with double-and-add; going back from Q to d takes about √n steps with the best known attacks, about 2¹²⁸ for a 256-bit curve.
+      - text: Given d, compute d × G
+        explanation: That's the easy direction, done every time a key pair is generated.
+      - text: Given a point's x coordinate, find its y coordinate
+        explanation: That's easy too (a modular square root); it's how compressed points are decoded.
+      - text: Given the curve equation, count its points
+        explanation: Point counting is an efficient, solved problem; it's how curve designers know the order n.
+
+  - question: Which named curve do Bitcoin and Ethereum use for their signatures?
+    kind: Definition
+    options:
+      - text: P-256 (secp256r1)
+        explanation: P-256 is the NIST curve used for JWT `ES256` and much else, but not by these blockchains.
+      - text: Curve25519
+        explanation: Curve25519 (in Montgomery form) is used for X25519 key exchange.
+      - text: edwards25519
+        explanation: That's the Edwards form behind Ed25519 signatures.
+      - text: secp256k1
+        correct: true
+        explanation: "Both sign transactions with ECDSA on secp256k1. JDK 21's built-in provider doesn't support it; Bouncy Castle does."
+
+  - question: Why does X25519's Montgomery ladder do one point addition and one doubling for every bit of the private key, whatever the bit is?
+    kind: Definition
+    options:
+      - text: Because x-only arithmetic needs twice as many steps as full arithmetic
+        explanation: x-only formulas are actually cheap; the fixed pattern is about not leaking the bits.
+      - text: To make the result different for each run, like a random nonce
+        explanation: The result is deterministic; the same key and point always give the same output.
+      - text: So 0 and 1 bits cost the same, and timing can't reveal them
+        correct: true
+        explanation: "Plain double-and-add only adds for 1 bits, so its timing can leak the key. The ladder's uniform add-plus-double per bit avoids that branch."
+      - text: Because Curve25519 has no point at infinity
+        explanation: It does have one; the ladder simply never needs a special case for it in normal use.
+
+  - question: Curve25519 has a cofactor of 8. What does that mean?
+    kind: Definition
+    options:
+      - text: Its keys are 8 bytes long
+        explanation: X25519 keys are 32 bytes.
+      - text: The number of points on the curve is 8 times the large prime n
+        correct: true
+        explanation: "So the curve has small subgroups (orders dividing 8). X25519 clears the private key's low three bits, making it a multiple of 8, which wipes out any small-order part of a point. P-256, secp256k1 and the toy curve have cofactor 1."
+      - text: The curve's prime p is 8 bits long
+        explanation: The prime is 2²⁵⁵ − 19, a 255-bit number.
+      - text: Every point must be doubled 8 times before use
+        explanation: The cofactor is a count, not a procedure. Clamping the scalar handles it in X25519.

@@ -1,145 +1,185 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about xtime, diffusion, the S-box, ChaCha20's counter and feed-forward, AES hardware versus software, with Java code reviews, plus 2 open-ended questions.
+description: Reasoning about modes, IVs and nonces, padding oracles, malleability and old ciphers, with Java code reviews, plus 2 open-ended questions.
 questions:
-  - question: Using the xtime rule (shift left one bit; if a bit fell off the top, XOR `0x1b`), what is xtime(`0xae`)?
-    kind: Calculation
-    options:
-      - text: "`0x47`"
-        correct: true
-        explanation: 0xae = 1010 1110. Shifted left it is 1 0101 1100; the top bit fell off, so keep 0101 1100 = 0x5c and XOR 0x1b, giving 0x47. FIPS 197 uses this same example.
-      - text: "`0x5c`"
-        explanation: That's the shift without the reduction. A bit fell off the top, so 0x1b must be XORed in.
-      - text: "`0x15c`"
-        explanation: That's 9 bits, which isn't a byte. The overflow bit is dropped and replaced by XORing 0x1b.
-      - text: "`0xae`"
-        explanation: That's the input. xtime always changes a non-zero byte.
-
   - question: |
-      A developer writes the ChaCha20 quarter-round by hand. It compiles, but the RFC 8439 §2.1.1 test vector fails. What's the bug?
+      A service encrypts customer records (JSON) before storing them. `key` is a random 256-bit AES key from `KeyGenerator`. What is the most serious problem?
 
       ```java
-      static int[] quarterRound(int a, int b, int c, int d) {
-          a += b; d ^= a; d = (d << 16) | (d >> 16);
-          c += d; b ^= c; b = (b << 12) | (b >> 20);
-          a += b; d ^= a; d = (d << 8)  | (d >> 24);
-          c += d; b ^= c; b = (b << 7)  | (b >> 25);
-          return new int[] { a, b, c, d };
+      static byte[] encryptRecord(String json) throws Exception {
+          Cipher cipher = Cipher.getInstance("AES");
+          cipher.init(Cipher.ENCRYPT_MODE, key);
+          return cipher.doFinal(json.getBytes(StandardCharsets.UTF_8));
       }
       ```
     kind: Code review
     options:
-      - text: "`a += b` can overflow a 32-bit `int`, so all four words should be declared `long`"
-        explanation: ChaCha20 adds mod 2³², and Java `int` addition wraps mod 2³² already. That's exactly what's wanted.
-      - text: The rotation amounts should all be 8, one per byte
-        explanation: The RFC's amounts are 16, 12, 8 and 7, as written here.
-      - text: "`>>` copies the sign bit; use `>>>` or `Integer.rotateLeft`"
+      - text: The key is too short; AES needs a 512-bit key for customer data that is stored long-term
+        explanation: AES keys are 128, 192 or 256 bits, and 256 is the largest. The key is fine.
+      - text: "`doFinal` should be called in a loop, once per 16-byte block"
+        explanation: "`doFinal` handles the whole input and the padding in one call."
+      - text: "`\"AES\"` defaults to ECB, so equal 16-byte blocks encrypt the same and leak patterns"
         correct: true
-        explanation: A rotation needs a logical shift. With `>>`, a negative `int` fills the top with 1s, which ORs in garbage. `Integer.rotateLeft(d, 16)` avoids the problem.
-      - text: Each XOR must come before the addition, not after
-        explanation: The order add, XOR, rotate is the RFC's order. The bug is in the shift.
+        explanation: In the JDK, `"AES"` alone is `AES/ECB/PKCS5Padding`. Records share field names and values, so repeats show up. Always spell out the mode, e.g. `"AES/CBC/PKCS5Padding"` with a fresh random IV.
+      - text: JSON must be Base64-encoded before it can be encrypted
+        explanation: AES encrypts any bytes. Base64 adds nothing here.
 
-  - question: A small sensor board has no AES instructions. The firmware needs fast symmetric encryption written in software, and an attacker may be able to time it. Which choice fits best?
+  - question: |
+      A notes app encrypts each note like this. What goes wrong?
+
+      ```java
+      private static final byte[] IV = new byte[16];
+
+      static byte[] encrypt(String note) throws Exception {
+          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(IV));
+          return cipher.doFinal(note.getBytes(StandardCharsets.UTF_8));
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The IV never changes, so equal notes (or equal first blocks) give equal ciphertext
+        correct: true
+        explanation: The CBC IV must be fresh and unpredictable per message. Fill 16 bytes from `SecureRandom` each time and store them in front of the ciphertext.
+      - text: The IV is public, so it should be encrypted with the key before being used
+        explanation: The IV isn't meant to be secret. The problem is that it never changes.
+      - text: CBC can't encrypt UTF-8 text with accented characters
+        explanation: CBC encrypts bytes; the character set doesn't matter.
+      - text: "`PKCS5Padding` only works for 8-byte blocks, so AES rejects it"
+        explanation: "In the JDK, `PKCS5Padding` with AES means PKCS #7 padding to 16 bytes. It works."
+
+  - question: |
+      A chat service encrypts every message with AES-CTR like this, using one key for the whole service. What is the most serious problem?
+
+      ```java
+      private static final byte[] COUNTER0 =
+          HexFormat.of().parseHex("a3f1c2d4e5b697880000000000000000");
+
+      static byte[] encrypt(byte[] msg) throws Exception {
+          Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
+          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(COUNTER0));
+          return cipher.doFinal(msg);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: CTR needs padding, so with `NoPadding` any message that isn't a multiple of 16 bytes fails
+        explanation: CTR is a stream mode. It encrypts any length, and the ciphertext is as long as the plaintext.
+      - text: The hex string reveals the key to anyone who reads the code
+        explanation: It is the starting counter block, not the key. It isn't secret, but it must never repeat.
+      - text: Eight bytes of zeros leave too few counter values for long messages
+        explanation: A 64-bit counter covers 2^64 blocks per message, far more than any chat message.
+      - text: Every message reuses one keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ and one known message reveals all
+        correct: true
+        explanation: This is the two-time pad. Each message needs a nonce never used before under this key, e.g. random bytes from `SecureRandom`, stored with the ciphertext.
+
+  - question: |
+      An API decrypts AES-CBC request bodies (IV first) like this. Why is this dangerous even though the key never leaves the server?
+
+      ```java
+      Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+      cipher.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
+      try {
+          byte[] plain = cipher.doFinal(ct);
+          process(plain);
+          return 200;
+      } catch (BadPaddingException e) {
+          return 400;                      // "invalid padding"
+      } catch (IllegalArgumentException e) {
+          return 422;                      // "invalid request data"
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Catching exceptions leaks the stack trace, which contains the key
+        explanation: Neither the status code nor a `BadPaddingException` contains the key.
+      - text: "Two distinct errors form a padding oracle; tweaking and resubmitting decrypts without the key"
+        correct: true
+        explanation: At most 256 requests per byte reveal the plaintext. Return one identical error, and more importantly detect tampered ciphertext with an integrity check before decrypting.
+      - text: CBC decryption is too slow for an API, so it allows denial of service
+        explanation: AES decryption is fast. The leak is in what the responses reveal.
+      - text: "`DECRYPT_MODE` should be `ENCRYPT_MODE`, because CBC decryption runs the block cipher forwards"
+        explanation: CBC decryption uses the block cipher's decryption function. `DECRYPT_MODE` is right.
+
+  - question: A legacy VPN still uses 3DES-CBC and keeps one key for long sessions. By the birthday bound (Lecture 3), after roughly how much data under one key do repeated ciphertext blocks become likely, and why does AES avoid the problem?
+    kind: Calculation
+    options:
+      - text: After about 2^56 bytes, because 3DES is built from 56-bit DES keys
+        explanation: The repeat depends on the block size, not the key size.
+      - text: After about 2^112 blocks, because 3DES gives 112 bits of security
+        explanation: 112 bits is the key search cost. Block repeats come from the 64-bit block.
+      - text: Never, because CBC with a random IV can't produce repeated blocks
+        explanation: CBC hides equal plaintext blocks, but with only 2^64 possible blocks, random-looking blocks still collide by the birthday bound.
+      - text: After about 2^64 blocks of 8 bytes, around 128 EB; AES's keys are longer, so it's the same
+        explanation: The birthday bound for an n-bit block is about 2^(n/2) blocks, so 2^32 for 64-bit blocks, not 2^64.
+      - text: After about 2^32 blocks of 8 bytes, around 32 GB; AES's 128-bit blocks push that to about 2^64 blocks
+        correct: true
+        explanation: With n-bit blocks, collisions appear after about 2^(n/2) blocks. 2^32 × 8 bytes = 32 GB is reachable in a long VPN session, which is one reason 3DES is retired.
+
+  - question: A web app stores `user=alice;admin=0` in a cookie, encrypted with AES-CTR under a fresh random nonce. An attacker flips one bit of the last ciphertext byte, and the app now reads `admin=1`. What is the right fix?
     kind: Application
     options:
-      - text: AES with the classic lookup tables, because tables are the fastest software AES
-        explanation: Fast, but the key-dependent table lookups can leak the key through cache timing.
-      - text: RC4, because it's tiny and needs no tables of its own
-        explanation: RC4's keystream is biased, and TLS forbids it (Lecture 5).
-      - text: 3DES, because it's an older, well-studied standard
-        explanation: 3DES is slow, has 64-bit blocks and is retired (Lecture 5).
-      - text: ChaCha20, because add, rotate and XOR are fast and constant-time on any CPU
+      - text: Verify an integrity tag (e.g. HMAC, Lecture 5, own key) over nonce and ciphertext first
         correct: true
-        explanation: ChaCha20 needs no tables and no special hardware. That's why devices without AES instructions often prefer it.
+        explanation: Encryption hides the cookie but doesn't prove it unchanged. A keyed integrity check detects any edit, and checking it first means tampered data is never decrypted.
+      - text: Switch to AES-256, so the keystream can't be guessed
+        explanation: The attacker never guessed the keystream. Flipping a ciphertext bit flips the plaintext bit with any key size.
+      - text: Switch to CBC with a random IV, because CBC ciphertext can't be edited in a controlled way
+        explanation: CBC is malleable too. Flipping a bit of the IV or of block i−1 flips the same bit of the next plaintext block.
+      - text: Keep the cookie format secret so attackers can't know where `admin` is
+        explanation: That is security by obscurity (Kerckhoffs, Lecture 1); the format is easy to guess or learn.
 
-  - question: "True or false: if the S-box were removed from AES (all other steps and all 10 rounds kept), it would still be secure, because a round key is XORed in every round."
+  - question: "True or false: for data that might be tampered with, CBC with a random IV is safer than CTR, because changing one ciphertext byte garbles a whole plaintext block."
     kind: True / False
     options:
-      - text: True, because ten different round keys, one per round, hide the plaintext completely
-        explanation: Round keys only help if something non-linear sits between them. Without the S-box, they all combine into one linear expression.
-      - text: False, because what is left is linear, so known pairs give solvable equations
+      - text: True, because the garbled block always makes decryption fail
+        explanation: CBC decryption doesn't fail on a garbled block. Only the padding of the last block is checked.
+      - text: True, because the attacker can't control which plaintext bits will change in the next block
+        explanation: They can. A bit flipped in ciphertext block i−1 flips exactly that bit in plaintext block i.
+      - text: False, because a flip in block i−1 (or the IV) flips the same bit in plaintext block i
         correct: true
-        explanation: ShiftRows, MixColumns and AddRoundKey are XORs and fixed linear mixes. The whole cipher becomes linear, and confusion is gone.
-      - text: True, because MixColumns already gives the cipher its diffusion
-        explanation: Diffusion spreads changes, but without confusion the cipher is still a solvable linear system.
-      - text: False, because ShiftRows can't work without S-box outputs
-        explanation: ShiftRows moves any bytes. The real problem is that nothing non-linear is left.
+        explanation: Both modes are malleable, and CBC's padding check can even become an oracle. Editing the IV changes the first plaintext block with nothing garbled at all. Neither mode proves integrity.
+      - text: False, because CTR detects changes and CBC doesn't
+        explanation: Neither detects changes; that isn't what a mode of encryption does.
 
-  - question: You change one byte of the plaintext and run a single full AES round (SubBytes, ShiftRows, MixColumns, AddRoundKey). At most how many of the 16 state bytes differ from the original run?
-    kind: Calculation
+  - question: A video platform must encrypt 4 GB files using all CPU cores at once, with ciphertext exactly as long as the plaintext so byte offsets still line up. Which choice fits?
+    kind: Integrative
     options:
-      - text: "1"
-        explanation: SubBytes and ShiftRows keep it to one byte, but MixColumns then spreads it across its column.
-      - text: "16"
-        explanation: That takes two rounds. After one, the change is still within one column.
-      - text: "4"
+      - text: AES-ECB, because each block is independent and it parallelises perfectly
+        explanation: It parallelises, but equal blocks leak, and it pads, so lengths change.
+      - text: AES-CTR with a unique nonce per file
         correct: true
-        explanation: SubBytes changes 1 byte, ShiftRows moves it, MixColumns spreads it to the 4 bytes of its column, and the round key is the same in both runs. In round 2, ShiftRows sends those 4 to 4 columns, so all 16 can differ.
-      - text: "8"
-        explanation: MixColumns mixes within one column (4 bytes). Nothing in one round reaches a second column.
+        explanation: Every counter block is independent, so all cores can work at once, there is no padding, and any offset can be decrypted on its own. The nonce must never repeat under the key.
+      - text: AES-CBC with a random IV
+        explanation: CBC encryption is sequential (each block needs the previous ciphertext block), and padding makes the output longer.
+      - text: RC4, because stream ciphers have no padding
+        explanation: No padding, but RC4's keystream is biased and it is banned in TLS. Use ChaCha20 or AES-CTR.
+
+  - question: An intern encrypts an image with `Cipher.getInstance("AES")` and is surprised that the picture's outline is still visible. Explain what is happening, why the key size doesn't matter, and what the code should do instead.
+    kind: Open-ended
+    answer: "In the JDK, \"AES\" on its own means AES/ECB/PKCS5Padding. ECB splits the data into 16-byte blocks and encrypts each one independently with the same key, so equal plaintext blocks always give equal ciphertext blocks. Large areas of one colour produce the same blocks over and over, so the outline (the ECB penguin) stays visible; repeats and structure leak, and blocks can be cut, swapped or replayed. A bigger key doesn't help, because the leak comes from the mode, not from AES. Instead, always name algorithm, mode and padding, e.g. AES/CBC/PKCS5Padding with a fresh random 16-byte IV from SecureRandom (or AES/CTR/NoPadding with a nonce never reused under the key), store the IV with the ciphertext, and remember that encryption alone doesn't prove integrity."
+    points:
+      - "`\"AES\"` alone defaults to ECB"
+      - ECB encrypts blocks independently, so equal blocks give equal ciphertext
+      - The leak comes from the mode, so a longer key doesn't help
+      - Name the mode (CBC with a random IV, or CTR with a unique nonce) and store the IV
 
   - question: |
-      A toy AES uses this helper. Encrypting the FIPS 197 test vector throws `ArrayIndexOutOfBoundsException` from `SBOX[...]`. Why?
+      You are reviewing this helper from an old backup tool. List every problem you can find, explain why each one matters, and say how you'd fix it.
 
       ```java
-      static final int[] SBOX = new int[256];   // filled elsewhere
-
-      static int xtime(int b) {
-          return (b << 1) ^ ((b & 0x80) != 0 ? 0x1b : 0);
+      static byte[] encryptBackup(byte[] data) throws Exception {
+          SecretKeySpec key = new SecretKeySpec(
+              "BackupKey2024!!!".getBytes(StandardCharsets.UTF_8), "AES");
+          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(new byte[16]));
+          return cipher.doFinal(data);
       }
       ```
-    kind: Code review
-    options:
-      - text: The reduction constant should be `0x63`, the AES field's constant, instead of `0x1b`
-        explanation: 0x63 is the constant added in the S-box's final bit-mixing step, not the field reduction. xtime reduces with 0x1b (the low byte of 0x11b), as written. The real gap is that bit 8 is never cleared.
-      - text: Nothing masks the result with `& 0xff`, so it can exceed 255
-        correct: true
-        explanation: For 0xae this returns 0x147, not 0x47. Those values break the arithmetic and index past the 256-entry table. Return `((b << 1) ^ ...) & 0xff`.
-      - text: "`b & 0x80` should be `b & 0x01`"
-        explanation: The test is whether the top bit (0x80) is about to fall off. Testing bit 0 would be wrong.
-      - text: An `int` array can't hold bytes; the S-box must be a `byte[]`
-        explanation: An `int[]` holding 0–255 is fine (and avoids Java's signed bytes). The index is what's out of range.
-
-  - question: ChaCha20 has a 32-bit block counter and makes 64-byte keystream blocks. Starting from counter 0, roughly how much data can one key + nonce encrypt before the counter would wrap?
-    kind: Calculation
-    options:
-      - text: About 4 GB (2³² bytes)
-        explanation: 2³² counts blocks, not bytes. Each block is 64 bytes.
-      - text: About 64 KB
-        explanation: That would be a 10-bit counter. The counter is 32 bits.
-      - text: Unlimited, because the nonce changes automatically
-        explanation: The nonce is fixed for one message. Only the counter goes up, and it must never wrap and repeat keystream.
-      - text: About 256 GB (2³² × 64 = 2³⁸ bytes)
-        correct: true
-        explanation: 2³² blocks × 2⁶ bytes = 2³⁸ bytes ≈ 256 GB per key + nonce. Past that, keystream would repeat (Lecture 5's two-time pad).
-
-  - question: After its 20 rounds, ChaCha20 adds the original input state back in, word by word. Why?
-    kind: Why not?
-    options:
-      - text: Without it, anyone could run the rounds backwards from a keystream block and recover the key
-        correct: true
-        explanation: Each round is invertible. Adding the secret input back makes the block function one-way, even for someone who knows the output.
-      - text: To make the keystream block twice as long
-        explanation: The output stays 16 words (64 bytes). Adding doesn't change its length.
-      - text: To put the nonce in a second time, so repeated nonces stay safe
-        explanation: Nothing makes a repeated key + nonce safe. The same inputs still give the same keystream.
-      - text: Because the 20 rounds use only XOR, so an addition is needed somewhere
-        explanation: The rounds already contain additions (the A in ARX). The final addition has a different job.
-
-  - question: Your team's TLS servers have AES-NI, but many users are on older phones without AES instructions. Explain why the phones may prefer ChaCha20 while the servers prefer AES, and why table-based software AES is a poor answer for the phones.
     kind: Open-ended
-    answer: "With AES-NI (or ARMv8's crypto extensions) one CPU instruction runs a whole AES round, so AES is very fast and constant-time, and the JDK uses it automatically. Without those instructions AES must be done in software. Fast software AES uses lookup tables indexed by bytes that depend on the key and data; which table entries are in the cache changes the timing, so an attacker who times many encryptions can learn key bytes. Constant-time software AES (e.g. bitsliced) avoids that but is slower. ChaCha20 is built only from 32-bit add, rotate and XOR (ARX), which every CPU does quickly, needs no tables, and is naturally constant-time, so on phones without AES hardware it is both faster and safer. Clients often list ChaCha20 first when they lack AES hardware, and servers with AES-NI prefer AES."
+    answer: "(1) The key is a string's bytes hard-coded in the source: anyone with the code or the binary has it, every installation shares it, and a human-chosen string has far less entropy than 128 random bits. Generate a random key with KeyGenerator.getInstance(\"AES\") and init(256) (or SecureRandom), and keep it outside the code, e.g. in a key store or secret manager. (2) The IV is 16 zero bytes for every backup: CBC needs a fresh, unpredictable IV per message, otherwise equal backups, or backups that start the same, produce equal ciphertext. Fill the IV from SecureRandom each time and store it in front of the ciphertext. (3) There is no integrity check: CBC is malleable (flipping a bit in block i−1 flips the same bit in block i), and a restore that reports padding errors can become a padding oracle. Add an integrity check over the IV and ciphertext with a separate key, such as an HMAC from Lecture 5, and verify it before decrypting. The mode itself (CBC with PKCS5Padding) is acceptable for legacy data once these are fixed."
     points:
-      - AES instructions run a whole round in hardware, fast and constant-time
-      - Table-based software AES has key-dependent lookups and leaks through cache timing
-      - ChaCha20's ARX operations are cheap everywhere, need no tables, and are constant-time
-      - So clients without AES hardware prefer ChaCha20, and servers with AES-NI prefer AES
-
-  - question: A colleague wrote a toy AES-128 to learn how it works. Describe what one round does to the state (each step and what it contributes), how many rounds and round keys AES-128 uses, and how you would check the toy is correct in Java.
-    kind: Open-ended
-    answer: "The state is 4×4 bytes, filled column by column from the 16-byte block, and XORed with round key 0 before round 1. Each round: SubBytes replaces every byte using the S-box (inversion in GF(2⁸) plus a fixed bit mix), the only non-linear step (confusion); ShiftRows rotates row r left by r places, spreading bytes across columns; MixColumns mixes the 4 bytes of each column with a fixed matrix built from ×1, ×2 (xtime) and ×3 (diffusion; after two rounds every byte depends on every input byte); AddRoundKey XORs in that round's 16-byte key. AES-128 runs 10 rounds, the last without MixColumns, and the key schedule makes 11 round keys. To check it, encrypt the FIPS 197 Appendix C.1 vector (key 000102…0f, plaintext 00112233…ff) and compare with 69c4e0d86a7b0430d8cdb78070b4c55a, and with Cipher.getInstance(\"AES/ECB/NoPadding\") on that one block. ECB is only for the single test block, never for data, and real code should use the JDK's Cipher, not the toy."
-    points:
-      - SubBytes (S-box, non-linear), ShiftRows (rows rotate), MixColumns (mix each column), AddRoundKey (XOR round key)
-      - 10 rounds for AES-128, last without MixColumns; 11 round keys including the one before round 1
-      - Check against the FIPS 197 test vector and `AES/ECB/NoPadding` on one block
-      - ECB only for the test, and real code uses `Cipher`, not the toy
+      - Key from a hard-coded string, so it is shared, guessable and low-entropy; use a random key from `KeyGenerator`, stored outside the code
+      - Fixed all-zero IV, so equal backups or equal starts show up; use a fresh `SecureRandom` IV, stored with the ciphertext
+      - No integrity check, so ciphertext is malleable and padding errors can become an oracle
+      - Verify an integrity check (e.g. an HMAC with its own key) before decrypting

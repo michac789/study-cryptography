@@ -1,6 +1,6 @@
 title: "Test 1: Foundations"
 level: exam
-description: "Lectures 1–4 in one sitting (about 45 minutes): classical ciphers, security goals, attackers and randomness, hash functions, and MACs. 15 multiple-choice and true/false questions, 2 Java code reviews, a sealed-bid commitment puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 1–5 in one sitting (about 45 minutes): classical ciphers, security goals, attackers and randomness, hash functions, inside SHA-256, and MACs. 15 multiple-choice and true/false questions, 2 Java code reviews, a sealed-bid commitment puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: Your build downloads libraries from a public mirror and checks each file's SHA-256 against a value in a lockfile. The lockfile lives in your repository and only changes through code review. An attacker takes over the mirror and replaces one library with a backdoored copy. What happens?
     lecture: 3
@@ -30,19 +30,19 @@ questions:
       - text: Brute-force the pad, which needs about 2^32768 guesses and is therefore safe
         explanation: "Nobody needs to guess: one known plaintext hands over the pad bytes directly."
 
-  - question: A software-as-a-service product sends webhooks to its 500 customers and signs every delivery with HMAC-SHA256 under one secret that all 500 customers are given, so they can verify. What is the most serious problem?
+  - question: "A Merkle tree built as in RFC 6962 hashes each parent as SHA-256 of `0x01 ‖ left ‖ right`: one prefix byte plus two 32-byte child digests, 65 bytes in all. How many times does SHA-256 run its compression function for one parent, and what are the last 8 bytes of the padded input?"
     lecture: 4
-    kind: Application
+    kind: Calculation
     options:
-      - text: Any customer can forge webhooks that the other 499 customers will accept
+      - text: Twice, and the last 8 bytes are `00 00 00 00 00 00 02 08`
         correct: true
-        explanation: With a MAC, whoever can verify can also create tags. Every customer holds the key, so any of them can send a valid "payment succeeded" to someone else's endpoint. Give each customer its own random secret.
-      - text: HMAC keys wear out, so one key used for millions of messages becomes guessable
-        explanation: HMAC-SHA256 has no such per-key message limit in practice; the problem is who holds the key, not how often it's used.
-      - text: With 500 customers, the birthday bound makes two equal tags likely
-        explanation: Tags are 256 bits; 500 customers or millions of messages are nowhere near 2^128. Equal tags wouldn't help a forger anyway.
-      - text: Customers can recover each other's webhook payloads from the tags
-        explanation: A tag doesn't encrypt anything and can't be run backwards. (The payloads aren't encrypted in the first place; a MAC gives no confidentiality.)
+        explanation: "Padding adds at least 9 bytes, so 65 bytes need ⌊(65 + 8) / 64⌋ + 1 = 2 blocks: the 65 bytes, the byte `80`, 54 zero bytes and the length, 65 × 8 = 520 bits = `0x208` (65 + 1 + 54 + 8 = 128)."
+      - text: Twice, and the last 8 bytes are `00 00 00 00 00 00 00 41`
+        explanation: The block count is right, but the length field counts bits, not bytes. `0x41` is 65; the field holds 520 = `0x208`.
+      - text: Once, because 65 bytes is about one block and the padding fits into the spare room of the last 64-byte block
+        explanation: There is no spare room. 65 bytes already overflow one 64-byte block, and even a 56-byte message needs a second block for its padding.
+      - text: Three times, once for each child digest and once for the prefix byte
+        explanation: The compression function eats whole 64-byte blocks, not fields. The 65 bytes plus padding make 128 bytes, which is 2 blocks.
 
   - question: A Vigenère message (A = 0, B = 1, …, Z = 25) is known to begin with the word `ORDERS`, and its ciphertext begins `QRIITS`. What does this crib tell you about the key?
     lecture: 1
@@ -72,19 +72,19 @@ questions:
       - text: About 128 bits, because `SecureRandom` is a CSPRNG
         explanation: A good generator makes each choice unpredictable, but it can't add entropy beyond the number of possible tokens.
 
-  - question: A developer makes 128-bit session IDs from two calls to `ThreadLocalRandom.current().nextLong()`, because it's fast and threads don't wait for each other. Why not?
-    lecture: 2
-    kind: Why not?
+  - question: "An old API signs each query as `sig = SHA-256(secret ‖ msg)` with a 16-byte secret. An attacker sees the query `user=bob&amount=10` (18 bytes) and its sig. Without learning the secret, they compute a valid sig for a longer query ending in `&admin=true`. What is in that longer query?"
+    lecture: 4
+    kind: Application
     options:
-      - text: 128 bits is below OWASP's floor for session IDs
-        explanation: OWASP's floor is 64 bits of entropy, and 128 bits is the usual target. The length is fine; the bits just aren't unpredictable.
-      - text: "`ThreadLocalRandom` isn't thread-safe, so two threads can hand out the same ID"
-        explanation: It's built for concurrent use, with one generator per thread. Thread safety isn't the problem.
-      - text: It's a PRNG, so the IDs an attacker sees let her predict the ones that follow
+      - text: "`user=bob&amount=10&admin=true`, with nothing in between"
+        explanation: The sig is the chain state after the server's padded block, so the attacker can only continue from there, and that padding has to appear in the message. A digest of plain `msg ‖ &admin=true` would need a fresh hash starting with the secret.
+      - text: "`user=bob&amount=10`, padding with the length field `0x90`, then `&admin=true`"
+        explanation: "`0x90` = 144 bits is the length of the query alone. The server hashed secret ‖ msg, 34 bytes, so its padding ends in 272 = `0x110`; the attacker has to count the secret's length too (or try a few guesses)."
+      - text: "`user=bob&amount=10`, the byte `80`, 21 zero bytes, the 8-byte length `0x110`, then `&admin=true`"
         correct: true
-        explanation: "`ThreadLocalRandom` is in the same family as `Random`: a small internal state with outputs that follow from it, so a few observed IDs reveal the state and the IDs issued next. Use one shared `SecureRandom` and 16 or 32 bytes from `nextBytes`."
-      - text: "`nextLong` can return negative numbers, which can't be put safely in a cookie"
-        explanation: The sign only matters when formatting; hex or Base64 of the bytes is fine. What matters is that the values are predictable.
+        explanation: "16 + 18 = 34 bytes = 272 bits = `0x110`, and 34 + 1 + 21 + 8 = 64 is exactly the server's padded block. Loading sig as the state and running the compression function over `&admin=true` plus padding for the new 75-byte total gives SHA-256 of secret ‖ that query."
+      - text: Nothing useful, because the secret sits inside the first block and the attacker would have to recover it before hashing anything further
+        explanation: The secret is already mixed into sig, which is the whole final state. Continuing the chain from that state never needs the secret itself.
 
   - question: |
       A partner calls your payout API with form fields `accountId`, `amountCents` and `sig` (hex). Your service pays out whenever this check passes. `KEY` is 32 random bytes from a secrets manager.
@@ -99,7 +99,7 @@ questions:
       ```
 
       HMAC-SHA256 and a fresh `Mac` per call are fine. List the problems you can find, show how an attacker who sees one valid request would exploit each, and say how you'd fix them.
-    lecture: 4
+    lecture: 5
     kind: Code review
     answer: |
       **1. Ambiguous input.** The MAC covers `accountId + amountCents` glued together, so different field values give the same bytes: `("1", "2500")` and `("12", "500")` both MAC the string `12500`. A tag seen for "pay account 1 $25.00" is also valid for "pay account 12 $5.00" (or `("125", "00")`). **Fix:** MAC an unambiguous encoding, e.g. fields joined with a separator that can't occur in them (`accountId + "\n" + amountCents + ...` with both validated as digits), or length-prefixed fields.
@@ -140,19 +140,19 @@ questions:
       - text: At positions 1 and 2, because the clash at position 0 is only one letter
         explanation: Position 1 also lines up E with E and T with T, and a single clash is enough to rule a placement out.
 
-  - question: A payments API uses the first 16 hex characters (64 bits) of SHA-256 of the request body as an idempotency key, and drops any request whose key it has seen before. About how many distinct requests before two different ones are likely to share a key, so a real payment is wrongly dropped?
-    lecture: 3
-    kind: Calculation
+  - question: SHA-256 and SHA3-256 both take a message in pieces and keep an internal state while they work. Why can an attacker continue `SHA-256(secret ‖ msg)` from its digest, but not `SHA3-256(secret ‖ msg)`?
+    lecture: 4
+    kind: Why not?
     options:
-      - text: About 2^16 = 65,536
-        explanation: That would be the bound for a 32-bit key. With 64 bits it's 2^(64/2).
-      - text: About 2^32 ≈ 4 billion
+      - text: SHA-3's Keccak-f is a one-way function, while each of SHA-256's 64 rounds can be run backwards
+        explanation: It's the other way round. Keccak-f is a permutation, reversible by design; SHA-3's protection comes from what it keeps hidden, not from a one-way step.
+      - text: Its digest is only 256 of the 1,600 state bits; the rest stay hidden
         correct: true
-        explanation: By the birthday bound, an n-bit value collides after about 2^(n/2) random inputs, so 2^32. That's reachable for a busy API; keep the full 256-bit digest (or use a random request ID).
-      - text: About 2^64 ≈ 1.8 × 10^19
-        explanation: That's the cost of matching one particular key. Any two requests colliding is the birthday problem, at about the square root.
-      - text: Never, because SHA-256 is collision-resistant
-        explanation: SHA-256's collision resistance covers its full 256-bit output. Cutting it to 64 bits leaves only 32 bits of collision security.
+        explanation: To keep absorbing, an attacker needs the whole state, and 1,344 bits of it (the capacity and the unread rate) never leave the sponge. A SHA-256 digest, by contrast, is the chain's entire final state.
+      - text: SHA-3 puts a length field in its padding, which SHA-256 doesn't
+        explanation: SHA-256 is the one with a 64-bit length field, and it doesn't stop extension at all; the attacker simply writes out that padding.
+      - text: SHA3-256 starts from a secret random state instead of a public IV
+        explanation: The sponge state starts as all zeros, which is public. Nothing inside either hash is secret; only the data you feed in can be.
 
   - question: |
       What is wrong with this API key generator?
@@ -177,7 +177,7 @@ questions:
         explanation: "`Instant.now()` is thread-safe. The issue is what goes into the key, not concurrency."
 
   - question: After login, a web app sets the cookie `uid=42;role=user.<tag>`, where the tag is the HMAC-SHA256 of `uid=42;role=user` under a random server key. Which statement is true?
-    lecture: 4
+    lecture: 5
     kind: Application
     options:
       - text: The user can't read `role`, because a value with a MAC is hidden
@@ -255,22 +255,22 @@ questions:
       - text: Count the most common ciphertext byte across the file and assume it's `e`
         explanation: Plain frequency analysis fails on the whole file, because each column has a different shift. It works once you split the file into columns.
 
-  - question: "True or false: a Vigenère cipher whose keyword is truly random, as long as the message and never used again has perfect secrecy, just like the one-time pad."
-    lecture: 1
+  - question: "True or false: when the 512-bit block is known, each of SHA-256's 64 rounds can be run backwards, so without the feed-forward (adding the incoming state back at the end) anyone holding the compression function's output and the block could recover the state that went in."
+    lecture: 4
     kind: True / False
     options:
-      - text: False, because Vigenère adds letters mod 26 instead of XOR-ing bits
-        explanation: The operation doesn't matter. Adding a uniformly random shift mod 26 hides a letter just as XOR with a random bit hides a bit.
-      - text: False, because Kasiski's method still finds the length of the key
-        explanation: Kasiski looks for fragments repeated a multiple of the key length apart. A key as long as the message never repeats.
-      - text: False, because frequency analysis still works on each column
-        explanation: Each "column" now holds a single letter with its own random shift, so there are no letter counts to analyse.
-      - text: True, because each letter gets its own random shift, used only once
+      - text: False, because Ch and Maj throw information away and can't be undone
+        explanation: "Undoing a round never inverts Ch or Maj. The shifted words b, c, d, f, g, h still hold the old a, b, c, e, f, g, so Ch and Maj can simply be recomputed; T1, T2, the old d and the old h then follow by subtraction."
+      - text: False, because the round constants Kᵢ are secret, so nobody else can redo a round
+        explanation: "The Kᵢ are public \"nothing up my sleeve\" numbers, the fractional parts of cube roots of primes. Nothing inside SHA-256 is secret."
+      - text: True, but it wouldn't matter, because the state that goes into the compression function is always the public IV
+        explanation: Only the first block starts from the IV. Every later block starts from a chain state that depends on the earlier blocks, and walking back to it from the output is exactly what must stay infeasible.
+      - text: True; since the state is added back, undoing the function needs that very state
         correct: true
-        explanation: "That's a one-time pad over letters: given the ciphertext, every plaintext of that length is equally likely. It has the pad's costs too: a key as long as the data, shared in advance and never reused."
+        explanation: "The output is (the result of 64 rounds) + (incoming state), so the unknown state appears on both sides: to subtract it you'd need it already. Without that addition, running the rounds backwards would hand the state over."
 
   - question: "True or false: a service can use Poly1305 with one fixed 32-byte key as its long-term MAC for API requests, because its 16-byte tags are as safe as HMAC's if they're compared in constant time."
-    lecture: 4
+    lecture: 5
     kind: True / False
     options:
       - text: True, because a 16-byte tag gives 128-bit protection against forgery
@@ -343,13 +343,13 @@ questions:
 
       - question: |
           (c) Design the 10-minute download URL: what the app server puts in it, how it's protected, and exactly how a storage server checks it. Why won't `SHA-256(secret + url)` do, and what can every storage server do with its key that you might not expect?
-        lecture: 4
+        lecture: 5
         kind: Integrative
         answer: |
           - **Contents:** the document digest (or ID), an **expiry time** (now + 10 minutes) and a version, plus `tag = HMAC-SHA256(K, data)` over an **unambiguous encoding** of those fields, e.g. `"v1\n" + digest + "\n" + expires`, so no two field values give the same bytes.
           - **Key:** K is 32 random bytes in a secrets manager, shared by the app servers and the storage servers.
           - **Check:** parse the fields; reject an expiry in the past (or more than 10 minutes ahead); rebuild the same bytes and compute the HMAC with a fresh `Mac` (it isn't thread-safe); decode the received tag from hex or Base64 first, rejecting bad input; compare the raw bytes with `MessageDigest.isEqual`, never `equals`, which leaks timing. The expiry inside the MACed data is what stops old URLs being replayed; reuse within the 10 minutes is intended.
-          - **Why not `SHA-256(secret + url)`:** length extension. From one URL and its digest, an attacker computes a valid digest for the URL plus padding plus `&expires=9999999999`, without the secret. HMAC's outer hash with the key stops this.
+          - **Why not `SHA-256(secret + url)`:** length extension (Lecture 4). From one URL and its digest, an attacker computes a valid digest for the URL plus padding plus `&expires=9999999999`, without the secret. HMAC's outer hash with the key stops this.
           - **The surprise:** a MAC's verifiers can also create tags, so every storage server can mint valid download URLs for any document (and a compromised one hands that power to an attacker). That's acceptable for your own servers, which hold the documents anyway; otherwise use separate keys per storage cluster. A MAC also hides nothing, so the URL's fields are readable.
         points:
           - HMAC-SHA256 with a shared random key over an unambiguous encoding of document, expiry and version

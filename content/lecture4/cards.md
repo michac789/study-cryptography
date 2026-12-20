@@ -1,98 +1,86 @@
-<!-- Lecture 4: MACs: Proving a Message Wasn't Changed -->
-# Integrity Needs a Key
-## What a MAC Is
-- A **message authentication code** takes a **secret key** and a message and returns a short **tag**: `tag = MAC(key, message)`
-- The sender sends **message + tag**; the receiver **recomputes** the tag with the same key and compares
-- Without the key, an attacker can't produce a valid tag for **any** changed or new message (**unforgeable**)
-- Gives **integrity** (it wasn't changed) and **authenticity** (it came from a key holder); it gives **no confidentiality**: the message travels in the clear
-| Attached to the message | Can Mallory change the message and fix it up? |
-|---|---|
-| Nothing | Yes, nobody notices |
-| A hash, `SHA-256(m)` | Yes: no key, so she **recomputes** the hash (Lecture 3) |
-| A MAC tag, `HMAC(k, m)` | **No**: a new tag needs the key |
-## Why hash(key ‖ msg) Fails
-- Gluing a secret onto a hash looks like a MAC, but **SHA-256(key ‖ msg)** is open to **length extension**: the tag is the chain's final state (Lecture 3)
-- From the tag and the length of key ‖ msg, Mallory writes out the padding and keeps hashing, which gives a valid tag for **msg ‖ padding ‖ `&amount=1000000`** without ever seeing the key
-- **SHA-256(msg ‖ key)** avoids that, but the key enters only **after** the message, so Mallory searches **offline**, with no key, for two block-aligned messages that **collide** (same chain state). She gets one tagged, and the tag fits the other: only as strong as the hash's collision resistance (seconds with MD5)
-- **Lesson:** don't invent MACs from a bare hash; use a construction designed and proven as a MAC
-| Construction | Verdict |
-|---|---|
-| `SHA-256(key ‖ msg)` | **Broken**: length extension forges tags |
-| `SHA-256(msg ‖ key)` | **Weak**: a collision for the hash becomes a forgery |
-| `HMAC-SHA256(key, msg)` | **Secure**: the standard choice (RFC 2104) |
-| `HMAC-MD5(key, msg)` | No practical forgery even though MD5 collisions are cheap; still deprecated |
+<!-- Lecture 4: Inside SHA-256 -->
+# Why Look Inside
+## Why Look Inside
+- Lecture 3 treated a hash as a black box: any input in, a fixed-size digest out. But inside, SHA-256 never sees the whole input at once: it works on **fixed 64-byte pieces**, one after another
+- Knowing how those pieces are processed explains a **real attack**: anyone holding a digest can keep hashing from it (**length extension**), which breaks naive "hash a secret plus the data" signing
+- It also explains **why other designs are immune**: the SHA-3 sponge, truncated SHA-2 variants and BLAKE are built so that a digest can't be continued
+- The plan: pad the message, chain the blocks through a **compression function**, look inside that function, then attack it
 
-# HMAC
-## How HMAC Works
-- Two nested hashes (RFC 2104): **HMAC(K, m) = H( (K ⊕ opad) ‖ H( (K ⊕ ipad) ‖ m ) )**
-- **ipad** = the byte `0x36` repeated 64 times, **opad** = `0x5c` repeated; they differ in **4 of every 8 bits**, so they turn one key into two very different **inner** and **outer** keys
-- **Why length extension fails:** the inner digest is **never sent**, and extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra), which is **not the HMAC of any message**: a real outer hash always covers exactly 96 bytes, and a new inner digest needs the key
-- **Why collisions don't help:** K ⊕ ipad is the **first** block, so every internal state depends on the key and there is nothing to search offline; a forger must go through the receiver (2^128 tag requests to hope for an internal collision)
-- Works with any good hash: **HMAC-SHA256** (32-byte tag) is the default; use a **random key** of at least 32 bytes from `SecureRandom` or `KeyGenerator` (Lecture 2), not a password
-| Step | SHA-256 input | Output |
+# Building SHA-256
+## Padding and 512-Bit Blocks
+- SHA-256 processes **512-bit (64-byte) blocks**, so it first **pads** the message to a whole number of blocks
+- **Padding:** append one **1 bit** (the byte `0x80` = `1000 0000`), then **zero bytes**, then the **message length in bits** as a **64-bit** number in the last 8 bytes
+- `abc` is 3 bytes = 24 bits, so it becomes `61 62 63` · `80` · 52 × `00` · `00 00 00 00 00 00 00 18` (`0x18` = 24): exactly one block
+- Padding is **always** added, at least 9 bytes: an L-byte message becomes **⌊(L + 8) / 64⌋ + 1** blocks. **55 bytes** still fit in one block (55 + 1 + 8 = 64); **56 bytes** need two; a 1 MB file (1,048,576 bytes) is **16,385** blocks
+- **Why the length?** It ties the blocks to one exact message, so messages of different lengths can't be lined up into a collision; the chain's security proof relies on it
+![The message abc padded into one 64-byte block: 61 62 63, the byte 80, 52 zero bytes and the 8-byte length 0x18; below, 55 bytes fit in one block, 56 bytes need two, and a 1 MB file needs 16,385 blocks](diagrams/padding.svg)
+## The Compression Function and the Chain
+- The **compression function f** has fixed sizes: it takes a **256-bit state** plus **one 512-bit block** and returns a **new 256-bit state** (768 bits in, 256 out, hence "compression")
+- The first state is a fixed **IV** (initial value): eight 32-bit words, the **first 32 bits of the fractional parts of √2, √3, √5 … √19**, the square roots of the first 8 primes. √2 = 1.41421356…, and 0.41421356… × 2³² gives `0x6a09e667`. Anyone can recompute them: "**nothing up my sleeve**" numbers, with no room for a hidden choice
+- **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden
+- **Why this design:** designers only have to make one fixed-size f secure. If f is collision-resistant, so is the whole hash, for any input length (the **Merkle–Damgård theorem**; it needs the length in the padding)
+![A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest. The IV words come from the square roots of the first eight primes](diagrams/md-chain.svg)
+## Inside the Compression Function
+- **Message schedule:** the 512-bit block is cut into **16 words of 32 bits** (W₀ … W₁₅), then stretched to **64 words** (W₁₆ … W₆₃), each made from four earlier words by rotating, shifting, XORing and adding
+- **64 rounds** run over eight **working words a … h**, which start as the incoming state. Round i mixes in one schedule word Wᵢ and one constant **Kᵢ**: the first 32 bits of the fractional part of the cube root of the i-th prime (K₀ = `0x428a2f98` from ∛2)
+- Only cheap 32-bit operations: **addition mod 2³²** (add, drop any carry out of the top bit), **rotation** (bits pushed off one end come back at the other), **XOR** (1 where two bits differ)
+- **Ch(e, f, g)**, "choose": for each bit position, where e has a 1 take f's bit, where e has a 0 take g's bit. With e = `1100`, f = `0101`, g = `0011`: the first two bits come from f (`01`), the last two from g (`11`), so Ch = `0111`
+- **Maj(a, b, c)**, "majority": each output bit is whatever at least two of the three inputs have. With a = `1100`, b = `1010`, c = `0110`: the columns vote 1, 1, 1, 0, so Maj = `1110`
+## One Round and the Feed-Forward
+- **One round in plain words:** compute two temporary sums, T1 = h + Σ1(e) + Ch(e, f, g) + Kᵢ + Wᵢ and T2 = Σ0(a) + Maj(a, b, c), where Σ1(e) XORs three rotations of e (by 6, 11, 25) and Σ0(a) three rotations of a (by 2, 13, 22)
+- Then **only two words get new values**: **new a = T1 + T2** and **new e = d + T1**. The other six **shift one place**: b, c, d take the old a, b, c; f, g, h take the old e, f, g (old d and old h are used up). In round 1 of `abc`, a becomes `0x5d6aebcd` and e becomes `0xfa2a4622`
+- **Feed-forward:** after 64 rounds, the **incoming state is added back** word by word. Why: each round can be **run backwards** if you know Wᵢ (the shifted words give back b, c, d, f, g, h, then T1, T2, the old d and h follow by subtraction). Without the feed-forward, anyone with the output and the block could recover the input state; with it, the state appears on both sides of the addition, and undoing it is infeasible
+- **SHA-512** is the same design with 64-bit words:
+| | SHA-256 | SHA-512 |
 |---|---|---|
-| 1. Fit the key | Shorter than 64 bytes: pad with zero bytes. Longer: SHA-256 it first (32 bytes), then pad | K: exactly **64 bytes** = one SHA-256 block (Lecture 3) |
-| 2. Inner hash | (K ⊕ ipad) ‖ message | a **32-byte** inner digest (never sent) |
-| 3. Outer hash | (K ⊕ opad) ‖ inner digest = 64 + 32 = **96 bytes** (2 blocks) | the **32-byte tag** |
-## HMAC in Java
-- `Mac mac = Mac.getInstance("HmacSHA256"); mac.init(new SecretKeySpec(keyBytes, "HmacSHA256")); byte[] tag = mac.doFinal(body);`
-- Or `KeyGenerator.getInstance("HmacSHA256").generateKey()` for a fresh 256-bit key
-- A `Mac` is **stateful and not thread-safe**: create one per use or per thread, never a shared static one
-- MAC the **exact bytes** you send or receive (the raw request body), not a re-serialised copy: JSON key order or whitespace changes break the tag
-- A tag never expires: to stop **replays**, put a timestamp or unique ID **inside** the MACed data and reject old or repeated ones
+| Word size | 32 bits | 64 bits |
+| Block | 512 bits (16 words) | 1024 bits (16 words) |
+| State and digest | 256 bits (8 words) | 512 bits (8 words) |
+| Length field in padding | 64 bits | 128 bits |
+| Rounds in f | 64 | 80 |
+![Eight working words a to h before and after one round: a gets T1 + T2, e gets d + T1, and b, c, d, f, g, h take the old a, b, c, e, f, g; the formulas for T1 and T2 are shown](diagrams/round.svg)
 
-# Verifying Safely
-## Constant-Time Comparison
-- `Arrays.equals` and `String.equals` **return at the first differing byte**, so a wrong tag is rejected slightly faster the earlier it differs
-- Mallory measures that **timing**, fixes the first byte, then the second, …: at most **256 guesses per byte**
-- 32-byte tag: about **32 × 256 = 8,192** guesses (each timed many times to average out noise) instead of **2^256**
-- Fix: **`MessageDigest.isEqual(expected, received)`**, which takes the same time wherever the bytes differ
-- Decode the received hex or Base64 to bytes **first** (reject bad input), then compare the raw bytes
-| Check | Time depends on the content? | Use it for tags? |
-|---|---|---|
-| `Arrays.equals(a, b)` | Yes, stops at the first difference | **No** |
-| `hexA.equals(hexB)` | Yes, the same early exit | **No** |
-| `MessageDigest.isEqual(a, b)` | No, constant time | **Yes** |
+# Length Extension
+## Length Extension, Step by Step
+- **The setup:** a server signs requests as `sig = SHA-256(secret ‖ msg)` and sends `sig` along. The digest **is the chain's whole final state**
+- **Step 1:** the attacker doesn't know the 16-byte secret, but knows (or tries) its **length**: secret + `amount=10` = 25 bytes = **200 bits** = `0xC8`, so they can write out the server's **padding P**: `80`, 30 zero bytes, then the 8-byte length `00 … 00 C8` (25 + 1 + 30 + 8 = 64 bytes)
+- **Step 2:** they load `sig` as the state and run f over `&amount=1000000` plus **new padding** for the new total, 64 + 15 = **79 bytes** = 632 bits. The result is the correct SHA-256 of **secret ‖ `amount=10` ‖ P ‖ `&amount=1000000`**, made without the secret
+- **Step 3:** they send that query with the new sig. P's bytes ride in the middle, URL-encoded: `amount=10%80%00…%00%C8&amount=1000000`. The server prepends its secret, hashes, gets a match, and may read the last `amount`
+- A wrong guess of the secret's length just means trying the next one: lengths are small numbers
+![The server hashes secret, amount=10 and padding P in one block from the IV to get sig. The attacker loads sig as the state, runs f over &amount=1000000 with new padding for 632 bits, and gets a valid sig for secret, amount=10, P and &amount=1000000](diagrams/length-extension.svg)
 
-## Tag Length and Truncation
-- Without the key, a forger can only **guess**: each guess at a t-bit tag is accepted with probability **1 in 2^t**, and every guess has to be **sent to the receiver** (no checking offline)
-- The **birthday bound doesn't halve it** (Lecture 3): finding two inputs with matching tags would mean computing tags, which needs the key
-- **Truncating is allowed:** keep the **leftmost** bytes. HMAC-SHA256 cut to **16 bytes** (128 bits) is common and safe, e.g. IPsec's HMAC-SHA-256-128 (RFC 4868)
-- **Short tags need rate limits**, and the receiver must compare all t bytes in constant time and reject tags of the wrong length
-| Tag | Chance per forged guess | Verdict |
+# Other Designs
+## A Different Design: the SHA-3 Sponge
+- SHA-3 (Keccak, FIPS 202) isn't a chain of compression functions. It keeps one big **1600-bit state**, split into a **rate** part (where data goes in and out) and a **capacity** part (never touched directly)
+- **SHA3-256:** rate **1088 bits** (136 bytes) + capacity **512 bits** = 1600. The state starts as all zeros
+- **Absorb:** pad the message to a multiple of 136 bytes; for each chunk, **XOR it into the rate part**, then run the **permutation** (Keccak-f: 24 rounds that scramble all 1600 bits, reversibly)
+- **Squeeze:** read the output from the rate part: 256 bits for SHA3-256. Only **part of the state** is ever output (the other 1344 bits stay hidden), so an attacker can't resume from a digest: **no length extension**
+- **SHAKE128 / SHAKE256** (rate 1344 / 1088) give **any output length**: keep running the permutation and reading more of the rate
+| | Rate | Capacity | Output |
+|---|---|---|---|
+| SHA3-256 | 1088 | 512 | 256 |
+| SHA3-512 | 576 | 1024 | 512 |
+| SHAKE128 | 1344 | 256 | any length |
+| SHAKE256 | 1088 | 512 | any length |
+![The SHA-3 sponge: each 1088-bit chunk is XORed into the rate part of a 1600-bit state, then the permutation P runs; the 512-bit capacity is never written or read directly; the 256-bit output is read from the rate part, and 1344 bits are never output](diagrams/sponge.svg)
+## Variants That Resist Extension
+- Length extension needs the **whole final state**. Any design that **hides part of the state** or **marks the last block** stops it
+- **Truncated SHA-2:** the output is cut from a bigger state, so the attacker must guess the missing bits. **SHA-384** hides 128 bits and **SHA-512/256** (in Java `"SHA-512/256"`) hides 256; **SHA-224** hides only 32, about 4 billion guesses, a thin margin
+- **BLAKE2 / BLAKE3** set a "last block" **flag** inside the final compression, so a digest can't be reused as the state for a further block
+- **SHA-3** (`"SHA3-256"` in Java) hides its capacity, as above
+- **Double hashing**, SHA-256(SHA-256(m)), as Bitcoin uses for block and transaction IDs: extending the outer hash gives SHA-256(inner ‖ padding ‖ extra), which isn't the double hash of any message
+| Hash | Published digest | Extendable? |
 |---|---|---|
-| 32 bytes (full HMAC-SHA256) | 1 in 2^256 | Fine |
-| 16 bytes (truncated HMAC, Poly1305) | 1 in 2^128 | Fine |
-| 4 bytes (32 bits) | 1 in 4.3 billion | Too weak: an online attacker can grind it |
-| 6-digit code (TOTP) | 1 in a million | Only with lockout after a few tries |
+| MD5, SHA-1, SHA-256, SHA-512 | the whole final state | **Yes** |
+| SHA-224 | 224 of 256 state bits | Barely protected (32 hidden bits) |
+| SHA-384, SHA-512/256 | 384 or 256 of 512 | No |
+| SHA3-256 | 256 of 1600 | No |
+| BLAKE2, BLAKE3 | last block flagged | No |
 
-# Other MACs, and Their Limits
-## Poly1305: A One-Time MAC
-- A very fast MAC (designed by Daniel Bernstein, specified in RFC 8439) with a **16-byte** tag; its 32-byte key splits into **r** (16 bytes, a few bits forced to 0) and **s** (16 bytes)
-- **How:** cut the message into **16-byte chunks**; each chunk, read as a number with a `0x01` byte added, is a coefficient cᵢ. The tag is **(c₁·rⁿ + c₂·rⁿ⁻¹ + … + cₙ·r) mod 2^130 − 5**, plus s, keeping the low 16 bytes: a polynomial **evaluated at the secret point r**
-- **One-time key:** two tags under the same r and s give two equations; subtracting them cancels s and leaves an equation an attacker solves for r, then s, and then **forges any tag**
-- **Toy, mod 13** with tag = c·r + s: tags 9 for c = 2 and 5 for c = 5 give 3r ≡ −4 ≡ 9, so **r = 3, s = 3**, and the forged tag for c = 4 is 15 mod 13 = **2**
-- So protocols derive a **fresh Poly1305 key for every message** from a master key (TLS does this); JDK 21 has no standalone Poly1305 `Mac`, but Bouncy Castle has `org.bouncycastle.crypto.macs.Poly1305`
-| | HMAC-SHA256 | Poly1305 |
-|---|---|---|
-| Built from | A hash, nested twice | Arithmetic mod 2^130 − 5 |
-| Key | Long-term, reusable | **One message only** |
-| Tag | 32 bytes | 16 bytes |
-| In JDK 21 | `Mac.getInstance("HmacSHA256")` | Inside protocols / Bouncy Castle |
-## MAC vs Signature
-- Both sides hold the **same key**, so the receiver could have made any tag itself
-- So a MAC proves the sender to the **receiver**, but not to a **third party**: **no non-repudiation** (Lecture 2)
-- Every verifier holds the secret, so every verifier **can also forge**, and each pair of parties needs its own key shared in advance
-- The next step needs **no shared key**: sign with a **private** key, and anyone verifies with the **public** key
-| | MAC | Digital signature |
-|---|---|---|
-| Keys | One shared secret | Private key signs, public key verifies |
-| Who can create a tag | Everyone who can verify | Only the private-key holder |
-| Non-repudiation | No | Yes |
-| Speed | Very fast | Much slower |
+# In Practice
 ## Where You'll Meet It
-- **Webhook signatures:** GitHub sends `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body>`; Stripe MACs `timestamp.body` so stale deliveries can be rejected
-- **Signed cookies and sessions:** `value.tag`, so users can read the value but not change it (still **not** encrypted)
-- **API request signing:** **AWS Signature Version 4** derives a signing key through a chain of HMAC-SHA256 steps (date, region, service) and MACs a canonical form of each request
-- **One-time codes:** authenticator-app codes (HOTP/TOTP) are an HMAC of a counter or the current time step, cut down to 6 digits
-- **Code review:** look for `sha256(secret + data)`, `Arrays.equals` or `String.equals` on tags, and MACs over re-serialised data
+- **The Flickr API (2009):** requests were signed as **MD5(secret ‖ parameters)**. Researchers Thai Duong and Juliano Rizzo showed that length extension let them add parameters to a signed call and compute a valid signature without the secret
+- **Code review:** any `sha256(secret + data)` or `md5(key + message)` used as a signature is reported as a **bug**, because of length extension, even if nobody has exploited it yet; the fix is a construction designed for keys, not a hand-made one
+- **Hardware:** many x86 and ARM CPUs have **SHA-256 instructions** (for example Intel's SHA extensions, the ARMv8 cryptography extensions); the JVM uses them automatically where available, so SHA-256 is fast
+- **Choosing a hash:** SHA-256 is the default; if a design might expose a digest that someone could extend, SHA-512/256 or SHA3-256 remove the problem
+- **Debugging:** knowing the block math explains why hashing 55 vs 56 bytes takes one vs two calls to f, and why streaming APIs buffer input into 64-byte blocks

@@ -95,13 +95,13 @@ questions:
   - question: Your mobile app sends encrypted "transfer $50 to account X" requests. An attacker on the same Wi-Fi can't decrypt them, but she records one and sends it again ten minutes later, and the transfer happens twice. What's the best description?
     kind: Application
     options:
-      - text: A passive attack, so stronger encryption would have stopped it
+      - text: A passive attack, so a stronger cipher with a longer key would have stopped it
         explanation: Sending the request again is an active attack. A stronger cipher wouldn't help, because she never needed to read it.
       - text: A known-plaintext attack that broke the cipher
         explanation: The cipher wasn't broken; she never learned the contents.
-      - text: Impossible if the cipher is secure, so the key must have leaked
+      - text: Impossible if the cipher is secure, so the attacker must have stolen the key
         explanation: Replay needs no key. She just copies bytes that are already valid.
-      - text: An active replay attack; confidentiality held, but nothing checked that the request was new
+      - text: "An active replay: it stayed secret, but nothing checked that it was new"
         correct: true
         explanation: Hiding a message isn't the same as detecting changes or repeats. Mallory can replay, inject, drop or delay messages without reading them.
 
@@ -123,7 +123,7 @@ questions:
     options:
       - text: True, because 32 hex characters always encode exactly 128 bits of data
         explanation: They can hold 128 bits, but entropy depends on how the value was chosen, not on its length.
-      - text: False, because entropy depends on how it was generated, not on its length
+      - text: False, because entropy depends on how it was generated, not its length
         correct: true
         explanation: A token from the clock has only as many bits as the attacker's uncertainty about the time, and one from `Random` can be predicted. Only 16 bytes from a CSPRNG give 128 bits.
       - text: False, because hex encoding can only hold 64 bits of entropy

@@ -1,0 +1,27 @@
+<svg viewBox="0 0 640 220">
+  <g text-anchor="middle">
+    <rect class="b" x="155" y="14" width="76" height="24" rx="4"/><text x="193" y="30" class="s">block 1</text>
+    <rect class="b" x="305" y="14" width="76" height="24" rx="4"/><text x="343" y="30" class="s">block 2</text>
+    <rect class="b" x="455" y="14" width="76" height="24" rx="4"/><text x="493" y="30" class="s">last block</text>
+  </g>
+  <path class="ln" d="M 193 38 V 56 M 343 38 V 56 M 493 38 V 56" marker-end="url(#ar)"/>
+  <g class="s">
+    <text x="200" y="51">512</text><text x="350" y="51">512</text><text x="500" y="51">512</text>
+  </g>
+  <rect class="y" x="10" y="60" width="90" height="40" rx="6"/>
+  <text x="55" y="77" text-anchor="middle" class="h">IV</text><text x="55" y="92" text-anchor="middle" class="s">= state 0</text>
+  <rect class="a" x="168" y="58" width="50" height="44" rx="6"/><text x="193" y="85" text-anchor="middle" class="h">f</text>
+  <rect class="a" x="318" y="58" width="50" height="44" rx="6"/><text x="343" y="85" text-anchor="middle" class="h">f</text>
+  <rect class="a" x="468" y="58" width="50" height="44" rx="6"/><text x="493" y="85" text-anchor="middle" class="h">f</text>
+  <path class="ln" d="M 100 80 H 166 M 218 80 H 316 M 368 80 H 400 M 436 80 H 466 M 518 80 H 548" marker-end="url(#ar)"/>
+  <text x="418" y="84" text-anchor="middle" class="h">…</text>
+  <g text-anchor="middle" class="s">
+    <text x="133" y="72">256</text><text x="268" y="72">state 1</text><text x="384" y="72">256</text>
+  </g>
+  <rect class="g" x="550" y="58" width="84" height="44" rx="6"/>
+  <text x="592" y="77" text-anchor="middle" class="h">digest</text><text x="592" y="93" text-anchor="middle" class="s">256 bits</text>
+  <text x="200" y="132" text-anchor="middle" class="h">state(i) = f(state(i−1), block i)</text><text x="480" y="132" text-anchor="middle" class="h">digest = the last state</text>
+  <text x="320" y="158" text-anchor="middle" class="s">f: a 256-bit state + one 512-bit block in, a new 256-bit state out</text>
+  <text x="320" y="180" text-anchor="middle" class="s">IV: eight 32-bit words, the first 32 bits of the fractional parts of √2, √3, √5 … √19</text>
+  <text x="320" y="202" text-anchor="middle" class="s">e.g. √2 = 1.41421356…, and 0.41421356… × 2³² ≈ 0x6a09e667, the first IV word</text>
+</svg>

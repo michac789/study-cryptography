@@ -1,0 +1,31 @@
+<svg viewBox="0 0 640 236">
+  <rect class="zr" x="4" y="4" width="312" height="228" rx="8"/>
+  <rect class="zg" x="324" y="4" width="312" height="228" rx="8"/>
+  <g text-anchor="middle">
+    <text x="160" y="24" class="h">SHA-256(msg ‖ key)</text><text x="160" y="40" class="s">the key comes last</text>
+    <text x="480" y="24" class="h">HMAC(K, msg)</text><text x="480" y="40" class="s">the key comes first</text>
+
+    <rect class="b" x="16" y="54" width="56" height="24" rx="4"/><text x="44" y="70" class="s">msg A</text>
+    <rect class="b" x="16" y="88" width="56" height="24" rx="4"/><text x="44" y="104" class="s">msg B</text>
+    <rect class="r" x="98" y="66" width="80" height="34" rx="5"/><text x="138" y="87" class="s">same state</text>
+    <rect class="a" x="198" y="68" width="48" height="30" rx="5"/><text x="222" y="87" class="s">+ key</text>
+    <rect class="r" x="262" y="68" width="46" height="30" rx="5"/><text x="285" y="81" class="s">same</text><text x="285" y="94" class="s">tag</text>
+
+    <rect class="a" x="336" y="66" width="76" height="34" rx="5"/><text x="374" y="87" class="s">K ⊕ ipad</text>
+    <rect class="z" x="430" y="66" width="90" height="34" rx="5"/><text x="475" y="81" class="s">every state</text><text x="475" y="94" class="s">depends on K</text>
+    <rect class="b" x="538" y="66" width="88" height="34" rx="5"/><text x="582" y="87" class="s">then msg …</text>
+  </g>
+  <path class="ln" d="M 72 66 L 96 78 M 72 100 L 96 88 M 178 83 H 196 M 246 83 H 260 M 412 83 H 428 M 520 83 H 536" marker-end="url(#ar)"/>
+  <g class="s">
+    <text x="16" y="136"><tspan class="bd">offline</tspan>, no key: find two colliding</text>
+    <text x="16" y="152">messages A and B (same length, whole blocks)</text>
+    <text x="16" y="174"><tspan class="wn">online</tspan>: ask the server to tag A, once</text>
+    <text x="16" y="196">then send B with A's tag: it verifies</text>
+    <text x="336" y="136"><tspan class="gd">offline</tspan>: without K there is</text>
+    <text x="336" y="152">nothing to compute, so nothing to search</text>
+    <text x="336" y="174"><tspan class="wn">online</tspan> only: the server must tag about</text>
+    <text x="336" y="196">2^128 messages to hope for a collision</text>
+  </g>
+  <text x="160" y="222" text-anchor="middle" class="s bd">cost: one hash collision (MD5: seconds)</text>
+  <text x="480" y="222" text-anchor="middle" class="s gd">even HMAC-MD5: no practical forgery</text>
+</svg>

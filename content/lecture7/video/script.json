@@ -1,30 +1,31 @@
 {
-  "title": "Authenticated Encryption (AEAD)",
+  "title": "Inside AES",
   "chapters": [
     {
       "id": "intro",
-      "title": "Encryption isn't enough",
+      "title": "AES at a glance",
       "color": "#5cc8e0"
     },
     {
-      "id": "aead",
-      "title": "One primitive: AEAD",
-      "color": "#f08a4b"
-    },
-    {
-      "id": "ciphers",
-      "title": "AES-GCM & ChaCha20-Poly1305",
-      "color": "#f0b349"
-    },
-    {
-      "id": "nonce",
-      "title": "The nonce rules",
-      "color": "#ee86b4",
+      "id": "bytes",
+      "title": "Bytes as polynomials",
+      "color": "#f08a4b",
       "music": "fault"
     },
     {
-      "id": "java",
-      "title": "AEAD in Java",
+      "id": "steps",
+      "title": "The four steps",
+      "color": "#f0b349",
+      "music": "fault"
+    },
+    {
+      "id": "keys",
+      "title": "Round keys",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "dec",
+      "title": "Decryption & side channels",
       "color": "#a99bf5"
     },
     {
@@ -41,237 +42,289 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Encryption hides a message. A MAC proves nobody changed it. Real systems need both, every time.",
-          "tts": "Encryption hides a message. A mack proves nobody changed it. Real systems need both, every time."
+          "text": "In Lecture 6, AES was a black box for one 16-byte block. Today we open it, one step at a time.",
+          "tts": "In Lecture 6, A E S was a black box for one sixteen-byte block. Today we open it, one step at a time.",
+          "hold": 0.8
         }
       ]
     },
     {
-      "id": "malleable",
+      "id": "state",
       "chapter": "intro",
-      "title": "Encryption alone is malleable",
+      "title": "The AES state",
       "beats": [
         {
-          "text": "As we saw with stream ciphers and CTR mode, the ciphertext is the plaintext XOR a keystream.",
-          "tts": "As we saw with stream ciphers and C T R mode, the ciphertext is the plaintext X OR a keystream."
+          "text": "AES puts the 16 bytes of a block in a four by four grid, called the state.",
+          "tts": "A E S puts the sixteen bytes of a block in a four by four grid, called the state."
         },
         {
-          "text": "So Mallory flips one ciphertext bit, and the same bit flips in the plaintext: pay 100 becomes pay 900."
+          "text": "The bytes fill it column by column, like the test plaintext from FIPS 197: 00, 11, 22, and so on.",
+          "tts": "The bytes fill it column by column, like the test plaintext from fips one ninety-seven: zero zero, one one, two two, and so on."
         },
         {
-          "text": "The receiver decrypts it without complaint. Encryption alone never proves integrity.",
-          "hold": 0.4
+          "text": "First, the state is XORed with round key zero. Then every round runs four steps.",
+          "tts": "First, the state is X ORed with round key zero. Then every round runs four steps.",
+          "hold": 0.8
         }
       ]
     },
     {
-      "id": "etm",
-      "chapter": "aead",
-      "title": "Encrypt-then-MAC",
+      "id": "structure",
+      "chapter": "intro",
+      "title": "Rounds and the last round",
       "beats": [
         {
-          "text": "The older recipe glues two primitives together. First encrypt, with one key."
+          "text": "AES-128 runs 10 rounds, 192 runs 12, and 256 runs 14. A longer key promises more, so it gets extra rounds as a safety margin.",
+          "tts": "A E S one twenty-eight runs ten rounds, one ninety-two twelve, and two fifty-six fourteen. A longer key promises more, so it gets extra rounds as a safety margin."
         },
         {
-          "text": "Then compute an H MAC over the IV and the ciphertext, with a second key, and send the tag along.",
-          "tts": "Then compute an H mack over the I V and the ciphertext, with a second key, and send the tag along."
+          "text": "The last round skips MixColumns. Right before the final key XOR, a linear step with no key adds no security.",
+          "tts": "The last round skips Mix Columns. Right before the final key X OR, a linear step with no key adds no security."
         },
         {
-          "text": "The receiver checks the tag first, in constant time, and only decrypts if it matches."
-        },
-        {
-          "text": "Other orders, like MAC-then-encrypt, led to padding-oracle attacks. Encrypt-then-MAC is the safe one, but it's easy to get wrong.",
-          "tts": "Other orders, like mack then encrypt, led to padding-oracle attacks. Encrypt then mack is the safe one, but it's easy to get wrong."
-        }
-      ]
-    },
-    {
-      "id": "aead",
-      "chapter": "aead",
-      "title": "Authenticated encryption",
-      "beats": [
-        {
-          "text": "AEAD does both jobs in one primitive: authenticated encryption with associated data.",
-          "tts": "A E A D does both jobs in one primitive: authenticated encryption with associated data."
-        },
-        {
-          "text": "In go a key, a nonce, the plaintext, and optional associated data."
-        },
-        {
-          "text": "Out comes the ciphertext plus a short tag, usually 16 bytes."
-        },
-        {
-          "text": "Decryption gives back the plaintext, or it fails. There's nothing in between: no tampered plaintext ever comes out.",
-          "hold": 0.4
-        }
-      ]
-    },
-    {
-      "id": "gcm",
-      "chapter": "ciphers",
-      "title": "AES-GCM",
-      "beats": [
-        {
-          "text": "The most common AEAD is AES-GCM. It encrypts in counter mode, with AES making the keystream.",
-          "tts": "The most common A E A D is A E S G C M. It encrypts in counter mode, with A E S making the keystream."
-        },
-        {
-          "text": "Then a fast polynomial MAC, called G hash, turns the AAD and the ciphertext into a 128-bit tag.",
-          "tts": "Then a fast polynomial mack, called G hash, turns the A A D and the ciphertext into a 128-bit tag."
-        },
-        {
-          "text": "Now flip a single ciphertext bit. The receiver recomputes the tag, it doesn't match, and decryption fails.",
-          "hold": 0.6
-        }
-      ]
-    },
-    {
-      "id": "chacha",
-      "chapter": "ciphers",
-      "title": "ChaCha20-Poly1305",
-      "beats": [
-        {
-          "text": "The other standard AEAD is ChaCha20-Poly1305: the ChaCha20 stream cipher with a one-time Poly1305 MAC.",
-          "tts": "The other standard A E A D is Cha Cha twenty Poly thirteen oh five: the Cha Cha twenty stream cipher with a one-time Poly thirteen oh five mack."
-        },
-        {
-          "text": "Both use a 96-bit nonce and a 128-bit tag. AES-GCM is fastest on chips with AES instructions.",
-          "tts": "Both use a 96-bit nonce and a 128-bit tag. A E S G C M is fastest on chips with A E S instructions."
-        },
-        {
-          "text": "ChaCha20 is fast and constant-time in plain software, which suits phones and small devices. Both are safe defaults.",
-          "tts": "Cha Cha twenty is fast and constant-time in plain software, which suits phones and small devices. Both are safe defaults."
-        }
-      ]
-    },
-    {
-      "id": "cbcmac",
-      "chapter": "ciphers",
-      "title": "CBC-MAC and CMAC",
-      "beats": [
-        {
-          "text": "You can also build a MAC from a block cipher. CBC-MAC runs AES in CBC mode from a zero IV and keeps only the last block as the tag.",
-          "tts": "You can also build a MAC from a block cipher. C B C mack runs A E S in C B C mode from a zero I V and keeps only the last block as the tag."
-        },
-        {
-          "text": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t1 and t2.",
-          "tts": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t one and t two."
-        },
-        {
-          "text": "Now send m1, then m2 XOR t1. After m1 the chain holds t1, so the XOR cancels, AES sees m2 alone, and out comes t2: a valid tag.",
-          "tts": "Now send m one, then m two X OR t one. After m one the chain holds t one, so the X OR cancels, A E S sees m two alone, and out comes t two: a valid tag.",
+          "text": "Leaving it out also lets decryption mirror encryption, step for step.",
           "hold": 0.5
-        },
-        {
-          "text": "CMAC fixes this by XORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from.",
-          "tts": "See-mack fixes this by X ORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from."
-        },
-        {
-          "text": "And AES-CCM, the AEAD in Wi-Fi and Bluetooth, pairs CTR encryption with CBC-MAC over an input that starts with its lengths.",
-          "tts": "And A E S C C M, the A E A D in Wi-Fi and Bluetooth, pairs C T R encryption with C B C mack over an input that starts with its lengths."
         }
       ]
     },
     {
-      "id": "aad",
-      "chapter": "ciphers",
-      "title": "Associated data",
+      "id": "confdiff",
+      "chapter": "intro",
+      "title": "Confusion and diffusion",
       "beats": [
         {
-          "text": "Associated data is authenticated but not encrypted. Think of it as a label the ciphertext is glued to."
+          "text": "Two ideas from Claude Shannon guide the design. Confusion: key and ciphertext are linked in a tangled, non-linear way."
         },
         {
-          "text": "A database encrypts user 42's tax ID. Mallory copies that ciphertext into her own row, user 77.",
-          "tts": "A database encrypts user 42's tax I D. Mallory copies that ciphertext into her own row, user 77."
+          "text": "Diffusion: flip one input bit, and about half the output bits flip, like the avalanche from Lecture 3."
         },
         {
-          "text": "Without AAD, it decrypts fine, and the app shows her someone else's data.",
-          "tts": "Without A A D, it decrypts fine, and the app shows her someone else's data."
-        },
-        {
-          "text": "With the row ID and column name as AAD, the tag no longer matches, and decryption fails.",
-          "tts": "With the row I D and column name as A A D, the tag no longer matches, and decryption fails."
+          "text": "Ten rounds, each with a fresh round key, make the output look random."
         }
       ]
     },
     {
-      "id": "nonce",
-      "chapter": "nonce",
-      "title": "Unique per key",
+      "id": "poly",
+      "chapter": "bytes",
+      "title": "A byte is a polynomial",
       "beats": [
         {
-          "text": "The one rule you must never break: a nonce is never reused with the same key. It doesn't have to be secret, just unique."
+          "text": "The steps need byte arithmetic. AES treats a byte's eight bits as the coefficients of a polynomial.",
+          "tts": "The steps need byte arithmetic. A E S treats a byte's eight bits as the coefficients of a polynomial."
         },
         {
-          "text": "Random 96-bit nonces are the easy way. But by the birthday bound, repeats become likely after about 2 to the 48 messages.",
-          "tts": "Random 96-bit nonces are the easy way. But by the birthday bound, repeats become likely after about two to the 48 messages."
+          "text": "Hex 57 has bits 6, 4, 2, 1 and 0 set: x to the 6, plus x to the 4, plus x squared, plus x, plus 1.",
+          "tts": "Hex five seven has bits six, four, two, one and zero set: x to the six, plus x to the four, plus x squared, plus x, plus one."
         },
         {
-          "text": "So NIST caps random nonces at 2 to the 32 messages per key. That keeps the chance of a repeat below one in 4 billion.",
-          "tts": "So nist caps random nonces at two to the 32 messages per key. That keeps the chance of a repeat below one in 4 billion."
-        },
-        {
-          "text": "A counter never repeats, but only if its state survives restarts and isn't shared. Past the limit, rotate to a new key."
+          "text": "Adding adds coefficients mod 2, so one plus one is zero. That's just XOR. This byte field is called GF of 2 to the 8.",
+          "tts": "Adding adds coefficients mod two, so one plus one is zero. That's just X OR. This byte field is called G F of two to the eight."
         }
       ]
     },
     {
-      "id": "reuse",
-      "chapter": "nonce",
-      "title": "What nonce reuse breaks",
+      "id": "xtime",
+      "chapter": "bytes",
+      "title": "xtime",
       "beats": [
         {
-          "text": "Reuse a nonce, and both messages get the same keystream."
+          "text": "Multiplying by 2 is called xtime: shift every bit left by one. Hex 57 becomes ae, and nothing fell off.",
+          "tts": "Multiplying by two is called x-time: shift every bit left by one. Hex five seven becomes A E, and nothing fell off."
         },
         {
-          "text": "XOR the two ciphertexts, and the keystream cancels: the attacker gets the XOR of the two plaintexts. That's the two-time pad from Lecture 5.",
-          "tts": "X OR the two ciphertexts, and the keystream cancels: the attacker gets the X OR of the two plaintexts. That's the two-time pad from Lecture 5."
+          "text": "Now ae. Bit 7 is one, so the shift makes a ninth bit that doesn't fit.",
+          "tts": "Now A E. Bit seven is one, so the shift makes a ninth bit that doesn't fit."
         },
         {
-          "text": "And it breaks authenticity too. In GCM, two tags under one nonce let the attacker solve for the hash key, then forge tags for any message.",
-          "tts": "And it breaks authenticity too. In G C M, two tags under one nonce let the attacker solve for the hash key, then forge tags for any message.",
+          "text": "AES reduces it with the polynomial hex 11b. In practice: drop that bit, and XOR 1b.",
+          "tts": "A E S reduces it with the polynomial hex one one B. In practice: drop that bit, and X OR one B."
+        },
+        {
+          "text": "5c XOR 1b is 47. So xtime of ae is 47.",
+          "tts": "Five C X OR one B is four seven. So x-time of A E is four seven.",
           "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "gfmul",
+      "chapter": "bytes",
+      "title": "Multiplying by any constant",
+      "beats": [
+        {
+          "text": "Any other multiply is a sum of xtimes. Keep doubling 57: ae, 47, 8e, then 07.",
+          "tts": "Any other multiply is a sum of x-times. Keep doubling five seven: A E, four seven, eight E, then zero seven."
         },
         {
-          "text": "Poly1305 is the same: its key is meant for one message only. One repeat breaks both promises.",
-          "tts": "Poly thirteen oh five is the same: its key is meant for one message only. One repeat breaks both promises."
+          "text": "Split hex 13 into 10, plus 02, plus 01. So 57 times 13 is 07, XOR ae, XOR 57, which is fe: the example in FIPS 197.",
+          "tts": "Split hex one three into one zero, plus zero two, plus zero one. So five seven times one three is zero seven, X OR A E, X OR five seven, which is F E: the example in fips one ninety-seven.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "sbox",
+      "chapter": "steps",
+      "title": "SubBytes",
+      "beats": [
+        {
+          "text": "Step one, SubBytes, swaps every byte using a fixed table, the S-box. Let's look up hex 53.",
+          "tts": "Step one, Sub Bytes, swaps every byte using a fixed table, the S-box. Let's look up hex five three."
+        },
+        {
+          "text": "First, its inverse: the byte that multiplies with 53 to give 1. That's ca.",
+          "tts": "First, its inverse: the byte that multiplies with five three to give one. That's C A."
+        },
+        {
+          "text": "Then a fixed affine map: mix in four rotated copies, and XOR 63. So S of 53 is ed.",
+          "tts": "Then a fixed affine map: mix in four rotated copies, and X OR six three. So S of five three is E D."
+        },
+        {
+          "text": "Zero has no inverse, so it stays zero, and S of zero is 63.",
+          "tts": "Zero has no inverse, so it stays zero, and S of zero is six three."
+        },
+        {
+          "text": "SubBytes is the only non-linear step. Without it, AES would be linear equations, solvable from a few known blocks.",
+          "tts": "Sub Bytes is the only non-linear step. Without it, A E S would be linear equations, solvable from a few known blocks."
+        }
+      ]
+    },
+    {
+      "id": "shift",
+      "chapter": "steps",
+      "title": "ShiftRows",
+      "beats": [
+        {
+          "text": "Step two, ShiftRows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three.",
+          "tts": "Step two, Shift Rows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three."
+        },
+        {
+          "text": "Watch the first column: its four bytes land in four different columns.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "mix",
+      "chapter": "steps",
+      "title": "MixColumns",
+      "beats": [
+        {
+          "text": "Step three, MixColumns, multiplies each column by this fixed matrix. Each row is the one above, shifted right.",
+          "tts": "Step three, Mix Columns, multiplies each column by this fixed matrix. Each row is the one above, shifted right."
+        },
+        {
+          "text": "Take the test column db, 13, 53, 45. The first output byte uses the top row: 2, 3, 1, 1.",
+          "tts": "Take the test column D B, one three, five three, four five. The first output byte uses the top row: two, three, one, one."
+        },
+        {
+          "text": "2 times db is one xtime: b6, XOR 1b, gives ad. 3 times 13 is 26 XOR 13: 35.",
+          "tts": "Two times D B is one x-time: B six, X OR one B, gives A D. Three times one three is two six X OR one three: three five."
+        },
+        {
+          "text": "XOR the four together: 8e. The other rows finish the column.",
+          "tts": "X OR the four together: eight E. The other rows finish the column."
+        },
+        {
+          "text": "Only times 1, 2 and 3, so it's cheap. Yet change one input byte, and all four outputs change.",
+          "tts": "Only times one, two and three, so it's cheap. Yet change one input byte, and all four outputs change."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "chapter": "keys",
+      "title": "The key schedule",
+      "beats": [
+        {
+          "text": "Step four, AddRoundKey, XORs in a 16-byte round key. The key schedule makes them, as 4-byte words.",
+          "tts": "Step four, Add Round Key, X ORs in a sixteen-byte round key. The key schedule makes them, as four-byte words."
+        },
+        {
+          "text": "Four words per round key, and one more key than rounds: 44 words for AES-128, up to 60 for AES-256.",
+          "tts": "Four words per round key, and one more key than rounds: forty-four words for A E S one twenty-eight, up to sixty for two fifty-six."
+        },
+        {
+          "text": "The first Nk words are the key itself, with Nk 4, 6 or 8. Each new word is the word Nk back, XOR a word called temp.",
+          "tts": "The first N K words are the key itself, with N K four, six or eight. Each new word is the word N K back, X OR a word called temp."
+        },
+        {
+          "text": "Usually temp is the previous word, but at every multiple of Nk it gets three extra steps.",
+          "tts": "Usually temp is the previous word, but at every multiple of N K it gets three extra steps."
+        }
+      ]
+    },
+    {
+      "id": "kword",
+      "chapter": "keys",
+      "title": "Building word 4",
+      "beats": [
+        {
+          "text": "Let's build word 4. Start from word 3. RotWord rotates it left by one byte, so 0c moves to the end.",
+          "tts": "Let's build word four. Start from word three. Rot Word rotates it left by one byte, so zero C moves to the end."
+        },
+        {
+          "text": "SubWord runs each byte through the S-box: d7, ab, 76, fe.",
+          "tts": "Sub Word runs each byte through the S-box: D seven, A B, seven six, F E."
+        },
+        {
+          "text": "XOR the round constant, 01, into the first byte. The constants double by xtime: 1, 2, 4, up to 80, then 1b.",
+          "tts": "X OR the round constant, zero one, into the first byte. The constants double by x-time: one, two, four, up to eight zero, then one B."
+        },
+        {
+          "text": "Finally XOR word zero. Word 4 is d6aa74fd, as in the standard.",
+          "tts": "Finally X OR word zero. Word four is D six, A A, seven four, F D, as in the standard.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "decrypt",
+      "chapter": "dec",
+      "title": "Decryption",
+      "beats": [
+        {
+          "text": "To decrypt, undo each step in reverse order, with the round keys from last to first."
+        },
+        {
+          "text": "XOR the last round key, then each round runs InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.",
+          "tts": "X OR the last round key, then each round runs inverse Shift Rows, inverse Sub Bytes, Add Round Key, inverse Mix Columns."
+        },
+        {
+          "text": "The inverse S-box maps ed back to 53. CTR mode from Lecture 6 only runs AES forwards, so it never needs any of this.",
+          "tts": "The inverse S-box maps E D back to five three. C T R mode from Lecture 6 only runs A E S forwards, so it never needs any of this.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "hardware",
+      "chapter": "dec",
+      "title": "Cache timing and AES-NI",
+      "beats": [
+        {
+          "text": "Fast software AES uses lookup tables indexed by key-dependent bytes. Cache hits are fast, misses slow, and the timings can leak key bytes.",
+          "tts": "Fast software A E S uses lookup tables indexed by key-dependent bytes. Cache hits are fast, misses slow, and the timings can leak key bytes."
+        },
+        {
+          "text": "AES-NI on x86, and crypto extensions on ARM, run AES rounds in hardware: fast and constant-time. The JDK uses them automatically.",
+          "tts": "A E S N I on x86, and crypto extensions on ARM, run A E S rounds in hardware: fast and constant-time. The J D K uses them automatically.",
+          "hold": 0.5
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "java",
-      "title": "AES-GCM in Java",
+      "chapter": "wrap",
+      "title": "Checking a toy AES",
       "beats": [
         {
-          "text": "In Java, ask Cipher for AES slash GCM slash NoPadding, and make a fresh 12-byte nonce with SecureRandom.",
-          "tts": "In Java, ask Cipher for A E S, G C M, no padding, and make a fresh 12-byte nonce with Secure Random."
+          "text": "A toy AES in plain Java, built from these steps, is checked against the JDK, using ECB only for one raw test block.",
+          "tts": "A toy A E S in plain Java, built from these steps, is checked against the J D K, using E C B only for one raw test block."
         },
         {
-          "text": "Pass it in a GCMParameterSpec with a 128-bit tag, add the AAD, and call doFinal. The tag is appended to the ciphertext.",
-          "tts": "Pass it in a G C M Parameter Spec with a 128-bit tag, add the A A D, and call do final. The tag is appended to the ciphertext."
-        },
-        {
-          "text": "Store the nonce in front of the ciphertext. It isn't secret, and decryption needs it."
-        },
-        {
-          "text": "On decrypt, a wrong key, nonce, AAD or a single changed bit throws AEADBadTagException. Treat it as an attack, not a bug to retry.",
-          "tts": "On decrypt, a wrong key, nonce, A A D or a single changed bit throws an A E A D Bad Tag Exception. Treat it as an attack, not a bug to retry."
-        }
-      ]
-    },
-    {
-      "id": "javachacha",
-      "chapter": "java",
-      "title": "ChaCha20-Poly1305 in Java",
-      "beats": [
-        {
-          "text": "ChaCha20-Poly1305 has been in the JDK since Java 11. The nonce goes in an IvParameterSpec, with the same 12 bytes.",
-          "tts": "Cha Cha twenty Poly thirteen oh five has been in the J D K since Java eleven. The nonce goes in an I V Parameter Spec, with the same 12 bytes."
-        },
-        {
-          "text": "The JDK refuses to reuse a key and nonce on the same Cipher object. But a new Cipher, or another server, won't be stopped. Uniqueness is your job.",
-          "tts": "The J D K refuses to reuse a key and nonce on the same Cipher object. But a new Cipher, or another server, won't be stopped. Uniqueness is your job."
+          "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning; real code always calls Cipher.",
+          "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning; real code always calls Cipher."
         }
       ]
     },
@@ -281,15 +334,8 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet AEAD in field-level encryption: a credit card or tax ID in a database column, with the row ID as AAD.",
-          "tts": "You'll meet A E A D in field-level encryption: a credit card or tax I D in a database column, with the row I D as A A D."
-        },
-        {
-          "text": "In encrypted cookies and tokens, where the client holds data it can't read or change."
-        },
-        {
-          "text": "And under the hood: TLS 1.3 encrypts every record with an AEAD, usually AES-GCM or ChaCha20-Poly1305.",
-          "tts": "And under the hood: T L S one point three encrypts every record with an A E A D, usually A E S G C M or Cha Cha twenty Poly thirteen oh five."
+          "text": "You'll meet this in CPU specs, in known-answer tests against FIPS 197, and in code review, where hand-written AES is a red flag.",
+          "tts": "You'll meet this in C P U specs, in known-answer tests against fips one ninety-seven, and in code review, where hand-written A E S is a red flag."
         }
       ]
     },
@@ -299,9 +345,13 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Encrypt and authenticate in one step. Bind context with AAD. Never reuse a nonce with a key. Use AES-GCM or ChaCha20-Poly1305.",
-          "tts": "Encrypt and authenticate in one step. Bind context with A A D. Never reuse a nonce with a key. Use A E S G C M or Cha Cha twenty Poly thirteen oh five.",
-          "hold": 1.5
+          "text": "AES: 10, 12 or 14 rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, built from xtime and XOR.",
+          "tts": "A E S: ten, twelve or fourteen rounds of Sub Bytes, Shift Rows, Mix Columns and Add Round Key, built from x-time and X OR."
+        },
+        {
+          "text": "That's AES, from the inside.",
+          "tts": "That's A E S, from the inside.",
+          "hold": 2.8
         }
       ]
     }

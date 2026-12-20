@@ -1,300 +1,289 @@
 {
-  "title": "Passwords & Key Derivation",
+  "title": "Stream Ciphers: RC4, ChaCha20 & AES-CTR",
   "chapters": [
     {
-      "id": "intro",
-      "title": "Why fast hashes fail",
+      "id": "pad",
+      "title": "From pad to stream",
       "color": "#5cc8e0"
     },
     {
-      "id": "salt",
-      "title": "Salt, pepper, no encryption",
+      "id": "rc4",
+      "title": "RC4: rise and fall",
       "color": "#f08a4b"
     },
     {
-      "id": "slow",
-      "title": "Slow, memory-hard hashes",
+      "id": "chacha",
+      "title": "Inside ChaCha20",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "java",
-      "title": "Password hashing in Java",
-      "color": "#a99bf5"
-    },
-    {
-      "id": "hkdf",
-      "title": "Keys from secrets: HKDF",
+      "id": "variants",
+      "title": "Variants & AES-CTR",
       "color": "#ee86b4"
     },
     {
       "id": "wrap",
-      "title": "Where you'll meet it",
-      "color": "#5fd08a",
-      "music": "wrap"
+      "title": "Java & where you'll meet it",
+      "color": "#5fd08a"
     }
   ],
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "pad",
       "title": "Title",
       "beats": [
         {
-          "text": "Passwords are the weakest secrets we handle. Today: how to store them, and how to turn secrets into keys."
+          "text": "A stream cipher grows a short key into a long one-time pad. Today: RC4, ChaCha20, and AES in counter mode.",
+          "tts": "A stream cipher grows a short key into a long one-time pad. Today: R C 4, ChaCha twenty, and A E S in counter mode."
         }
       ]
     },
     {
-      "id": "breach",
-      "chapter": "intro",
-      "title": "The table leaks",
+      "id": "otp",
+      "chapter": "pad",
+      "title": "From one-time pad to stream cipher",
       "beats": [
         {
-          "text": "Sooner or later, a user table leaks: a backup, a SQL injection, a misplaced dump.",
-          "tts": "Sooner or later, a user table leaks: a backup, a sequel injection, a misplaced dump."
+          "text": "Lecture 1's one-time pad XORs the message with random bytes, but the pad is as long as the message.",
+          "tts": "Lecture 1's one-time pad X ORs the message with random bytes, but the pad is as long as the message."
         },
         {
-          "text": "The attacker now has every stored hash, offline. No login page, no rate limit, no lockout."
+          "text": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext = plaintext XOR keystream.",
+          "tts": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext equals plaintext X OR keystream."
         },
         {
-          "text": "So the real question is how fast the attacker can test guesses."
+          "text": "XOR again, and it cancels. Without the key, nobody can predict the keystream.",
+          "tts": "X OR again, and it cancels. Without the key, nobody can predict the keystream."
         }
       ]
     },
     {
-      "id": "gpu",
-      "chapter": "intro",
-      "title": "Guesses per second",
+      "id": "twotime",
+      "chapter": "pad",
+      "title": "The two-time pad",
       "beats": [
         {
-          "text": "Take a password of eight lowercase letters. That's 26 to the 8, about 200 billion possibilities.",
-          "tts": "Take a password of eight lowercase letters. That's 26 to the eighth, about 200 billion possibilities."
+          "text": "Reuse one keystream for attack and defend, and Eve XORs the two ciphertexts.",
+          "tts": "Reuse one keystream for attack and defend, and Eve X ORs the two ciphertexts."
         },
         {
-          "text": "A single graphics card computes around ten billion SHA-256 hashes a second.",
-          "tts": "A single graphics card computes around ten billion S H A two fifty-six hashes a second."
-        },
-        {
-          "text": "So every one of those passwords falls in about 21 seconds. For passwords, a fast hash is exactly the wrong tool: speed helps the attacker.",
+          "text": "First byte: 5d ⊕ 58 = 05, which is 'a' ⊕ 'd'. The keystream cancels: C1 ⊕ C2 = P1 ⊕ P2.",
+          "tts": "First byte: 5 d X OR 5 8 is zero 5, which is a X OR d. The keystream cancels: C one X OR C two equals P one X OR P two.",
           "hold": 0.4
+        },
+        {
+          "text": "Guess one message, and one more XOR reveals the other.",
+          "tts": "Guess one message, and one more X OR reveals the other."
         }
       ]
     },
     {
-      "id": "salt",
-      "chapter": "salt",
-      "title": "Salt",
+      "id": "crib",
+      "chapter": "pad",
+      "title": "Crib-dragging",
       "beats": [
         {
-          "text": "Without salt, the same password always gives the same hash. Alice and Carol both chose sunshine, and it shows."
+          "text": "With no message known, Eve slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
+          "tts": "With no message known, Eve slides a guessed word, a crib like the, along P one X OR P two.",
+          "hold": 1.0
         },
         {
-          "text": "Worse, attackers precompute tables of common passwords and their hashes once, then look up every leaked hash instantly."
+          "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
+          "tts": "Most positions give junk. At position 4, me a appears: both messages leak."
         },
         {
-          "text": "A salt is 16 random bytes per user, from SecureRandom, stored next to the hash. Now equal passwords give different hashes.",
-          "tts": "A salt is 16 random bytes per user, from Secure Random, stored next to the hash. Now equal passwords give different hashes."
-        },
-        {
-          "text": "Precomputed tables become useless, and each user must be attacked separately. The salt isn't secret, and it doesn't slow down a single guess."
+          "text": "So never repeat a nonce under one key. And as Lecture 6 showed, flipped ciphertext bits flip the same plaintext bits."
         }
       ]
     },
     {
-      "id": "pepper",
-      "chapter": "salt",
-      "title": "Pepper",
+      "id": "rc4how",
+      "chapter": "rc4",
+      "title": "How RC4 works",
       "beats": [
         {
-          "text": "A pepper is a secret key kept outside the database, in a secrets manager or a hardware module."
+          "text": "RC4's state is a shuffled list of 0 to 255, set up by key-driven swaps.",
+          "tts": "R C 4's state is a shuffled list of 0 to 255, set up by key-driven swaps."
         },
         {
-          "text": "Mix it in with an HMAC before the slow hash. A stolen database alone can't even be tested against guesses.",
-          "tts": "Mix it in with an H mack before the slow hash. A stolen database alone can't even be tested against guesses."
+          "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at the sum of the two. Here with 8 cells.",
+          "hold": 1.2
         },
         {
-          "text": "It's an extra layer, not a replacement. If the pepper leaks too, you're back to salted hashes, and rotating a pepper is hard."
+          "text": "Tiny and fast, it was everywhere: Wi-Fi and early TLS.",
+          "tts": "Tiny and fast, it was everywhere: Wi-Fi and early T L S."
         }
       ]
     },
     {
-      "id": "noencrypt",
-      "chapter": "salt",
-      "title": "Never encrypt passwords",
+      "id": "rc4bias",
+      "chapter": "rc4",
+      "title": "RC4's biases",
       "beats": [
         {
-          "text": "Why not just encrypt the passwords? Because encryption is reversible by design."
+          "text": "But it's biased: the second output byte is zero about 2 times in 256, twice the fair rate.",
+          "hold": 0.4
         },
         {
-          "text": "Whoever gets the key, an attacker or an insider, reads every password at once. And users reuse passwords on other sites."
-        },
-        {
-          "text": "Login only needs to check a guess, never to recover the password. So store a one-way, slow, salted hash."
+          "text": "So a secret sent many times, like a cookie, leaks by counting. WEP Wi-Fi and RC4 in TLS fell, and RFC 7465 banned it.",
+          "tts": "So a secret sent many times, like a cookie, leaks by counting. W E P Wi-Fi and R C 4 in T L S fell, and R F C seventy-four sixty-five banned it.",
+          "hold": 0.6
         }
       ]
     },
     {
-      "id": "cost",
-      "chapter": "slow",
-      "title": "A work factor",
+      "id": "chstate",
+      "chapter": "chacha",
+      "title": "The ChaCha20 state",
       "beats": [
         {
-          "text": "The fix is a deliberately slow hash, with a work factor you can tune."
+          "text": "ChaCha20 starts each 64-byte block from a 4 by 4 grid of 32-bit words.",
+          "tts": "ChaCha twenty starts each 64-byte block from a 4 by 4 grid of 32-bit words."
         },
         {
-          "text": "Make each guess cost a hundred thousand times more, and those 21 seconds become about 24 days, for one user's hash."
+          "text": "Row one is the constant 'expand 32-byte k'. 'expa', read little-endian, makes the word 61707865.",
+          "tts": "Row one is the constant text, expand 32-byte k. E x p a, read little-endian, makes the word 6 1 7 0 7 8 6 5.",
+          "hold": 0.4
         },
         {
-          "text": "Your server pays that cost once per login, a fraction of a second. The attacker pays it for every single guess."
+          "text": "Then 8 key words, a 32-bit block counter, and 3 nonce words: 96 bits."
         }
       ]
     },
     {
-      "id": "memory",
-      "chapter": "slow",
-      "title": "Memory-hard",
+      "id": "quarter",
+      "chapter": "chacha",
+      "title": "The quarter-round",
       "beats": [
         {
-          "text": "Graphics cards win by running thousands of small cores in parallel. Each core has very little memory of its own."
+          "text": "The quarter-round mixes four words with only add, rotate and XOR: ARX.",
+          "tts": "The quarter-round mixes four words with only add, rotate, and X OR. A R X."
         },
         {
-          "text": "A memory-hard hash needs, say, 19 megabytes for every single guess. Thousands of parallel guesses would need tens of gigabytes."
+          "text": "a += b, d ^= a, rotate d by 16. Then c and b, by 12. Then again, by 8 and by 7.",
+          "tts": "A plus equals B, D X OR equals A, rotate D by 16. Then C and B, by 12. Then again, by 8 and by 7."
         },
         {
-          "text": "Memory is expensive to multiply, so the attacker's hardware advantage shrinks."
+          "text": "On RFC 8439's test input, twelve steps give ea2a92f4 and three more words, as printed.",
+          "tts": "On R F C eighty-four thirty-nine's test input, twelve steps give e a 2 a 9 2 f 4, and three more words, as printed.",
+          "hold": 1.8
+        },
+        {
+          "text": "Carries make it non-linear, and no tables means no timing leaks."
         }
       ]
     },
     {
-      "id": "choices",
-      "chapter": "slow",
-      "title": "The four password hashes",
+      "id": "rounds",
+      "chapter": "chacha",
+      "title": "Columns, then diagonals",
       "beats": [
         {
-          "text": "Four password hashes are worth knowing. Argon2id, winner of the Password Hashing Competition, is OWASP's first choice.",
-          "tts": "Four password hashes are worth knowing. Argon two I D, winner of the Password Hashing Competition, is oh wasp's first choice."
+          "text": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
+          "hold": 1.4
         },
         {
-          "text": "scrypt is also memory-hard, and a solid second choice.",
-          "tts": "S crypt is also memory-hard, and a solid second choice."
-        },
-        {
-          "text": "bcrypt is older and not memory-hard, but still acceptable. Watch out: it only uses the first 72 bytes of the password.",
-          "tts": "B crypt is older and not memory-hard, but still acceptable. Watch out: it only uses the first 72 bytes of the password."
-        },
-        {
-          "text": "PBKDF2 is HMAC repeated many times. It isn't memory-hard, but it's the one for FIPS environments. OWASP suggests 600,000 iterations with SHA-256.",
-          "tts": "P B K D F two is H mack repeated many times. It isn't memory-hard, but it's the one for fips environments. Oh wasp suggests 600,000 iterations with S H A two fifty-six."
+          "text": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other."
         }
       ]
     },
     {
-      "id": "stored",
-      "chapter": "slow",
-      "title": "Store the parameters",
+      "id": "addback",
+      "chapter": "chacha",
+      "title": "The add-back",
       "beats": [
         {
-          "text": "Store the parameters with the hash. The standard string holds the algorithm, the settings, the salt and the hash."
+          "text": "Then the input state is added back, word by word."
         },
         {
-          "text": "To verify, parse the string, rerun the hash with the same salt and parameters, and compare in constant time."
+          "text": "Every step can be undone, and the key sits in the state: without the add-back, one keystream block runs backwards to the key.",
+          "hold": 0.4
         },
         {
-          "text": "Hardware keeps getting faster, so raise the settings over time. When an old hash verifies at login, rehash the password with the new settings."
+          "text": "With it, undoing needs the input, which holds the key: like SHA-256's feed-forward in Lecture 4.",
+          "tts": "With it, undoing needs the input, which holds the key: like S H A two fifty-six's feed-forward, in Lecture 4."
         }
       ]
     },
     {
-      "id": "pbkdf2java",
-      "chapter": "java",
-      "title": "PBKDF2 in Java",
+      "id": "limits",
+      "chapter": "chacha",
+      "title": "From state to keystream",
       "beats": [
         {
-          "text": "PBKDF2 is built into the JDK. Ask SecretKeyFactory for PBKDF2WithHmacSHA256.",
-          "tts": "P B K D F two is built into the J D K. Ask Secret Key Factory for P B K D F two, with H mack S H A two fifty-six."
+          "text": "Written out little-endian, that's 64 keystream bytes; then the counter goes up by one."
         },
         {
-          "text": "A PBEKeySpec takes the password as a char array, the salt, the iteration count, and the output length in bits.",
-          "tts": "A P B E Key Spec takes the password as a char array, the salt, the iteration count, and the output length in bits."
+          "text": "A 32-bit counter: 2³² blocks × 64 bytes = 256 gigabytes per nonce.",
+          "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce.",
+          "hold": 0.3
         },
         {
-          "text": "Verify by recomputing with the stored salt, and compare with MessageDigest.isEqual. Then clear the password from memory.",
-          "tts": "Verify by recomputing with the stored salt, and compare with Message Digest dot is Equal. Then clear the password from memory."
+          "text": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2⁴⁸ messages.",
+          "tts": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2 to the 48 messages."
         }
       ]
     },
     {
-      "id": "argon2java",
-      "chapter": "java",
-      "title": "Argon2id in Java",
+      "id": "variants",
+      "chapter": "variants",
+      "title": "Salsa20 and XChaCha20",
       "beats": [
         {
-          "text": "Argon2 isn't in the JDK. On Java 21, use Bouncy Castle's Argon2BytesGenerator, or a library that wraps it, such as Spring Security.",
-          "tts": "Argon two isn't in the J D K. On Java 21, use Bouncy Castle's Argon two Bytes Generator, or a library that wraps it, such as Spring Security."
+          "text": "Salsa20 is ChaCha's parent. XChaCha20 stretches the nonce to 192 bits, via a subkey from the key and part of the nonce.",
+          "tts": "Salsa twenty is ChaCha's parent. X ChaCha twenty stretches the nonce to 192 bits, via a subkey from the key and part of the nonce."
         },
         {
-          "text": "Pick Argon2id, a fresh salt, 19 megabytes of memory, two iterations and one lane. Those are OWASP's minimum settings.",
-          "tts": "Pick Argon two I D, a fresh salt, 19 megabytes of memory, two iterations and one lane. Those are oh wasp's minimum settings."
-        },
-        {
-          "text": "Then tune upward: as much memory and time as your login traffic can afford, measured on your own servers."
+          "text": "Then random nonces are safe: a repeat needs around 2⁹⁶ messages. It's in libsodium, not the JDK.",
+          "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages. It's in lib sodium, not the J D K."
         }
       ]
     },
     {
-      "id": "hkdf",
-      "chapter": "hkdf",
-      "title": "Extract and expand",
+      "id": "aesctr",
+      "chapter": "variants",
+      "title": "AES-CTR is a stream cipher too",
       "beats": [
         {
-          "text": "Sometimes the input is already a strong secret, like a random master key, and you need several keys from it."
+          "text": "AES-CTR, from Lecture 6, is the other everyday stream cipher, with the same rules: unique nonce, malleable, no integrity.",
+          "tts": "A E S C T R, from Lecture 6, is the other everyday stream cipher, with the same rules: unique nonce, malleable, no integrity."
         },
         {
-          "text": "HKDF does it in two steps. Extract: an HMAC keyed with a salt concentrates the input into one pseudorandom key.",
-          "tts": "H K D F does it in two steps. Extract: an H mack keyed with a salt concentrates the input into one pseudorandom key."
+          "text": "With AES instructions, AES-CTR is faster. Without them, ChaCha20 wins.",
+          "tts": "With A E S instructions, A E S C T R is faster. Without them, ChaCha twenty wins."
         },
         {
-          "text": "Expand: more HMACs, each with a label called info, stretch that key into as much output as you need.",
-          "tts": "Expand: more H macks, each with a label called info, stretch that key into as much output as you need."
-        },
-        {
-          "text": "Different labels give independent keys: one for encryption, one for MACs, one per tenant. One secret, many keys.",
-          "tts": "Different labels give independent keys: one for encryption, one for macks, one per tenant. One secret, many keys."
+          "text": "With a 4-byte counter, AES-CTR gets 64 gigabytes per nonce; ChaCha20 gets 256.",
+          "tts": "With a 4-byte counter, A E S C T R gets 64 gigabytes per nonce. ChaCha twenty gets 256."
         }
       ]
     },
     {
-      "id": "hkdfjava",
-      "chapter": "hkdf",
-      "title": "HKDF in Java",
+      "id": "java",
+      "chapter": "wrap",
+      "title": "ChaCha20 in Java",
       "beats": [
         {
-          "text": "JDK 21 has no HKDF class. Here it is built on the JDK's Mac class, following RFC 5869. Bouncy Castle's HKDFBytesGenerator does the same.",
-          "tts": "J D K 21 has no H K D F class. Here it is built on the J D K's Mac class, following R F C 5869. Bouncy Castle's H K D F Bytes Generator does the same."
+          "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec, holding a fresh 12-byte nonce and the starting counter.",
+          "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec, holding a fresh 12-byte nonce and the starting counter."
         },
         {
-          "text": "Check any version you write against the RFC's test vectors. Newer JDKs add a built-in key derivation API.",
-          "tts": "Check any version you write against the R F C's test vectors. Newer J D Ks add a built-in key derivation A P I."
+          "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5.",
+          "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5."
         }
       ]
     },
     {
-      "id": "kdfvs",
-      "chapter": "hkdf",
-      "title": "Two kinds of KDF",
+      "id": "toy",
+      "chapter": "wrap",
+      "title": "A toy ChaCha20, checked",
       "beats": [
         {
-          "text": "HKDF is fast on purpose. It's for inputs that are already high-entropy. Never use it to hash passwords.",
-          "tts": "H K D F is fast on purpose. It's for inputs that are already high-entropy. Never use it to hash passwords."
-        },
-        {
-          "text": "Password KDFs are slow on purpose, for low-entropy human secrets.",
-          "tts": "Password K D Fs are slow on purpose, for low-entropy human secrets."
-        },
-        {
-          "text": "To encrypt with a password, run it through Argon2id or PBKDF2 with a random salt to get an AES key, then use AES-GCM. Store the salt and settings with the ciphertext.",
-          "tts": "To encrypt with a password, run it through Argon two I D or P B K D F two with a random salt to get an A E S key, then use A E S G C M. Store the salt and settings with the ciphertext."
+          "text": "Our 25-line toy and the JDK both encrypt the RFC's sample sentence to 6e2e359a and onwards: identical. In real code, call Cipher.",
+          "tts": "Our 25-line toy and the J D K both encrypt the R F C's sample sentence to 6 e 2 e 3 5 9 a, and onwards: identical. In real code, call Cipher.",
+          "hold": 0.6
         }
       ]
     },
@@ -304,15 +293,9 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this in every login system: Argon2id or bcrypt strings in the users table, rehashed as the settings rise.",
-          "tts": "You'll meet this in every login system: Argon two I D or B crypt strings in the users table, rehashed as the settings rise."
-        },
-        {
-          "text": "In encrypt-with-a-password features: password managers and encrypted backups."
-        },
-        {
-          "text": "And in key derivation: TLS 1.3 derives its traffic keys with HKDF, and apps derive separate keys from one master secret.",
-          "tts": "And in key derivation: T L S one point three derives its traffic keys with H K D F, and apps derive separate keys from one master secret."
+          "text": "You'll meet it on phones without AES hardware, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",
+          "tts": "You'll meet it on phones without A E S hardware, in the Linux kernel's random number generator, and in code review: R C 4, or a reused nonce.",
+          "hold": 0.6
         }
       ]
     },
@@ -322,9 +305,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "No fast hashes, no encryption. Salt every hash, add a pepper if you can, use Argon2id or PBKDF2, and keep HKDF for strong secrets.",
-          "tts": "No fast hashes, no encryption. Salt every hash, add a pepper if you can, use Argon two I D or P B K D F two, and keep H K D F for strong secrets.",
-          "hold": 1.5
+          "text": "Recap. Keystream XOR data; never reuse a nonce. RC4 is banned. ChaCha20 is ARX rounds plus an add-back; AES-CTR shines with AES hardware.",
+          "tts": "Recap. Keystream X OR data; never reuse a nonce. R C 4 is banned. ChaCha twenty is A R X rounds plus an add-back. A E S C T R shines with A E S hardware.",
+          "hold": 1.2
         }
       ]
     }

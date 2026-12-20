@@ -108,28 +108,30 @@ questions:
       - text: "`Base64.getEncoder().encodeToString(s.getBytes(StandardCharsets.UTF_8))`"
         explanation: Base64 is an encoding of the input itself, not a digest, and anyone can decode it.
 
-  - question: What does SHA-256's compression function f take in, and what does it return?
-    kind: Definition
+  - question: A project's download page and its `SHA256SUMS` file are both served from the same mirror. An attacker takes over that mirror. What does checking the SHA-256 checksum still protect you from?
+    kind: Why not?
     options:
-      - text: The whole padded message; it returns the 256-bit digest in one step
-        explanation: f only ever sees one block. The hash calls it once per 512-bit block, chaining the state from call to call.
-      - text: A 512-bit block and a secret key; it returns a 512-bit encrypted block
-        explanation: SHA-256 has no key anywhere, and f's output is a 256-bit state, not an encrypted block.
-      - text: A 256-bit state and one 512-bit block; it returns a new 256-bit state
+      - text: Nothing at all; a checksum never helps, even against corruption
+        explanation: It still catches accidental damage, such as a truncated download or a flipped bit on disk.
+      - text: The attacker's modified installer, because SHA-256 is collision resistant
+        explanation: The attacker doesn't need a collision. They replace the installer and publish its new, correct digest.
+      - text: The attacker's modified installer, because only the original author can compute a SHA-256 digest
+        explanation: A hash has no key. Anyone, including the attacker, can compute the digest of any file.
+      - text: Only accidental corruption; the attacker can replace the file and its checksum together
         correct: true
-        explanation: The first state is the fixed IV, each block updates the state, and the state after the last block is the digest. That chain is the Merkle–Damgård construction.
-      - text: One 256-bit block; it returns that block squeezed down to 128 bits
-        explanation: '"Compression" means 256 + 512 bits in, 256 bits out. The digest is 256 bits, not 128.'
+        explanation: A hash isn't a MAC. The checksum only proves integrity if the digest comes from somewhere the attacker can't change, for example a different, trusted server.
 
-  - question: How many 512-bit blocks does SHA-256 process for a **60-byte** message?
+  - question: In a room of 23 people, how many different **pairs** of people are there, each a chance for a shared birthday?
     kind: Calculation
     options:
-      - text: "1, because 60 bytes is less than 64"
-        explanation: "Padding needs at least 9 more bytes: the `0x80` byte and the 8-byte length. 60 + 9 = 69 is more than 64."
-      - text: "2, because 60 bytes plus 9 padding bytes is more than 64"
+      - text: "23, one per person"
+        explanation: A shared birthday needs two people, so count pairs, not people. That's why 23 people are enough for about a 50% chance.
+      - text: "253, from 23 × 22 / 2"
         correct: true
-        explanation: "⌊(60 + 8) / 64⌋ + 1 = 2. The first block holds the 60 bytes, `0x80` and 3 zeros; the second holds zeros and, in its last 8 bytes, the length 480 bits. Up to 55 bytes fit in one block."
-      - text: "3, because the length always goes in a block of its own"
-        explanation: "The length shares the last block with the zero padding. A separate block only appears when the 9 padding bytes don't fit."
-      - text: "0, because messages shorter than a block are hashed without padding"
-        explanation: Padding is always added, even to the empty message, which becomes exactly one block.
+        explanation: "Person 1 can match any of 22 others, person 2 any of 21 more, and so on: 22 + 21 + … + 1 = 253. Each pair is a 1-in-365 chance, which together gives a 50.7% chance of at least one match."
+      - text: "506, from 23 × 22"
+        explanation: That counts every pair twice (Alice–Bob and Bob–Alice). Divide by 2.
+      - text: "529, from 23 squared"
+        explanation: That also pairs each person with themselves and counts every pair twice.
+      - text: "365, one per day of the year"
+        explanation: 365 is the number of possible birthdays, not the number of pairs of people.

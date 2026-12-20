@@ -1,0 +1,25 @@
+<svg viewBox="0 0 640 214">
+  <text x="10" y="18" class="h">Encrypt-then-MAC: two keys, and the tag is checked before anything is decrypted</text>
+  <text x="10" y="44" class="s ac">SENDER</text>
+  <rect class="b" x="10" y="54" width="84" height="28" rx="4"/><text x="52" y="72" text-anchor="middle" class="s">plaintext</text>
+  <path class="ln" d="M 94 68 H 116" marker-end="url(#ar)"/>
+  <rect class="a" x="118" y="54" width="108" height="28" rx="4"/><text x="172" y="72" text-anchor="middle" class="s">encrypt (K₁)</text>
+  <path class="ln" d="M 226 68 H 248" marker-end="url(#ar)"/>
+  <rect class="b" x="250" y="54" width="120" height="28" rx="4"/><text x="310" y="72" text-anchor="middle" class="s">IV ‖ ciphertext</text>
+  <path class="ln" d="M 370 68 H 392" marker-end="url(#ar)"/>
+  <rect class="a" x="394" y="54" width="108" height="28" rx="4"/><text x="448" y="72" text-anchor="middle" class="s">HMAC (K₂)</text>
+  <path class="ln" d="M 502 68 H 524" marker-end="url(#ar)"/>
+  <rect class="g" x="526" y="54" width="104" height="28" rx="4"/><text x="578" y="72" text-anchor="middle" class="s">tag</text>
+  <text x="320" y="106" text-anchor="middle" class="s">sent: IV ‖ ciphertext ‖ tag</text>
+  <path class="ln dash" d="M 310 112 V 130" marker-end="url(#ar)"/>
+  <text x="10" y="128" class="s ac">RECEIVER</text>
+  <rect class="b" x="10" y="138" width="150" height="28" rx="4"/><text x="85" y="156" text-anchor="middle" class="s">IV ‖ ciphertext ‖ tag</text>
+  <path class="ln" d="M 160 152 H 182" marker-end="url(#ar)"/>
+  <rect class="a" x="184" y="138" width="200" height="28" rx="4"/><text x="284" y="156" text-anchor="middle" class="s">1. recompute HMAC (K₂), compare</text>
+  <path class="ln gl" d="M 384 152 H 446" marker-end="url(#ar)"/>
+  <text x="415" y="146" text-anchor="middle" class="s gd">match</text>
+  <rect class="g" x="448" y="138" width="182" height="28" rx="4"/><text x="539" y="156" text-anchor="middle" class="s">2. decrypt (K₁)</text>
+  <path class="ln rl" d="M 284 166 V 184" marker-end="url(#ar)"/>
+  <rect class="r" x="184" y="186" width="200" height="24" rx="4"/><text x="284" y="202" text-anchor="middle" class="s">no match: reject, decrypt nothing</text>
+  <text x="400" y="202" class="s">compare in constant time (Lecture 5)</text>
+</svg>

@@ -1,0 +1,88 @@
+<svg viewBox="0 0 640 196">
+  <text x="10" y="18" class="h">Caesar, shift k = 3: every letter moves 3 places, Z wraps round to C</text>
+  <text x="10" y="54" class="s" text-anchor="start">plain</text>
+  <g text-anchor="middle">
+    <rect class="b" x="54" y="38" width="20" height="24" rx="3"/><text x="64" y="55">A</text>
+    <rect class="b" x="54" y="96" width="20" height="24" rx="3"/><text x="64" y="113">D</text>
+    <path class="ln thin" d="M 64 63 V 94"/>
+    <rect class="b" x="76" y="38" width="20" height="24" rx="3"/><text x="86" y="55">B</text>
+    <rect class="b" x="76" y="96" width="20" height="24" rx="3"/><text x="86" y="113">E</text>
+    <path class="ln thin" d="M 86 63 V 94"/>
+    <rect class="b" x="98" y="38" width="20" height="24" rx="3"/><text x="108" y="55">C</text>
+    <rect class="b" x="98" y="96" width="20" height="24" rx="3"/><text x="108" y="113">F</text>
+    <path class="ln thin" d="M 108 63 V 94"/>
+    <rect class="b" x="120" y="38" width="20" height="24" rx="3"/><text x="130" y="55">D</text>
+    <rect class="b" x="120" y="96" width="20" height="24" rx="3"/><text x="130" y="113">G</text>
+    <path class="ln thin" d="M 130 63 V 94"/>
+    <rect class="a" x="142" y="38" width="20" height="24" rx="3"/><text x="152" y="55">E</text>
+    <rect class="a" x="142" y="96" width="20" height="24" rx="3"/><text x="152" y="113">H</text>
+    <path class="ln thin" d="M 152 63 V 94"/>
+    <rect class="b" x="164" y="38" width="20" height="24" rx="3"/><text x="174" y="55">F</text>
+    <rect class="b" x="164" y="96" width="20" height="24" rx="3"/><text x="174" y="113">I</text>
+    <path class="ln thin" d="M 174 63 V 94"/>
+    <rect class="b" x="186" y="38" width="20" height="24" rx="3"/><text x="196" y="55">G</text>
+    <rect class="b" x="186" y="96" width="20" height="24" rx="3"/><text x="196" y="113">J</text>
+    <path class="ln thin" d="M 196 63 V 94"/>
+    <rect class="a" x="208" y="38" width="20" height="24" rx="3"/><text x="218" y="55">H</text>
+    <rect class="a" x="208" y="96" width="20" height="24" rx="3"/><text x="218" y="113">K</text>
+    <path class="ln thin" d="M 218 63 V 94"/>
+    <rect class="b" x="230" y="38" width="20" height="24" rx="3"/><text x="240" y="55">I</text>
+    <rect class="b" x="230" y="96" width="20" height="24" rx="3"/><text x="240" y="113">L</text>
+    <path class="ln thin" d="M 240 63 V 94"/>
+    <rect class="b" x="252" y="38" width="20" height="24" rx="3"/><text x="262" y="55">J</text>
+    <rect class="b" x="252" y="96" width="20" height="24" rx="3"/><text x="262" y="113">M</text>
+    <path class="ln thin" d="M 262 63 V 94"/>
+    <rect class="b" x="274" y="38" width="20" height="24" rx="3"/><text x="284" y="55">K</text>
+    <rect class="b" x="274" y="96" width="20" height="24" rx="3"/><text x="284" y="113">N</text>
+    <path class="ln thin" d="M 284 63 V 94"/>
+    <rect class="a" x="296" y="38" width="20" height="24" rx="3"/><text x="306" y="55">L</text>
+    <rect class="a" x="296" y="96" width="20" height="24" rx="3"/><text x="306" y="113">O</text>
+    <path class="ln thin" d="M 306 63 V 94"/>
+    <rect class="b" x="318" y="38" width="20" height="24" rx="3"/><text x="328" y="55">M</text>
+    <rect class="b" x="318" y="96" width="20" height="24" rx="3"/><text x="328" y="113">P</text>
+    <path class="ln thin" d="M 328 63 V 94"/>
+    <rect class="b" x="340" y="38" width="20" height="24" rx="3"/><text x="350" y="55">N</text>
+    <rect class="b" x="340" y="96" width="20" height="24" rx="3"/><text x="350" y="113">Q</text>
+    <path class="ln thin" d="M 350 63 V 94"/>
+    <rect class="a" x="362" y="38" width="20" height="24" rx="3"/><text x="372" y="55">O</text>
+    <rect class="a" x="362" y="96" width="20" height="24" rx="3"/><text x="372" y="113">R</text>
+    <path class="ln thin" d="M 372 63 V 94"/>
+    <rect class="b" x="384" y="38" width="20" height="24" rx="3"/><text x="394" y="55">P</text>
+    <rect class="b" x="384" y="96" width="20" height="24" rx="3"/><text x="394" y="113">S</text>
+    <path class="ln thin" d="M 394 63 V 94"/>
+    <rect class="b" x="406" y="38" width="20" height="24" rx="3"/><text x="416" y="55">Q</text>
+    <rect class="b" x="406" y="96" width="20" height="24" rx="3"/><text x="416" y="113">T</text>
+    <path class="ln thin" d="M 416 63 V 94"/>
+    <rect class="b" x="428" y="38" width="20" height="24" rx="3"/><text x="438" y="55">R</text>
+    <rect class="b" x="428" y="96" width="20" height="24" rx="3"/><text x="438" y="113">U</text>
+    <path class="ln thin" d="M 438 63 V 94"/>
+    <rect class="b" x="450" y="38" width="20" height="24" rx="3"/><text x="460" y="55">S</text>
+    <rect class="b" x="450" y="96" width="20" height="24" rx="3"/><text x="460" y="113">V</text>
+    <path class="ln thin" d="M 460 63 V 94"/>
+    <rect class="b" x="472" y="38" width="20" height="24" rx="3"/><text x="482" y="55">T</text>
+    <rect class="b" x="472" y="96" width="20" height="24" rx="3"/><text x="482" y="113">W</text>
+    <path class="ln thin" d="M 482 63 V 94"/>
+    <rect class="b" x="494" y="38" width="20" height="24" rx="3"/><text x="504" y="55">U</text>
+    <rect class="b" x="494" y="96" width="20" height="24" rx="3"/><text x="504" y="113">X</text>
+    <path class="ln thin" d="M 504 63 V 94"/>
+    <rect class="b" x="516" y="38" width="20" height="24" rx="3"/><text x="526" y="55">V</text>
+    <rect class="b" x="516" y="96" width="20" height="24" rx="3"/><text x="526" y="113">Y</text>
+    <path class="ln thin" d="M 526 63 V 94"/>
+    <rect class="b" x="538" y="38" width="20" height="24" rx="3"/><text x="548" y="55">W</text>
+    <rect class="b" x="538" y="96" width="20" height="24" rx="3"/><text x="548" y="113">Z</text>
+    <path class="ln thin" d="M 548 63 V 94"/>
+    <rect class="b" x="560" y="38" width="20" height="24" rx="3"/><text x="570" y="55">X</text>
+    <rect class="y" x="560" y="96" width="20" height="24" rx="3"/><text x="570" y="113">A</text>
+    <path class="ln thin" d="M 570 63 V 94"/>
+    <rect class="b" x="582" y="38" width="20" height="24" rx="3"/><text x="592" y="55">Y</text>
+    <rect class="y" x="582" y="96" width="20" height="24" rx="3"/><text x="592" y="113">B</text>
+    <path class="ln thin" d="M 592 63 V 94"/>
+    <rect class="b" x="604" y="38" width="20" height="24" rx="3"/><text x="614" y="55">Z</text>
+    <rect class="y" x="604" y="96" width="20" height="24" rx="3"/><text x="614" y="113">C</text>
+    <path class="ln thin" d="M 614 63 V 94"/>
+  </g>
+  <text x="10" y="112" class="s">cipher</text>
+  <text x="604" y="138" text-anchor="end" class="s wn">X, Y, Z wrap round to A, B, C</text>
+  <text x="10" y="166" class="h">HELLO → KHOOR</text><text x="130" y="166" class="s">(H→K, E→H, L→O, O→R); decrypt by moving back 3</text>
+  <text x="10" y="186" class="s">Only 26 shifts, and shift 0 changes nothing: an attacker tries all 25 and reads the one that makes sense</text>
+</svg>

@@ -1,133 +1,135 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of AES's state, round steps, xtime and key schedule, AES hardware and cache timing, and ChaCha20's state and quarter-round.
+description: Definitions and one-step applications of block and stream ciphers, DES to AES, RC4 to ChaCha20, the ECB, CBC and CTR modes, padding and IVs.
 questions:
-  - question: What does AES work on inside each round?
+  - question: What makes an encryption scheme "symmetric"?
     kind: Definition
     options:
-      - text: A 4×4 grid of 32-bit words (64 bytes)
-        explanation: That's ChaCha20's state. AES works on bytes, one 16-byte block at a time.
-      - text: A 4×4 grid of bytes (16 bytes, one block)
+      - text: The ciphertext is always exactly as long as the plaintext
+        explanation: That holds for stream ciphers and CTR, but CBC adds padding. Length has nothing to do with the name.
+      - text: The same secret key is used to encrypt and to decrypt
         correct: true
-        explanation: The 16-byte block fills the 4×4 state column by column, and every round transforms that state.
-      - text: An 8×8 grid of bits (8 bytes)
-        explanation: 8 bytes is a DES block (Lecture 5). AES blocks are 128 bits = 16 bytes.
-      - text: A single 128-bit integer that is multiplied by the key
-        explanation: AES never multiplies the block by the key as one big number. It runs byte-level steps on a 4×4 state.
+        explanation: Both sides share one key. The algorithm itself is public, as Kerckhoffs's principle (Lecture 1) says it should be.
+      - text: Encrypting twice with the same key gives back the plaintext
+        explanation: That is true of a plain XOR with a fixed pad, but not of AES. It isn't what "symmetric" means.
+      - text: The algorithm is kept secret by both parties, so only they can decrypt
+        explanation: The algorithm is public (AES, ChaCha20). Only the key is secret.
 
-  - question: Which AES step provides the non-linearity (the confusion)?
+  - question: Which statement correctly contrasts a block cipher with a stream cipher?
     kind: Definition
     options:
-      - text: ShiftRows
-        explanation: ShiftRows only moves bytes between columns. Moving bytes is linear.
-      - text: AddRoundKey
-        explanation: XORing in the round key brings in the key, but XOR is linear.
-      - text: SubBytes, which replaces each byte using the S-box
+      - text: A block cipher encrypts any length in one go; a stream cipher needs padding to a fixed size
+        explanation: It's the other way round. A block cipher handles one fixed-size block, and some modes need padding.
+      - text: Block ciphers are symmetric and stream ciphers are not
+        explanation: "Both are symmetric: the same key encrypts and decrypts."
+      - text: A block cipher hides the data's length, and a stream cipher doesn't
+        explanation: Neither hides the length in general; CBC padding only rounds it up to whole blocks.
+      - text: A block cipher scrambles fixed-size blocks; a stream cipher XORs the data with a keystream
         correct: true
-        explanation: The S-box (built from inversion in GF(2⁸) plus a fixed bit mix) is the only non-linear step. Every other step is XOR or a fixed linear mix.
-      - text: MixColumns
-        explanation: MixColumns spreads bytes within a column (diffusion), but it's a linear matrix over bytes.
+        explanation: AES works on 16-byte blocks and needs a mode for longer data. ChaCha20 generates a keystream and XORs it, like a generated one-time pad.
 
-  - question: How many rounds does AES-256 run?
+  - question: What are AES's block size and key sizes?
     kind: Definition
     options:
-      - text: "10"
-        explanation: That's AES-128.
-      - text: "12"
-        explanation: That's AES-192.
-      - text: "20"
-        explanation: That's ChaCha20, which runs 20 rounds (10 double rounds).
-      - text: "14"
+      - text: A 128-bit block, with 128-, 192- or 256-bit keys
         correct: true
-        explanation: AES-128, AES-192 and AES-256 run 10, 12 and 14 rounds, with one more round key than rounds.
+        explanation: Per FIPS 197. The block is always 16 bytes; only the key length (and the number of rounds) changes.
+      - text: A 64-bit block, with a 56-bit key
+        explanation: That is DES, which AES replaced.
+      - text: A 256-bit block, with a 128-bit key
+        explanation: AES's block is 128 bits whatever the key size. "AES-256" refers to the key.
+      - text: A 128-bit block, with any key length from 40 to 2048 bits
+        explanation: "AES allows exactly three key sizes: 128, 192 and 256 bits."
 
-  - question: What does ShiftRows do to the AES state?
-    kind: Definition
-    options:
-      - text: Rotates row r to the left by r places, so row 0 stays put
-        correct: true
-        explanation: Row 1 moves by one, row 2 by two, row 3 by three. Bytes from one column end up in four different columns.
-      - text: Swaps the first and last rows
-        explanation: No rows are swapped. Each row is rotated within itself.
-      - text: Shifts every byte one bit to the left
-        explanation: That's closer to xtime, which works on one byte's bits. ShiftRows moves whole bytes.
-      - text: Rotates each column down by one place
-        explanation: ShiftRows works on rows, not columns, and the amount depends on the row number.
-
-  - question: In GF(2⁸), xtime(x) multiplies a byte by 2. What is xtime(`0x57`)?
-    kind: Calculation
-    options:
-      - text: "`0x2b`"
-        explanation: That's 0x57 shifted right. xtime shifts left.
-      - text: "`0x47`"
-        explanation: That's xtime applied twice (0x57 × 4). One xtime gives 0xae.
-      - text: "`0x4c`"
-        explanation: XORing 0x1b only happens when a bit falls off the top. 0x57's top bit is 0, so nothing is XORed.
-      - text: "`0xae`"
-        correct: true
-        explanation: 0x57 = 0101 0111; shifted left it is 1010 1110 = 0xae. The top bit of 0x57 was 0, so no XOR with 0x1b is needed.
-
-  - question: In the ChaCha20 state (RFC 8439), what do words 13–15 hold?
-    kind: Definition
-    options:
-      - text: The 256-bit key
-        explanation: The key takes 8 words, words 4–11.
-      - text: The 96-bit nonce
-        correct: true
-        explanation: Three 32-bit words make the 96-bit nonce. Word 12 is the block counter and words 0–3 are constants.
-      - text: The constants that spell "expand 32-byte k"
-        explanation: The constants are words 0–3, the top row.
-      - text: The output of the previous block, chained in like CBC
-        explanation: ChaCha20 doesn't chain blocks. Each block uses the same key and nonce with the next counter value.
-
-  - question: What does "ARX", the design of ChaCha20's quarter-round, stand for?
-    kind: Definition
-    options:
-      - text: Add (mod 2³²), Rotate, XOR on 32-bit words
-        correct: true
-        explanation: The quarter-round uses only these three cheap operations. Addition with carries gives the non-linearity.
-      - text: AES Round eXtension, a faster AES round
-        explanation: ChaCha20 has nothing to do with AES rounds. Its rounds are built only from add, rotate and XOR.
-      - text: Array, Row, eXchange, a byte-shuffling step
-        explanation: ChaCha20 doesn't shuffle bytes through tables or arrays. It adds, rotates and XORs whole words.
-      - text: Add Round key, XOR, then substitute
-        explanation: ChaCha20 has no round keys and no substitution table.
-
-  - question: What is AES-NI?
-    kind: Definition
-    options:
-      - text: A newer version of AES with a larger block size
-        explanation: AES has one block size (128 bits). AES-NI doesn't change the cipher.
-      - text: A Java library that speeds up `Cipher`
-        explanation: It's a CPU feature, not a library. The JDK uses it automatically when the CPU has it.
-      - text: CPU instructions (x86) that run a whole AES round in hardware
-        correct: true
-        explanation: One instruction does a round, so AES is very fast and constant-time. ARMv8 has similar crypto extensions.
-      - text: A mode of operation, like CBC or CTR
-        explanation: Modes (Lecture 5) say how to use a block cipher on long messages. AES-NI is a hardware speed-up for the block cipher itself.
-
-  - question: Why can table-based software AES leak the key?
+  - question: Why is DES considered broken today?
     kind: Why not?
     options:
-      - text: The tables are stored in the program, so anyone can read the key from them
-        explanation: The tables are public constants. They don't contain the key.
-      - text: Its lookups are indexed by key-dependent bytes, and cache hits and misses change the timing
+      - text: Its design was secret, and was leaked
+        explanation: DES was a published standard. Its weakness is the key size, not secrecy.
+      - text: It can only encrypt text, not binary data
+        explanation: DES encrypts 64-bit blocks of any bytes.
+      - text: Its 56-bit key is small enough to search; hardware did it in days in the late 1990s
         correct: true
-        explanation: Which table entries are cached depends on key ⊕ data bytes. An attacker who times many encryptions can learn key bytes.
-      - text: Tables make AES deterministic, so equal blocks encrypt the same
-        explanation: That's an ECB problem (Lecture 5), and it's about the mode, not the implementation.
-      - text: Table-based AES uses fewer rounds than hardware AES
-        explanation: Both run the full 10, 12 or 14 rounds. The leak is through timing, not a weaker cipher.
+        explanation: 2^56 keys at 10^12 a second takes under a day. Modern ciphers use at least 128-bit keys.
+      - text: It is a stream cipher, and its keystream starts repeating after a few megabytes of output
+        explanation: DES is a block cipher with 64-bit blocks.
 
-  - question: What does the AES key schedule produce for AES-128?
-    kind: Definition
+  - question: A team is replacing RC4 in an old protocol and the target devices have no AES hardware instructions. Which cipher fits best?
+    kind: Application
     options:
-      - text: 11 round keys of 16 bytes, one for each of the 10 rounds plus one used before round 1
+      - text: 3DES, because running DES three times is stronger than RC4 and needs no special hardware
+        explanation: 3DES is slow in software, has 64-bit blocks and is retired by NIST. It's for legacy data only.
+      - text: RC4 with a longer key
+        explanation: RC4's weakness is its biased keystream, which a longer key doesn't fix.
+      - text: DES, because it is fast on small devices
+        explanation: DES's 56-bit key can be brute-forced.
+      - text: Base64-encode the data before sending it
+        explanation: Base64 is an encoding, not encryption (Lecture 1). Anyone can decode it.
+      - text: ChaCha20, a modern stream cipher that is fast and constant-time in plain software
         correct: true
-        explanation: Each round ends with AddRoundKey, and the extra round key is XORed in before round 1.
-      - text: 10 random keys, generated fresh with `SecureRandom` for each block
-        explanation: The schedule is deterministic. It derives the round keys from the one AES key, so both sides get the same ones.
-      - text: A single 128-bit key, used unchanged in every round
-        explanation: Each round uses a different round key derived from the key.
-      - text: The S-box, which is different for every key
-        explanation: The S-box is a fixed public table. The key schedule makes round keys.
+        explanation: ChaCha20 (RFC 8439) uses a 256-bit key and a 96-bit nonce, and only needs additions, rotations and XORs, so it is fast without AES hardware.
+
+  - question: A bitmap image is encrypted with AES in ECB mode, and the outline of the picture is still visible in the ciphertext. Why?
+    kind: Application
+    options:
+      - text: AES-128 is too weak for images; AES-256 would hide the outline
+        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
+      - text: In ECB, equal plaintext blocks always give equal ciphertext blocks
+        correct: true
+        explanation: Each block is encrypted on its own with the same key, so areas of one colour, and any other repeats, stay visible. This is the famous ECB penguin.
+      - text: The image header wasn't encrypted, and the header contains the picture
+        explanation: The header holds sizes and formats, not the picture. The outline comes from the repeated blocks.
+      - text: ECB only encrypts every other block
+        explanation: ECB encrypts every block, but each one independently.
+
+  - question: A 32-byte message is encrypted with `AES/CBC/PKCS5Padding`. How long is the ciphertext (not counting the IV)?
+    kind: Calculation
+    options:
+      - text: 32 bytes, because 32 is already a multiple of 16
+        explanation: "PKCS #7 padding always adds at least one byte, so the receiver can always remove it."
+      - text: 33 bytes, one byte of padding
+        explanation: CBC outputs whole 16-byte blocks; 33 isn't a multiple of 16.
+      - text: 64 bytes, because the IV is mixed into every block
+        explanation: The IV is stored separately and doesn't add to each block.
+      - text: 48 bytes, because a full block of sixteen `0x10` bytes is added
+        correct: true
+        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block. 32 + 16 = 48."
+
+  - question: In AES-CBC code, what should the 16 bytes passed to `new IvParameterSpec(iv)` be?
+    kind: Application
+    options:
+      - text: Fresh random bytes from `SecureRandom` for each message, stored with the ciphertext
+        correct: true
+        explanation: The CBC IV must be unpredictable and new each time. It isn't secret, so it is usually stored in front of the ciphertext.
+      - text: A secret value kept alongside the key, and never stored or sent next to the ciphertext
+        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
+      - text: Sixteen zero bytes, so that both sides know it without storing it
+        explanation: A fixed IV makes equal messages (and equal starts of messages) encrypt the same way.
+      - text: The first 16 bytes of the key
+        explanation: That ties the IV to the key, so it's the same for every message, and may leak key material.
+
+  - question: A 64 KB file (2^16 bytes) is encrypted with AES in CTR mode. How many counter values does it use?
+    kind: Calculation
+    options:
+      - text: 65,536, one per byte
+        explanation: The counter goes up once per 16-byte block, not per byte.
+      - text: 1, because CTR uses a single counter for the whole file
+        explanation: "Each block gets its own counter value: nonce‖0, nonce‖1, and so on."
+      - text: 4,096, one per 16-byte block
+        correct: true
+        explanation: 2^16 bytes ÷ 2^4 bytes per block = 2^12 = 4,096 blocks, each encrypting its own counter value to make keystream.
+      - text: 512, one per 128-bit key
+        explanation: The key is the same for every block. The counter counts blocks of 16 bytes.
+
+  - question: "True or false: data encrypted with AES in CTR mode can't be changed by someone without the key."
+    kind: True / False
+    options:
+      - text: True, because without the key an attacker can't predict the keystream, so can't edit it
+        explanation: They don't need to. Flipping a ciphertext bit flips the same plaintext bit, whatever the keystream is.
+      - text: False, because flipping a ciphertext bit flips the same plaintext bit, with no error
+        correct: true
+        explanation: Encryption is malleable. "pay 100" can become "pay 900" without the key. Encryption alone doesn't prove integrity; that needs an integrity check like the MACs of Lecture 5.
+      - text: True, because AES-CTR detects any change and throws an exception
+        explanation: CTR has no integrity check; it decrypts changed data without complaint.
+      - text: False, because AES-CTR leaks the key after enough messages
+        explanation: CTR doesn't leak the key. The problem is that ciphertext can be edited in a controlled way.

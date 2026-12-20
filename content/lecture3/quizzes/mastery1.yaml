@@ -79,26 +79,26 @@ questions:
         explanation: MD5 is very fast; speed isn't the problem, collisions are.
 
   - question: |
-      An API signs each request like this and the server checks that the `sig` parameter matches. An attacker sees one signed request, `amount=10&sig=…`. What can they do without knowing `SECRET`?
+      A login service stores passwords like this. An attacker steals the `users` table. What's the main problem?
 
       ```java
-      static String sign(String query) throws Exception {
-          MessageDigest md = MessageDigest.getInstance("SHA-256");
-          byte[] d = md.digest((SECRET + query).getBytes(StandardCharsets.UTF_8));
+      static String storedHash(String password) throws Exception {
+          byte[] d = MessageDigest.getInstance("SHA-256")
+                  .digest(password.getBytes(StandardCharsets.UTF_8));
           return HexFormat.of().formatHex(d);
       }
       ```
     kind: Code review
     options:
-      - text: Recover `SECRET` by running SHA-256 backwards from the signature
-        explanation: Preimage resistance prevents that; the attacker doesn't need the secret anyway.
-      - text: Append data after the padding and compute a valid signature for the longer query
+      - text: The attacker can decrypt each stored hash back into the password
+        explanation: There's nothing to decrypt, and preimage resistance stops anyone from running SHA-256 backwards. The attack goes forwards, by guessing.
+      - text: Two users with different passwords will often end up with the same stored hash value
+        explanation: Accidental SHA-256 collisions are astronomically unlikely. (Two users with the **same** password do get the same hash, which is another sign that a plain hash is the wrong tool.)
+      - text: "It's fast: the attacker hashes billions of guesses per second and compares"
         correct: true
-        explanation: SHA-256 is Merkle–Damgård, so the signature is the hash's final state. Continuing from it gives SHA-256(SECRET ‖ query ‖ padding ‖ extra), a length-extension attack. A plain hash of secret plus message isn't a MAC.
-      - text: Nothing, because every new signature needs the secret
-        explanation: Length extension produces new valid signatures without the secret.
-      - text: Only replay the same request unchanged, since any edit to the query breaks the signature
-        explanation: Replay is possible, but length extension also lets them add parameters such as `&amount=1000000`.
+        explanation: Passwords are guessable inputs, and a fast keyless hash lets anyone test guesses offline at enormous speed. A hash alone isn't password storage; passwords need a deliberately slow, salted password hash.
+      - text: The 64-character hex string is too long for most database columns
+        explanation: 64 characters fits easily; the column size has nothing to do with the security problem.
 
   - question: |
       A sync service builds a Merkle tree over SHA-256 hashes of file chunks and compares roots to decide what changed. It combines two child hashes into a parent like this. What's wrong?
@@ -138,18 +138,18 @@ questions:
         explanation: The birthday bound halves collision security only. Second-preimage resistance of an ideal 160-bit hash is about 2^160.
 
   - question: |
-      An API signs requests with `sig = SHA-256(secret ‖ query)`. The secret is 16 bytes. An attacker sees `query = "amount=10"` (9 bytes) with its `sig`, and uses length extension to append `&amount=1000000`. Exactly which bytes does the forged signature cover?
-    kind: Calculation
+      A Merkle tree has eight leaves, A to H, built as H(left ‖ right) at every level: H_AB, H_CD, …, then H_ABCD and H_EFGH, then the root. You trust the root and want to check that block **E** is in the tree. Which proof is correct?
+    kind: Application
     options:
-      - text: "secret ‖ `amount=10&amount=1000000`"
-        explanation: "The attacker can only continue from the end of the server's chain, and that chain ended with the server's padding. So the padding has to sit between the old query and the new data."
-      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 72 (the query's bits) ‖ `&amount=1000000`"
-        explanation: "72 bits is the length of the query alone. SHA-256 encodes the length of everything it hashed: 25 bytes = 200 bits."
-      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 200 (`0xC8`) ‖ `&amount=1000000`"
+      - text: "H(F) on the left, H_GH on the left, H_ABCD on the right"
+        explanation: E is the left child of its pair, so its sibling H(F) goes on the right; and the EFGH half sits on the right of the root, so H_ABCD goes on the left. With the wrong sides you'd compute a different root.
+      - text: "All seven other leaf hashes: H(A), H(B), H(C), H(D), H(F), H(G) and H(H)"
+        explanation: That would let you rebuild the root, but it's every other leaf. A Merkle proof needs only one sibling per level, log₂(8) = 3 hashes.
+      - text: "H_EF, H_EFGH and the root"
+        explanation: Those are exactly the values the verifier must compute itself. Accepting them from the prover would let it send anything.
+      - text: "H(F) on the right, H_GH on the right, H_ABCD on the left"
         correct: true
-        explanation: "That's the server's own padded block: 25 + 1 + 30 + 8 = 64 bytes. The attacker writes it out from the length alone. Then they hash `&amount=1000000` from `sig` as the state, with new padding for the total of 64 + 15 = 79 bytes. If they don't know the secret's length, they just try each likely one."
-      - text: "`amount=10` ‖ `&amount=1000000`, because the secret drops out of an extended hash"
-        explanation: The secret is still the first thing hashed. The attacker never learns it; they just don't need it to continue the chain.
+        explanation: "Compute H_EF = H(H(E) ‖ H(F)), then H_EFGH = H(H_EF ‖ H_GH), then root = H(H_ABCD ‖ H_EFGH), and compare with the trusted root. Three hashes for eight leaves: one per level."
 
   - question: |
       A password-reset feature builds its tokens like this. What's wrong?

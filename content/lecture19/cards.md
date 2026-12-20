@@ -1,99 +1,85 @@
-<!-- Lecture 19: Payments & Banking Crypto -->
-# Cards and Chips
-## Card Data and PCI DSS Scope
-- **PCI DSS** (from the PCI Security Standards Council, set up by the card brands) applies to every system that **stores, processes or transmits** card data, and to the systems connected to them: that set is your **scope**
-- The **PAN** (primary account number, the long card number) is the core of cardholder data; when stored it must be **unreadable**: strong encryption with managed keys, truncation, a token, or a **keyed** hash
-- **Sensitive authentication data** (full track or chip data, the CVV2 on the back, PINs and PIN blocks) must **not be stored after authorisation, even encrypted**
-- A plain hash of a PAN is weak: the first digits (the issuer range) and the **Luhn** check digit are known, so the few unknown digits can be guessed (Lecture 3, Lecture 8)
-- The cheapest scope reduction is not touching card data at all: a provider's hosted payment page or fields, and **tokens** in your own systems
-| Data | May you store it after authorisation? |
-|---|---|
-| PAN | Yes, but only rendered unreadable |
-| Cardholder name, expiry date | Yes, protected along with the PAN |
-| Full track / chip data, CVV2 | **No** |
-| PIN, PIN block | **No** |
+<!-- Lecture 19: Tokens, Identity & Passkeys -->
 
-## EMV Chips: The ARQC Cryptogram
-- The magnetic stripe holds **static** data (PAN, expiry, a static check value): skim it once and you can **clone** the card
-- An **EMV chip** holds a **secret key unique to the card** (the issuer derives it from an issuer master key and the PAN) in tamper-resistant hardware; it never leaves the chip
-- For each purchase the card derives a **session key** from its key and its **transaction counter**, then computes the **ARQC** (authorisation request cryptogram): a **MAC** (Lecture 4) over the amount, currency, date, the counter and a terminal **unpredictable number**
-- The issuer's HSM re-derives the key, checks the ARQC, and returns an **ARPC** (authorisation response cryptogram) that the card checks, so the card knows the answer came from its issuer
-- Replaying an old cryptogram fails (new counter, new number), and copying the readable data doesn't copy the key; many cards also carry an **RSA** key and certificate (Lecture 11, Lecture 13) so terminals can check them offline
-| | Magnetic stripe | EMV chip (contact or contactless) |
+# JOSE and PASETO
+## JWS and JWE
+- **JWS** (RFC 7515) is the signed form behind the JWT of Lecture 13: `base64url(header).base64url(payload).base64url(signature)`, signed over the first two parts **exactly as received**. Its pitfalls (`alg: none`, RS/HS confusion, claims before verify) are in Lecture 13
+- **JWE** (RFC 7516) encrypts the claims: five parts, `header.encryptedKey.iv.ciphertext.tag`. It's hybrid encryption (Lecture 12): a random content key is **wrapped** for the recipient (`alg`, e.g. `RSA-OAEP-256`, `ECDH-ES`), then encrypts the claims with an **AEAD** (`enc`, e.g. `A256GCM`, Lecture 9) with the header as associated data
+- **Allowlist** `alg` (and for JWE `enc`) in config; reject everything else, whatever the header says
+- **ES256 gotcha:** JOSE sends the ECDSA signature as raw **r ‖ s** (64 bytes). Java's `SHA256withECDSA` wants DER (about 70–72 bytes) and throws on raw input; verify with `Signature.getInstance("SHA256withECDSAinP1363Format")`
+| | JWS | JWE |
 |---|---|---|
-| What it sends | The same data every time | A fresh cryptogram per transaction |
-| Cloning | Copy the stripe | Needs the key inside the chip |
-| Replay | Works | Fails: counter and unpredictable number change |
+| Parts | 3 | 5 |
+| Gives | Integrity, authenticity | Confidentiality + integrity |
+| Payload readable by holder | Yes | No |
+| Key for the receiver | Issuer's public key (or a shared HMAC key) | Recipient's private key (or a shared key) |
 
-# PINs
-## ISO 9564 PIN Blocks
-- A PIN never travels alone: it's packed into a **PIN block**, which is encrypted at once
-- **Format 0** (8 bytes, one DES block): PIN field = `0`, PIN length, PIN digits, then `F` fill; PAN field = `0000` + the **rightmost 12 PAN digits, excluding the check digit**; PIN block = PIN field **XOR** PAN field
-- Worked example, PIN `1234`, PAN `43219876543210987`: the 12 digits are `987654321098`
-- Format 0 is **deterministic**: the same PIN and PAN under the same key give the same encrypted block; format 3 uses random fill, and **format 4** is a 16-byte block for **AES** with random fill, combining the PIN and PAN fields through two AES encryptions
-| Field | Hex digits |
-|---|---|
-| PIN field | `04 12 34 FF FF FF FF FF` |
-| PAN field | `00 00 98 76 54 32 10 98` |
-| XOR = PIN block | `04 12 AC 89 AB CD EF 67` |
+## kid, JWKS and Key Rotation
+- An issuer publishes its public keys as a **JWKS** (RFC 7517), `{"keys":[…]}`, each key a JWK with a **`kid`** (key ID); OpenID Connect providers announce its URL (`jwks_uri`) in their discovery document
+- The token's `kid` only **selects** a key from the JWKS you trust; never use a key or a key URL the token carries (`jwk`, `jku`, `x5u` headers)
+- Cache the JWKS; on an unknown `kid`, refetch (rate-limited) rather than fail forever or fetch on every request
+- **Rotation:** publish the new key, then start signing with it, and remove the old key only after the longest-lived token it signed has expired
 
-## PIN Pads, HSMs and PIN Translation
-- A **hardware security module (HSM)** is a tamper-resistant box that holds keys and runs crypto **inside**; keys stored outside it are encrypted under its master key
-- The PIN pad builds and encrypts the PIN block **inside its secure hardware**, before anything leaves it; from then on it's only ever **decrypted inside an HSM**
-- Each hop has its own key: the acquirer's HSM **translates** the block (decrypt under the terminal key, re-encrypt under a key shared with the card network) in one command, so the PIN never appears in memory, logs or databases
-- The issuer's HSM **verifies** the PIN and returns yes or no; payment HSM commands are built so that clear PINs don't come out
-| Hop | The PIN block is encrypted under |
-|---|---|
-| PIN pad → acquirer | The terminal's key (often a DUKPT key) |
-| Acquirer → card network | A zone PIN key shared by the two |
-| Network → issuer | Another zone PIN key; the issuer's HSM verifies |
-
-# Payment Keys
-## DUKPT: A Fresh Key per Transaction
-- **DUKPT** (derived unique key per transaction, ANSI X9.24): the processor's HSM holds a **base derivation key (BDK)**; each terminal is injected with an **initial key** derived from the BDK and its serial number, **never the BDK itself**
-- For every transaction the terminal derives a **new key** by one-way steps from its current state, and **erases** the keys it has used
-- It sends a **key serial number** (its serial plus a transaction counter) in the clear; the host derives the same key from BDK + serial number
-- A stolen terminal reveals **neither past transaction keys nor the BDK**; one terminal's keys say nothing about another's
-- The classic version uses 3DES (X9.24-1); an AES version exists (X9.24-3); the real algorithm derives keys along a tree of counter bits, not a simple chain like the lecture's toy
-| Holder | Holds | Can derive |
+## PASETO
+- An alternative to JOSE with **no `alg` header**: the prefix names a version and a purpose, and each pair fixes exactly one suite, so there is nothing to negotiate or forge
+- **`local`** = symmetric authenticated encryption; **`public`** = signed, readable payload
+- Token shape: `v4.public.<payload+signature>[.footer]`; a verifier set up for `v4.public` rejects every other prefix
+| Prefix | Purpose | Suite |
 |---|---|---|
-| Host HSM | The BDK | Any terminal's key for any counter |
-| Terminal | Its current key state only | Future keys, not past ones |
-| Eavesdropper | The key serial number | Nothing |
+| `v4.public` | Signed | Ed25519 |
+| `v4.local` | Encrypted | XChaCha20 + keyed BLAKE2b MAC |
+| `v3.public` | Signed | ECDSA P-384 |
+| `v3.local` | Encrypted | AES-256-CTR + HMAC-SHA384 |
 
-## Key Blocks, Components and Dual Control
-- **Key blocks** (ASC X9 **TR-31**): a key is exported as a header (key **usage**, algorithm, mode of use, exportability) + the encrypted key + a **MAC over both**, under a key-block protection key
-- The MAC **binds** the key to its use: an old-style bare wrapped key could be imported as the wrong type (say a PIN key as a data-decryption key) and then misused; PCI PIN now requires key blocks
-- Keys are typed into a new HSM as **components**: key = C₁ ⊕ C₂ ⊕ C₃, each held by a different custodian; one component alone reveals nothing (like the one-time pad, Lecture 1)
-- **Split knowledge** (nobody knows the whole key) and **dual control** (no one person can do the operation alone)
-- A **key check value** (for 3DES, encrypt a zero block and keep the first 6 hex digits) lets custodians confirm the right key loaded without revealing it
+# OAuth 2 and OpenID Connect
+## What's Signed in OAuth 2 and OIDC
+- **OAuth 2** (RFC 6749) delegates access: the browser goes to the identity provider, the user signs in there, the provider redirects back with a short-lived **code**, and the app trades the code for tokens at the token endpoint
+- The **access token** is for the API; it may be opaque (the API asks the provider about it) or a signed JWT
+- **OpenID Connect** adds the **ID token**: a JWS from the provider, for the app, saying who signed in. Verify it like any JWS (Lecture 13), then check `iss`, `aud` (your client ID), `exp` and `nonce`
+- Tokens travel in TLS (Lecture 15); a signature proves who issued a token, not who is presenting it
 
-## Why 3DES Lasted, and the Move to AES
-- A format 0 PIN block is **8 bytes**, exactly one DES block; DES and then 3DES (often two-key) were built into cards, PIN pads, HSMs and message formats for decades
-- The **64-bit block** limit from Lecture 5 matters most for large volumes under one key; payment messages are short and keys change often (DUKPT), which kept 3DES workable for longer
-- But every key size and block-size margin is shrinking, so the standards now have AES versions: **format 4** PIN blocks, **AES DUKPT**, AES key blocks, and AES-based EMV cryptograms
-- Migration is slow because **every device in the chain** (cards, terminals, HSMs, networks) must support the new algorithm before the old one can go
-| | Classic | AES-era |
+## PKCE, state and nonce
+- **PKCE** (RFC 7636): the app makes a random **code_verifier** (43–128 characters), sends **code_challenge = base64url(SHA-256(verifier))** with method **`S256`**, and reveals the verifier at the token step. A stolen code alone is useless
+- In Java: `Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(US_ASCII)))`; the RFC 7636 test vector `dBjftJeZ4CVP-…` gives `E9Melhoa2Ow…stw-cM`
+- Avoid the `plain` method: the challenge would equal the verifier. The OAuth security best practice (RFC 9700) recommends PKCE for every client, not just mobile apps
+| Value | Where it goes | Stops |
 |---|---|---|
-| PIN block | ISO 9564 format 0 (8 bytes) | Format 4 (16 bytes) |
-| Terminal keys | 3DES DUKPT (X9.24-1) | AES DUKPT (X9.24-3) |
-| Key exchange | 3DES key blocks | AES key blocks |
+| `code_verifier` / `code_challenge` | Hash on the authorize request, verifier on the token request | A stolen or injected authorization code |
+| `state` | Out on the redirect, back on the callback, matched to the session | Cross-site request forgery on the callback |
+| `nonce` | Into the signed ID token | Replay or injection of an old ID token |
 
-# Paying Online
-## Tokens and 3-D Secure
-- **Vault tokens:** your payment provider (or your own token service) swaps the PAN for a random token and keeps the mapping in a guarded vault; your systems store only the token, which is useless anywhere else
-- **Network tokens:** the card network issues a token that replaces the PAN **through the whole payment chain**, limited to one merchant or one device, with a **per-transaction cryptogram**; phone wallets and contactless phones pay with these
-- **3-D Secure** (EMV 3DS) authenticates the cardholder **online**: the merchant sends transaction and device data to the issuer, which approves silently (frictionless) or asks for a **challenge** (a code, the banking app)
-- A successful 3DS check yields an **authentication value** from the issuer's side that rides along in the authorisation, and fraud liability usually moves to the issuer; Europe's strong customer authentication rules made it common
-| | Vault token | Network token |
-|---|---|---|
-| Issued by | Your provider or token service | The card network |
-| Valid | Only with that provider | Across the network, limited to a merchant or device |
-| Updates when the card is reissued | No | Yes, the network keeps it current |
+## Bearer vs Sender-Constrained Tokens
+- A **bearer** token (RFC 6750) works for whoever holds it: one leak to a log, proxy or browser extension and it's usable until `exp`. Short lifetimes limit the damage
+- A **sender-constrained** token is bound to a key the client holds, so the token alone isn't enough
+- **DPoP** (RFC 9449): per request, the client signs a small proof JWT (`htm` method, `htu` URL, `iat`, unique `jti`) with its private key; the token's `cnf.jkt` holds the SHA-256 thumbprint of that public key
+- **mTLS-bound** (RFC 8705): the token's `cnf` holds the hash of the client's TLS certificate (`x5t#S256`), checked against the mutual-TLS connection (Lecture 15)
+| | Bearer | DPoP | mTLS-bound |
+|---|---|---|---|
+| Proof of possession | None | Signed proof per request | TLS client certificate |
+| Stolen token alone | Works | Fails | Fails |
+| Needs | Nothing extra | Client key pair, proof checks | mTLS between client and API |
+
+# Passkeys
+## WebAuthn and Passkeys
+- A **passkey** is a WebAuthn (W3C) / FIDO2 credential: a **key pair made for one site** (the RP ID, e.g. `example.com`). The private key stays in the authenticator; the site stores only the public key
+- **Sign-in:** the server sends a random **challenge**; the browser builds `clientDataJSON` with the challenge and the **origin** it is really on; the authenticator signs `authenticatorData` (which holds a hash of the RP ID) plus a hash of `clientDataJSON`
+- The server checks the challenge, the origin, the RP ID hash and flags, and the signature with the stored public key. WebAuthn's ES256 signatures are **DER**, unlike JOSE
+- **Phishing-resistant:** the browser won't use an `example.com` key on `examp1e.com`, and a relayed signature names the wrong origin. Nothing is typed, so nothing can be stolen; a database leak exposes only public keys
+- **Synced passkeys** copy the private key across a user's devices through a sync provider, which major platforms end-to-end encrypt. **Attestation** (one line): an optional signature from the authenticator maker's key saying which model made the key
+
+## Session Cookies: Signed vs Encrypted
+- **Signed** (HMAC, Lecture 5): the client can read the contents but can't change them; never put secrets in it
+- **Encrypted** (AEAD, Lecture 9): the client can neither read nor change it
+- **Random session ID** (Lecture 2) with the session kept on the server: nothing to read, and the server can revoke it at once
+- Self-contained cookies and tokens can't be revoked before `exp` without a server-side list; set `HttpOnly`, `Secure` and `SameSite` either way
+| Cookie holds | Client can read | Client can edit | Server can revoke |
+|---|---|---|---|
+| Signed claims | Yes | No | Not before expiry |
+| Encrypted claims | No | No | Not before expiry |
+| Random session ID | Only the ID | No | Yes |
 
 ## Where You'll Meet It
-- **Payment integrations:** hosted fields and provider SDKs keep the PAN off your servers; store the provider's token, never the CVV2
-- **PCI audits:** scope diagrams, "where could a PAN be logged?", key custodians, dual control and key-block requirements
-- **Test cards:** test PANs pass the Luhn check but aren't real accounts; EMV test cards use **test keys**, so their cryptograms verify only against test hosts
-- **Terminal and in-person payments:** DUKPT key injection, key serial numbers in your logs, PIN pads certified so PINs never reach your app
-- **Code review:** look for PANs in logs, unkeyed hashes of PANs, stored CVV2s, and a PIN block decrypted in application code
+- **"Sign in with …" buttons:** OpenID Connect, authorization code flow, an ID token to verify
+- **API gateways:** verify JWT access tokens against the issuer's JWKS by `kid`, with a pinned algorithm list
+- **Mobile apps and single-page apps:** authorization code + PKCE (S256), with `state` and `nonce`
+- **High-value APIs** (banking, admin): DPoP or mTLS-bound tokens instead of bearer tokens
+- **Your own login page:** adding passkeys with a WebAuthn library; **code review:** `SHA256withECDSA` on JOSE signatures, keys fetched from `jku`, PKCE with `plain`, secrets in signed cookies

@@ -1,0 +1,59 @@
+<svg viewBox="0 0 640 262">
+  <text x="10" y="18" class="h">ShiftRows: row r rotates left by r (FIPS 197, round 1)</text>
+  <text x="206" y="52" text-anchor="middle" class="s">before (after SubBytes)</text>
+  <g text-anchor="middle">
+    <rect class="a" x="112" y="64" width="44" height="28" rx="4"/><text x="134" y="83" class="h">63</text>
+    <rect class="g" x="160" y="64" width="44" height="28" rx="4"/><text x="182" y="83" class="h">09</text>
+    <rect class="b" x="208" y="64" width="44" height="28" rx="4"/><text x="230" y="83" class="h">cd</text>
+    <rect class="r" x="256" y="64" width="44" height="28" rx="4"/><text x="278" y="83" class="h">ba</text>
+    <rect class="a" x="112" y="96" width="44" height="28" rx="4"/><text x="134" y="115" class="h">ca</text>
+    <rect class="g" x="160" y="96" width="44" height="28" rx="4"/><text x="182" y="115" class="h">53</text>
+    <rect class="b" x="208" y="96" width="44" height="28" rx="4"/><text x="230" y="115" class="h">60</text>
+    <rect class="r" x="256" y="96" width="44" height="28" rx="4"/><text x="278" y="115" class="h">70</text>
+    <rect class="a" x="112" y="128" width="44" height="28" rx="4"/><text x="134" y="147" class="h">b7</text>
+    <rect class="g" x="160" y="128" width="44" height="28" rx="4"/><text x="182" y="147" class="h">d0</text>
+    <rect class="b" x="208" y="128" width="44" height="28" rx="4"/><text x="230" y="147" class="h">e0</text>
+    <rect class="r" x="256" y="128" width="44" height="28" rx="4"/><text x="278" y="147" class="h">e1</text>
+    <rect class="a" x="112" y="160" width="44" height="28" rx="4"/><text x="134" y="179" class="h">04</text>
+    <rect class="g" x="160" y="160" width="44" height="28" rx="4"/><text x="182" y="179" class="h">51</text>
+    <rect class="b" x="208" y="160" width="44" height="28" rx="4"/><text x="230" y="179" class="h">e7</text>
+    <rect class="r" x="256" y="160" width="44" height="28" rx="4"/><text x="278" y="179" class="h">8c</text>
+  </g>
+  <text x="496" y="52" text-anchor="middle" class="s">after ShiftRows</text>
+  <g text-anchor="middle">
+    <rect class="a" x="402" y="64" width="44" height="28" rx="4"/><text x="424" y="83" class="h">63</text>
+    <rect class="g" x="450" y="64" width="44" height="28" rx="4"/><text x="472" y="83" class="h">09</text>
+    <rect class="b" x="498" y="64" width="44" height="28" rx="4"/><text x="520" y="83" class="h">cd</text>
+    <rect class="r" x="546" y="64" width="44" height="28" rx="4"/><text x="568" y="83" class="h">ba</text>
+    <rect class="g" x="402" y="96" width="44" height="28" rx="4"/><text x="424" y="115" class="h">53</text>
+    <rect class="b" x="450" y="96" width="44" height="28" rx="4"/><text x="472" y="115" class="h">60</text>
+    <rect class="r" x="498" y="96" width="44" height="28" rx="4"/><text x="520" y="115" class="h">70</text>
+    <rect class="a" x="546" y="96" width="44" height="28" rx="4"/><text x="568" y="115" class="h">ca</text>
+    <rect class="b" x="402" y="128" width="44" height="28" rx="4"/><text x="424" y="147" class="h">e0</text>
+    <rect class="r" x="450" y="128" width="44" height="28" rx="4"/><text x="472" y="147" class="h">e1</text>
+    <rect class="a" x="498" y="128" width="44" height="28" rx="4"/><text x="520" y="147" class="h">b7</text>
+    <rect class="g" x="546" y="128" width="44" height="28" rx="4"/><text x="568" y="147" class="h">d0</text>
+    <rect class="r" x="402" y="160" width="44" height="28" rx="4"/><text x="424" y="179" class="h">8c</text>
+    <rect class="a" x="450" y="160" width="44" height="28" rx="4"/><text x="472" y="179" class="h">04</text>
+    <rect class="g" x="498" y="160" width="44" height="28" rx="4"/><text x="520" y="179" class="h">51</text>
+    <rect class="b" x="546" y="160" width="44" height="28" rx="4"/><text x="568" y="179" class="h">e7</text>
+  </g>
+  <text x="100" y="83" text-anchor="end" class="s">row 0</text>
+  <text x="355" y="83" text-anchor="middle" class="h fa">stays</text>
+  <text x="100" y="115" text-anchor="end" class="s">row 1</text>
+  <text x="355" y="115" text-anchor="middle" class="h fa">left 1</text>
+  <text x="100" y="147" text-anchor="end" class="s">row 2</text>
+  <text x="355" y="147" text-anchor="middle" class="h fa">left 2</text>
+  <text x="100" y="179" text-anchor="end" class="s">row 3</text>
+  <text x="355" y="179" text-anchor="middle" class="h fa">left 3</text>
+  <text x="134" y="206" text-anchor="middle" class="s fm">col 0</text>
+  <text x="424" y="206" text-anchor="middle" class="s fm">col 0</text>
+  <text x="182" y="206" text-anchor="middle" class="s fm">col 1</text>
+  <text x="472" y="206" text-anchor="middle" class="s fm">col 1</text>
+  <text x="230" y="206" text-anchor="middle" class="s fm">col 2</text>
+  <text x="520" y="206" text-anchor="middle" class="s fm">col 2</text>
+  <text x="278" y="206" text-anchor="middle" class="s fm">col 3</text>
+  <text x="568" y="206" text-anchor="middle" class="s fm">col 3</text>
+  <text x="10" y="226" class="s">The state is filled column by column: byte i goes to row i mod 4, column i / 4 (rounded down).</text>
+  <text x="10" y="246" class="s">Colours follow the starting column: after ShiftRows each column holds one byte from every old column.</text>
+</svg>

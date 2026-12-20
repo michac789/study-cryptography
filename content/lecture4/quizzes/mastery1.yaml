@@ -1,153 +1,145 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about MAC constructions, timing attacks, Poly1305 keys, replays and webhook verification, plus 2 open-ended questions.
+description: Length-extension code review and byte counting, the feed-forward, Ch and Maj, the sponge, and resistant variants, plus 2 open-ended questions.
 questions:
   - question: |
-      To avoid length extension, a developer puts the secret last: `tag = SHA-256(message ‖ key)`. An attacker can make the API tag messages of their choice and is able to find SHA-256 collisions for block-aligned messages (as is practical for MD5 and SHA-1). What can they do?
+      An API signs each request like this and the server checks that the `sig` parameter matches. An attacker sees one signed request, `amount=10&sig=…`. What can they do without knowing `SECRET`?
+
+      ```java
+      static String sign(String query) throws Exception {
+          MessageDigest md = MessageDigest.getInstance("SHA-256");
+          byte[] d = md.digest((SECRET + query).getBytes(StandardCharsets.UTF_8));
+          return HexFormat.of().formatHex(d);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Recover `SECRET` by running SHA-256 backwards from the signature
+        explanation: Preimage resistance prevents that; the attacker doesn't need the secret anyway.
+      - text: Append data after the padding and compute a valid signature for the longer query
+        correct: true
+        explanation: SHA-256 is Merkle–Damgård, so the signature is the hash's final state. Continuing from it gives SHA-256(SECRET ‖ query ‖ padding ‖ extra), a length-extension attack. A plain hash of a secret plus the message isn't a safe signature.
+      - text: Nothing, because every new signature needs the secret
+        explanation: Length extension produces new valid signatures without the secret.
+      - text: Only replay the same request unchanged, since any edit to the query breaks the signature
+        explanation: Replay is possible, but length extension also lets them add parameters such as `&amount=1000000`.
+
+  - question: |
+      An API signs requests with `sig = SHA-256(secret ‖ query)`. The secret is 16 bytes. An attacker sees `query = "amount=10"` (9 bytes) with its `sig`, and uses length extension to append `&amount=1000000`. Exactly which bytes does the forged signature cover?
+    kind: Calculation
+    options:
+      - text: "secret ‖ `amount=10&amount=1000000`"
+        explanation: "The attacker can only continue from the end of the server's chain, and that chain ended with the server's padding. So the padding has to sit between the old query and the new data."
+      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 72 (the query's bits) ‖ `&amount=1000000`"
+        explanation: "72 bits is the length of the query alone. SHA-256 encodes the length of everything it hashed: 25 bytes = 200 bits."
+      - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 200 (`0xC8`) ‖ `&amount=1000000`"
+        correct: true
+        explanation: "That's the server's own padded block: 25 + 1 + 30 + 8 = 64 bytes. The attacker writes it out from the length alone. Then they hash `&amount=1000000` from `sig` as the state, with new padding for the total of 64 + 15 = 79 bytes. If they don't know the secret's length, they just try each likely one."
+      - text: "`amount=10` ‖ `&amount=1000000`, because the secret drops out of an extended hash"
+        explanation: The secret is still the first thing hashed. The attacker never learns it; they just don't need it to continue the chain.
+
+  - question: "A designer proposes removing SHA-256's feed-forward (adding the incoming state back after the 64 rounds) to save eight additions per block. Why not?"
     kind: Why not?
     options:
-      - text: Nothing, because the key is hashed last and stays secret
-        explanation: The key stays secret, but the attacker doesn't need it. Two colliding messages get the same tag whatever the key is.
-      - text: Recover the key from two tags by subtracting them
-        explanation: That's the Poly1305 key-reuse attack. A hash tag gives no such equations.
-      - text: Get a colliding message A tagged, then send message B with A's tag; it verifies
+      - text: With the block known, every round can be undone, so f could be inverted
         correct: true
-        explanation: "After A and after B the chain is in the same state, so appending the key and padding gives the same digest. The MAC is only as strong as the hash's collision resistance. HMAC doesn't have this weakness: its security rests on the key, not on collisions being hard to find."
-      - text: Extend the tag with `&amount=1000000`, because the key at the end is part of the padding
-        explanation: Extending gives SHA-256(message ‖ key ‖ padding ‖ extra). A valid tag needs the key at the very end again, so this isn't the tag of anything the attacker can send.
+        explanation: "The shifted words give back the old a, b, c, e, f, g, and subtraction recovers T1, T2, the old d and h. Without the feed-forward, f(state, block) is an invertible scramble of the state; adding the state back puts it on both sides of the equation, and undoing f becomes infeasible."
+      - text: The digest would become 512 bits long, which would break every existing caller and stored digest
+        explanation: The feed-forward is a word-by-word addition of two 256-bit values; removing it doesn't change the output size.
+      - text: Without it, the padding's 64-bit length field would no longer be read by the compression function
+        explanation: The length field is part of the last block and goes through the message schedule either way.
+      - text: The 64 round constants Kᵢ only take effect during the feed-forward
+        explanation: Each Kᵢ is added inside round i, in T1. The feed-forward adds only the incoming state.
 
-  - question: |
-      A payment service checks incoming tags like this. What is wrong?
-
-      ```java
-      static boolean verifyTag(byte[] body, byte[] receivedTag) throws Exception {
-          Mac mac = Mac.getInstance("HmacSHA256");
-          mac.init(new SecretKeySpec(KEY, "HmacSHA256"));
-          byte[] expected = mac.doFinal(body);
-          return Arrays.equals(expected, receivedTag);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "`Arrays.equals` exits at the first differing byte, leaking the tag by timing"
-        correct: true
-        explanation: Replace it with `MessageDigest.isEqual(expected, receivedTag)`, which takes the same time wherever the bytes differ.
-      - text: A new `Mac` per call is a security risk; it should be one shared static instance
-        explanation: The opposite. A `Mac` is stateful and not thread-safe, so a fresh one per call (or per thread) is right.
-      - text: "`doFinal` returns a hex string, so comparing it with bytes always fails"
-        explanation: "`doFinal` returns a `byte[]` of 32 bytes, so the types match."
-      - text: "HMAC-SHA256 should be replaced with `SHA-256(KEY ‖ body)`, which is faster"
-        explanation: That construction is open to length extension. HMAC is the fix, not the problem.
-
-  - question: A service truncates its HMAC-SHA256 tags to 16 bytes and compares them with an early-exit loop. In the worst case, about how many guesses does a byte-by-byte timing attack need (ignoring the repeats needed to average out noise), and how does that compare with guessing the whole tag?
+  - question: "Compute Maj(a, b, c), SHA-256's \"majority\" function, for a = `0011`, b = `0101`, c = `1001`."
     kind: Calculation
     options:
-      - text: 16 + 256 = 272 guesses, versus 2^16 for the whole tag
-        explanation: Each of the 16 bytes needs up to 256 guesses, so the counts multiply. The whole tag has 128 bits, so 2^128.
-      - text: 256^16 = 2^128 guesses, the same as guessing the whole tag
-        explanation: That is the cost without the leak. Timing lets the attacker solve each byte separately.
-      - text: 2^64 guesses, because of the birthday bound
-        explanation: The birthday bound is about finding any two colliding inputs; here the attacker needs one specific tag.
-      - text: 16 × 256 = 4,096 guesses, versus about 2^128 for the whole tag
+      - text: "`0111`, the OR of the three words"
+        explanation: OR gives a 1 wherever any word has one. Majority needs at least two of the three.
+      - text: "`1110`"
+        explanation: That's the bitwise opposite of the answer. Count the ones in each column again.
+      - text: "`1111`, because every column contains a 1"
+        explanation: A single 1 in a column isn't a majority; it takes two of three.
+      - text: "`0001`"
         correct: true
-        explanation: Each byte is found on its own in at most 256 tries. That collapses a 128-bit search into a few thousand tries, which is why tags need a constant-time comparison.
+        explanation: "Column by column: (0, 0, 1) → 0; (0, 1, 0) → 0; (1, 0, 0) → 0; (1, 1, 1) → 1. Only the last column has at least two ones."
 
-  - question: A webhook handler parses the JSON body into an object, serialises it back to a string, and checks the HMAC of that string against the signature header. Most deliveries pass, but some valid ones fail. What is the most likely cause?
+  - question: "A legacy API must keep signing as `H(secret ‖ msg)` for a few months, but you may choose H. Which choice stops length extension with a comfortable margin?"
     kind: Application
     options:
-      - text: HMAC-SHA256 is non-deterministic, so the same body sometimes gives a different tag
-        explanation: HMAC is deterministic. The same key and the same bytes always give the same tag.
-      - text: Re-serialising changes key order or whitespace, so the bytes differ
+      - text: SHA-512, because its larger state is harder to extend
+        explanation: SHA-512's digest is still its whole final state. A bigger state doesn't help when the attacker gets all of it.
+      - text: SHA-224, because it is truncated
+        explanation: It hides only 32 of its 256 state bits, about 4 billion guesses. That's a thin margin, not a comfortable one.
+      - text: SHA-512/256
         correct: true
-        explanation: A MAC covers exact bytes. Compute it over the raw request body before parsing, then parse only if it verifies.
-      - text: The sender's clock is out of sync with the receiver's, which changes the computed HMAC
-        explanation: A clock only matters if a timestamp is part of the signed data and checked; it doesn't change the HMAC of the same bytes.
-      - text: The webhook secret is rotated on every delivery
-        explanation: Then every delivery would fail, not just some.
+        explanation: It publishes 256 of SHA-512's 512 state bits; to continue the chain an attacker would have to guess the other 256. SHA3-256 would work too.
+      - text: SHA-256 with a longer, 64-byte secret
+        explanation: The secret's length doesn't matter; the attacker only needs to know or guess it, and it's still a small number to try.
+      - text: SHA-1, because it isn't SHA-2
+        explanation: SHA-1 is also Merkle–Damgård with its whole state as the digest, so it's extendable, and it's broken for collisions too.
 
-  - question: |
-      A toy version of Poly1305 works modulo 13 with one-number messages: `tag = (c·r + s) mod 13`. A system reuses one key (r, s), and an attacker sees message c = 2 with tag 9 and message c = 5 with tag 5. What tag should they attach to the message c = 4?
+  - question: How many times does SHA-256 call its compression function f for a **1,000-byte** message?
     kind: Calculation
     options:
-      - text: "7, because the tags fall by 4 for every 3 that c goes up"
-        explanation: "The step is 3r ≡ −4 (mod 13). You have to solve for r: that gives r = 3, not a step of −4/3."
-      - text: "2, because 3r ≡ −4 ≡ 9 gives r = 3 and s = 3"
+      - text: "15, because 1,000 / 64 = 15.6"
+        explanation: "That rounds down and forgets the padding. The 9 extra bytes and the last partial block both have to fit."
+      - text: "64, one per round"
+        explanation: The 64 rounds happen inside each call of f. f runs once per 512-bit block.
+      - text: "16"
         correct: true
-        explanation: "Subtracting the two equations cancels s: 3r ≡ 5 − 9 = −4 ≡ 9, so r = 3, and s = 9 − 2·3 = 3. The forged tag is 4·3 + 3 = 15 ≡ 2. Real Poly1305 works the same way, modulo 2^130 − 5, which is why each key may tag only one message."
-      - text: "It can't be done: with s unknown, the attacker has more unknowns than equations"
-        explanation: "Two equations, two unknowns: s falls out once r is known (s = 9 − 2r = 3)."
-      - text: "9, because the key is the same, so every message gets the same tag"
-        explanation: "The tag depends on c. Only the key is the same, which is exactly what lets the attacker solve for it."
+        explanation: "⌊(1,000 + 8) / 64⌋ + 1 = 15 + 1 = 16 blocks: 15 full blocks hold 960 bytes; the last block holds the remaining 40 bytes, `0x80`, 15 zeros and the 8-byte length."
+      - text: "17, one extra block for the length"
+        explanation: "The length shares the last block: 40 + 1 + 8 = 49 bytes still fit in 64."
 
-  - question: "True or false: HMAC-SHA256 is vulnerable to length extension, because SHA-256 is."
+  - question: "True or false: SHA-3 resists length extension because its Keccak-f permutation is a one-way function that can't be run backwards."
     kind: True / False
     options:
-      - text: True, because HMAC passes the message through SHA-256, which leaks its internal state
-        explanation: The inner hash could be extended, but its result isn't the tag; it is hashed again with the key.
-      - text: False, because the inner digest stays secret and an extended tag is no valid HMAC
+      - text: True, because a permutation can't be inverted
+        explanation: A permutation is a reversible scramble by definition; anyone can run Keccak-f backwards.
+      - text: True, because the permutation has 24 rounds, which is too many to undo
+        explanation: The number of rounds doesn't matter for reversal; each round is invertible.
+      - text: False, because SHA-3 is a Merkle–Damgård chain like SHA-256
+        explanation: SHA-3 isn't a chain of compression functions; it's a sponge.
+      - text: False; the hidden capacity is what stops it
         correct: true
-        explanation: Extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra). A real HMAC's outer hash always covers exactly 96 bytes, and making a new inner digest would need K ⊕ ipad.
-      - text: True, unless the key is longer than 64 bytes
-        explanation: A longer key is just hashed down first; key length doesn't change the argument.
-      - text: False, because SHA-256 itself isn't vulnerable to length extension
-        explanation: SHA-256 is vulnerable (it is a Merkle–Damgård hash). HMAC is safe despite that.
+        explanation: "Keccak-f is invertible. What stops extension is that the digest is only 256 of the 1600 state bits; the 512-bit capacity (and the rest of the rate) stays hidden, so the attacker can't rebuild the state to continue absorbing."
 
-  - question: |
-      A message queue tags every message with Poly1305 from Bouncy Castle. What is wrong?
-
-      ```java
-      private static final byte[] POLY_KEY = loadKey();   // 32 bytes, loaded once at startup
-
-      static byte[] tag(byte[] msg) {
-          Poly1305 poly = new Poly1305();
-          poly.init(new KeyParameter(POLY_KEY));
-          poly.update(msg, 0, msg.length);
-          byte[] out = new byte[16];
-          poly.doFinal(out, 0);
-          return out;
-      }
-      ```
-    kind: Code review
+  - question: "Bitcoin computes `d = SHA-256(SHA-256(m))`. An attacker who sees d runs a length extension on it with extra data x. What do they get?"
+    kind: Integrative
     options:
-      - text: A 16-byte tag is too short to be secure
-        explanation: 16 bytes is Poly1305's standard tag size. The problem is the key.
-      - text: A new `Poly1305` object per call wastes memory
-        explanation: That's cheap and correct. The danger is what goes into `init`.
-      - text: Bouncy Castle's Poly1305 is unsafe; the JDK's `Mac.getInstance("Poly1305")` should be used instead
-        explanation: JDK 21 has no standalone Poly1305 `Mac`. Bouncy Castle's implementation is fine when used correctly.
-      - text: The same key tags every message, and two tags under one key let an attacker recover it and forge
+      - text: The double hash of m followed by x, which they can submit as a valid identifier
+        explanation: That would need the inner hash of m ‖ x, which the attacker can't compute without hashing m ‖ x from the start.
+      - text: "A single SHA-256 of SHA-256(m) ‖ padding ‖ x, which isn't a double hash"
         correct: true
-        explanation: Poly1305 is a one-time MAC. Derive a fresh key per message, or use HMAC-SHA256 with a long-term key.
+        explanation: "The outer hash's input is the 32-byte inner digest. Extending it only lengthens that input; it doesn't give SHA-256(SHA-256(anything)). That's why double hashing resists extension."
+      - text: The original message m, recovered from d by running the extension backwards
+        explanation: Length extension never reveals the input; it only continues the chain.
+      - text: Nothing at all, because SHA-256 can never be extended
+        explanation: A single SHA-256 can be extended. Here it just doesn't produce anything useful.
 
-  - question: An attacker records a valid, correctly tagged webhook "refund order 1234" and sends it again an hour later. The receiver verifies the HMAC in constant time. What stops this?
-    kind: Application
-    options:
-      - text: Nothing more is needed; a valid HMAC proves the message is fresh
-        explanation: A tag never expires. The same bytes give the same valid tag every time they arrive.
-      - text: Comparing the tag in constant time
-        explanation: That stops timing attacks on the tag, not resending a genuine message.
-      - text: MAC a timestamp or unique ID too, and reject old or repeated ones
-        correct: true
-        explanation: This is why Stripe MACs "timestamp.body". The receiver checks the timestamp is recent and can also remember the IDs it has seen.
-      - text: Switch from HMAC-SHA256 to HMAC-SHA512, whose longer tag is harder to reuse
-        explanation: A longer tag is just as valid the second time.
-
-  - question: A developer writes `tag = SHA-256(key + message)` for a new API, and a colleague says it's "a MAC already, because it uses a secret key". Explain why it's not safe, and how HMAC fixes the problem.
+  - question: "A colleague says: \"`sig = SHA-256(secret ‖ msg)` is safe: nobody can forge `sig` without the secret.\" Explain step by step how an attacker who sees one `(msg, sig)` pair can produce a valid signature for a longer message, and what they need to know."
     kind: Open-ended
-    answer: "SHA-256 is a Merkle–Damgård hash: it processes the padded input block by block, and the digest is the final internal state. So from tag = SHA-256(key ‖ m) and the length of key ‖ m, an attacker can carry on hashing from that state and compute SHA-256(key ‖ m ‖ padding ‖ extra) for data of their choice, without the key (length extension). They can, for example, append &amount=1000000 and present a valid tag. HMAC (RFC 2104) hashes twice: inner = H((K ⊕ ipad) ‖ m), tag = H((K ⊕ opad) ‖ inner). Extending the inner hash only gives a new inner digest; turning it into a tag needs the outer hash keyed with K again, which the attacker can't do. In Java use Mac.getInstance(\"HmacSHA256\") with a random key of at least 32 bytes, and compare tags with MessageDigest.isEqual."
+    answer: |
+      SHA-256 is a Merkle–Damgård chain: the message is padded (0x80, zeros, a 64-bit bit length) into 512-bit blocks, and the compression function f updates a 256-bit state once per block, starting from the fixed IV. The digest is simply the final state. So sig is the full internal state after hashing secret ‖ msg ‖ P, where P is the padding the server added.
+      Step 1: the attacker needs the length of secret ‖ msg. They know msg and guess the secret's length (trying a few values if needed). From that length alone they write out P. For a 16-byte secret and msg = "amount=10", that's 25 bytes = 200 bits, so P = 0x80, 30 zero bytes, and the 8-byte length ending in 0xC8.
+      Step 2: they load sig as the starting state and run f over their extra data, for example "&amount=1000000", with new padding for the new total length (64 + 15 = 79 bytes = 632 bits). The result is exactly SHA-256(secret ‖ msg ‖ P ‖ extra).
+      Step 3: they send msg ‖ P ‖ extra (P URL-encoded, e.g. amount=10%80%00…%00%C8&amount=1000000) with the new sig. The server prepends its secret, hashes, gets a match and accepts. They never learn the secret. It works because the digest exposes the whole state; a design that hides part of the state (SHA-512/256, SHA-3) or flags the last block (BLAKE2/3) prevents it.
     points:
-      - "SHA-256's digest is its internal state (Merkle–Damgård)"
-      - Length extension forges a tag for m ‖ padding ‖ extra without the key
-      - "HMAC: inner hash with K ⊕ ipad, outer hash with K ⊕ opad"
-      - The outer hash needs the key again, so extension fails
-      - Use `Mac.getInstance("HmacSHA256")`
+      - The digest is the chain's whole final state (Merkle–Damgård)
+      - The attacker only needs the length of secret ‖ msg to rebuild the server's padding P
+      - Load sig as the state, hash the extra data with new padding for the new total length
+      - The forged message is msg ‖ P ‖ extra; the server's check passes without the secret
+      - Hidden-state or last-block-flag designs prevent it
 
-  - question: "You are writing the receiver for a webhook from a payment provider that sends `X-Signature: sha256=<hex HMAC>` and a timestamp header. List the steps your handler should take to accept only genuine, fresh deliveries, and explain the reason for each."
+  - question: "Explain why SHA3-256 isn't vulnerable to length extension, even though, like SHA-256, it processes the message in chunks and keeps an internal state."
     kind: Open-ended
-    answer: "(1) Read the raw request body as bytes before parsing it, because the MAC covers exact bytes and re-serialised JSON can differ. (2) Load the webhook secret from configuration or a secret store, not source code; it should be long and random (from SecureRandom). (3) Compute HMAC-SHA256 with Mac.getInstance(\"HmacSHA256\") over exactly what the provider signs, e.g. timestamp + \".\" + body. (4) Check the header format and decode the hex to bytes, rejecting malformed input. (5) Compare with MessageDigest.isEqual, never Arrays.equals or String.equals, to avoid a timing leak. (6) Reject the delivery if the timestamp is too old (for example a few minutes) or the event ID was already processed, because a valid tag can be replayed. (7) Only then parse and act on the body, and return an error without processing on any failure."
+    answer: |
+      SHA3-256 is a sponge, not a Merkle–Damgård chain. Its state is 1600 bits, split into a 1088-bit rate and a 512-bit capacity, and it starts at zero. To absorb, it XORs each 136-byte chunk of the padded message into the rate part and then applies the Keccak-f permutation to all 1600 bits. To squeeze, it reads the output from the rate part: 256 bits for SHA3-256.
+      So the digest is only 256 of the 1600 state bits. The other 1344 bits, including the whole capacity, are never output. Length extension needs the complete state to keep absorbing, and the attacker would have to guess at least the 512 capacity bits, which is infeasible. The permutation itself is invertible; the protection comes from the hidden capacity, not from one-wayness. (By contrast, SHA-256's digest is its whole final state.)
     points:
-      - MAC the raw body bytes (plus the timestamp), not re-parsed data
-      - HMAC-SHA256 with a random secret kept out of the code
-      - Decode the hex and compare with `MessageDigest.isEqual` (constant time)
-      - Reject old timestamps or repeated IDs (replay)
-      - Parse and act only after verification succeeds
+      - Sponge with a 1600-bit state = 1088-bit rate + 512-bit capacity
+      - Absorb (XOR chunks into the rate, then permute); squeeze (read output from the rate)
+      - Only 256 of 1600 bits are output; the capacity is never revealed
+      - Continuing needs the full state, so the attacker would have to guess the hidden bits
+      - The protection comes from the hidden capacity, not from the permutation being one-way

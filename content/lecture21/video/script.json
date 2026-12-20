@@ -1,39 +1,39 @@
 {
-  "title": "Breaking Things",
+  "title": "Payments & Banking Crypto",
   "chapters": [
     {
       "id": "intro",
-      "title": "Break it to defend it",
+      "title": "Card data",
       "color": "#5cc8e0",
       "music": "intro"
     },
     {
-      "id": "oracle",
-      "title": "The padding oracle",
+      "id": "emv",
+      "title": "EMV chips",
       "color": "#f08a4b",
       "music": "spark"
     },
     {
-      "id": "rsa",
-      "title": "Bleichenbacher",
+      "id": "pins",
+      "title": "PIN blocks",
       "color": "#f0b349",
-      "music": "time"
+      "music": "fault"
     },
     {
-      "id": "reuse",
-      "title": "Reuse & structure",
+      "id": "keys",
+      "title": "Payment keys",
       "color": "#ee86b4",
       "music": "flink"
     },
     {
-      "id": "random",
-      "title": "Protocols & randomness",
+      "id": "online",
+      "title": "Paying online",
       "color": "#a99bf5",
-      "music": "fault"
+      "music": "time"
     },
     {
       "id": "wrap",
-      "title": "The lessons",
+      "title": "Where you'll meet it",
       "color": "#5fd08a",
       "music": "wrap"
     }
@@ -45,182 +45,305 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Breaking things: how encryption fails in practice, and what each failure teaches a defender."
+          "text": "Tap a card, and a whole chain of cryptography runs in about a second."
+        },
+        {
+          "text": "A chip computes a MAC, a PIN travels encrypted, and keys change with every transaction.",
+          "tts": "A chip computes a mack, a pin travels encrypted, and keys change with every transaction."
         }
       ]
     },
     {
-      "id": "mindset",
+      "id": "pci",
       "chapter": "intro",
-      "title": "Attack to defend",
+      "title": "Card data and PCI scope",
       "beats": [
         {
-          "text": "Every attack here runs against a small toy oracle inside one Java program, never a real service."
+          "text": "The card number is called the PAN, the primary account number.",
+          "tts": "The card number is called the pan, the primary account number."
         },
         {
-          "text": "The pattern is always the same: a system leaks one bit it shouldn't, or reuses something it shouldn't, and the whole secret unravels."
+          "text": "PCI DSS covers every system that stores, processes or transmits it. That set of systems is your scope.",
+          "tts": "P C I D S S covers every system that stores, processes or transmits it. That set of systems is your scope."
+        },
+        {
+          "text": "A stored PAN must be unreadable: encrypted, truncated, tokenised, or a keyed hash.",
+          "tts": "A stored pan must be unreadable: encrypted, truncated, tokenised, or a keyed hash."
+        },
+        {
+          "text": "The CVV2, track data and PIN blocks may never be kept after authorisation, not even encrypted.",
+          "tts": "The C V V two, track data and pin blocks may never be kept after authorisation, not even encrypted."
         }
       ]
     },
     {
-      "id": "cbcrecall",
-      "chapter": "oracle",
-      "title": "CBC, with no integrity",
+      "id": "stripe",
+      "chapter": "emv",
+      "title": "Stripe vs chip",
       "beats": [
         {
-          "text": "Recall C B C decryption from Lecture 5: plaintext block P equals D of C, XOR the previous ciphertext block.",
-          "tts": "Recall C B C decryption from Lecture 5: plaintext block P equals D of C, X O R the previous ciphertext block."
+          "text": "A magnetic stripe sends the same static data every time. Skim it once, and you can write a clone."
         },
         {
-          "text": "With no integrity check, an attacker may feed in ciphertext of her choice and watch how the server reacts."
+          "text": "An EMV chip holds a secret key unique to the card, in hardware that won't give it up.",
+          "tts": "An E M V chip holds a secret key unique to the card, in hardware that won't give it up."
+        },
+        {
+          "text": "So instead of static data, the chip answers each purchase with a fresh cryptogram."
         }
       ]
     },
     {
-      "id": "oraclemech",
-      "chapter": "oracle",
-      "title": "One leaked bit",
+      "id": "arqc",
+      "chapter": "emv",
+      "title": "The ARQC and ARPC",
       "beats": [
         {
-          "text": "A padding oracle answers one question: after decryption, was the P K C S number seven padding valid?",
-          "tts": "A padding oracle answers one question: after decryption, was the P K C S number seven padding valid?"
+          "text": "The terminal sends the amount, the currency, the date, and an unpredictable number.",
+          "hold": 0.3
         },
         {
-          "text": "The attacker tweaks a byte of the previous block and tries values until padding becomes valid, learning one byte of D of C."
+          "text": "The card derives a session key from its own key and its transaction counter."
         },
         {
-          "text": "At most 256 guesses per byte, forcing padding one, then two-two, then three-three-three, peels off the whole block.",
-          "tts": "At most 256 guesses per byte, forcing padding one, then two two, then three three three, peels off the whole block."
+          "text": "Then it computes the ARQC: a MAC over all that data, as we saw in Lecture 5.",
+          "tts": "Then it computes the A R Q C: a mack over all that data, as we saw in Lecture 5."
+        },
+        {
+          "text": "The issuer's HSM re-derives the same session key and checks the MAC. A replayed cryptogram fails: the counter and the number have moved on.",
+          "tts": "The issuer's H S M re-derives the same session key and checks the mack. A replayed cryptogram fails: the counter and the number have moved on."
+        },
+        {
+          "text": "The issuer answers with an ARPC, so the card knows the reply really came from its bank.",
+          "tts": "The issuer answers with an A R P C, so the card knows the reply really came from its bank."
         }
       ]
     },
     {
-      "id": "oracleresult",
-      "chapter": "oracle",
-      "title": "Full plaintext, no key",
+      "id": "pinblock",
+      "chapter": "pins",
+      "title": "ISO 9564 format 0",
       "beats": [
         {
-          "text": "Our local demo never sees the key. It recovers a three-block secret in a few thousand oracle calls."
+          "text": "A PIN never travels alone. It's packed into an 8-byte PIN block, defined by ISO 9564.",
+          "tts": "A pin never travels alone. It's packed into an 8-byte pin block, defined by I S O ninety-five sixty-four."
         },
         {
-          "text": "The recovered text reads: Transfer 10000 to account 4417-8231-0090. The lesson: check the tag before you decrypt.",
-          "tts": "The recovered text reads: Transfer 10000 to account, 44 17, 82 31, 00 90. The lesson: check the tag before you decrypt."
+          "text": "Format 0, PIN 1234. The PIN field is zero, the length four, the digits, then F fill.",
+          "tts": "Format zero, pin one two three four. The pin field is zero, the length four, the digits, then F fill."
+        },
+        {
+          "text": "The PAN field is four zeros, then the rightmost 12 digits of the PAN, without the check digit.",
+          "tts": "The pan field is four zeros, then the rightmost twelve digits of the pan, without the check digit."
+        },
+        {
+          "text": "XOR them, digit by digit. 3 4 XOR 9 8 gives A C, and so on.",
+          "tts": "X or them, digit by digit. Three four, X or nine eight, gives A C, and so on.",
+          "hold": 1.2
+        },
+        {
+          "text": "The PIN block is 0412 AC89 ABCD EF67, and the PIN pad encrypts it at once.",
+          "tts": "The pin block is zero four one two, A C eight nine, A B C D, E F six seven, and the pin pad encrypts it at once."
         }
       ]
     },
     {
-      "id": "bbpad",
-      "chapter": "rsa",
-      "title": "PKCS #1 v1.5",
+      "id": "pinjava",
+      "chapter": "pins",
+      "title": "Format 0 in Java",
       "beats": [
         {
-          "text": "R S A encryption padding P K C S number one version one point five builds a block: zero-zero, zero-two, random bytes, a zero, then the message.",
-          "tts": "R S A encryption padding P K C S number one version one point five builds a block: zero zero, zero two, random bytes, a zero, then the message."
+          "text": "In Java, it's string building and a byte XOR.",
+          "tts": "In Java, it's string building and a byte X or."
         },
         {
-          "text": "A server that reveals whether a decryption starts with zero-two is an oracle, just like the padding one.",
-          "tts": "A server that reveals whether a decryption starts with zero two is an oracle, just like the padding one."
+          "text": "Note the substring: it skips the check digit at the very end."
+        },
+        {
+          "text": "Format 0 is deterministic: the same PIN under the same key gives the same block. Format 4, for AES, adds random fill.",
+          "tts": "Format zero is deterministic: the same pin under the same key gives the same block. Format four, for A E S, adds random fill."
         }
       ]
     },
     {
-      "id": "bbattack",
-      "chapter": "rsa",
-      "title": "Narrow the interval",
+      "id": "pinpath",
+      "chapter": "pins",
+      "title": "Never in the clear",
       "beats": [
         {
-          "text": "R S A is malleable: multiply the ciphertext by s to the e, and the plaintext is multiplied by s (Lecture 10).",
-          "tts": "R S A is malleable: multiply the ciphertext by s to the e, and the plaintext is multiplied by s, Lecture 10."
+          "text": "A hardware security module, an HSM, is a tamper-resistant box that keeps keys and does the crypto inside.",
+          "tts": "A hardware security module, an H S M, is a tamper-resistant box that keeps keys and does the crypto inside."
         },
         {
-          "text": "A conforming answer means s times m lands in a known interval, so each good s shrinks the range of possible m.",
-          "tts": "A conforming answer means s times m lands in a known interval, so each good s shrinks the range of possible m."
+          "text": "Each hop uses its own key. The acquirer's HSM translates the block: decrypt, re-encrypt, in one command.",
+          "tts": "Each hop uses its own key. The acquirer's H S M translates the block: decrypt, re-encrypt, in one command."
         },
         {
-          "text": "Bleichenbacher's million-message attack repeats until one value remains. Our toy recovers it on a 128-bit key; use O A E P instead.",
-          "tts": "Bleichenbacher's million message attack repeats until one value remains. Our toy recovers it on a 128 bit key; use O A E P instead."
+          "text": "The network translates again, and the issuer's HSM verifies the PIN and answers only yes or no.",
+          "tts": "The network translates again, and the issuer's H S M verifies the pin and answers only yes or no."
+        },
+        {
+          "text": "Your store server only forwards ciphertext. A clear PIN never touches memory, logs or a database.",
+          "tts": "Your store server only forwards ciphertext. A clear pin never touches memory, logs or a database."
         }
       ]
     },
     {
-      "id": "ecbpaste",
-      "chapter": "reuse",
-      "title": "ECB cut-and-paste",
+      "id": "dukpt",
+      "chapter": "keys",
+      "title": "DUKPT",
       "beats": [
         {
-          "text": "E C B encrypts each block on its own (Lecture 5), so an attacker can rearrange whole blocks with no key.",
-          "tts": "E C B encrypts each block on its own, Lecture 5, so an attacker can rearrange whole blocks with no key."
+          "text": "Terminals get stolen. So they use DUKPT: a derived unique key per transaction.",
+          "tts": "Terminals get stolen. So they use duck-putt: a derived unique key per transaction."
         },
         {
-          "text": "Line a field up on a block boundary, then splice in a block encrypting admin equals true, harvested from elsewhere."
+          "text": "The host's HSM keeps a base derivation key. Each terminal gets only an initial key, derived from it and the terminal's serial number.",
+          "tts": "The host's H S M keeps a base derivation key. Each terminal gets only an initial key, derived from it and the terminal's serial number."
+        },
+        {
+          "text": "Every transaction, the terminal steps forward one way to a new key, and erases the old ones."
+        },
+        {
+          "text": "It sends its key serial number in the clear, so the host can derive the same key."
+        },
+        {
+          "text": "Steal the terminal, and you get no past keys, no base key, and nothing about other terminals."
         }
       ]
     },
     {
-      "id": "keystream",
-      "chapter": "reuse",
-      "title": "The two-time pad",
+      "id": "toykeys",
+      "chapter": "keys",
+      "title": "A toy, not real DUKPT",
       "beats": [
         {
-          "text": "Reuse one key and nonce in C T R or G C M and the keystream repeats: c1 XOR c2 equals p1 XOR p2 (Lecture 7).",
-          "tts": "Reuse one key and nonce in C T R or G C M and the keystream repeats: c1 X O R c2 equals p1 X O R p2, Lecture 7."
+          "text": "Here's a toy version with HMAC. It's an illustration only, not the real DUKPT algorithm.",
+          "tts": "Here's a toy version with H MAC. It's an illustration only, not the real duck-putt algorithm."
         },
         {
-          "text": "Guess a phrase in one message and the same bytes of the other fall out. Our demo guesses Hello Bob and reads back Hi Alice."
+          "text": "Each step derives a transaction key and a next state, then wipes the current state."
         },
         {
-          "text": "G C M is worse: two messages under one nonce leak the hash key, so the attacker can forge valid tags too.",
-          "tts": "G C M is worse: two messages under one nonce leak the hash key, so the attacker can forge valid tags too."
+          "text": "Real DUKPT, in ANSI X9.24, derives keys along a tree of counter bits, so the host needs only a few steps.",
+          "tts": "Real duck-putt, in an-see X nine point twenty-four, derives keys along a tree of counter bits, so the host needs only a few steps."
         }
       ]
     },
     {
-      "id": "downgrade",
-      "chapter": "random",
-      "title": "Downgrade attacks",
+      "id": "keyblock",
+      "chapter": "keys",
+      "title": "Key blocks and components",
       "beats": [
         {
-          "text": "If a protocol still offers old versions or weak export ciphers, an active attacker steers both sides down to the weak one."
+          "text": "Keys move between HSMs as TR-31 key blocks: a header, the encrypted key, and a MAC over both.",
+          "tts": "Keys move between H S Ms as T R thirty-one key blocks: a header, the encrypted key, and a mack over both."
         },
         {
-          "text": "FREAK and Logjam forced 512-bit keys; POODLE pushed clients back to S S L three. Remove dead options and sign the handshake.",
-          "tts": "FREAK and Logjam forced 512 bit keys; POODLE pushed clients back to S S L three. Remove dead options and sign the handshake."
+          "text": "The MAC binds the key to its usage, so a PIN key can't be smuggled in as a data key.",
+          "tts": "The mack binds the key to its usage, so a pin key can't be smuggled in as a data key."
+        },
+        {
+          "text": "A new key is often entered as components: C1 XOR C2 XOR C3, each held by a different custodian.",
+          "tts": "A new key is often entered as components: C one, X or C two, X or C three, each held by a different custodian."
+        },
+        {
+          "text": "That's split knowledge and dual control. A key check value confirms the right key loaded."
         }
       ]
     },
     {
-      "id": "rngfail",
-      "chapter": "random",
-      "title": "When randomness fails",
+      "id": "aes",
+      "chapter": "keys",
+      "title": "Why 3DES lasted",
       "beats": [
         {
-          "text": "Strong algorithms give nothing if the generator is weak (Lecture 2). Three famous cases.",
-          "tts": "Strong algorithms give nothing if the generator is weak, Lecture 2. Three famous cases."
+          "text": "Why so much 3DES? A PIN block is 8 bytes: exactly one DES block. Cards, PIN pads and HSMs were all built around it.",
+          "tts": "Why so much triple DES? A pin block is 8 bytes: exactly one DES block. Cards, pin pads and H S Ms were all built around it."
         },
         {
-          "text": "Debian OpenSSL in 2008: a patch removed almost all entropy, so keys came from only tens of thousands of possibilities.",
-          "tts": "Debian Open S S L in 2008: a patch removed almost all entropy, so keys came from only tens of thousands of possibilities."
+          "text": "Short messages and keys that change every transaction kept its 64-bit block workable for longer."
         },
         {
-          "text": "Dual E C D R B G: a standard generator whose constants could hide a backdoor; it was later withdrawn.",
-          "tts": "Dual E C D R B G: a standard generator whose constants could hide a backdoor; it was later withdrawn."
-        },
-        {
-          "text": "A game console reused one E C D S A nonce and leaked its signing key (Lecture 11); Android's weak generator in 2013 cost Bitcoin keys the same way.",
-          "tts": "A game console reused one E C D S A nonce and leaked its signing key, Lecture 11; Android's weak generator in 2013 cost Bitcoin keys the same way."
+          "text": "Now the standards have AES versions: format 4, AES DUKPT, AES key blocks. Every device in the chain must move.",
+          "tts": "Now the standards have A E S versions: format four, A E S duck-putt, A E S key blocks. Every device in the chain must move."
         }
       ]
     },
     {
-      "id": "lessons",
+      "id": "tokens",
+      "chapter": "online",
+      "title": "Tokens",
+      "beats": [
+        {
+          "text": "Online, the best PAN is one you never hold. Tokens replace it.",
+          "tts": "Online, the best pan is one you never hold. Tokens replace it."
+        },
+        {
+          "text": "A vault token is a random stand-in from your provider. The real PAN stays in its vault.",
+          "tts": "A vault token is a random stand-in from your provider. The real pan stays in its vault."
+        },
+        {
+          "text": "A network token comes from the card network, works through the whole chain, is tied to a merchant or device, and comes with a per-transaction cryptogram."
+        },
+        {
+          "text": "Phone wallets pay this way: the phone holds a token, never your card number."
+        }
+      ]
+    },
+    {
+      "id": "threeds",
+      "chapter": "online",
+      "title": "3-D Secure",
+      "beats": [
+        {
+          "text": "3-D Secure checks the cardholder online. The merchant sends transaction and device data to the issuer.",
+          "tts": "Three D Secure checks the cardholder online. The merchant sends transaction and device data to the issuer."
+        },
+        {
+          "text": "Low risk? It's frictionless. Otherwise the issuer asks for a challenge, like a code or the banking app."
+        },
+        {
+          "text": "The result is an authentication value that rides along with the authorisation, and fraud liability usually shifts to the issuer."
+        }
+      ]
+    },
+    {
+      "id": "meet",
       "chapter": "wrap",
-      "title": "The lessons",
+      "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "Authenticate first and reject before decrypting; never leak a distinguishable error or timing; one key and nonce, once."
+          "text": "Payment integrations: hosted fields keep the PAN off your servers. PCI audits: scope, custodians, key blocks.",
+          "tts": "Payment integrations: hosted fields keep the pan off your servers. P C I audits: scope, custodians, key blocks."
         },
         {
-          "text": "Seed from the OS generator, remove dead protocols, and don't roll your own. You'll meet this in code review, pentest reports, and incident response."
+          "text": "Test cards pass the Luhn check but aren't real accounts, and EMV test cards use test keys.",
+          "tts": "Test cards pass the Luhn check but aren't real accounts, and E M V test cards use test keys."
+        },
+        {
+          "text": "In code review, look for PANs in logs, unkeyed PAN hashes, stored CVV2s, and PIN blocks decrypted in app code.",
+          "tts": "In code review, look for pans in logs, unkeyed pan hashes, stored C V V twos, and pin blocks decrypted in app code."
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "chapter": "wrap",
+      "title": "Recap",
+      "beats": [
+        {
+          "text": "Chips MAC every purchase. PINs travel as encrypted blocks, translated only inside HSMs.",
+          "tts": "Chips mack every purchase. Pins travel as encrypted blocks, translated only inside H S Ms."
+        },
+        {
+          "text": "DUKPT gives a fresh key per transaction, key blocks bind keys to their use, and tokens keep the PAN out of your systems.",
+          "tts": "Duck-putt gives a fresh key per transaction, key blocks bind keys to their use, and tokens keep the pan out of your systems."
+        },
+        {
+          "text": "That's payments crypto: the MACs, block ciphers and key handling from earlier lectures, under strict rules.",
+          "tts": "That's payments crypto: the macks, block ciphers and key handling from earlier lectures, under strict rules.",
+          "hold": 1.5
         }
       ]
     }

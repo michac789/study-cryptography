@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="18" class="h">AES-128 key schedule: w[i] = w[i−4] ⊕ temp (FIPS 197 key 000102…0f)</text>
+  <g text-anchor="middle">
+    <text x="47" y="42" class="s fm">w[0]</text><rect class="y" x="10" y="48" width="74" height="28" rx="4"/><text x="47" y="67" class="s">00010203</text>
+    <text x="125" y="42" class="s fm">w[1]</text><rect class="y" x="88" y="48" width="74" height="28" rx="4"/><text x="125" y="67" class="s">04050607</text>
+    <text x="203" y="42" class="s fm">w[2]</text><rect class="y" x="166" y="48" width="74" height="28" rx="4"/><text x="203" y="67" class="s">08090a0b</text>
+    <text x="281" y="42" class="s fm">w[3]</text><rect class="y" x="244" y="48" width="74" height="28" rx="4"/><text x="281" y="67" class="s">0c0d0e0f</text>
+    <text x="359" y="42" class="s fm">w[4]</text><rect class="g" x="322" y="48" width="74" height="28" rx="4"/><text x="359" y="67" class="s">d6aa74fd</text>
+    <text x="437" y="42" class="s fm">w[5]</text><rect class="b" x="400" y="48" width="74" height="28" rx="4"/><text x="437" y="67" class="s">d2af72fa</text>
+    <text x="515" y="42" class="s fm">w[6]</text><rect class="b" x="478" y="48" width="74" height="28" rx="4"/><text x="515" y="67" class="s">daa678f1</text>
+    <text x="593" y="42" class="s fm">w[7]</text><rect class="b" x="556" y="48" width="74" height="28" rx="4"/><text x="593" y="67" class="s">d6ab76fe</text>
+    <text x="161" y="94" class="s fw">the key itself = round key 0</text><text x="473" y="94" class="s fg">round key 1</text>
+    <rect class="y" x="40" y="136" width="130" height="40" rx="5"/><text x="105" y="153" class="s">RotWord</text><text x="105" y="169" class="h">0d0e0f0c</text>
+    <rect class="a" x="190" y="136" width="130" height="40" rx="5"/><text x="255" y="153" class="s">SubWord</text><text x="255" y="169" class="h">d7ab76fe</text>
+    <rect class="a" x="340" y="136" width="130" height="40" rx="5"/><text x="405" y="153" class="s">⊕ Rcon 01000000</text><text x="405" y="169" class="h">d6ab76fe</text>
+    <rect class="g" x="490" y="136" width="130" height="40" rx="5"/><text x="555" y="153" class="s">⊕ w[0] 00010203</text><text x="555" y="169" class="h">d6aa74fd</text>
+  </g>
+  <path class="ln" d="M 271 76 V 112 H 105 V 134" marker-end="url(#ar)"/>
+  <text x="112" y="127" class="s fm">from w[3], as i = 4 is a multiple of 4</text>
+  <path class="ln" d="M 170 156 H 188" marker-end="url(#ar)"/>
+  <path class="ln" d="M 320 156 H 338" marker-end="url(#ar)"/>
+  <path class="ln" d="M 470 156 H 488" marker-end="url(#ar)"/>
+  <path class="ln gl" d="M 555 134 V 112 H 349 V 78" marker-end="url(#ar)"/>
+  <text x="10" y="204" class="s">Other words need no extra step: w[5] = w[1] ⊕ w[4] = 04050607 ⊕ d6aa74fd = d2af72fa.</text>
+  <text x="10" y="224" class="s">Rcon byte per use: 01 02 04 08 10 20 40 80 1b 36 (each the xtime of the one before).</text>
+  <text x="10" y="244" class="s">AES-192: Nk = 6, special step at i mod 6 = 0. AES-256: Nk = 8, plus SubWord alone at i mod 8 = 4.</text>
+  <text x="10" y="264" class="s">Words in total = 4 × (rounds + 1): 44, 52 or 60, cut into 11, 13 or 15 round keys of 4 words.</text>
+  <text x="10" y="286" class="s fm">RotWord: rotate the 4 bytes left by one.  SubWord: each byte through the S-box.</text>
+</svg>

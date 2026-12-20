@@ -1,0 +1,26 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">One nonce, two messages: the mask cancels, and only H is left to find</text>
+  <rect class="z" x="10" y="30" width="370" height="210" rx="6"/>
+  <text x="24" y="50" class="s ac">AES-GCM, nonce N used twice (same mask M)</text>
+  <text x="24" y="76">tag₁ = G₁(H) ⊕ M</text>
+  <text x="24" y="98">tag₂ = G₂(H) ⊕ M</text>
+  <rect class="r" x="150" y="62" width="64" height="44" rx="6"/>
+  <text x="182" y="88" text-anchor="middle" class="s fr">same M</text>
+  <path class="ln thin" d="M 24 110 H 360"/>
+  <text x="24" y="132">tag₁ ⊕ tag₂ = G₁(H) ⊕ G₂(H)</text>
+  <text x="24" y="152" class="s">M ⊕ M = 0: the mask is gone</text>
+  <text x="24" y="176" class="s">G₁, G₂ have public coefficients (AAD, ciphertext, lengths),</text>
+  <text x="24" y="192" class="s">so this is one polynomial equation in the unknown H</text>
+  <rect class="r" x="24" y="204" width="342" height="26" rx="4"/>
+  <text x="195" y="221" text-anchor="middle" class="s">solve for H, then M = tag₁ ⊕ G₁(H): forge any tag</text>
+  <rect class="z" x="392" y="30" width="238" height="210" rx="6"/>
+  <text x="406" y="50" class="s ac">The mod-13 toy (Lecture 5)</text>
+  <text x="406" y="76">9 = 2r + s</text>
+  <text x="406" y="98">5 = 5r + s</text>
+  <path class="ln thin" d="M 406 110 H 616"/>
+  <text x="406" y="132">subtract: s cancels</text>
+  <text x="406" y="152" class="s">9 − 5 = 2r − 5r, so 3r = −4 = 9 (mod 13)</text>
+  <text x="406" y="176" class="s">r = 3, then s = 9 − 2·3 = 3</text>
+  <rect class="r" x="406" y="204" width="210" height="26" rx="4"/>
+  <text x="511" y="221" text-anchor="middle" class="s">c = 4: tag 4·3 + 3 = 15 mod 13 = 2</text>
+</svg>

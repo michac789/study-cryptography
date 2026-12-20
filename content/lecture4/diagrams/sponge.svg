@@ -1,0 +1,31 @@
+<svg viewBox="0 0 640 288">
+  <text x="10" y="18" class="h">The SHA-3 sponge (SHA3-256): a 1600-bit state = rate 1088 + capacity 512</text>
+  <g text-anchor="middle">
+    <rect class="g" x="20" y="34" width="70" height="24" rx="4"/><text x="55" y="50" class="s">chunk 1</text>
+    <rect class="g" x="180" y="34" width="70" height="24" rx="4"/><text x="215" y="50" class="s">chunk 2</text>
+    <rect class="g" x="340" y="34" width="70" height="24" rx="4"/><text x="375" y="50" class="s">last chunk</text>
+  </g>
+  <path class="ln" d="M 55 58 V 104 M 215 58 V 104 M 375 58 V 104" marker-end="url(#ar)"/>
+  <g text-anchor="middle">
+    <text x="20" y="124" class="s">rate</text>
+    <rect class="b" x="40" y="106" width="40" height="34" rx="3"/><text x="60" y="128" class="s">XOR</text>
+    <rect class="b" x="200" y="106" width="40" height="34" rx="3"/><text x="220" y="128" class="s">XOR</text>
+    <rect class="b" x="360" y="106" width="40" height="34" rx="3"/><text x="380" y="128" class="s">XOR</text>
+    <text x="16" y="166" class="s">cap.</text>
+    <rect class="z" x="40" y="148" width="40" height="34" rx="3"/>
+    <rect class="z" x="200" y="148" width="40" height="34" rx="3"/>
+    <rect class="z" x="360" y="148" width="40" height="34" rx="3"/>
+    <rect class="a" x="108" y="106" width="58" height="76" rx="6"/><text x="137" y="149" class="h">P</text>
+    <rect class="a" x="268" y="106" width="58" height="76" rx="6"/><text x="297" y="149" class="h">P</text>
+    <rect class="a" x="428" y="106" width="58" height="76" rx="6"/><text x="457" y="149" class="h">P</text>
+  </g>
+  <path class="ln" d="M 80 123 H 106 M 80 165 H 106 M 166 123 H 198 M 166 165 H 198 M 326 123 H 358 M 326 165 H 358 M 486 123 H 520" marker-end="url(#ar)"/>
+  <path class="ln dash" d="M 486 165 H 520"/>
+  <rect class="g" x="522" y="108" width="108" height="32" rx="6"/><text x="576" y="128" text-anchor="middle" class="s">output 256 bits</text>
+  <text x="576" y="160" text-anchor="middle" class="s">never output:</text><text x="576" y="176" text-anchor="middle" class="s">the other 1344 bits</text>
+  <text x="320" y="204" text-anchor="middle" class="s">ABSORB: XOR each 1088-bit (136-byte) chunk of padded message into the rate part, then run P</text>
+  <text x="320" y="222" text-anchor="middle" class="s">The state starts as 1600 zero bits. P: the Keccak-f permutation, 24 rounds that mix all of it</text>
+  <text x="320" y="240" text-anchor="middle" class="s">SQUEEZE: read the output from the rate part (for longer output: run P, read again)</text>
+  <text x="320" y="258" text-anchor="middle" class="s">The input never touches the capacity directly, and the capacity is never output</text>
+  <text x="320" y="278" text-anchor="middle" class="s fa">So the digest is not the whole state: there is nothing to continue from</text>
+</svg>

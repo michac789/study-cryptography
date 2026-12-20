@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[3] = {
  "lecture": 3,
  "title": "Hash Functions",
- "duration": 472.241,
+ "duration": 419.068,
  "chapters": [
   {
    "id": "intro",
@@ -10,63 +10,55 @@
    "color": "#5cc8e0",
    "style": "intro",
    "start": 0.0,
-   "end": 41.997
+   "end": 66.86
   },
   {
    "id": "props",
    "title": "Three resistance properties",
    "color": "#f08a4b",
    "style": "spark",
-   "start": 42.897,
-   "end": 96.17
+   "start": 67.76,
+   "end": 118.603
   },
   {
    "id": "birthday",
    "title": "The birthday bound",
    "color": "#f0b349",
    "style": "fault",
-   "start": 97.07,
-   "end": 143.619
-  },
-  {
-   "id": "inside",
-   "title": "Inside SHA-256",
-   "color": "#7aa7f5",
-   "style": "fault",
-   "start": 144.519,
-   "end": 272.037
+   "start": 119.503,
+   "end": 216.059
   },
   {
    "id": "families",
-   "title": "Broken, current & length extension",
+   "title": "Broken and current hashes",
    "color": "#ee86b4",
-   "style": "spark",
-   "start": 272.937,
-   "end": 346.284
+   "style": "flink",
+   "start": 216.959,
+   "end": 252.747
   },
   {
-   "id": "java",
-   "title": "Hashing in Java",
+   "id": "use",
+   "title": "Using hashes",
    "color": "#a99bf5",
-   "style": "time",
-   "start": 347.184,
-   "end": 395.327
+   "style": "spark",
+   "start": 253.647,
+   "end": 315.251
   },
   {
    "id": "merkle",
    "title": "Merkle trees",
    "color": "#7aa7f5",
-   "style": "flink",
-   "start": 396.227,
-   "end": 430.671
+   "style": "fault",
+   "start": 316.151,
+   "end": 378.682
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 431.571,
-   "end": 472.241
+   "start": 379.582,
+   "end": 419.068
   }
  ],
  "scenes": [
@@ -90,7 +82,7 @@
    "chapter": "intro",
    "title": "A fingerprint for data",
    "start": 10.871,
-   "end": 41.997,
+   "end": 44.389,
    "beats": [
     {
      "text": "A hash function takes input of any length, a word or a whole movie, and returns a fixed-size digest.",
@@ -111,36 +103,36 @@
      "dur": 6.798
     },
     {
-     "text": "And it's one-way: easy forwards, infeasible backwards. Think fingerprint, not container.",
-     "tts": "And it's one-way: easy forwards, infeasible backwards. Think fingerprint, not container.",
+     "text": "And it's one-way: easy forwards, infeasible backwards. Think fingerprint, not container: 32 bytes can't hold a movie.",
+     "tts": "And it's one-way: easy forwards, infeasible backwards. Think fingerprint, not container: 32 bytes can't hold a movie.",
      "start": 34.68,
-     "dur": 6.217
+     "dur": 8.609
     }
    ]
   },
   {
    "id": "avalanche",
-   "chapter": "props",
+   "chapter": "intro",
    "title": "The avalanche effect",
-   "start": 42.897,
-   "end": 65.368,
+   "start": 44.389,
+   "end": 66.86,
    "beats": [
     {
      "text": "Capital H and small h differ by a single bit.",
      "tts": "Capital H and small h differ by a single bit.",
-     "start": 43.897,
+     "start": 45.389,
      "dur": 3.031
     },
     {
      "text": "Yet their SHA-256 digests differ in 125 of the 256 bits, about half. That's the avalanche effect.",
      "tts": "Yet their S H A two fifty-six digests differ in 125 of the 256 bits, about half. That's the avalanche effect.",
-     "start": 47.528,
+     "start": 49.02,
      "dur": 9.027
     },
     {
      "text": "So a digest tells you nothing about how close two inputs are. Any change gives an unrelated fingerprint.",
      "tts": "So a digest tells you nothing about how close two inputs are. Any change gives an unrelated fingerprint.",
-     "start": 57.755,
+     "start": 59.247,
      "dur": 6.513
     }
    ]
@@ -149,32 +141,59 @@
    "id": "resist",
    "chapter": "props",
    "title": "Three properties",
-   "start": 65.368,
-   "end": 96.17,
+   "start": 67.76,
+   "end": 97.767,
    "beats": [
     {
-     "text": "Security rests on three properties. Preimage resistance: given a digest, you can't find any input that produces it.",
-     "tts": "Security rests on three properties. Preimage resistance: given a digest, you can't find any input that produces it.",
-     "start": 66.368,
-     "dur": 7.832
+     "text": "A good hash makes three promises, each about what an attacker can't do.",
+     "tts": "A good hash makes three promises, each about what an attacker can't do.",
+     "start": 68.76,
+     "dur": 4.3
     },
     {
-     "text": "Second-preimage resistance: given one input, you can't find a different input with the same digest.",
-     "tts": "Second-preimage resistance: given one input, you can't find a different input with the same digest.",
-     "start": 74.8,
-     "dur": 6.067
+     "text": "One, preimage: you can't go back. Given a digest, nobody can find an input that produces it.",
+     "tts": "One, preimage: you can't go back. Given a digest, nobody can find an input that produces it.",
+     "start": 73.66,
+     "dur": 6.551
     },
     {
-     "text": "Collision resistance: you can't find any two inputs that collide, even ones you choose yourself.",
-     "tts": "Collision resistance: you can't find any two inputs that collide, even ones you choose yourself.",
-     "start": 81.467,
-     "dur": 6.008
+     "text": "Two, second preimage: you can't forge a twin. Nobody can build a different installer with the real one's checksum.",
+     "tts": "Two, second preimage: you can't forge a twin. Nobody can build a different installer with the real one's checksum.",
+     "start": 80.811,
+     "dur": 7.142
     },
     {
-     "text": "Collisions must exist, since there are endlessly many inputs. A good hash just makes them infeasible to find.",
-     "tts": "Collisions must exist, since there are endlessly many inputs. A good hash just makes them infeasible to find.",
-     "start": 88.075,
-     "dur": 6.995
+     "text": "Three, collision: nobody can find any matching pair, even two inputs they design, like a fair and an unfair contract.",
+     "tts": "Three, collision: nobody can find any matching pair, even two inputs they design, like a fair and an unfair contract.",
+     "start": 88.553,
+     "dur": 8.114
+    }
+   ]
+  },
+  {
+   "id": "exist",
+   "chapter": "props",
+   "title": "Collisions exist",
+   "start": 97.767,
+   "end": 118.603,
+   "beats": [
+    {
+     "text": "Yet collisions must exist: there are only 2 to the 256 digests, and endlessly many inputs.",
+     "tts": "Yet collisions must exist: there are only two to the 256 digests, and endlessly many inputs.",
+     "start": 98.767,
+     "dur": 7.054
+    },
+    {
+     "text": "A good hash just makes them infeasible to find.",
+     "tts": "A good hash just makes them infeasible to find.",
+     "start": 106.422,
+     "dur": 2.988
+    },
+    {
+     "text": "And collision resistance breaks first: the attacker picks both inputs, and any match will do. It's the cheapest attack.",
+     "tts": "And collision resistance breaks first: the attacker picks both inputs, and any match will do. It's the cheapest attack.",
+     "start": 110.009,
+     "dur": 7.193
     }
    ]
   },
@@ -182,26 +201,32 @@
    "id": "birthday",
    "chapter": "birthday",
    "title": "The birthday paradox",
-   "start": 97.07,
-   "end": 117.974,
+   "start": 119.503,
+   "end": 153.584,
    "beats": [
     {
-     "text": "How many people do you need before two share a birthday? Just 23 gives about a fifty-fifty chance.",
-     "tts": "How many people do you need before two share a birthday? Just 23 gives about a fifty-fifty chance.",
-     "start": 98.07,
-     "dur": 6.148
+     "text": "A puzzle: how many people must be in a room before two probably share a birthday? Just 23.",
+     "tts": "A puzzle: how many people must be in a room before two probably share a birthday? Just 23.",
+     "start": 120.503,
+     "dur": 6.241
     },
     {
-     "text": "The trick: 23 people make 253 pairs, and every pair is a chance to match.",
-     "tts": "The trick: 23 people make 253 pairs, and every pair is a chance to match.",
-     "start": 104.818,
-     "dur": 6.179
+     "text": "Why so few? Count pairs, not people. Person one can match 22 others, person two 21 more, and so on.",
+     "tts": "Why so few? Count pairs, not people. Person one can match 22 others, person two 21 more, and so on.",
+     "start": 127.344,
+     "dur": 8.412
     },
     {
-     "text": "Collisions work the same way. Every new digest can collide with every old one.",
-     "tts": "Collisions work the same way. Every new digest can collide with every old one.",
-     "start": 111.597,
-     "dur": 5.277
+     "text": "That's 23 times 22 over 2: 253 pairs, each a 1 in 365 chance.",
+     "tts": "That's 23 times 22 over two: 253 pairs, each a 1 in 365 chance.",
+     "start": 136.357,
+     "dur": 7.886
+    },
+    {
+     "text": "Together, about fifty-fifty. Hashes work the same way: every new digest can collide with every old one.",
+     "tts": "Together, about fifty-fifty. Hashes work the same way: every new digest can collide with every old one.",
+     "start": 145.143,
+     "dur": 7.341
     }
    ]
   },
@@ -209,137 +234,59 @@
    "id": "bound",
    "chapter": "birthday",
    "title": "2^n vs 2^(n/2)",
-   "start": 117.974,
-   "end": 143.619,
+   "start": 153.584,
+   "end": 180.059,
    "beats": [
     {
-     "text": "For an n-bit hash, finding a preimage takes about 2 to the n guesses.",
-     "tts": "For an n-bit hash, finding a preimage takes about two to the n guesses.",
-     "start": 118.974,
-     "dur": 4.069
+     "text": "For an n-bit hash, hitting one specific digest, a preimage, takes about 2 to the n guesses.",
+     "tts": "For an n-bit hash, hitting one specific digest, a preimage, takes about two to the n guesses.",
+     "start": 154.584,
+     "dur": 6.089
     },
     {
-     "text": "But a collision turns up after only about 2 to the n over 2. That's the birthday bound.",
-     "tts": "But a collision turns up after only about two to the n over two. That's the birthday bound.",
-     "start": 123.643,
-     "dur": 5.498
+     "text": "A collision needs any two to match. k digests make about k squared over 2 pairs, so a match turns up near 2 to the n over 2.",
+     "tts": "A collision needs any two to match. K digests make about K squared over two pairs, so a match turns up near two to the n over two.",
+     "start": 161.273,
+     "dur": 9.051
     },
     {
-     "text": "So SHA-256 gives 128 bits of collision security. But cut it to 8 hex characters, 32 bits, and you expect a collision after about 77,000 items.",
-     "tts": "So S H A two fifty-six gives 128 bits of collision security. But cut it to 8 hex characters, 32 bits, and you expect a collision after about 77 thousand items.",
-     "start": 129.741,
-     "dur": 12.778
+     "text": "That's the birthday bound. For SHA-256, collisions cost 2 to the 128: out of reach.",
+     "tts": "That's the birthday bound. For S H A two fifty-six, collisions cost two to the 128: out of reach.",
+     "start": 171.224,
+     "dur": 7.735
     }
    ]
   },
   {
-   "id": "padding",
-   "chapter": "inside",
-   "title": "Padding and blocks",
-   "start": 144.519,
-   "end": 185.984,
+   "id": "truncate",
+   "chapter": "birthday",
+   "title": "Short IDs",
+   "start": 180.059,
+   "end": 216.059,
    "beats": [
     {
-     "text": "How does SHA-256 actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes.",
-     "tts": "How does S H A two fifty-six actually eat a message? Not all at once: it works on fixed blocks of 512 bits, which is 64 bytes.",
-     "start": 145.519,
-     "dur": 9.793
+     "text": "Where it bites: short IDs. Keep only the first 8 hex characters of a SHA-256 digest.",
+     "tts": "Where it bites: short I Ds. Keep only the first 8 hex characters of a S H A two fifty-six digest.",
+     "start": 181.059,
+     "dur": 6.938
     },
     {
-     "text": "So first it pads. Take abc: three bytes, 24 bits. Append one 1 bit, the byte 80 in hex, then zeros.",
-     "tts": "So first it pads. Take A B C: three bytes, 24 bits. Append one 1 bit, the byte eight-oh in hex, then zeros.",
-     "start": 155.912,
-     "dur": 8.992
+     "text": "At 4 bits each, that's 32 bits: 4.3 billion possible IDs. Sounds like plenty.",
+     "tts": "At 4 bits each, that's 32 bits: 4.3 billion possible I Ds. Sounds like plenty.",
+     "start": 188.597,
+     "dur": 6.984
     },
     {
-     "text": "The last 64 bits hold the message length, here 24. Now abc is exactly one 512-bit block.",
-     "tts": "The last 64 bits hold the message length, here 24. Now A B C is exactly one 512-bit block.",
-     "start": 165.504,
-     "dur": 8.424
+     "text": "But take the square root: 2 to the 16, 65,536. Times 1.18 for even odds: about 77,000.",
+     "tts": "But take the square root: two to the 16, 65 thousand 536. Times 1.18 for even odds: about 77 thousand.",
+     "start": 196.182,
+     "dur": 10.569
     },
     {
-     "text": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16,385 blocks.",
-     "tts": "Longer input just means more blocks. Up to 55 bytes fit in one; a one-megabyte file becomes 16 thousand 385 blocks.",
-     "start": 174.928,
-     "dur": 9.957
-    }
-   ]
-  },
-  {
-   "id": "chain",
-   "chapter": "inside",
-   "title": "The Merkle\u2013Damg\u00e5rd chain",
-   "start": 185.984,
-   "end": 227.583,
-   "beats": [
-    {
-     "text": "The engine is a compression function, f. It takes a 256-bit state and one 512-bit block, and returns a new 256-bit state.",
-     "tts": "The engine is a compression function, f. It takes a 256-bit state and one 512-bit block, and returns a new 256-bit state.",
-     "start": 186.984,
-     "dur": 9.856
-    },
-    {
-     "text": "The first state is a fixed IV: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden.",
-     "tts": "The first state is a fixed I V: eight 32-bit words from the square roots of the first primes. Public numbers, nothing hidden.",
-     "start": 197.441,
-     "dur": 8.016
-    },
-    {
-     "text": "Then f runs once per block, each output feeding the next. That's the Merkle\u2013Damg\u00e5rd chain.",
-     "tts": "Then f runs once per block, each output feeding the next. That's the Merkle Damgard chain.",
-     "start": 206.056,
-     "dur": 5.904
-    },
-    {
-     "text": "After the last block, that state is the digest. Nothing is added or hidden.",
-     "tts": "After the last block, that state is the digest. Nothing is added or hidden.",
-     "start": 212.56,
-     "dur": 4.913
-    },
-    {
-     "text": "Why this design? Designers only need one secure fixed-size f. If f resists collisions, so does the whole hash, for any length.",
-     "tts": "Why this design? Designers only need one secure fixed-size f. If f resists collisions, so does the whole hash, for any length.",
-     "start": 218.373,
-     "dur": 8.11
-    }
-   ]
-  },
-  {
-   "id": "compress",
-   "chapter": "inside",
-   "title": "Inside f",
-   "start": 227.583,
-   "end": 272.037,
-   "beats": [
-    {
-     "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
-     "tts": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
-     "start": 228.583,
-     "dur": 7.263
-    },
-    {
-     "text": "Eight working words, a to h, start as the incoming state. Each of 64 rounds stirs in one word and one constant.",
-     "tts": "Eight working words, A to H, start as the incoming state. Each of 64 rounds stirs in one word and one constant.",
-     "start": 236.446,
-     "dur": 8.269
-    },
-    {
-     "text": "Only cheap 32-bit operations: addition, rotation, XOR, and two bit-picking functions, choose and majority.",
-     "tts": "Only cheap 32-bit operations: addition, rotation, X OR, and two bit-picking functions, choose and majority.",
-     "start": 245.315,
-     "dur": 7.924
-    },
-    {
-     "text": "Last, the incoming state is added back in. If you know the block, the rounds alone can be undone; this feed-forward makes f one-way.",
-     "tts": "Last, the incoming state is added back in. If you know the block, the rounds alone can be undone; this feed-forward makes f one-way.",
-     "start": 253.839,
-     "dur": 8.399
-    },
-    {
-     "text": "SHA-512 is the same design with 64-bit words: 1024-bit blocks, 80 rounds.",
-     "tts": "S H A five twelve is the same design with 64-bit words: 1024-bit blocks, 80 rounds.",
-     "start": 262.838,
-     "dur": 8.099
+     "text": "So by 77,000 IDs, two probably collide. Show short IDs, but never use them as unique keys.",
+     "tts": "So by 77 thousand I Ds, two probably collide. Show short I Ds, but never use them as unique keys.",
+     "start": 207.351,
+     "dur": 7.308
     }
    ]
   },
@@ -347,119 +294,98 @@
    "id": "broken",
    "chapter": "families",
    "title": "Broken and current",
-   "start": 272.937,
-   "end": 303.176,
+   "start": 216.959,
+   "end": 252.747,
    "beats": [
+    {
+     "text": "Broken means an attack far cheaper than the generic cost. For MD5 and SHA-1, it finds collisions.",
+     "tts": "Broken means an attack far cheaper than the generic cost. For M D 5 and S H A one, it finds collisions.",
+     "start": 217.959,
+     "dur": 7.254
+    },
     {
      "text": "MD5 is badly broken: collisions take seconds, and attackers have used them to forge certificates.",
      "tts": "M D 5 is badly broken: collisions take seconds, and attackers have used them to forge certificates.",
-     "start": 273.937,
+     "start": 225.813,
      "dur": 6.381
     },
     {
      "text": "SHA-1 fell next. A practical collision was shown in 2017: two different PDFs, one digest.",
      "tts": "S H A one fell next. A practical collision was shown in 2017: two different P D Fs, one digest.",
-     "start": 280.918,
+     "start": 232.794,
      "dur": 8.169
     },
     {
-     "text": "Today, use SHA-2: SHA-256 or SHA-512. SHA-3 is a different design, a sponge, and BLAKE2 and BLAKE3 are fast modern options.",
-     "tts": "Today, use S H A two: S H A two fifty-six or S H A five twelve. S H A three is a different design, a sponge, and Blake two and Blake three are fast modern options.",
-     "start": 289.687,
-     "dur": 12.389
-    }
-   ]
-  },
-  {
-   "id": "lengthext",
-   "chapter": "families",
-   "title": "Length extension",
-   "start": 303.176,
-   "end": 346.284,
-   "beats": [
-    {
-     "text": "Now the catch. Say an API signs requests as SHA-256 of a secret plus the message. That signature is the chain's final state.",
-     "tts": "Now the catch. Say an A P I signs requests as S H A two fifty-six of a secret plus the message. That signature is the chain's final state.",
-     "start": 304.176,
-     "dur": 10.13
-    },
-    {
-     "text": "The attacker doesn't know the secret, but can guess its length. That's enough to write out the padding the server added.",
-     "tts": "The attacker doesn't know the secret, but can guess its length. That's enough to write out the padding the server added.",
-     "start": 314.906,
-     "dur": 6.296
-    },
-    {
-     "text": "They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
-     "tts": "They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
-     "start": 322.102,
-     "dur": 6.395
-    },
-    {
-     "text": "Out comes a valid signature for the message, the old padding, then amount equals a million. That's length extension.",
-     "tts": "Out comes a valid signature for the message, the old padding, then amount equals a million. That's length extension.",
-     "start": 329.496,
-     "dur": 7.135
-    },
-    {
-     "text": "SHA-3 is a sponge that only outputs part of its state, and BLAKE flags its last block. Neither can be extended.",
-     "tts": "S H A three is a sponge that only outputs part of its state, and Blake flags its last block. Neither can be extended.",
-     "start": 337.631,
-     "dur": 7.553
-    }
-   ]
-  },
-  {
-   "id": "java",
-   "chapter": "java",
-   "title": "MessageDigest",
-   "start": 347.184,
-   "end": 375.383,
-   "beats": [
-    {
-     "text": "In Java, ask MessageDigest for SHA-256, turn your text into UTF-8 bytes, and call digest.",
-     "tts": "In Java, ask Message Digest for S H A two fifty-six, turn your text into U T F eight bytes, and call digest.",
-     "start": 348.184,
-     "dur": 8.169
-    },
-    {
-     "text": "HexFormat turns the 32 bytes into the familiar hex string. Don't call toString on the array: that prints an object ID.",
-     "tts": "Hex Format turns the 32 bytes into the familiar hex string. Don't call to-string on the array: that prints an object I D.",
-     "start": 356.953,
-     "dur": 7.959
-    },
-    {
-     "text": "For big files, wrap the stream in a DigestInputStream. And a MessageDigest isn't thread-safe, so get a fresh one each time.",
-     "tts": "For big files, wrap the stream in a Digest Input Stream. And a Message Digest isn't thread-safe, so get a fresh one each time.",
-     "start": 365.512,
-     "dur": 8.772
+     "text": "Use SHA-256 or SHA-512. SHA-3 has a different internal design, and BLAKE2 and BLAKE3 are fast alternatives.",
+     "tts": "Use S H A two fifty-six or S H A five twelve. S H A three has a different internal design, and Blake two and Blake three are fast alternatives.",
+     "start": 241.563,
+     "dur": 10.084
     }
    ]
   },
   {
    "id": "isnot",
-   "chapter": "java",
+   "chapter": "use",
    "title": "What a hash is not",
-   "start": 375.383,
-   "end": 395.327,
+   "start": 253.647,
+   "end": 287.052,
    "beats": [
     {
-     "text": "A hash is not encryption. There's nothing to decrypt, but a guessable input, like an email, is found by hashing guesses.",
-     "tts": "A hash is not encryption. There's nothing to decrypt, but a guessable input, like an email, is found by hashing guesses.",
-     "start": 376.383,
-     "dur": 7.657
+     "text": "Four things a hash is not. Not encryption: nothing decrypts, but a guessable input, like an email, is found by hashing guesses.",
+     "tts": "Four things a hash is not. Not encryption: nothing decrypts, but a guessable input, like an email, is found by hashing guesses.",
+     "start": 254.647,
+     "dur": 8.621
     },
     {
-     "text": "A hash is not a MAC. Whoever changes the file can recompute its hash too.",
-     "tts": "A hash is not a MAC. Whoever changes the file can recompute its hash too.",
-     "start": 384.64,
-     "dur": 4.65
+     "text": "Not a MAC: whoever changes the file can recompute its hash too.",
+     "tts": "Not a mack: whoever changes the file can recompute its hash too.",
+     "start": 263.867,
+     "dur": 4.035
     },
     {
      "text": "A checksum only helps if the digest itself comes from somewhere you trust.",
      "tts": "A checksum only helps if the digest itself comes from somewhere you trust.",
-     "start": 389.89,
+     "start": 268.503,
      "dur": 4.337
+    },
+    {
+     "text": "Not randomness: a hash of email plus time is only as unpredictable as those inputs.",
+     "tts": "Not randomness: a hash of email plus time is only as unpredictable as those inputs.",
+     "start": 273.44,
+     "dur": 5.591
+    },
+    {
+     "text": "And not password storage: with a fast hash, attackers try billions of guesses a second.",
+     "tts": "And not password storage: with a fast hash, attackers try billions of guesses a second.",
+     "start": 279.631,
+     "dur": 6.021
+    }
+   ]
+  },
+  {
+   "id": "java",
+   "chapter": "use",
+   "title": "MessageDigest",
+   "start": 287.052,
+   "end": 315.251,
+   "beats": [
+    {
+     "text": "In Java, ask MessageDigest for SHA-256, turn your text into UTF-8 bytes, and call digest.",
+     "tts": "In Java, ask Message Digest for S H A two fifty-six, turn your text into U T F eight bytes, and call digest.",
+     "start": 288.052,
+     "dur": 8.169
+    },
+    {
+     "text": "HexFormat turns the 32 bytes into the familiar hex string. Don't call toString on the array: that prints an object ID.",
+     "tts": "Hex Format turns the 32 bytes into the familiar hex string. Don't call to-string on the array: that prints an object I D.",
+     "start": 296.82,
+     "dur": 7.959
+    },
+    {
+     "text": "For big files, wrap the stream in a DigestInputStream. And a MessageDigest isn't thread-safe, so get a fresh one each time.",
+     "tts": "For big files, wrap the stream in a Digest Input Stream. And a Message Digest isn't thread-safe, so get a fresh one each time.",
+     "start": 305.379,
+     "dur": 8.772
     }
    ]
   },
@@ -467,32 +393,65 @@
    "id": "merkle",
    "chapter": "merkle",
    "title": "Merkle trees",
-   "start": 396.227,
-   "end": 430.671,
+   "start": 316.151,
+   "end": 331.608,
    "beats": [
     {
-     "text": "A Merkle tree hashes many blocks into one root. Hash each block, then hash each pair of hashes, level by level.",
-     "tts": "A Merkle tree hashes many blocks into one root. Hash each block, then hash each pair of hashes, level by level.",
-     "start": 397.227,
-     "dur": 7.193
+     "text": "Hashes of hashes: a Merkle tree. Hash each block, then hash each pair of hashes, level by level, up to one root.",
+     "tts": "Hashes of hashes: a Merkle tree. Hash each block, then hash each pair of hashes, level by level, up to one root.",
+     "start": 317.151,
+     "dur": 7.526
     },
     {
-     "text": "The root commits to everything. Change block C, and every hash above it changes, all the way up.",
-     "tts": "The root commits to everything. Change block C, and every hash above it changes, all the way up.",
-     "start": 405.021,
-     "dur": 5.649
+     "text": "The root commits to everything. Change block C, and every hash above it changes.",
+     "tts": "The root commits to everything. Change block C, and every hash above it changes.",
+     "start": 325.277,
+     "dur": 4.732
+    }
+   ]
+  },
+  {
+   "id": "proof",
+   "chapter": "merkle",
+   "title": "An inclusion proof",
+   "start": 331.608,
+   "end": 378.682,
+   "beats": [
+    {
+     "text": "To prove block C is in the tree, you don't need the whole tree. You trust the root, and you're handed C.",
+     "tts": "To prove block C is in the tree, you don't need the whole tree. You trust the root, and you're handed C.",
+     "start": 332.608,
+     "dur": 6.296
     },
     {
-     "text": "To prove C is in the tree, send one sibling hash per level. The verifier rehashes up and compares with the root it trusts.",
-     "tts": "To prove C is in the tree, send one sibling hash per level. The verifier rehashes up and compares with the root it trusts.",
-     "start": 411.569,
-     "dur": 8.127
+     "text": "Hash C yourself. The proof gives its sibling, H(D), on the right. Hash left then right: H_CD.",
+     "tts": "Hash C yourself. The proof gives its sibling, H of D, on the right. Hash left then right: H C D.",
+     "start": 339.504,
+     "dur": 7.41
     },
     {
-     "text": "That's log two of n hashes: three here, 20 for a million blocks. Sync tools, transparency logs and blockchains rely on it.",
-     "tts": "That's log two of n hashes: three here, 20 for a million blocks. Sync tools, transparency logs and blockchains rely on it.",
-     "start": 420.697,
-     "dur": 8.875
+     "text": "Next level: the proof gives H_AB, on the left. Hash H_AB, then H_CD: a root.",
+     "tts": "Next level: the proof gives H A B, on the left. Hash H A B, then H C D: a root.",
+     "start": 347.914,
+     "dur": 6.717
+    },
+    {
+     "text": "If it equals the trusted root, C is in. Sides matter: swapped, you'd get a different hash.",
+     "tts": "If it equals the trusted root, C is in. Sides matter: swapped, you'd get a different hash.",
+     "start": 355.631,
+     "dur": 6.205
+    },
+    {
+     "text": "One hash per level: two here, log two of n in general, 20 for a million blocks.",
+     "tts": "One hash per level: two here, log two of n in general, 20 for a million blocks.",
+     "start": 362.436,
+     "dur": 5.533
+    },
+    {
+     "text": "RFC 6962 adds one detail: a 0 byte before leaves and a 1 byte before parents, so a parent can't pass for a leaf.",
+     "tts": "R F C sixty-nine sixty-two adds one detail: a zero byte before leaves and a one byte before parents, so a parent can't pass for a leaf.",
+     "start": 368.569,
+     "dur": 9.013
     }
    ]
   },
@@ -500,19 +459,19 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 431.571,
-   "end": 448.637,
+   "start": 379.582,
+   "end": 396.647,
    "beats": [
     {
      "text": "You'll meet hashes in download checksums, Git object IDs, and Docker image digests.",
      "tts": "You'll meet hashes in download checksums, Git object I Ds, and Docker image digests.",
-     "start": 432.571,
+     "start": 380.582,
      "dur": 5.616
     },
     {
      "text": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
      "tts": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
-     "start": 438.788,
+     "start": 386.798,
      "dur": 8.749
     }
    ]
@@ -521,14 +480,14 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 448.637,
-   "end": 472.241,
+   "start": 396.647,
+   "end": 419.068,
    "beats": [
     {
-     "text": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost 2 to the n over 2. Use SHA-256, SHA-3 or BLAKE, never MD5 or SHA-1.",
-     "tts": "Fixed-size, one-way fingerprints, built from padded 512-bit blocks chained through f. Collisions cost two to the n over two. Use S H A two fifty-six, S H A three or Blake, never M D 5 or S H A one.",
-     "start": 449.637,
-     "dur": 16.005
+     "text": "Fixed-size, one-way fingerprints with three promises. Collisions cost 2 to the n over 2. Use SHA-256, never MD5 or SHA-1. Not a MAC. Merkle trees prove membership.",
+     "tts": "Fixed-size, one-way fingerprints with three promises. Collisions cost two to the n over two. Use S H A two fifty-six, never M D 5 or S H A one. Not a mack. Merkle trees prove membership.",
+     "start": 397.647,
+     "dur": 14.321
     }
    ]
   }

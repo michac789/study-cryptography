@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: The curve equation, the point at infinity, adding and doubling points, the order of G, double-and-add, the discrete log, and the named curves.
+description: Definitions and one-step applications of RSA (the key pair, a toy key by hand, factoring and key sizes, textbook RSA's flaws, OAEP, hybrid encryption and the Java cipher name).
 questions:
-  - question: On an elliptic curve used in crypto, what role does the extra point O (the "point at infinity") play?
+  - question: Alice wants to send Bob a message that only Bob can read, using RSA encryption. Which key does she encrypt with?
     kind: Definition
     options:
-      - text: It is the generator G, the point that every public key is a multiple of
-        explanation: The generator is an ordinary point, such as (5, 1) on the toy curve. O is a separate, extra point.
-      - text: It acts as zero, so P + O = P
+      - text: Her own private key
+        explanation: Anyone with Alice's public key could undo that, so it hides nothing. Encryption is done to the recipient.
+      - text: Bob's public key
         correct: true
-        explanation: "O is the identity element of point addition. P + (−P) gives a vertical line that never meets the curve again, and the sum is defined to be O."
-      - text: It is the private key, kept secret by its owner
-        explanation: A private key is a number d, not a point. The public key is the point d × G.
-      - text: It marks a point that failed validation
-        explanation: O is a normal member of the group. Validation should still reject O as a public key, but O itself isn't an error marker.
+        explanation: Anyone may hold Bob's public key, so anyone can encrypt to him; only Bob's private key decrypts.
+      - text: Bob's private key, which he sends her first
+        explanation: A private key never leaves its owner. If Bob sent it, it would no longer be private.
+      - text: A shared secret key that they agreed on in person
+        explanation: That is symmetric encryption. The point of public-key encryption is that no shared secret is needed in advance.
 
-  - question: G = (5, 1) is on the toy curve y² = x³ + 2x + 2 mod 17. Which point is −G, the mirror image of G?
-    kind: Application
-    options:
-      - text: (−5, −1)
-        explanation: Coordinates live mod 17, so they are always 0 to 16. Only y changes sign, and −1 is written as 16.
-      - text: (12, 1)
-        explanation: The mirror image keeps x and negates y, not the other way round.
-      - text: (5, 16)
-        correct: true
-        explanation: "−(x, y) = (x, p − y) = (5, 17 − 1). It's also 18G: since G has order 19, 18G + G = O."
-      - text: (1, 5)
-        explanation: Swapping the coordinates gives a different point that isn't on the curve (5² = 25 ≡ 8, but 1³ + 2 + 2 = 5).
-
-  - question: The doubling formula needs to divide by 2 mod 17. What is 2⁻¹ mod 17?
+  - question: In a toy RSA key, p = 3 and q = 11. What are n and φ(n)?
     kind: Calculation
     options:
-      - text: "9"
+      - text: n = 14, φ(n) = 13
+        explanation: n is the product p × q, not the sum.
+      - text: n = 33, φ(n) = 33
+        explanation: φ(n) is (p − 1)(q − 1), which is smaller than n.
+      - text: n = 33, φ(n) = 32
+        explanation: That would be n − 1. For n = p × q, φ(n) = (p − 1)(q − 1).
+      - text: n = 33, φ(n) = 20
         correct: true
-        explanation: "2 · 9 = 18 ≡ 1 (mod 17), so multiplying by 9 is the same as dividing by 2. In Java: `BigInteger.TWO.modInverse(BigInteger.valueOf(17))`."
-      - text: "8.5"
-        explanation: Mod p there are no fractions; the inverse is the whole number that multiplies with 2 to give 1.
-      - text: "15"
-        explanation: 15 ≡ −2, the negative of 2, not its inverse. 2 · 15 = 30 ≡ 13.
-      - text: "1"
-        explanation: 2 · 1 = 2, not 1.
+        explanation: n = 3 × 11 = 33 is public; φ(n) = 2 × 10 = 20 stays secret and is used to find d.
 
-  - question: How does the geometric picture of point doubling (P + P) differ from adding two different points?
-    kind: Definition
-    options:
-      - text: Doubling reflects P over the y-axis
-        explanation: Reflection over the x-axis (flipping y) is the last step of both rules; it doesn't replace the line.
-      - text: Doubling always gives O
-        explanation: Only P + (−P) gives O. 2G on the toy curve is (6, 3).
-      - text: Doubling multiplies both coordinates by 2 mod p
-        explanation: Point arithmetic isn't coordinate-wise. 2 · (5, 1) = (10, 2) isn't even on the toy curve.
-      - text: It uses the tangent line at P instead of a line through two points
-        correct: true
-        explanation: "With only one point there's no chord; the tangent's slope comes from the curve equation. For G = (5, 1) it's 77/2 ≡ 13 (mod 17), giving 2G = (6, 3)."
-
-  - question: On the toy curve, G has order 19 and 2G = (6, 3). What is 21G?
+  - question: A toy RSA public key is (n, e) = (33, 3). What is the ciphertext of the message m = 4?
     kind: Calculation
     options:
-      - text: O
-        explanation: 19G is O. 21G is two steps further.
-      - text: (6, 3)
+      - text: "31"
         correct: true
-        explanation: "Scalars work mod the order: 21 ≡ 2 (mod 19), so 21G = 19G + 2G = O + 2G = (6, 3)."
-      - text: (5, 1)
-        explanation: That's G, which equals 20G. 21G is one more step.
-      - text: It isn't defined, because 21 is larger than the number of points
-        explanation: Any integer multiple is defined; you just reduce the scalar mod n.
+        explanation: c = mᵉ mod n = 4³ mod 33 = 64 mod 33 = 31. (With d = 7, 31⁷ mod 33 gives back 4.)
+      - text: "12"
+        explanation: That is 4 × 3. RSA raises m to the power e; it doesn't multiply.
+      - text: "64"
+        explanation: 4³ = 64 is right, but the result must be reduced mod 33.
+      - text: "4"
+        explanation: RSA encryption changes the value (here to 31); only m = 0 or 1 would map to itself.
 
-  - question: Double-and-add computes 6G, with 6 = 110 in binary. Which sequence of points does it produce?
+  - question: What does the security of RSA rest on?
+    kind: Definition
+    options:
+      - text: Keeping the public exponent e secret
+        explanation: e is part of the public key and is usually 65537 for everyone.
+      - text: The difficulty of the discrete logarithm problem
+        explanation: That is the basis of Diffie–Hellman (Lecture 11). RSA rests on factoring.
+      - text: The difficulty of factoring n into its secret primes p and q
+        correct: true
+        explanation: With p and q you get φ(n) and then d. For n = 55 that's instant; for a 2048-bit n no known method is anywhere near fast enough.
+      - text: The length of the messages being encrypted
+        explanation: Message length has nothing to do with it; RSA messages are short anyway.
+
+  - question: Why is textbook RSA (c = mᵉ mod n, with no padding) called deterministic?
+    kind: Definition
+    options:
+      - text: The same message under the same public key always gives the same ciphertext
+        correct: true
+        explanation: So an attacker who can guess the possible messages (yes/no, a small number) encrypts each guess with the public key and compares.
+      - text: It always decrypts to the right message, with no chance of error
+        explanation: Any cipher must decrypt reliably. "Deterministic" here is about encryption having no randomness.
+      - text: The private key d can be computed directly from e
+        explanation: Computing d needs φ(n), which needs p and q.
+      - text: The ciphertext reveals the length of the key
+        explanation: The size of n is public anyway; that isn't what deterministic means.
+
+  - question: What does OAEP padding add to RSA encryption?
+    kind: Definition
+    options:
+      - text: A MAC tag, computed with a key only the sender holds, that proves who sent the message
+        explanation: OAEP has no sender key. Anyone with the public key can produce a valid OAEP ciphertext.
+      - text: Compression, so longer messages fit in one block
+        explanation: OAEP takes space (66 bytes with SHA-256); it doesn't compress.
+      - text: A second, larger modulus for extra security
+        explanation: OAEP doesn't change the key; it changes what is fed into the RSA operation.
+      - text: A fresh random seed mixed into the message through a hash-based mask before the RSA step
+        correct: true
+        explanation: The same message now encrypts differently each time, and a tampered ciphertext fails the padding check on decrypt (RFC 8017).
+
+  - question: You are generating a new RSA key pair for encryption. Which size fits today's guidance for 128-bit security?
     kind: Application
     options:
-      - text: G, 2G, 4G, 6G
-        explanation: Doubling 2G gives 4G, but the second bit is 1, so an "add G" comes first, giving 3G, then the final doubling gives 6G.
-      - text: G, 2G, 3G, 4G, 5G, 6G
-        explanation: That's repeated addition, which takes n − 1 steps and is hopeless for 256-bit keys.
-      - text: G, 2G, 3G, 6G
+      - text: 1024 bits
+        explanation: 1024-bit RSA gives only about 80-bit security and is retired.
+      - text: 3072 bits
         correct: true
-        explanation: "Bit 1: start at G. Bit 1: double to 2G, add to 3G. Bit 0: double to 6G. Three operations instead of five."
-      - text: 6G directly, from a lookup table of all multiples
-        explanation: A table of every multiple is impossible for real curves (about 2²⁵⁶ entries).
+        explanation: 3072-bit RSA is rated at about 128-bit security (NIST SP 800-57). 2048 bits (112-bit security) is the minimum.
+      - text: 256 bits, the same as an AES-256 key
+        explanation: RSA and AES key sizes aren't comparable. A 256-bit RSA modulus can be factored easily.
+      - text: 128 bits, to match 128-bit security
+        explanation: An RSA modulus needs about 3072 bits to reach 128-bit security.
 
-  - question: What is the elliptic-curve discrete logarithm problem that ECDH and ECDSA rely on?
+  - question: What is hybrid encryption?
     kind: Definition
     options:
-      - text: Given G and Q = d × G, find d
+      - text: Encrypting the data twice, once with RSA and once with AES
+        explanation: The data is encrypted only once, with AES. RSA only touches the key.
+      - text: Splitting the file into 318-byte pieces and encrypting every piece separately with the recipient's RSA-OAEP public key
+        explanation: That would be very slow, and nothing would stop pieces from being reordered or dropped.
+      - text: Sealing the data with a fresh AES-GCM key, and encrypting only that key with the recipient's RSA public key
         correct: true
-        explanation: Computing d × G is fast with double-and-add; going back from Q to d takes about √n steps with the best known attacks, about 2¹²⁸ for a 256-bit curve.
-      - text: Given d, compute d × G
-        explanation: That's the easy direction, done every time a key pair is generated.
-      - text: Given a point's x coordinate, find its y coordinate
-        explanation: That's easy too (a modular square root); it's how compressed points are decoded.
-      - text: Given the curve equation, count its points
-        explanation: Point counting is an efficient, solved problem; it's how curve designers know the order n.
+        explanation: This is the KEM/DEM pattern. RSA wraps a 32-byte key; the fast AEAD handles data of any size.
+      - text: Using RSA during the day and AES at night to balance load
+        explanation: Not a thing. Hybrid means the two work together on every message.
 
-  - question: Which named curve do Bitcoin and Ethereum use for their signatures?
+  - question: Why not encrypt a 10 MB file directly with RSA-OAEP?
+    kind: Why not?
+    options:
+      - text: RSA-OAEP only takes a small input (318 bytes for RSA-3072 with SHA-256), and it is orders of magnitude slower than AES
+        correct: true
+        explanation: The JDK throws `IllegalBlockSizeException` for longer input. Use hybrid encryption.
+      - text: RSA can only encrypt printable text, so a binary file would first have to be Base64-encoded, which makes it too large
+        explanation: RSA works on numbers, and any bytes can be turned into a number.
+      - text: RSA output is too short to hold 10 MB
+        explanation: Each RSA output is exactly the size of n; the problem is the input limit and the speed.
+      - text: RSA ciphertexts can't be stored on disk
+        explanation: They are ordinary bytes and can be stored anywhere.
+
+  - question: In the JCA name `"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"`, what does "ECB" mean?
     kind: Definition
     options:
-      - text: P-256 (secp256r1)
-        explanation: P-256 is the NIST curve used for JWT `ES256` and much else, but not by these blockchains.
-      - text: Curve25519
-        explanation: Curve25519 (in Montgomery form) is used for X25519 key exchange.
-      - text: edwards25519
-        explanation: That's the Edwards form behind Ed25519 signatures.
-      - text: secp256k1
+      - text: The data is split into blocks and each block is encrypted separately, exactly like AES in ECB mode from Lecture 6
+        explanation: The RSA `Cipher` processes a single block; it won't chain or split blocks.
+      - text: It enables an "encrypted checksum block" for integrity
+        explanation: There is no such feature. OAEP's padding check is what detects tampering.
+      - text: It selects elliptic-curve crypto instead of factoring
+        explanation: Elliptic curves aren't involved; the cipher is RSA.
+      - text: A historical placeholder; RSA handles one block, and there's no ECB mode
         correct: true
-        explanation: "Both sign transactions with ECDSA on secp256k1. JDK 21's built-in provider doesn't support it; Bouncy Castle does."
-
-  - question: Why does X25519's Montgomery ladder do one point addition and one doubling for every bit of the private key, whatever the bit is?
-    kind: Definition
-    options:
-      - text: Because x-only arithmetic needs twice as many steps as full arithmetic
-        explanation: x-only formulas are actually cheap; the fixed pattern is about not leaking the bits.
-      - text: To make the result different for each run, like a random nonce
-        explanation: The result is deterministic; the same key and point always give the same output.
-      - text: So 0 and 1 bits cost the same, and timing can't reveal them
-        correct: true
-        explanation: "Plain double-and-add only adds for 1 bits, so its timing can leak the key. The ladder's uniform add-plus-double per bit avoids that branch."
-      - text: Because Curve25519 has no point at infinity
-        explanation: It does have one; the ladder simply never needs a special case for it in normal use.
-
-  - question: Curve25519 has a cofactor of 8. What does that mean?
-    kind: Definition
-    options:
-      - text: Its keys are 8 bytes long
-        explanation: X25519 keys are 32 bytes.
-      - text: The number of points on the curve is 8 times the large prime n
-        correct: true
-        explanation: "So the curve has small subgroups (orders dividing 8). X25519 clears the private key's low three bits, making it a multiple of 8, which wipes out any small-order part of a point. P-256, secp256k1 and the toy curve have cofactor 1."
-      - text: The curve's prime p is 8 bits long
-        explanation: The prime is 2²⁵⁵ − 19, a 255-bit number.
-      - text: Every point must be doubled 8 times before use
-        explanation: The cofactor is a count, not a procedure. Clamping the scalar handles it in X25519.
+        explanation: The JCA's "algorithm/mode/padding" format needs a mode, so RSA's names say ECB. The ECB weakness from Lecture 6 doesn't apply.

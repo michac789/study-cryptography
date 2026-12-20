@@ -1,4 +1,4 @@
-/* Lecture 18 video scenes (File, Disk & Email Encryption). Registered with LV.def(18); see tools/video/README.md.
+/* Lecture 18 video scenes (Secure Messaging: Signal & MLS). Registered with LV.def(18); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -10,13 +10,12 @@
   const hexStr = (n, seed) => { let s = ''; for (let i = 0; i < n; i++) s += HEX[Math.floor(rnd(i, seed) * 16)]; return s; };
   const cur = (S, n) => { let k = 0; for (let i = 0; i < n; i++) if (S.t >= S.b(i)) k = i; return k; };
 
-  // a small rounded cell with an optional centred label
   function cell(c, x, y, w, h, label, col, a, o = {}) {
     if (a <= 0) return;
     c.save();
     c.globalAlpha *= a;
     if (o.glow) { c.shadowColor = rgba(col, 0.8); c.shadowBlur = 18 * o.glow; }
-    E.rr(c, x, y, w, h, o.r == null ? 7 : o.r);
+    E.rr(c, x, y, w, h, o.r == null ? 9 : o.r);
     c.fillStyle = rgba(col, o.fillA == null ? 0.18 : o.fillA);
     c.fill();
     c.shadowBlur = 0;
@@ -25,40 +24,49 @@
     if (o.dash) c.setLineDash(o.dash);
     c.stroke();
     c.restore();
-    if (label != null && label !== '') E.txt(c, label, x + w / 2, y + h / 2 + 1, { size: o.size || 18, w: o.w || 600, mono: o.mono !== false, al: 'center', col: o.tc || C.ink, a });
+    if (label != null && label !== '') E.txt(c, label, x + w / 2, y + h / 2 + 1, { size: o.size || 20, w: o.w || 700, mono: o.mono !== false, al: 'center', col: o.tc || C.ink, a });
   }
-  // a pop-in panel with a kicker and a line of text, centred at (x, y)
-  function card(c, x, y, w, h, kicker, line, col, p, o = {}) {
+  function reveal(S, lines, ends, k, d) {
+    const lens = lines.map((l) => l.length + 1);
+    const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
+    const prev = k === 0 ? 0 : upto(ends[k - 1]);
+    return Math.floor(lerp(prev, upto(ends[k]), clamp((S.t - S.b(k)) / (d || 1.4))));
+  }
+  function note(c, x, y, w, title, line, col, p, on) {
     if (p <= 0) return;
-    c.save(); c.translate(x, y); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
-    const a = clamp(p) * (o.dim == null ? 1 : o.dim);
-    E.panel(c, -w / 2, -h / 2, w, h, { tint: col, glow: o.glow ? col : null, glowA: 0.5, a, r: 18 });
-    E.txt(c, kicker, 0, -h / 2 + 34, { size: o.ks || 19, w: 800, col, ls: 2, al: 'center', a });
-    E.txt(c, line, 0, -h / 2 + 34 + (o.gap || 40), { size: o.size || 24, w: 700, al: 'center', a, mono: o.mono, col: o.lc || C.ink });
-    if (o.line2) E.txt(c, o.line2, 0, -h / 2 + 34 + (o.gap || 40) + 34, { size: o.size2 || 20, w: 600, al: 'center', a, col: C.dim });
+    c.save(); c.translate(x + w / 2, y + 55); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
+    E.panel(c, -w / 2, -60, w, 120, { tint: col, a: clamp(p) * (on ? 1 : 0.55), r: 18 });
+    E.txt(c, title, -w / 2 + 28, -18, { size: 22, w: 800, col, a: clamp(p), mono: true });
+    E.txt(c, line, -w / 2 + 28, 22, { size: 20, w: 600, col: C.dim, a: clamp(p) });
     c.restore();
   }
-  // one sealed chunk: body + tag strip, label inside, optional status under it
-  function chunk(c, x, y, w, h, label, col, a, o = {}) {
+  function person(c, x, y, em, name, col, a, size = 64) {
     if (a <= 0) return;
-    cell(c, x, y, w - 26, h, label, col, a, { size: o.size || 19, glow: o.glow, fillA: o.fillA });
-    cell(c, x + w - 24, y, 22, h, '', o.tagCol || C.gold, a, { r: 5, fillA: 0.45, glow: o.tagGlow });
+    E.emoji(c, em, x, y, size, a);
+    E.txt(c, name, x, y + size * 0.75, { size: 21, w: 800, col, al: 'center', a, ls: 2 });
   }
-  // falling columns of hex bytes (background texture)
-  function hexRain(c, t, o) {
-    const n = o.n || 28, a0 = o.a == null ? 1 : o.a;
+  function pop(c, x, y, label, col, p, o = {}) {
+    if (p <= 0) return;
+    E.chip(c, x, y, label, { col, size: o.size || 22, a: clamp(p) * (o.dim == null ? 1 : o.dim), s: 0.7 + 0.3 * p, mono: o.mono });
+  }
+  function kicker(c, s, x, y, col, a) { E.txt(c, s, x, y, { size: 19, w: 800, col, ls: 3, a }); }
+  // a key tag: rounded box with a mono label and a small sub-label
+  function keyTag(c, x, y, label, sub, col, a, o = {}) {
+    if (a <= 0) return;
+    const w = o.w || 200, h = o.h || 64;
+    cell(c, x - w / 2, y - h / 2, w, h, '', col, a, { fillA: o.fillA == null ? 0.2 : o.fillA, glow: o.glow || 0 });
+    E.txt(c, label, x, y - (sub ? 10 : 0), { size: o.size || 22, w: 800, mono: true, al: 'center', col: C.ink, a });
+    if (sub) E.txt(c, sub, x, y + 17, { size: 17, w: 600, al: 'center', col: C.ink, a: a * 0.8 });
+  }
+  function drift(c, t, o) {
+    const n = o.n || 34, a0 = o.a == null ? 1 : o.a;
+    const vals = ['IK', 'SPK', 'OPK', 'EK', 'CK', 'MK', 'RK', '0x01', '0x02', 'DH', 'epoch', 'HMAC'];
     for (let i = 0; i < n; i++) {
-      const x = 80 + (i / (n - 1)) * (E.W - 160) + (rnd(i, 3) - 0.5) * 30;
-      const sp = 40 + rnd(i, 4) * 60;
-      const len = 6 + Math.floor(rnd(i, 5) * 6);
-      const y0 = ((rnd(i, 6) * 1400 + t * sp) % 1400) - 300;
-      for (let k = 0; k < len; k++) {
-        const y = y0 - k * 34;
-        if (y < -20 || y > 1100) continue;
-        const ch = HEX[Math.floor(rnd(i * 31 + k + Math.floor(t * 2 + rnd(i, 7) * 9), 8) * 16)] + HEX[Math.floor(rnd(i * 17 + k, 9) * 16)];
-        const col = i % 3 === 0 ? C.cyan : i % 3 === 1 ? C.orange : C.pink;
-        E.txt(c, ch, x, y, { size: 18, w: 500, mono: true, al: 'center', col, a: a0 * (k === 0 ? 0.55 : 0.22 * (1 - k / len)) });
-      }
+      const x = 60 + rnd(i, 3) * (E.W - 120);
+      const sp = 14 + rnd(i, 4) * 20;
+      const y = 1120 - ((rnd(i, 6) * 1300 + t * sp) % 1300);
+      const col = i % 3 === 0 ? C.cyan : i % 3 === 1 ? C.gold : C.violet;
+      E.txt(c, vals[i % vals.length], x, y, { size: 18 + Math.floor(rnd(i, 8) * 10), w: 600, mono: true, al: 'center', col, a: a0 * (0.12 + 0.18 * rnd(i, 9)) });
     }
   }
 
@@ -67,22 +75,22 @@
     noHeader: true,
     draw(c, S) {
       const t = S.t;
-      hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
+      drift(c, t, { a: S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 18', E.W / 2, 228 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = ['File, Disk &', 'Email Encryption'];
+      const lines = ['Secure Messaging:', 'Signal & MLS'];
       let k = 0;
       lines.forEach((title, li) => {
-        const size = 100;
+        const size = li === 0 ? 84 : 112;
         const total = E.measure(c, title, size, 800);
         let x = E.W / 2 - total / 2;
         for (let i = 0; i < title.length; i++, k++) {
           const ch = title[i];
           const w = E.measure(c, ch, size, 800);
-          const p = back(clamp((t - 0.3 - k * 0.025) / 0.6));
-          const col = mixc(mixc(C.cyan, C.orange, clamp(k / 12)), C.pink, clamp((k - 12) / 16));
+          const p = back(clamp((t - 0.3 - k * 0.022) / 0.6));
+          const col = mixc(mixc(C.cyan, C.gold, clamp(k / 14)), C.violet, clamp((k - 16) / 12));
           c.save();
-          c.translate(x + w / 2, 340 + li * 116 + (1 - p) * 40);
+          c.translate(x + w / 2, 335 + li * 125 + (1 - p) * 40);
           c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
           E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
           c.restore();
@@ -92,18 +100,18 @@
       c.save();
       const ul = S.at(1.0, 1.2, ease.inOut);
       const g = c.createLinearGradient(E.W / 2 - 520, 0, E.W / 2 + 520, 0);
-      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.orange, 0.9)); g.addColorStop(1, rgba(C.pink, 0));
-      c.fillStyle = g; c.fillRect(E.W / 2 - 520 * ul, 532, 1040 * ul, 3);
+      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.gold, 0.9)); g.addColorStop(1, rgba(C.violet, 0));
+      c.fillStyle = g; c.fillRect(E.W / 2 - 520 * ul, 548, 1040 * ul, 3);
       c.restore();
       const qs = [
-        ['📄', 'Files: stream them', 'Files', C.orange],
-        ['✉️', 'Email: cross servers', 'emails', C.gold],
-        ['💽', 'Disks: fixed sectors', 'disks', C.pink],
+        ['💬', 'Relayed by a server', 'relays your messages', C.cyan],
+        ['🙈', 'That can\'t read them', 'keep those servers', C.gold],
+        ['⏳', 'Even years later', 'years later', C.violet],
       ];
       qs.forEach((q, i) => {
-        const p = back(clamp((t - S.w(0, q[2])) / 0.6));
+        const p = back(clamp((t - S.w(0, q[2]) + 0.4) / 0.6));
         if (p <= 0) return;
-        const x = 390 + i * 570, y = 720;
+        const x = 390 + i * 570, y = 740;
         c.save(); c.translate(x, y); c.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p);
         E.panel(c, -230, -80, 460, 160, { tint: q[3], glow: q[3], glowA: 0.6, a: clamp(p), r: 24 });
         E.emoji(c, q[0], 0, -28, 52, clamp(p));
@@ -113,514 +121,628 @@
     },
   };
 
-  // ================================================================ THREE JOBS
-  SC.three = {
-    head: 'Three jobs, three {constraints}',
+  // ================================================================ THREAT MODEL
+  SC.threat = {
+    head: 'End to end: the {server is untrusted}',
     draw(c, S) {
       const t = S.t;
       const k = cur(S, 3);
-      const cols = [C.orange, C.gold, C.pink];
-      const heads = ['FILES', 'EMAIL', 'DISKS'];
-      const subs = ['gigabytes long', 'through servers you don\'t control', 'sector in = sector out'];
-      const keys = ['must be encrypted as a stream', 'end to end, or only hop by hop?', 'no room for a nonce or a tag'];
-      for (let i = 0; i < 3; i++) {
-        const p = S.p(i, 0.6, 0, back);
-        if (p <= 0) continue;
-        const x = 110 + i * 580, y = 225, w = 540, h = 620;
-        const on = k === i;
-        const a = clamp(p) * (on ? 1 : 0.55);
-        E.panel(c, x, y, w, h, { tint: cols[i], glow: on ? cols[i] : null, glowA: 0.45, a, r: 22 });
-        E.txt(c, heads[i], x + 36, y + 50, { size: 22, w: 800, col: cols[i], ls: 4, a });
-        E.txt(c, subs[i], x + 36, y + 92, { size: 22, w: 600, col: C.dim, a });
-        const cx = x + w / 2;
-        if (i === 0) {
-          // a long file streaming through in chunks
-          for (let j = 0; j < 7; j++) {
-            const u = ((t * 0.35 + j / 7) % 1);
-            const yy = y + 160 + u * 330;
-            chunk(c, cx - 150, yy, 300, 40, `chunk ${j}`, C.orange, a * Math.sin(u * Math.PI));
-          }
-        } else if (i === 1) {
-          // an envelope hopping through three servers
-          const ys = [y + 170, y + 290, y + 410];
-          ys.forEach((yy, j) => E.node(c, cx - 120, yy, 240, 70, `mail server ${j + 1}`, { col: C.gold, a, size: 20 }));
-          E.arrow(c, [[cx, y + 240], [cx, y + 290]], 1, { col: C.gold, lw: 2, a: a * 0.6 });
-          E.arrow(c, [[cx, y + 360], [cx, y + 410]], 1, { col: C.gold, lw: 2, a: a * 0.6 });
-          const u = (t * 0.4) % 1;
-          E.emoji(c, '✉️', cx + 170, y + 200 + u * 250, 40, a);
+      const rows = [
+        { y: 215, p: S.p(0, 0.6), on: k === 0, col: C.red, title: 'TLS TO THE SERVER', e2e: false },
+        { y: 500, p: S.p(1, 0.6), on: k === 1, col: S.col, title: 'END TO END', e2e: true },
+      ];
+      rows.forEach((r, ri) => {
+        if (r.p <= 0) return;
+        const dim = k === 2 ? 0.55 : r.on ? 1 : 0.6;
+        const a = r.p * dim;
+        E.panel(c, 100, r.y, 1720, 260, { tint: r.col, glow: r.on ? r.col : null, glowA: 0.35, a, r: 22 });
+        kicker(c, r.title, 130, r.y + 36, r.col, a);
+        const cy = r.y + 145;
+        person(c, 260, cy - 20, '👩', 'ALICE', C.cyan, a, 58);
+        person(c, 1660, cy - 20, '👨', 'BOB', C.cyan, a, 58);
+        E.emoji(c, '🗄️', 960, cy - 20, 62, a);
+        E.txt(c, 'SERVER', 960, cy + 30, { size: 21, w: 800, col: C.dim, al: 'center', ls: 2, a });
+        const segs = [[[330, cy - 20], [880, cy - 20]], [[1040, cy - 20], [1590, cy - 20]]];
+        segs.forEach((sg) => E.arrow(c, sg, 1, { col: rgba(C.ink, 0.5), lw: 2.5, dash: [10, 8], dashOff: -t * 30, a }));
+        // a moving packet
+        const u = ((t * 0.35 + ri * 0.4) % 1);
+        const x = lerp(330, 1590, u);
+        const inServer = x > 880 && x < 1040;
+        if (!inServer) {
+          const label = r.e2e ? hexStr(8, 40 + Math.floor(t)) : (x < 960 ? '🔒' : '🔒');
+          if (r.e2e) E.chip(c, x, cy - 60, label, { col: C.mint, size: 18, mono: true, a });
+          else E.emoji(c, '🔒', x, cy - 60, 30, a);
+        }
+        if (!r.e2e) {
+          const pe = S.pw(0, 'could read it', 0.5, 0, back);
+          E.emoji(c, '👁️', 960, cy - 95, 40, clamp(pe) * a);
+          E.chip(c, 960, cy + 75, '"see you at 8"', { col: C.red, size: 19, mono: true, a: S.pw(0, 'decrypts it', 0.5) * a });
+          E.txt(c, 'TLS ends here: decrypt, store, re-encrypt', 1300, r.y + 36, { size: 20, w: 600, col: C.dim, a: S.pw(0, 'decrypts it', 0.5) * a });
         } else {
-          // a grid of fixed-size sectors
-          for (let r = 0; r < 5; r++) for (let q = 0; q < 6; q++) {
-            const hot = (Math.floor(t * 1.5) % 30) === r * 6 + q;
-            cell(c, x + 60 + q * 72, y + 160 + r * 62, 62, 50, '', C.pink, a, { fillA: hot ? 0.6 : 0.14, glow: hot ? 1 : 0 });
-          }
-          E.txt(c, '4096 bytes → 4096 bytes', cx, y + 488, { size: 22, w: 700, mono: true, col: C.pink, al: 'center', a });
+          const pk = S.pw(1, 'two phones hold the keys', 0.5, 0, back);
+          E.emoji(c, '🔑', 340, cy - 80, 34, clamp(pk) * a);
+          E.emoji(c, '🔑', 1580, cy - 80, 34, clamp(pk) * a);
+          E.chip(c, 960, cy + 75, 'only ciphertext', { col: C.mint, size: 19, a: S.pw(1, 'relays ciphertext', 0.5) * a });
+          E.txt(c, 'keys live only on the devices', 1300, r.y + 36, { size: 20, w: 600, col: C.dim, a: clamp(pk) * a });
         }
-        E.para(c, keys[i], x + 36, y + 550, w - 72, { size: 23, w: 700, a, lh: 1.3 });
-      }
-    },
-  };
-
-  // ================================================================ AGE
-  SC.age = {
-    head: '{age}: hybrid encryption for files',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 4);
-      const p0 = S.p(0, 0.6, 0, back);
-      // the file key
-      c.save(); c.translate(960, 270); c.scale(0.8 + 0.2 * p0, 0.8 + 0.2 * p0);
-      E.panel(c, -250, -45, 500, 90, { tint: C.gold, glow: C.gold, glowA: 0.5, a: clamp(p0), r: 45 });
-      E.emoji(c, '🔑', -195, 0, 42, clamp(p0));
-      E.txt(c, 'file key: random, per file', 20, 0, { size: 26, w: 800, col: C.gold, al: 'center', a: clamp(p0) });
-      c.restore();
-      E.chip(c, 1560, 270, 'hybrid, as in Lecture 10', { col: S.col, size: 20, a: S.pw(0, 'hybrid', 0.6) });
-      // header
-      const ph = S.p(1, 0.6);
-      E.panel(c, 110, 380, 800, 470, { tint: S.col, a: Math.max(ph, S.p(2, 0.6)), r: 20 });
-      E.txt(c, 'HEADER', 140, 420, { size: 20, w: 800, col: S.col, ls: 3, a: ph });
-      E.arrow(c, [[800, 315], [520, 380]], ph, { col: C.gold, lw: 3 });
-      const rows = [
-        [1, 'X25519', 'recipient public key  age1ql3z…', 'X twenty-five', C.cyan],
-        [2, 'scrypt', 'passphrase (slow KDF, Lecture 8)', 'passphrase', C.violet],
-      ];
-      rows.forEach((r, i) => {
-        const p = S.pw(r[0], r[3], 0.6, 0, back);
-        if (p <= 0) return;
-        const y = 470 + i * 140;
-        const a = clamp(p) * (k === r[0] ? 1 : 0.7);
-        E.node(c, 140, y, 190, 100, r[1], { col: r[4], a, size: 24 });
-        E.txt(c, r[2], 355, y + 30, { size: 20, w: 600, col: C.dim, a });
-        cell(c, 355, y + 55, 300, 42, 'wrapped file key', C.gold, a, { size: 18, mono: false });
-        E.check(c, 700, y + 76, 22, r[4], clamp(p), a);
       });
-      E.chip(c, 510, 800, 'header protected by an HMAC (Lecture 4)', { col: C.orange, size: 19, a: S.p(2, 0.6, 1.2) });
-      // payload
-      const pp = S.p(3, 0.6);
-      E.panel(c, 980, 380, 830, 470, { tint: C.mint, a: pp, r: 20 });
-      E.txt(c, 'PAYLOAD', 1010, 420, { size: 20, w: 800, col: C.mint, ls: 3, a: pp });
-      E.arrow(c, [[1120, 315], [1300, 380]], pp, { col: C.gold, lw: 3 });
-      for (let i = 0; i < 6; i++) {
-        const q = clamp((t - S.b(3) - 0.3 - i * 0.18) / 0.4);
-        const yy = 460 + i * 58;
-        const shimmer = 0.5 + 0.5 * Math.sin(t * 3 - i);
-        chunk(c, 1030, yy, 500, 46, i < 5 ? `64 KiB  ${hexStr(10, 40 + i)}` : `last  ${hexStr(6, 47)}`, C.mint, q, { size: 18, tagGlow: shimmer * 0.6 });
-      }
-      E.txt(c, 'ChaCha20-', 1690, 560, { size: 24, w: 800, col: C.mint, al: 'center', a: pp });
-      E.txt(c, 'Poly1305', 1690, 595, { size: 24, w: 800, col: C.mint, al: 'center', a: pp });
-      E.txt(c, 'per chunk', 1690, 640, { size: 20, w: 600, col: C.dim, al: 'center', a: pp });
+      // beat 2: two extra goals
+      const g1 = S.pw(2, 'old messages stay safe', 0.5, 0, back);
+      const g2 = S.pw(2, 'new ones become safe', 0.5, 0, back);
+      pop(c, 560, 830, 'forward secrecy: the past stays safe', C.gold, g1, { size: 24 });
+      pop(c, 1360, 830, 'post-compromise security: the future heals', C.violet, g2, { size: 24 });
     },
   };
 
-  // ================================================================ CHUNKS
-  SC.chunks = {
-    head: 'Why {chunks}, and the danger',
+  // ================================================================ PREKEYS
+  SC.prekeys = {
+    head: 'Bob is offline, so he leaves {prekeys}',
     draw(c, S) {
       const t = S.t;
       const k = cur(S, 3);
-      // beat 0: one huge AEAD
-      const p0 = S.p(0, 0.6);
-      const a0 = p0 * (1 - 0.6 * S.p(1));
-      E.txt(c, 'ONE AEAD CALL', 110, 250, { size: 20, w: 800, col: S.col, ls: 3, a: a0 });
-      const fill = clamp((t - 0.4) / 3);
-      cell(c, 110, 280, 1500 * fill, 70, fill > 0.3 ? '10 GB of plaintext, all held in memory' : '', C.orange, a0, { size: 21, mono: false, fillA: 0.14 });
-      cell(c, 1620, 280, 40, 70, '', C.gold, a0 * S.pw(0, 'single tag', 0.5), { fillA: 0.5, glow: 1 });
-      E.txt(c, 'the only tag', 1700, 315, { size: 20, w: 700, col: C.gold, a: a0 * S.pw(0, 'single tag', 0.5) });
-      E.txt(c, 'nothing can be trusted until the very end', 860, 395, { size: 22, w: 600, col: C.dim, al: 'center', a: a0 * S.pw(0, 'trusted', 0.5) });
-      // beat 1: independent chunks, reordered
-      const p1 = S.p(1, 0.6);
-      E.txt(c, 'INDEPENDENT CHUNKS', 110, 480, { size: 20, w: 800, col: S.col, ls: 3, a: p1 });
-      const sw = ease.inOut(S.pw(1, 'swapped', 0.9));
-      const drop = ease.inOut(S.pw(2, 'cut the last', 1.0));
-      const CW = 280;
-      for (let i = 0; i < 5; i++) {
-        let x = 110 + i * (CW + 20);
-        let y = 520;
-        if (i === 1) { x = lerp(x, x + CW + 20, sw); y -= Math.sin(sw * Math.PI) * 50; }
-        if (i === 2) { x = lerp(x, x - CW - 20, sw); y += Math.sin(sw * Math.PI) * 50; }
-        let a = p1;
-        if (i === 4) { x += drop * 260; a *= 1 - drop; }
-        const hot = (i === 1 || i === 2) && sw > 0 && k === 1;
-        chunk(c, x, y, CW, 70, `chunk ${i}`, hot ? C.pink : C.orange, a, { size: 22, glow: hot ? 1 : 0 });
-        const ok = clamp((t - S.w(1, 'still decrypts')) / 0.4);
-        if (i < 4 || drop < 0.5) E.check(c, x + CW / 2 - 13, y + 110, 22, C.mint, ok, a);
+      const a0 = S.at(0, 0.6);
+      const XB = 260, XS = 960, XA = 1660, Y = 420;
+      person(c, XB, Y, '👨', 'BOB', C.cyan, a0, 70);
+      E.emoji(c, '💤', XB + 60, Y - 60, 36, S.pw(0, 'offline', 0.5) * (1 - S.p(1, 0.4) * 0.0));
+      person(c, XA, Y, '👩', 'ALICE', C.cyan, a0, 70);
+      E.cyl(c, XS - 90, Y - 90, 180, 150, { col: S.col, label: 'SERVER', a: a0, fillP: 0.3 + 0.4 * S.p(1, 2) });
+      // beat 0: the impossible live exchange
+      const p0 = S.p(0, 0.6) * (1 - S.p(1, 0.5));
+      if (p0 > 0) {
+        E.arrow(c, [[XA - 70, Y + 140], [XB + 70, Y + 140]], 1, { col: C.red, lw: 2.5, dash: [8, 8], a: p0 });
+        E.cross(c, 960, Y + 140, 40, C.red, S.pw(0, 'live Diffie', 0.5), p0);
+        E.txt(c, 'live Diffie–Hellman needs both online', 960, Y + 210, { size: 24, w: 700, col: C.red, al: 'center', a: S.pw(0, 'live Diffie', 0.5) * p0 });
       }
-      const pr = S.pw(1, 'still decrypts', 0.6, 0, back);
-      E.chip(c, 560, 700, 'reordered: every chunk still decrypts', { col: C.pink, size: 22, a: clamp(pr) * (k === 1 ? 1 : 0.5) });
-      const pt = S.pw(2, 'looks complete', 0.6, 0, back);
-      E.chip(c, 1250, 790, 'truncated: the short file looks complete', { col: C.red, size: 26, a: clamp(pt), s: 0.7 + 0.3 * pt });
-    },
-  };
-
-  // ================================================================ STREAM (index + final flag)
-  SC.stream = {
-    head: 'Bind the {index} and a {final flag}',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 3);
-      const CW = 300;
-      const label = (i, last) => `i=${i} final=${last ? 1 : 0}`;
-      // row A: swap
-      const pa = S.p(0, 0.6);
-      const aA = pa * (k === 2 ? 0.45 : 1);
-      E.txt(c, 'SEALED WITH', 110, 245, { size: 19, w: 800, col: S.col, ls: 3, a: aA });
-      const sw = ease.inOut(S.pw(1, 'swap two', 0.9));
-      for (let i = 0; i < 5; i++) {
-        let x = 110 + i * (CW + 20), y = 280;
-        if (i === 1) { x = lerp(x, x + CW + 20, sw); y -= Math.sin(sw * Math.PI) * 40; }
-        if (i === 2) { x = lerp(x, x - CW - 20, sw); y += Math.sin(sw * Math.PI) * 40; }
-        const q = clamp((t - 0.2 - i * 0.15) / 0.4);
-        const last = i === 4;
-        const fl = S.pw(1, 'final flag', 0.6);
-        const col = last && fl > 0 ? C.gold : C.orange;
-        chunk(c, x, y, CW, 64, `chunk ${i}`, col, aA * q, { size: 21, glow: last ? fl * 0.8 : 0 });
-        E.txt(c, label(i, last), x + (CW - 26) / 2, y + 92, { size: 18, w: 600, mono: true, col: last ? mixc(C.dim, C.gold, fl) : C.dim, al: 'center', a: aA * q * S.pw(0, 'authenticated data', 0.6) });
-        const bad = clamp((t - S.w(1, 'tags fail')) / 0.4);
-        if ((i === 1 || i === 2) && sw > 0.99) E.cross(c, x + CW / 2 - 13, y + 135, 22, C.red, bad, aA);
-      }
-      E.chip(c, 1580, 245, 'AAD: file ID ‖ index ‖ final', { col: S.col, size: 19, a: aA * S.pw(0, 'authenticated data', 0.6) });
-      // row B: truncation
-      const pb = S.p(2, 0.6);
-      E.txt(c, 'TRUNCATED: THE READER SEES 4 CHUNKS', 110, 520, { size: 19, w: 800, col: C.pink, ls: 3, a: pb });
-      const drop = ease.inOut(S.pw(2, 'Drop the last', 0.9));
-      for (let i = 0; i < 5; i++) {
-        let x = 110 + i * (CW + 20), a = pb;
-        if (i === 4) { x += drop * 200; a *= 1 - drop; }
-        chunk(c, x, 555, CW, 64, `chunk ${i}`, i === 4 ? C.gold : C.orange, a, { size: 21 });
-      }
-      const pe = S.pw(2, 'sealed as not final', 0.6);
-      const x3 = 110 + 3 * (CW + 20);
-      E.panel(c, x3 - 260, 650, 580, 150, { tint: C.red, glow: C.red, glowA: 0.4, a: pe, r: 18 });
-      E.txt(c, 'reader expects  final=1', x3 - 230, 695, { size: 21, w: 700, mono: true, col: C.ink, a: pe });
-      E.txt(c, 'sealed with     final=0', x3 - 230, 735, { size: 21, w: 700, mono: true, col: C.gold, a: pe });
-      E.cross(c, x3 + 270, 715, 28, C.red, S.pw(2, 'tag fails', 0.5), pe);
-      E.arrow(c, [[x3 + 137, 640], [x3 + 137, 652]], pe, { col: C.red, lw: 3 });
-      const pc = S.pw(2, 'truncation is caught', 0.6, 0, back);
-      E.chip(c, 560, 740, 'truncation is caught', { col: C.mint, size: 28, a: clamp(pc), s: 0.7 + 0.3 * pc });
-    },
-  };
-
-  // ================================================================ PGP
-  SC.pgp = {
-    head: '{PGP}: hybrid encryption and the web of trust',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 4);
-      const aL = S.p(0, 0.6) * (k >= 2 ? 0.55 : 1);
-      E.panel(c, 100, 220, 820, 620, { tint: S.col, a: aL, r: 22 });
-      E.txt(c, 'ONE MESSAGE, THREE RECIPIENTS', 130, 262, { size: 19, w: 800, col: S.col, ls: 3, a: aL });
-      E.txt(c, 'OpenPGP  ·  gpg', 130, 300, { size: 21, w: 600, col: C.dim, mono: true, a: aL });
-      const p1 = S.p(1, 0.6);
-      cell(c, 140, 350, 230, 70, 'message', C.ink, aL * S.p(0, 0.6, 0.6), { size: 22, mono: false, fillA: 0.08 });
-      E.arrow(c, [[380, 385], [460, 385]], p1, { col: S.col, lw: 3, a: aL });
-      cell(c, 470, 340, 200, 90, 'session key', C.gold, aL * p1, { size: 22, mono: false, glow: 0.5 });
-      E.arrow(c, [[680, 385], [740, 385]], p1, { col: S.col, lw: 3, a: aL });
-      cell(c, 750, 350, 140, 70, hexStr(8, 9), C.cyan, aL * p1, { size: 18 });
-      E.txt(c, 'body, encrypted once', 820, 450, { size: 18, w: 600, col: C.dim, al: 'center', a: aL * p1 });
-      const names = ['Alice', 'Bob', 'Carol'];
-      names.forEach((n, i) => {
-        const q = S.pw(1, 'each recipient', 0.5, i * 0.25, back);
+      // beat 1: Bob uploads a bundle
+      const keys = [
+        ['IK_B', 'identity, long-term', C.cyan, 'identity key'],
+        ['SPK_B', 'signed prekey', C.gold, 'signed prekey'],
+        ['OPK_B ×100', 'one-time prekeys', C.mint, 'one-time prekeys'],
+      ];
+      keys.forEach((kk, i) => {
+        const q = S.pw(1, kk[3], 0.5, 0, back);
         if (q <= 0) return;
-        const y = 520 + i * 100;
-        E.arrow(c, [[570, 435], [570, y + 35], [620, y + 35]], clamp(q), { col: C.gold, lw: 2, a: aL * 0.8 });
-        cell(c, 630, y, 260, 70, `key for ${n}`, C.gold, aL * clamp(q), { size: 20, mono: false });
-        E.txt(c, `${n}'s public key`, 140, y + 35, { size: 20, w: 600, col: C.dim, a: aL * clamp(q) });
+        const y = 640 + i * 82;
+        // fly from Bob to the server
+        const fly = ease.inOut(clamp((t - S.w(1, kk[3]) - 0.4) / 1.2));
+        const x = lerp(XB + 40, XS, fly);
+        keyTag(c, x, lerp(y, y, fly), kk[0], kk[1], kk[2], clamp(q) * (k >= 1 ? 1 : 0), { w: 260, h: 66, size: 21 });
+        if (i === 1 && fly > 0.9) E.emoji(c, '✍️', x + 150, y, 28, clamp(q));
       });
-      // web of trust
-      const p2 = S.p(2, 0.6);
-      const aR = p2 * (k >= 3 ? 0.6 : 1);
-      E.panel(c, 980, 220, 840, 400, { tint: C.violet, a: aR, r: 22 });
-      E.txt(c, 'WEB OF TRUST', 1010, 262, { size: 19, w: 800, col: C.violet, ls: 3, a: aR });
-      const nodes = [[1180, 360, 'you'], [1420, 320, 'Dana'], [1660, 380, 'Eve'], [1300, 530, 'Raj'], [1580, 540, 'Lin']];
-      const edges = [[0, 1], [1, 2], [0, 3], [3, 4], [1, 4]];
-      edges.forEach((e, i) => {
-        const q = clamp((t - S.w(2, 'sign each other') - i * 0.25) / 0.6);
-        const A = nodes[e[0]], B = nodes[e[1]];
-        E.arrow(c, [[A[0], A[1]], [B[0], B[1]]], q, { col: C.violet, lw: 2.5, a: aR, head: 0 });
-        if (q > 0.6) {
-          const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2;
-          E.emoji(c, '✍️', mx, my - 18, 26, aR);
-        }
-      });
-      nodes.forEach((n) => {
-        E.dot(c, n[0], n[1], 30, n[2] === 'you' ? C.gold : C.violet, aR * 0.35, 0.5);
-        E.ring(c, n[0], n[1], 30, n[2] === 'you' ? C.gold : C.violet, 2.5, aR);
-        E.txt(c, n[2], n[0], n[1], { size: 18, w: 700, al: 'center', a: aR });
-      });
-      // hard to use
-      const issues = [['keys managed by hand', 'manage keys'], ['no forward secrecy', 'forward secrecy'], ['subject lines in the clear', 'subject lines']];
-      issues.forEach((it, i) => {
-        const q = S.pw(3, it[1], 0.5, 0, back);
-        E.chip(c, 1400, 680 + i * 62, it[0], { col: C.pink, size: 22, a: clamp(q), s: 0.75 + 0.25 * q });
-      });
-    },
-  };
-
-  // ================================================================ SIGNING AND S/MIME
-  SC.smime = {
-    head: 'PGP {signatures} live on; {S/MIME} uses X.509',
-    draw(c, S) {
-      const k = cur(S, 2);
-      const aL = S.p(0, 0.6) * (k === 1 ? 0.55 : 1);
-      E.panel(c, 100, 220, 700, 600, { tint: S.col, a: aL, r: 22 });
-      E.txt(c, 'WHERE PGP SIGNING IS COMMON', 130, 262, { size: 19, w: 800, col: S.col, ls: 3, a: aL });
-      const items = [
-        ['📦', 'Linux package repositories', 'apt and rpm metadata, signed', 'package'],
-        ['🏷️', 'Signed Git tags and commits', 'git tag -s  ·  git commit -S', 'Git tags'],
-      ];
-      items.forEach((it, i) => {
-        const q = S.pw(0, it[3], 0.6, 0, back);
-        if (q <= 0) return;
-        const y = 320 + i * 240;
-        E.panel(c, 140, y, 620, 200, { tint: S.col, a: aL * clamp(q), r: 18 });
-        E.emoji(c, it[0], 210, y + 100, 56, aL * clamp(q));
-        E.txt(c, it[1], 280, y + 80, { size: 26, w: 800, a: aL * clamp(q) });
-        E.txt(c, it[2], 280, y + 125, { size: 20, w: 600, mono: i === 1, col: C.dim, a: aL * clamp(q) });
-      });
-      const pr = S.p(1, 0.6);
-      const rows = [
-        ['Trust', 'web of trust', 'X.509 + CA (Lecture 13)'],
-        ['Common in', 'open source', 'companies, managed mail'],
-        ['Encrypts', 'hybrid, per recipient', 'hybrid, per recipient'],
-        ['Signs', 'yes', 'yes'],
-      ];
-      E.table(c, 860, 290, [{ w: 200, al: 'left' }, { w: 330, al: 'left' }, { w: 430, al: 'left' }],
-        rows.map((r, i) => ({ cells: r, hl: i === 0 ? C.gold : null, hlA: i === 0 ? 0.6 * S.pw(1, 'certificates', 0.6) : 0, a: clamp((S.t - S.b(1) - 0.2 - i * 0.2) / 0.4) })),
-        { header: ['', 'PGP', 'S/MIME'], rh: 76, size: 22, a: pr });
-    },
-  };
-
-  // ================================================================ EMAIL IN TRANSIT VS END TO END
-  SC.transit = {
-    head: 'Email: {in transit} vs {end to end}',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 3);
-      const xs = [210, 700, 1220, 1710];
-      const labs = ['sender', 'mail server A', 'mail server B', 'recipient'];
-      function row(y, a, mode) {
-        xs.forEach((x, i) => E.node(c, x - 125, y - 45, 250, 90, labs[i], { col: i === 0 || i === 3 ? C.cyan : C.gold, a, size: 21 }));
-        for (let i = 0; i < 3; i++) {
-          const x1 = xs[i] + 130, x2 = xs[i + 1] - 130;
-          const stripped = mode === 'tls' && i === 1 && S.pw(1, 'deletes', 0.5) > 0;
-          const col = stripped ? C.red : mode === 'tls' ? C.cyan : C.gold;
-          E.arrow(c, [[x1, y], [x2, y]], 1, { col, lw: 3, a, dash: stripped ? [8, 8] : null });
-          E.txt(c, stripped ? 'plaintext' : mode === 'tls' ? 'TLS' : '', (x1 + x2) / 2, y - 26, { size: 19, w: 700, col, al: 'center', a });
-        }
-      }
-      // row 1: STARTTLS
-      const p0 = S.p(0, 0.6);
-      const a1 = p0 * (k === 2 ? 0.6 : 1);
-      E.txt(c, 'STARTTLS: HOP BY HOP', 90, 245, { size: 19, w: 800, col: C.cyan, ls: 3, a: a1 });
-      row(340, a1, 'tls');
-      // the message is readable at each server
-      [1, 2].forEach((i) => E.txt(c, 'readable here', xs[i], 420, { size: 19, w: 700, col: C.pink, al: 'center', a: a1 * S.pw(2, 'still sees', 0.5) }));
-      // moving envelope on row 1
-      const u = (t * 0.25) % 1;
-      E.emoji(c, '✉️', lerp(xs[0], xs[3], u), 290, 30, a1 * 0.9);
-      // attacker
-      const pa = S.pw(1, 'attacker', 0.6, 0, back);
-      E.emoji(c, '🦹', (xs[1] + xs[2]) / 2, 455, 48, clamp(pa) * a1);
-      E.txt(c, 'removes the STARTTLS offer', (xs[1] + xs[2]) / 2, 505, { size: 19, w: 700, col: C.red, al: 'center', a: clamp(pa) * a1 });
-      E.chip(c, 1500, 500, 'MTA-STS / DANE: TLS required', { col: C.mint, size: 20, a: S.pw(1, 'required', 0.6) * a1 });
-      // row 2: end to end
-      const p2 = S.p(2, 0.6);
-      E.txt(c, 'END TO END: PGP OR S/MIME', 90, 600, { size: 19, w: 800, col: C.gold, ls: 3, a: p2 });
-      row(700, p2, 'e2e');
-      const u2 = clamp((t - S.w(2, 'end-to-end')) / 3);
+      E.txt(c, 'public halves only; private keys stay on the phone', 960, 890, { size: 20, w: 600, col: C.dim, al: 'center', a: S.p(1, 0.5, 2.5) });
+      // beat 2: Alice fetches and checks
+      const p2 = S.pw(2, 'fetches', 0.6);
       if (p2 > 0) {
-        const x = lerp(xs[0] + 130, xs[3] - 130, u2);
-        cell(c, x - 70, 612, 140, 46, hexStr(6, 21), C.gold, p2, { size: 18, glow: 0.8 });
+        const fly = ease.inOut(clamp((t - S.w(2, 'fetches')) / 1.3));
+        const x = lerp(XS + 150, XA - 120, fly);
+        E.arrow(c, [[XS + 110, Y - 20], [XA - 90, Y - 20]], fly, { col: S.col, lw: 3, a: p2 });
+        E.chip(c, x, Y - 60, 'IK_B · SPK_B · OPK_B', { col: S.col, size: 19, mono: true, a: p2 });
+        const pc = S.pw(2, 'checks the signature', 0.5, 0, back);
+        E.check(c, XA + 90, Y - 40, 34, C.mint, clamp(pc), clamp(pc));
+        E.txt(c, 'signature ok', XA, 560, { size: 21, w: 700, col: C.mint, al: 'center', a: clamp(pc) });
+        pop(c, XA, 620, 'start right away', C.mint, S.pw(2, 'start right away', 0.5, 0, back), { size: 22 });
       }
-      [1, 2].forEach((i) => E.txt(c, 'ciphertext only', xs[i], 780, { size: 19, w: 700, col: C.mint, al: 'center', a: p2 * S.pw(2, 'hides it', 0.5) }));
     },
   };
 
-  // ================================================================ XTS
-  SC.xts = {
-    head: 'Disks: no room for a nonce, so {XTS}',
+  // ================================================================ X3DH
+  SC.x3dh = {
+    head: '{X3DH}: four exchanges, one key',
     draw(c, S) {
-      const t = S.t;
       const k = cur(S, 4);
-      const aT = S.p(0, 0.6) * (k >= 2 ? 0.55 : 1);
-      // top: sector in -> XTS -> sector out
-      cell(c, 110, 260, 380, 90, 'sector  4096 bytes', C.ink, aT, { size: 22, fillA: 0.08 });
-      E.arrow(c, [[500, 305], [600, 305]], aT, { col: S.col, lw: 3 });
-      const pX = S.pw(1, 'tweakable', 0.6);
-      E.node(c, 610, 245, 300, 120, pX > 0 ? 'XTS-AES' : 'encrypt', { col: S.col, a: aT, size: 26, sub: pX > 0 ? 'key + tweak' : '' });
-      E.arrow(c, [[920, 305], [1020, 305]], aT, { col: S.col, lw: 3 });
-      cell(c, 1030, 260, 380, 90, 'sector  4096 bytes', C.pink, aT, { size: 22 });
-      // no room for nonce / tag
-      const pn = S.pw(1, 'no room for a nonce', 0.5, 0, back);
-      const pt = S.pw(1, 'no room for a tag', 0.5, 0, back);
-      cell(c, 1430, 260, 160, 90, '+ nonce', C.dim, aT * clamp(pn), { size: 20, dash: [6, 6], fillA: 0.04 });
-      cell(c, 1610, 260, 160, 90, '+ tag', C.dim, aT * clamp(pt), { size: 20, dash: [6, 6], fillA: 0.04 });
-      E.cross(c, 1510, 305, 30, C.red, clamp(pn), aT);
-      E.cross(c, 1690, 305, 30, C.red, clamp(pt), aT);
-      // middle: tweak = sector number
-      const p2 = S.p(2, 0.6);
-      const a2 = p2 * (k === 3 ? 0.55 : 1);
-      E.txt(c, 'TWEAK = SECTOR NUMBER', 110, 420, { size: 19, w: 800, col: S.col, ls: 3, a: a2 });
-      [[7, 31], [8, 32]].forEach((s, i) => {
-        const y = 450 + i * 80;
-        E.txt(c, `sector #${s[0]}`, 110, y + 30, { size: 21, w: 700, mono: true, col: C.gold, a: a2 });
-        cell(c, 290, y, 330, 60, 'AAAA AAAA AAAA …', C.ink, a2, { size: 20, fillA: 0.08 });
-        E.arrow(c, [[630, y + 30], [720, y + 30]], a2, { col: S.col, lw: 2.5 });
-        cell(c, 730, y, 380, 60, hexStr(20, s[1]), C.pink, a2 * clamp((t - S.w(2, 'encrypts differently')) / 0.5), { size: 20 });
+      const a0 = S.at(0, 0.6);
+      const XA = 260, XB = 1000;
+      E.panel(c, 100, 215, 320, 520, { tint: C.cyan, a: a0, r: 22 });
+      E.panel(c, 840, 215, 320, 520, { tint: C.cyan, a: a0, r: 22 });
+      kicker(c, 'ALICE', 130, 250, C.cyan, a0);
+      kicker(c, 'BOB (FROM THE SERVER)', 870, 250, C.cyan, a0);
+      const A = { IK: [XA, 360], EK: [XA, 560] };
+      const B = { IK: [XB, 330], SPK: [XB, 480], OPK: [XB, 630] };
+      keyTag(c, A.IK[0], A.IK[1], 'IK_A', 'identity', C.cyan, a0, { w: 220 });
+      const pe = S.pw(0, 'fresh ephemeral key', 0.6, 0, back);
+      keyTag(c, A.EK[0], A.EK[1], 'EK_A', 'ephemeral, fresh', C.orange, clamp(pe), { w: 220, glow: 0.6 * clamp(pe) });
+      keyTag(c, B.IK[0], B.IK[1], 'IK_B', 'identity', C.cyan, a0, { w: 220 });
+      keyTag(c, B.SPK[0], B.SPK[1], 'SPK_B', 'signed prekey', C.gold, a0, { w: 220 });
+      keyTag(c, B.OPK[0], B.OPK[1], 'OPK_B', 'one-time', C.mint, a0, { w: 220 });
+      const dh = [
+        ['DH1', A.IK, B.SPK, C.pink, 1, 'identity key with', 'authenticates Alice'],
+        ['DH2', A.EK, B.IK, C.pink, 1, 'ephemeral key with', 'authenticates Bob'],
+        ['DH3', A.EK, B.SPK, C.mint, 2, 'with the signed prekey', 'forward secrecy'],
+        ['DH4', A.EK, B.OPK, C.mint, 2, 'one-time prekey', 'more forward secrecy'],
+      ];
+      dh.forEach((d, i) => {
+        const p = S.pw(d[4], d[5], 0.9);
+        if (p <= 0) return;
+        const on = k === d[4];
+        const from = [d[1][0] + 110, d[1][1]], to = [d[2][0] - 110, d[2][1]];
+        E.arrow(c, [from, to], ease.inOut(p), { col: d[3], lw: on ? 3 : 2, head: 0, a: on ? 1 : 0.5, glow: on });
+        const m = [lerp(from[0], to[0], 0.5 + (i - 1.5) * 0.06), lerp(from[1], to[1], 0.5 + (i - 1.5) * 0.06)];
+        E.chip(c, m[0], m[1], d[0], { col: d[3], size: 18, mono: true, a: clamp(p * 2 - 1) * (on ? 1 : 0.7) });
+        // the list on the right
+        const y = 290 + i * 100;
+        const q = clamp(p * 2 - 1);
+        cell(c, 1220, y - 38, 600, 76, '', d[3], q * (on ? 1 : 0.6), { fillA: 0.12 });
+        E.txt(c, d[0], 1250, y, { size: 24, w: 800, mono: true, col: d[3], a: q });
+        E.txt(c, d[6], 1360, y, { size: 22, w: 600, col: C.ink, a: q });
       });
-      E.chip(c, 1450, 520, 'same data, different ciphertext', { col: C.mint, size: 22, a: S.pw(2, 'encrypts differently', 0.6) * a2 });
-      // bottom: no integrity
+      E.txt(c, 'DH4 only if a one-time prekey is left', 1520, 690, { size: 18, w: 600, col: C.dim, al: 'center', a: S.pw(2, 'one-time prekey', 0.5, 1) });
+      // beat 3: KDF -> SK
       const p3 = S.p(3, 0.6);
-      E.txt(c, 'THE PRICE', 110, 660, { size: 19, w: 800, col: C.red, ls: 3, a: p3 });
-      const flip = S.pw(3, 'changed block', 0.5);
-      for (let i = 0; i < 6; i++) {
-        const hot = i === 2 && flip > 0;
-        cell(c, 110 + i * 120, 690, 110, 56, hot ? hexStr(4, 70) : hexStr(4, 60 + i), hot ? C.red : C.pink, p3, { size: 18, glow: hot ? 1 : 0 });
-        const g = S.pw(3, 'garbage', 0.5);
-        cell(c, 110 + i * 120, 770, 110, 56, i === 2 ? '?#%@' : 'AAAA', i === 2 ? C.red : C.ink, p3 * g, { size: 18, fillA: 0.08 });
+      if (p3 > 0) {
+        const xs = [300, 470, 640, 810];
+        dh.forEach((d, i) => cell(c, xs[i] - 75, 780, 150, 60, d[0], d[3], p3, { fillA: 0.25, size: 20 }));
+        E.txt(c, '‖', 385, 810, { size: 24, w: 800, col: C.dim, al: 'center', a: p3 });
+        E.txt(c, '‖', 555, 810, { size: 24, w: 800, col: C.dim, al: 'center', a: p3 });
+        E.txt(c, '‖', 725, 810, { size: 24, w: 800, col: C.dim, al: 'center', a: p3 });
+        const pk = S.pw(3, 'gives the shared key', 0.6);
+        E.arrow(c, [[900, 810], [1060, 810]], pk, { col: S.col, lw: 3 });
+        cell(c, 1070, 780, 120, 60, 'KDF', S.col, pk, { fillA: 0.3 });
+        E.arrow(c, [[1200, 810], [1330, 810]], S.pw(3, 'shared key', 0.5, 0.4), { col: S.col, lw: 3 });
+        const ps = S.pw(3, 'shared key', 0.6, 0.6, back);
+        pop(c, 1490, 810, 'shared key SK', C.gold, ps, { size: 26, mono: true });
+        pop(c, 1490, 870, 'Bob computes the same', C.mint, S.pw(3, 'same one', 0.5, 0, back), { size: 19 });
       }
-      E.txt(c, 'ciphertext (one block changed)', 860, 718, { size: 19, w: 600, col: C.dim, a: p3 * flip });
-      E.txt(c, 'decrypts: garbage, no error', 860, 798, { size: 19, w: 600, col: C.red, a: p3 * S.pw(3, 'garbage', 0.5) });
-      E.chip(c, 1530, 740, 'same data, same sector: same ciphertext', { col: C.gold, size: 20, a: S.pw(3, 'always looks', 0.6) });
     },
   };
 
-  // ================================================================ UNLOCK + EVIL MAID
-  SC.unlock = {
-    head: 'Unlocking the disk, and the {evil maid}',
+  // ================================================================ KDF CHAIN
+  const MK_HEX = ['3d7afb66', 'e43cd1fa', '7718295d'];
+  SC.chain = {
+    head: 'The {symmetric ratchet}: a KDF chain',
     draw(c, S) {
       const t = S.t;
       const k = cur(S, 4);
-      const aL = S.p(0, 0.6) * (k >= 2 ? 0.55 : 1);
-      E.panel(c, 100, 220, 780, 560, { tint: S.col, a: aL, r: 22 });
-      E.txt(c, 'UNLOCKING', 130, 262, { size: 19, w: 800, col: S.col, ls: 3, a: aL });
-      // the disk key in the middle
-      cell(c, 560, 420, 280, 100, 'disk key', C.gold, aL, { size: 24, mono: false, glow: 0.6 });
-      E.txt(c, 'random', 700, 545, { size: 19, w: 600, col: C.dim, al: 'center', a: aL });
-      const pp = S.pw(0, 'A password', 0.5);
-      cell(c, 140, 310, 180, 70, 'password', C.ink, aL * pp, { size: 20, mono: false, fillA: 0.08 });
-      E.node(c, 345, 305, 150, 80, 'slow KDF', { col: C.violet, a: aL * pp, size: 20 });
-      E.arrow(c, [[500, 345], [560, 345], [600, 415]], pp, { col: C.violet, lw: 3, a: aL });
-      const ph = S.pw(0, 'held in hardware', 0.5);
-      E.node(c, 140, 560, 300, 100, 'TPM / secure chip', { col: C.cyan, a: aL * ph, size: 21 });
-      E.arrow(c, [[445, 610], [600, 610], [640, 525]], ph, { col: C.cyan, lw: 3, a: aL });
-      const p1 = S.p(1, 0.6);
-      E.txt(c, 'releases the key only to an unmodified boot', 140, 700, { size: 20, w: 600, col: C.cyan, a: aL * p1 });
-      E.txt(c, 'and limits password guesses', 140, 735, { size: 20, w: 600, col: C.cyan, a: aL * S.pw(1, 'limit', 0.5) });
-      // evil maid: a laptop with boot code and encrypted disk
-      const p2 = S.p(2, 0.6);
-      const aR = p2;
-      E.panel(c, 940, 220, 880, 560, { tint: C.red, a: aR, r: 22 });
-      E.txt(c, 'EVIL MAID', 970, 262, { size: 19, w: 800, col: C.red, ls: 3, a: aR });
-      const tamper = S.pw(2, 'alters', 0.8);
-      cell(c, 990, 320, 360, 120, tamper > 0.5 ? 'boot code + logger' : 'boot code', tamper > 0.5 ? C.red : C.ink, aR, { size: 22, mono: false, fillA: tamper > 0.5 ? 0.3 : 0.08, glow: tamper });
-      E.txt(c, 'not encrypted', 1170, 465, { size: 19, w: 600, col: C.dim, al: 'center', a: aR });
-      cell(c, 1380, 320, 400, 120, 'encrypted disk', C.pink, aR, { size: 22, mono: false });
-      // the maid walks in and out
-      const mx = lerp(1840, 1170, ease.inOut(clamp((t - S.b(2)) / 1.4))) + lerp(0, 600, ease.inOut(clamp((t - S.w(2, 'record')) / 1.4)));
-      E.emoji(c, '🦹', mx, 540, 56, aR * (1 - clamp((t - S.w(2, 'record') - 1.2) / 0.5)));
-      const pc = S.pw(2, 'record', 0.6);
-      E.txt(c, 'next login: the password is recorded', 1380, 640, { size: 22, w: 700, col: C.red, al: 'center', a: aR * pc });
-      // defences
-      const defs = [['verified boot', 'Verified boot'], ['keys bound to the boot state', 'hardware-held'], ['running + unlocked = plaintext', 'running']];
-      defs.forEach((d, i) => {
-        const q = S.pw(3, d[1], 0.5, 0, back);
-        E.chip(c, 380 + i * 580, 840, d[0], { col: i === 2 ? C.pink : C.mint, size: 22, a: clamp(q), s: 0.75 + 0.25 * q });
-      });
-    },
-  };
-
-  // ================================================================ ENCRYPTION AT REST
-  SC.cloud = {
-    head: 'Cloud "encryption {at rest}"',
-    draw(c, S) {
-      const t = S.t;
-      const p0 = S.p(0, 0.6);
-      E.panel(c, 640, 230, 640, 470, { tint: S.col, a: p0, r: 26 });
-      E.emoji(c, '☁️', 700, 280, 44, p0);
-      E.txt(c, 'STORAGE SERVICE', 740, 282, { size: 20, w: 800, col: S.col, ls: 3, a: p0 });
-      for (let i = 0; i < 4; i++) {
-        const x = 690 + i * 140;
-        const lk = clamp((t - S.w(0, 'encrypts') - i * 0.2) / 0.5);
-        E.cyl(c, x + 55, 450, 100, 130, { col: C.pink, a: p0, fillP: 0.6 });
-        E.emoji(c, '🔒', x + 105, 515, 36, p0 * (lk > 0.5 ? 1 : 0));
+      const X0 = 230, DX = 470, YC = 360, YM = 620;
+      const steps = clamp((t - S.b(0) - 1.2) / 1.0) + clamp((t - S.w(1, 'byte 2')) / 1.5) * 2;
+      const n = Math.min(3, Math.floor(steps + (k >= 2 ? 3 : 0)));
+      const nShow = Math.max(1, n);
+      const theft = S.p(3, 0.6);
+      // chain keys
+      for (let i = 0; i <= 3; i++) {
+        const q = i === 0 ? S.at(0.2, 0.6) : clamp((steps - i + 1));
+        const qq = i <= Math.max(n, 0) ? (i === 0 ? q : clamp(k >= 2 ? 1 : q)) : 0;
+        if (qq <= 0) continue;
+        const x = X0 + i * DX;
+        const deleted = k >= 2 && i < 3 ? S.p(2, 0.6, 0.6 + 0.4 * i) : 0;
+        const stolen = i === 2 && theft > 0;
+        const col = stolen ? C.red : S.col;
+        keyTag(c, x, YC, 'CK' + i, i === 0 ? 'from X3DH' : 'chain key', col, qq * (1 - 0.65 * deleted * (stolen ? 0 : 1)), { w: 190, h: 74, glow: i === n ? 0.7 : 0 });
+        if (deleted > 0 && !stolen) E.cross(c, x, YC, 34, C.red, deleted, deleted);
+        if (i < 3 && i < n) {
+          const pa = clamp(steps - i);
+          E.arrow(c, [[x + 100, YC], [x + DX - 100, YC]], pa, { col: S.col, lw: 3 });
+          E.txt(c, 'HMAC(CK, 0x02)', x + DX / 2, YC - 34, { size: 18, w: 700, mono: true, col: C.dim, al: 'center', a: pa });
+          // message key below
+          const xm = x + DX / 2;
+          E.arrow(c, [[x + 40, YC + 40], [xm, YM - 44]], pa, { col: C.gold, lw: 2.5 });
+          E.txt(c, '0x01', (x + 40 + xm) / 2 - 36, (YC + YM) / 2, { size: 18, w: 700, mono: true, col: C.gold, al: 'center', a: pa });
+          const used = k >= 2 ? S.p(2, 0.6, 0.3 + 0.4 * i) : 0;
+          keyTag(c, xm, YM, 'MK' + (i + 1), MK_HEX[i] + '…', C.gold, pa * (1 - 0.6 * used), { w: 200, h: 74 });
+          if (used > 0) E.cross(c, xm, YM, 34, C.red, used, used);
+          // the message it encrypts
+          E.emoji(c, '✉️', xm, YM + 100, 36, pa * (k >= 2 ? 1 : 0.6));
+          E.txt(c, 'message ' + (i + 1), xm, YM + 140, { size: 18, w: 600, col: C.dim, al: 'center', a: pa });
+        }
       }
-      E.node(c, 790, 580, 340, 80, 'decrypts on request', { col: C.violet, a: p0 * S.p(2, 0.6), size: 21 });
-      // stolen drive: ciphertext
-      const p1 = S.p(1, 0.6);
-      const dx = lerp(0, -470, ease.inOut(clamp((t - S.b(1)) / 1.2)));
-      if (p1 > 0) { E.cyl(c, 1105 + dx * 1.6, 450, 100, 130, { col: C.pink, a: p1, fillP: 0.6 }); E.emoji(c, '🔒', 1155 + dx * 1.6, 515, 36, p1); }
-      E.emoji(c, '🦹', 260, 330, 48, p1);
-      E.txt(c, 'stolen drive', 260, 560, { size: 22, w: 700, al: 'center', a: p1 });
-      E.txt(c, 'only ciphertext', 260, 600, { size: 22, w: 700, col: C.mint, al: 'center', a: S.p(1, 0.6, 1.0) });
-      E.check(c, 260, 660, 26, C.mint, S.p(1, 0.6, 1.2), p1);
-      // leaked key: plaintext
-      const p2 = S.p(2, 0.6);
-      E.emoji(c, '🔑', 1640, 330, 48, p2);
-      E.txt(c, 'leaked access key', 1640, 390, { size: 22, w: 700, al: 'center', a: p2 });
-      E.arrow(c, [[1500, 420], [1140, 600]], S.pw(2, 'leaked', 0.6), { col: C.red, lw: 3 });
-      const pp = S.pw(2, 'gets plaintext', 0.6);
-      E.arrow(c, [[1140, 640], [1520, 620]], pp, { col: C.red, lw: 3 });
-      cell(c, 1530, 580, 230, 80, 'plaintext', C.red, pp, { size: 22, mono: false, glow: 0.8 });
-      const pc = S.pw(2, 'encrypt on the client', 0.6, 0, back);
-      E.chip(c, 960, 800, 'want more? encrypt on the client before upload', { col: C.mint, size: 26, a: clamp(pc), s: 0.7 + 0.3 * pc });
+      void nShow;
+      if (k === 1) {
+        pop(c, 960, 250, 'message key = HMAC(CK, 0x01)   ·   next CK = HMAC(CK, 0x02)', C.gold, S.pw(1, 'byte 1', 0.5, 0, back), { size: 22, mono: true });
+      }
+      if (k === 2) pop(c, 960, 250, 'used once, then deleted: message key and old chain key', C.red, S.pw(2, 'deleted', 0.5, 0, back), { size: 22 });
+      // beat 3: a stolen CK2
+      if (theft > 0) {
+        const x2 = X0 + 2 * DX;
+        E.emoji(c, '🕵️', x2, YC - 100, 48, theft);
+        E.arrow(c, [[x2 + 100, YC + 60], [x2 + DX - 100, YC + 60]], S.pw(3, 'future keys', 0.6), { col: C.red, lw: 2.5, dash: [8, 6], a: 1 });
+        E.txt(c, 'future: yes', x2 + DX / 2, YC + 90, { size: 20, w: 800, col: C.red, al: 'center', a: S.pw(3, 'future keys', 0.5) });
+        const pb = S.pw(3, 'never the past', 0.6, 0, back);
+        E.arrow(c, [[x2 - 100, YC + 60], [x2 - DX + 140, YC + 60]], clamp(pb), { col: C.mint, lw: 2.5, dash: [8, 6] });
+        E.cross(c, x2 - DX / 2, YC + 60, 30, C.mint, clamp(pb), clamp(pb));
+        E.txt(c, 'past: no (one-way)', x2 - DX / 2, YC + 100, { size: 20, w: 800, col: C.mint, al: 'center', a: clamp(pb) });
+      }
     },
   };
 
   // ================================================================ JAVA
-  const CODE = [
-    'static byte[] aad(byte[] fileId, long index, boolean last) {',
-    '    return ByteBuffer.allocate(25).put(fileId).putLong(index)',
-    '            .put((byte) (last ? 1 : 0)).array();',
+  const JV = [
+    'static byte[] hmac(byte[] key, int label) throws GeneralSecurityException {',
+    '    Mac mac = Mac.getInstance("HmacSHA256");',
+    '    mac.init(new SecretKeySpec(key, "HmacSHA256"));',
+    '    return mac.doFinal(new byte[] { (byte) label });',
     '}',
     '',
-    'for (int i = 0; i < n; i++) {',
-    '    byte[] nonce = new byte[12];',
-    '    RNG.nextBytes(nonce);                     // fresh per chunk',
-    '    Cipher c = Cipher.getInstance("AES/GCM/NoPadding");',
-    '    c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));',
-    '    c.updateAAD(aad(fileId, i, i == n - 1));  // final flag on the last',
-    '    int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);',
-    '    byte[] ct = c.doFinal(data, from, len);   // ciphertext || tag',
-    '    chunks.add(ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array());',
+    'byte[] nextMessageKey() throws GeneralSecurityException {',
+    '    byte[] messageKey = hmac(chainKey, 0x01);',
+    '    byte[] next = hmac(chainKey, 0x02);',
+    '    Arrays.fill(chainKey, (byte) 0);   // delete the old chain key',
+    '    chainKey = next;',
+    '    return messageKey;',
     '}',
-    '',
-    '// reader: boolean last = i == chunks.size() - 1;',
-    'c.updateAAD(aad(fileId, i, last));',
-    'out.writeBytes(c.doFinal(box, 12, box.length - 12));  // AEADBadTagException',
+  ];
+  const OUT = [
+    'message 1: 3d7afb663124ecbf...  same on both sides: true',
+    'message 2: e43cd1fae55cf944...  same on both sides: true',
+    'message 3: 7718295d45e4164b...  same on both sides: true',
   ];
   SC.java = {
-    head: 'Chunked AES-GCM in {Java}',
+    head: 'A toy KDF chain in {Java}',
     draw(c, S) {
       const t = S.t;
       const a0 = S.at(0, 0.6);
       const k = cur(S, 3);
       const hl = {};
-      const ranges = [[5, 9], [0, 2], [16, 18]];
-      for (let i = ranges[k][0]; i <= ranges[k][1]; i++) hl[i] = S.col;
-      if (k === 1) hl[10] = S.col;
-      const lens = CODE.map((l) => l.length + 1);
-      const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
-      const target = [upto(15), upto(15), upto(19)];
-      const prev = k === 0 ? 0 : target[k - 1];
-      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.6)));
-      E.codeCard(c, CODE, 90, 215, 1260, { size: 18, title: 'ChunkedGcm.java', hl, hlW: 1220, col: S.col, glow: true, a: a0, reveal });
-      const RX = 1600;
-      const notes = [
-        [0, 'fresh 12-byte nonce', 'one Cipher call per chunk', 'fresh', C.violet],
-        [1, 'file ID ‖ index ‖ final', 'reorder, splice, truncate: all fail', 'file I D', C.gold],
-        [2, 'drop the last chunk', 'AEADBadTagException: Tag mismatch', 'Drop the last', C.red],
+      const sets = [[1, 2, 3, 7, 8], [9, 10, 11], []];
+      sets[k].forEach((i) => { hl[i] = S.col; });
+      const rv = reveal(S, JV, [9, 13, 13], k, 2.4);
+      E.codeCard(c, JV, 90, 212, 1170, { size: 19, title: 'KdfChain.java', hl, hlW: 1130, col: S.col, glow: true, a: a0, reveal: rv });
+      note(c, 1300, 215, 530, 'two constants', '0x01 message key, 0x02 chain key', C.gold, S.pw(0, 'different constants', 0.5, 0, back), k === 0);
+      note(c, 1300, 370, 530, 'wipe old keys', 'Arrays.fill: best effort on the JVM', C.red, S.pw(1, 'Wipe', 0.5, 0, back), k === 1);
+      note(c, 1300, 525, 530, 'start key', 'toy zeros here; X3DH in real life', C.cyan, S.p(2, 0.5, 0, back), k === 2);
+      // beat 2: output
+      const p2 = S.p(2, 0.6);
+      if (p2 > 0) {
+        E.panel(c, 90, 700, 1170, 170, { tint: C.mint, glow: C.mint, glowA: 0.35, a: p2, r: 18 });
+        E.txt(c, '$ java KdfChain', 120, 730, { size: 18, w: 600, mono: true, col: C.faint, a: p2 });
+        OUT.forEach((l, i) => {
+          const q = clamp((t - S.b(2) - 0.6 - i * 0.6) / 0.4);
+          E.txt(c, l, 120, 768 + i * 32, { size: 19, w: 600, mono: true, col: C.mint, a: q });
+        });
+      }
+    },
+  };
+
+  // ================================================================ DH RATCHET
+  SC.dhratchet = {
+    head: 'The {DH ratchet}: fresh keys every round trip',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      const a0 = S.at(0, 0.6);
+      person(c, 170, 560, '👩', 'ALICE', C.cyan, a0, 60);
+      person(c, 1750, 560, '👨', 'BOB', C.cyan, a0, 60);
+      const turns = [
+        { x: 520, dir: 1, key: 'A1', col: C.cyan },
+        { x: 960, dir: -1, key: 'B1', col: C.orange },
+        { x: 1400, dir: 1, key: 'A2', col: C.cyan },
       ];
-      notes.forEach((n, i) => {
-        const p = S.pw(n[0], n[3], 0.5, 0, back);
-        if (p <= 0) return;
-        const y = 240 + i * 190;
-        c.save(); c.translate(RX, y + 70); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
-        E.panel(c, -225, -75, 450, 150, { tint: n[4], a: clamp(p) * (k === n[0] ? 1 : 0.55), r: 18 });
-        E.txt(c, n[1], -200, -22, { size: 22, w: 800, col: n[4], a: clamp(p), mono: true });
-        E.para(c, n[2], -200, 18, 410, { size: 18, w: 600, col: C.dim, a: clamp(p), lh: 1.3 });
-        c.restore();
+      const RK_Y = 280;
+      // root key chain (beat 2)
+      const pr = S.pw(2, 'root key', 0.6);
+      for (let i = 0; i <= 3; i++) {
+        const x = 300 + i * 440;
+        const q = clamp(pr * 3 - i * 0.6);
+        keyTag(c, x, RK_Y, 'RK' + i, null, C.violet, q, { w: 130, h: 56, size: 22, glow: k === 2 ? 0.5 : 0 });
+        if (i < 3) {
+          E.arrow(c, [[x + 70, RK_Y], [x + 370, RK_Y]], q, { col: C.violet, lw: 2.5 });
+          E.txt(c, 'KDF + new DH', x + 220, RK_Y - 30, { size: 17, w: 600, col: C.dim, al: 'center', a: q });
+          E.arrow(c, [[x + 220, RK_Y + 10], [turns[i].x, 380]], q, { col: C.violet, lw: 2, dash: [6, 6] });
+        }
+      }
+      turns.forEach((tu, i) => {
+        // turn i appears progressively across beats 0..1
+        const q = i === 0 ? S.p(0, 0.6) : S.pw(1, 'changes direction', 0.6, (i - 1) * 1.2);
+        if (q <= 0) return;
+        const on = (k === 1 && i > 0) || k === 3;
+        cell(c, tu.x - 190, 390, 380, 440, '', tu.col, q * 0.9, { fillA: on ? 0.12 : 0.06 });
+        const arrowTxt = tu.dir > 0 ? 'Alice → Bob' : 'Bob → Alice';
+        E.txt(c, arrowTxt, tu.x, 425, { size: 22, w: 800, col: tu.col, al: 'center', a: q });
+        const pk = i === 0 ? S.pw(0, 'ratchet public key', 0.5, 0, back) : S.pw(1, 'fresh ratchet key pair', 0.5, (i - 1) * 1.2, back);
+        pop(c, tu.x, 475, 'new ratchet key ' + tu.key, tu.col, pk, { size: 19, mono: true });
+        // messages (symmetric chain) in this turn
+        for (let m = 0; m < 3; m++) {
+          const qm = clamp((t - S.b(0) - 1 - i * 1.4 - m * 0.4) / 0.4) * q;
+          const y = 560 + m * 85;
+          const x0 = tu.x - 150, x1 = tu.x + 150;
+          E.arrow(c, tu.dir > 0 ? [[x0, y], [x1, y]] : [[x1, y], [x0, y]], qm, { col: tu.col, lw: 2.5, a: 0.8 });
+          E.chip(c, tu.x, y - 24, 'hdr: ' + tu.key + ', N=' + m, { col: tu.col, size: 16, mono: true, a: qm * 0.95 });
+          E.txt(c, 'MK', tu.x + 165, y, { size: 16, w: 700, mono: true, col: C.gold, a: qm * (k === 3 ? 1 : 0.5) });
+        }
       });
+      // beat 3 summary
+      const p3 = S.p(3, 0.5, 0, back);
+      pop(c, 650, 880, 'symmetric ratchet: every message', C.gold, S.pw(3, 'per message', 0.5, 0, back), { size: 22 });
+      pop(c, 1290, 880, 'DH ratchet: every round trip', C.violet, S.pw(3, 'per round trip', 0.5, 0, back), { size: 22 });
+      void p3;
+    },
+  };
+
+  // ================================================================ HEALING
+  SC.healing = {
+    head: 'Forward secrecy and {self-healing}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 5);
+      const a0 = S.at(0, 0.6);
+      const N = 9, X0 = 200, DX = 190;
+      const sx = (i) => X0 + i * DX;
+      const who = ['A', 'A', 'A', 'A', 'A', 'B', 'B', 'A', 'A'];
+      const theftX = (sx(2) + sx(3)) / 2, healX = (sx(6) + sx(7)) / 2;
+      const rowY = [430, 720];
+      const dimTop = k === 4 ? 0.6 : 1;
+      E.panel(c, 100, 215, 1720, 360, { tint: S.col, glow: k < 4 ? S.col : null, glowA: 0.3, a: a0 * dimTop, r: 22 });
+      kicker(c, "ATTACKER COPIES ALICE'S KEYS ONCE, THEN LEAVES", 130, 252, S.col, a0);
+      const pTheft = S.pw(0, 'copies the keys', 0.6, 0, back);
+      const stateOf = (i) => {
+        if (i <= 2) return S.p(1, 0.5) > 0 ? 'safe' : 'plain';
+        if (i <= 4) return S.pw(2, 'current chain', 0.5) > 0 ? 'read' : 'plain';
+        if (i <= 6) return S.pw(2, "Bob's reply", 0.5) > 0 ? 'read' : 'plain';
+        return S.pw(3, 'heals', 0.5) > 0 ? 'safe' : 'plain';
+      };
+      for (let i = 0; i < N; i++) {
+        const q = S.at(0.2 + i * 0.12, 0.4);
+        const st = stateOf(i);
+        const col = st === 'safe' ? C.mint : st === 'read' ? C.red : C.cyan;
+        cell(c, sx(i) - 75, rowY[0] - 50, 150, 100, '', col, q * dimTop, { fillA: st === 'plain' ? 0.1 : 0.25, glow: st === 'read' ? 0.6 : 0 });
+        E.txt(c, 'msg ' + (i + 1), sx(i), rowY[0] - 22, { size: 19, w: 700, al: 'center', col: C.ink, a: q });
+        E.txt(c, who[i] === 'A' ? 'A → B' : 'B → A', sx(i), rowY[0] + 4, { size: 17, w: 600, mono: true, al: 'center', col: C.dim, a: q });
+        if (st !== 'plain') E.emoji(c, st === 'read' ? '🔓' : '🔒', sx(i), rowY[0] + 32, 24, q);
+      }
+      if (pTheft > 0) {
+        E.arrow(c, [[theftX, 300], [theftX, 520]], clamp(pTheft), { col: C.red, lw: 3, head: 0, dash: [6, 6] });
+        E.emoji(c, '🕵️', theftX, 305, 40, clamp(pTheft));
+      }
+      E.txt(c, 'keys deleted: forward secrecy', (sx(0) + sx(2)) / 2, 530, { size: 20, w: 700, col: C.mint, al: 'center', a: S.pw(1, 'forward secrecy', 0.5) });
+      E.txt(c, 'exposed for a while: this chain, then the reply', (sx(3) + sx(6)) / 2, 530, { size: 20, w: 700, col: C.red, al: 'center', a: S.pw(2, 'current chain', 0.5) });
+      const ph = S.pw(3, 'fresh ratchet key', 0.6, 0, back);
+      if (ph > 0) {
+        E.arrow(c, [[healX, 300], [healX, 520]], clamp(ph), { col: C.violet, lw: 3, head: 0 });
+        pop(c, healX, 305, "Alice's fresh key", C.violet, ph, { size: 18 });
+      }
+      E.txt(c, 'healed', (sx(7) + sx(8)) / 2, 530, { size: 20, w: 700, col: C.mint, al: 'center', a: S.pw(3, 'heals', 0.5) });
+      pop(c, 960, 620, 'post-compromise security: the attacker is locked out again', C.violet, S.pw(3, 'post-compromise', 0.5, 0, back), { size: 22, dim: 1 - S.p(4, 0.4) });
+      // beat 4: attacker stays
+      const p3 = S.p(4, 0.6);
+      if (p3 > 0) {
+        E.panel(c, 100, 600, 1720, 260, { tint: C.red, glow: C.red, glowA: 0.35, a: p3, r: 22 });
+        kicker(c, 'MALWARE STAYS ON THE PHONE', 130, 637, C.red, p3);
+        for (let i = 0; i < N; i++) {
+          const q = clamp((t - S.b(4) - 0.4 - i * 0.1) / 0.4) * p3;
+          const read = i >= 3;
+          cell(c, sx(i) - 75, rowY[1] - 40, 150, 90, '', read ? C.red : C.mint, q, { fillA: 0.22 });
+          E.txt(c, 'msg ' + (i + 1), sx(i), rowY[1] - 12, { size: 19, w: 700, al: 'center', col: C.ink, a: q });
+          E.emoji(c, read ? '🔓' : '🔒', sx(i), rowY[1] + 22, 24, q);
+        }
+        E.txt(c, 'it reads every new key as it is made: no healing', 960, 825, { size: 21, w: 700, col: C.red, al: 'center', a: S.p(4, 0.5, 1.2) });
+      }
+    },
+  };
+
+  // ================================================================ OUT OF ORDER
+  SC.order = {
+    head: '{Out-of-order} messages: store the skipped keys',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      const a0 = S.at(0, 0.6);
+      const X0 = 360, DX = 280, YK = 420;
+      E.panel(c, 100, 215, 1720, 340, { tint: S.col, a: a0, r: 22 });
+      kicker(c, "BOB'S RECEIVING CHAIN", 130, 252, S.col, a0);
+      // arrivals timeline at left: 1, 2, 5, then 3, 4
+      const arrive = [1, 2, 5, 3, 4];
+      const tArr = [0.2, 0.8, S.w(0, 'message 5') - S.b(0), S.b(2) - S.b(0) + 0.1, S.b(2) - S.b(0) + 1.1];
+      const got = (n) => { const j = arrive.indexOf(n); return clamp((t - tArr[j]) / 0.5); };
+      for (let n = 1; n <= 5; n++) {
+        const x = X0 + (n - 1) * DX;
+        const step = n <= 2 ? got(n) : n === 5 ? got(5) : clamp(S.pw(1, 'steps the chain', 0.5, (n - 3) * 0.4));
+        const col = n === 3 || n === 4 ? C.orange : C.gold;
+        const used = n <= 2 || n === 5 ? got(n) : got(n);
+        keyTag(c, x, YK, 'MK' + n, n === 3 || n === 4 ? (used > 0 ? 'used, deleted' : 'skipped') : 'used, deleted', col, step, { w: 210, h: 74 });
+        if (used > 0.5 && step > 0) E.cross(c, x + 85, YK - 28, 18, C.red, used, used);
+        if (n < 5) E.arrow(c, [[x + 110, YK], [x + DX - 110, YK]], clamp(step * 2), { col: S.col, lw: 2.5 });
+        E.txt(c, 'N=' + (n - 1), x, YK + 70, { size: 18, w: 700, mono: true, col: C.dim, al: 'center', a: step });
+      }
+      // incoming envelopes
+      arrive.forEach((n, j) => {
+        const q = clamp((t - tArr[j] + 0.6) / 0.6);
+        if (q <= 0 || q >= 1 && got(n) >= 1) return;
+        const x = X0 + (n - 1) * DX;
+        E.emoji(c, '✉️', x, lerp(330, 360, q), 32, 1 - got(n));
+      });
+      E.txt(c, 'arrived: ' + arrive.filter((n) => got(n) > 0).join(', '), 1790, 252, { size: 22, w: 700, mono: true, col: C.ink, al: 'right', a: a0 });
+      // skipped-keys store
+      const p1 = S.p(1, 0.6);
+      if (p1 > 0) {
+        E.panel(c, 560, 600, 800, 250, { tint: C.orange, glow: k === 1 ? C.orange : null, glowA: 0.35, a: p1, r: 22 });
+        kicker(c, 'SKIPPED KEYS (MAX, E.G. 1,000)', 590, 637, C.orange, p1);
+        [3, 4].forEach((n, i) => {
+          const q = S.pw(1, 'stores the skipped keys', 0.5, 0.3 * i, back);
+          const out = got(n);
+          keyTag(c, 760 + i * 400, 730, 'MK' + n, out > 0 ? 'used once, deleted' : 'waiting for N=' + (n - 1), C.orange, clamp(q) * (1 - 0.7 * out), { w: 280, h: 80 });
+          if (out > 0) E.cross(c, 760 + i * 400, 730, 36, C.red, out, out);
+        });
+        pop(c, 960, 880, 'a limit stops a fake "N = 2,000,000,000" from exhausting memory', C.dim, S.pw(1, 'fixed limit', 0.5, 0, back), { size: 19 });
+      }
+      void k;
+    },
+  };
+
+  // ================================================================ SAFETY NUMBERS
+  const SAFETY = (() => { const g = []; for (let i = 0; i < 12; i++) { let s = ''; for (let j = 0; j < 5; j++) s += Math.floor(rnd(i * 5 + j, 77) * 10); g.push(s); } return g; })();
+  SC.safety = {
+    head: '{Safety numbers}: is that really Bob\'s key?',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      const a0 = S.at(0, 0.6);
+      // top: the server swapping keys
+      const p0 = S.p(0, 0.6) * (k === 0 ? 1 : 0.45);
+      E.panel(c, 100, 215, 1720, 210, { tint: C.red, glow: k === 0 ? C.red : null, glowA: 0.35, a: p0, r: 22 });
+      person(c, 260, 290, '👩', 'ALICE', C.cyan, p0, 50);
+      person(c, 1660, 290, '👨', 'BOB', C.cyan, p0, 50);
+      E.emoji(c, '😈', 960, 290, 56, p0);
+      E.txt(c, 'MALICIOUS SERVER', 960, 345, { size: 18, w: 800, col: C.red, al: 'center', ls: 2, a: p0 });
+      keyTag(c, 1350, 300, 'IK_B', "Bob's real key", C.cyan, p0, { w: 210, h: 66 });
+      const sw = S.pw(0, 'its own key', 0.6, 0, back);
+      keyTag(c, 600, 300, 'IK_M', 'fake "Bob" key', C.red, clamp(sw) * p0 / Math.max(p0, 0.001) * (k === 0 ? 1 : 0.45), { w: 210, h: 66, glow: 0.6 });
+      E.arrow(c, [[880, 300], [720, 300]], clamp(sw), { col: C.red, lw: 2.5, a: p0 });
+      // middle: the two phones with the safety number
+      const p1 = S.p(1, 0.6);
+      const ph = (x, label) => {
+        E.panel(c, x - 260, 450, 520, 300, { tint: S.col, glow: k === 1 ? S.col : null, glowA: 0.4, a: p1 * (k === 2 ? 0.6 : 1), r: 28 });
+        E.txt(c, label, x, 485, { size: 19, w: 800, col: S.col, al: 'center', ls: 2, a: p1 });
+        SAFETY.forEach((g, i) => {
+          const q = clamp((t - S.b(1) - 0.3 - i * 0.08) / 0.3) * p1;
+          E.txt(c, g, x - 165 + (i % 4) * 110, 545 + Math.floor(i / 4) * 50, { size: 24, w: 700, mono: true, col: C.ink, al: 'center', a: q });
+        });
+        E.txt(c, 'fingerprint of both identity keys', x, 712, { size: 18, w: 600, col: C.dim, al: 'center', a: p1 });
+      };
+      ph(560, "ALICE'S PHONE");
+      ph(1360, "BOB'S PHONE");
+      const pm = S.pw(1, 'in person', 0.6, 0, back);
+      E.txt(c, '=', 960, 590, { size: 64, w: 800, col: C.mint, al: 'center', a: clamp(pm) * p1 });
+      E.check(c, 960, 660, 34, C.mint, clamp(pm), clamp(pm));
+      const pq = S.pw(1, 'Q R code', 0.5);
+      if (pq > 0) for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+        const on = (i < 2 && j < 2) || (i > 4 && j < 2) || (i < 2 && j > 4) || rnd(i * 7 + j, 91) > 0.5;
+        if (on) { c.save(); c.globalAlpha *= pq; c.fillStyle = C.ink; c.fillRect(932 + i * 8, 492 + j * 8, 7, 7); c.restore(); }
+      }
+      // beat 2: the change warning
+      const p2 = S.p(2, 0.6, 0, back);
+      if (p2 > 0) {
+        E.chip(c, 960, 790, 'Warning: your safety number with Bob has changed', { col: C.gold, size: 24, a: clamp(p2), s: 0.8 + 0.2 * p2 });
+        pop(c, 640, 862, 'usually: a new phone', C.mint, S.pw(2, 'new phone', 0.5, 0, back), { size: 21 });
+        pop(c, 1280, 862, 'or: a man in the middle', C.red, S.pw(2, 'also exactly', 0.5, 0, back), { size: 21 });
+      }
+    },
+  };
+
+  // ================================================================ WHAT ISN'T HIDDEN
+  SC.leaks = {
+    head: 'What end to end {doesn\'t hide}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      const W = 540, Y = 230, H = 600;
+      const cols = [C.pink, C.blue, C.gold];
+      const titles = ['METADATA', 'EVERY DEVICE', 'BACKUPS'];
+      [0, 1, 2].forEach((i) => {
+        const p = S.p(i, 0.6, 0, back);
+        if (p <= 0) return;
+        const x = 110 + i * (W + 45);
+        const on = k === i;
+        E.panel(c, x, Y, W, H, { tint: cols[i], glow: on ? cols[i] : null, glowA: 0.45, a: clamp(p) * (on ? 1 : 0.6), r: 22 });
+        kicker(c, titles[i], x + 30, Y + 38, cols[i], clamp(p));
+      });
+      // metadata: a small graph of who talks to whom, with time stamps
+      const p0 = clamp(S.p(0, 0.6));
+      if (p0 > 0) {
+        const nodes = [[270, 380], [520, 350], [420, 520], [230, 640], [540, 660]];
+        const names = ['A', 'B', 'C', 'D', 'E'];
+        const edges = [[0, 1, '09:14'], [0, 2, '09:15'], [2, 4, '23:02'], [3, 0, '23:40']];
+        edges.forEach((e, j) => {
+          const q = clamp((t - S.w(0, 'who talks to whom') - j * 0.3) / 0.5);
+          E.arrow(c, [nodes[e[0]], nodes[e[1]]], q, { col: C.pink, lw: 2, head: 0, a: p0 * 0.8 });
+          const m = [(nodes[e[0]][0] + nodes[e[1]][0]) / 2, (nodes[e[0]][1] + nodes[e[1]][1]) / 2];
+          E.txt(c, e[2], m[0] + 10, m[1] - 14, { size: 16, w: 700, mono: true, col: C.dim, a: q * p0 });
+        });
+        nodes.forEach((n, j) => { E.dot(c, n[0], n[1], 22, C.pink, p0, 8); E.txt(c, names[j], n[0], n[1] + 1, { size: 18, w: 800, al: 'center', col: C.bg0, a: p0 }); });
+        E.para(c, 'who, when, how often, sizes, IP addresses; content stays hidden', 140, 740, 480, { size: 20, w: 600, col: C.dim, a: S.pw(0, 'I P address', 0.5), lh: 1.35 });
+      }
+      // devices
+      const p1 = clamp(S.p(1, 0.6));
+      if (p1 > 0) {
+        const x0 = 695;
+        const devs = [['📱', 'phone'], ['💻', 'laptop'], ['📟', 'tablet'], ['💻', 'old laptop?']];
+        E.emoji(c, '👩', x0 + 270, 330, 50, p1);
+        devs.forEach((d, j) => {
+          const y = 440 + j * 92;
+          const q = clamp((t - S.b(1) - 0.4 - j * 0.35) / 0.5);
+          E.arrow(c, [[x0 + 110, 330], [x0 + 110, y], [x0 + 170, y]], q, { col: C.blue, lw: 2, a: p1 * 0.8 });
+          E.emoji(c, d[0], x0 + 210, y, 36, q);
+          E.txt(c, d[1], x0 + 250, y, { size: 20, w: 700, col: j === 3 ? C.red : C.ink, a: q });
+          E.chip(c, x0 + 440, y, 'own keys', { col: j === 3 ? C.red : C.blue, size: 16, a: q });
+        });
+        E.para(c, 'a forgotten linked device is another reader', x0 + 30, 800, 480, { size: 20, w: 600, col: C.red, a: S.pw(1, 'forgotten', 0.5), lh: 1.35 });
+      }
+      // backups
+      const p2 = clamp(S.p(2, 0.6));
+      if (p2 > 0) {
+        const x0 = 1280;
+        E.emoji(c, '☁️', x0 + 270, 380, 90, p2);
+        E.txt(c, 'chat history backup', x0 + 270, 460, { size: 20, w: 700, col: C.ink, al: 'center', a: p2 });
+        const q = S.pw(2, "provider's key", 0.6, 0, back);
+        keyTag(c, x0 + 270, 560, "provider's key", null, C.red, clamp(q), { w: 280, h: 60, size: 20 });
+        E.emoji(c, '🔓', x0 + 270, 650, 44, S.pw(2, 'hands the whole history', 0.5));
+        E.para(c, 'back up under a key only the user holds, or not at all', x0 + 30, 760, 480, { size: 20, w: 600, col: C.gold, a: S.p(2, 0.5, 3), lh: 1.35 });
+      }
+    },
+  };
+
+  // ================================================================ GROUPS
+  SC.groups = {
+    head: 'Groups: {sender keys} vs {MLS}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      const a0 = S.at(0, 0.6);
+      // left: sender keys
+      const dimL = k >= 2 ? 0.5 : 1;
+      E.panel(c, 100, 215, 760, 640, { tint: C.orange, glow: k < 2 ? C.orange : null, glowA: 0.35, a: a0 * dimL, r: 22 });
+      kicker(c, 'SENDER KEYS', 130, 252, C.orange, a0 * dimL);
+      const cx = 480, cy = 540, R = 200, n = 6;
+      const pos = []; for (let i = 0; i < n; i++) { const an = -Math.PI / 2 + (i / n) * Math.PI * 2; pos.push([cx + R * Math.cos(an), cy + R * Math.sin(an)]); }
+      const removed = S.pw(1, 'removing a member', 0.5);
+      // beat 0: member 0 sends one ciphertext, fanned out
+      const send = clamp((t - S.w(0, 'then encrypts')) / 1.2);
+      if (k === 0 && send > 0) {
+        E.arrow(c, [pos[0], [cx, cy]], clamp(send * 2), { col: C.orange, lw: 3, a: dimL });
+        for (let i = 1; i < n; i++) E.arrow(c, [[cx, cy], pos[i]], clamp(send * 2 - 1), { col: C.orange, lw: 2, a: 0.7 * dimL });
+        E.chip(c, cx, cy, '1 ciphertext', { col: C.orange, size: 18, a: clamp(send * 3) * dimL });
+      }
+      if (removed > 0) {
+        // everyone re-sends to everyone
+        const live = [0, 1, 2, 4, 5];
+        let j = 0;
+        for (const a of live) for (const b of live) {
+          if (a >= b) continue;
+          const q = clamp((t - S.w(1, 'removing a member') - 0.5 - j * 0.08) / 0.4);
+          E.arrow(c, [pos[a], pos[b]], q, { col: C.red, lw: 1.5, head: 0, a: 0.6 * dimL });
+          j++;
+        }
+      }
+      pos.forEach((p, i) => {
+        const gone = i === 3 ? removed : 0;
+        E.dot(c, p[0], p[1], 26, i === 0 && k === 0 ? C.gold : C.orange, a0 * dimL * (1 - 0.7 * gone), 10);
+        E.txt(c, String.fromCharCode(65 + i), p[0], p[1] + 1, { size: 20, w: 800, al: 'center', col: C.bg0, a: a0 * dimL });
+        if (i === 3 && gone > 0) E.cross(c, p[0], p[1], 40, C.red, gone, gone * dimL);
+      });
+      E.txt(c, 'heals poorly; a removal = everyone re-sends', 480, 815, { size: 20, w: 700, col: C.red, al: 'center', a: S.pw(1, 'heal poorly', 0.5) * dimL });
+      // right: MLS tree with 8 leaves
+      const p2 = S.p(2, 0.6);
+      if (p2 > 0) {
+        const on = k >= 2;
+        E.panel(c, 900, 215, 920, 640, { tint: S.col, glow: on ? S.col : null, glowA: 0.4, a: p2, r: 22 });
+        kicker(c, 'MLS (RFC 9420): A TREE OF KEYS', 930, 252, S.col, p2);
+        const lvY = [330, 470, 610, 750];
+        const nodeX = (lv, i) => { const cnt = 1 << lv; const span = 800; return 960 + span * (i + 0.5) / cnt; };
+        const upd = S.pw(3, 'path to the root', 0.6);
+        const leaf = 2;
+        const onPath = (lv, i) => (leaf >> (3 - lv)) === i;
+        for (let lv = 3; lv >= 0; lv--) {
+          const cnt = 1 << lv;
+          for (let i = 0; i < cnt; i++) {
+            const q = clamp(p2 * 2 - (3 - lv) * 0.3 + (S.t - S.b(2)) * 0.5 - 0.5);
+            const x = nodeX(lv, i), y = lvY[lv];
+            if (lv > 0) {
+              const px = nodeX(lv - 1, i >> 1), py = lvY[lv - 1];
+              const hot = upd > 0 && onPath(lv, i);
+              E.arrow(c, [[x, y - 24], [px, py + 24]], q, { col: hot ? C.gold : S.col, lw: hot ? 3.5 : 2, head: 0, a: hot ? 1 : 0.55 });
+            }
+            const hot = upd > 0 && onPath(lv, i);
+            const col = hot ? C.gold : S.col;
+            if (lv === 3) {
+              E.dot(c, x, y, 26, col, q, hot ? 18 : 6);
+              E.txt(c, String.fromCharCode(65 + i), x, y + 1, { size: 20, w: 800, al: 'center', col: C.bg0, a: q });
+            } else {
+              keyTag(c, x, y, lv === 0 ? 'epoch secret' : '', null, col, q, { w: lv === 0 ? 210 : 70, h: 48, size: 20, glow: hot ? 0.8 : 0 });
+              if (lv > 0) E.emoji(c, '🔑', x, y, 24, q);
+            }
+            if (hot && lv < 3) E.txt(c, 'new', x + (lv === 0 ? 140 : 56), y, { size: 17, w: 800, col: C.gold, a: upd });
+          }
+        }
+        E.txt(c, 'members are the leaves', 1360, 805, { size: 19, w: 600, col: C.dim, al: 'center', a: S.pw(2, 'at the leaves', 0.5) * (1 - upd) });
+        pop(c, 1360, 810, 'C updates: 3 new keys = log₂ 8, not 8', C.gold, S.pw(3, 'log two of n', 0.5, 0, back), { size: 21 });
+      }
     },
   };
 
@@ -631,9 +753,9 @@
       const t = S.t;
       const k = cur(S, 3);
       const items = [
-        ['🗄️', 'Backups and exports', 'age to a recipient key kept offline', 0, 'backups', 'age -r age1ql3z… dump.sql > dump.sql.age'],
-        ['💻', 'Laptop policy', 'full-disk encryption, hardware keys, locked screens', 1, 'laptop', 'XTS-AES + TPM, recovery key escrowed'],
-        ['✍️', 'Signed releases', 'check the signature before you trust it', 2, 'signed releases', 'gpg --verify  ·  git tag -v v1.4.2'],
+        ['🔍', '"E2E encrypted" claims', 'who holds the keys? what about backups, linked devices, key verification?', 0, 'end-to-end encrypted', 'keys only on devices?'],
+        ['💬', 'Messengers', 'the Signal protocol (X3DH + double ratchet); MLS for groups and interop', 1, 'Signal protocol', 'RFC 9420'],
+        ['🛠️', 'Building chat', 'a vetted library (libsignal, an MLS library); the server stays blind', 2, 'vetted library', 'no home-made ratchets'],
       ];
       items.forEach((it, i) => {
         const p = S.pw(it[3], it[4], 0.6, 0, back);
@@ -644,10 +766,10 @@
         E.panel(c, -250, -260, 500, 520, { tint: C.mint, glow: on ? C.mint : null, glowA: 0.5, a: clamp(p) * (on ? 1 : 0.6), r: 22 });
         E.emoji(c, it[0], 0, -170, 64, clamp(p));
         E.txt(c, it[1], 0, -80, { size: 29, w: 800, al: 'center', a: clamp(p) });
-        E.para(c, it[2], -210, -30, 420, { size: 22, w: 600, col: C.dim, a: clamp(p), lh: 1.36 });
+        E.para(c, it[2], -210, -30, 420, { size: 22, w: 600, col: C.dim, a: clamp(p), lh: 1.35 });
         const u = ((t + i * 0.7) % 3) / 3;
-        cell(c, -220, 110, 440, 70, '', C.mint, clamp(p) * (0.6 + 0.4 * Math.sin(u * Math.PI * 2)), { fillA: 0.1 });
-        E.para(c, it[5], -205, 132, 410, { size: 17, w: 600, col: C.mint, a: clamp(p), lh: 1.22 });
+        cell(c, -220, 120, 440, 60, '', C.mint, clamp(p) * (0.6 + 0.4 * Math.sin(u * Math.PI * 2)), { fillA: 0.1 });
+        E.txt(c, it[5], 0, 151, { size: 18, w: 600, col: C.mint, al: 'center', mono: true, a: clamp(p) });
         c.restore();
       });
     },
@@ -658,15 +780,15 @@
     head: '{Recap}',
     draw(c, S) {
       const t = S.t;
-      hexRain(c, t, { a: 0.35, n: 22 });
+      drift(c, t, { a: 0.6, n: 26 });
       const items = [
-        ['📄', 'Files', 'chunked AEAD with the index and a final flag bound in', C.orange, 0, 'Chunk big files'],
-        ['✉️', 'Email', 'STARTTLS is hop by hop; PGP and S/MIME are end to end', C.gold, 0, 'Email'],
-        ['💽', 'Disks', 'XTS fits fixed sectors, but gives no integrity', C.pink, 1, 'fits disk sectors'],
-        ['☁️', 'At rest', 'covers lost or stolen disks, not anyone with access', C.mint, 1, 'encryption at rest'],
+        ['📮', 'Prekeys + X3DH', 'start a chat with someone who is offline', C.orange, 'Prekeys and'],
+        ['⚙️', 'Double ratchet', 'KDF chain per message, DH per round trip: forward secrecy and healing', C.gold, 'double ratchet'],
+        ['🔢', 'Safety numbers', 'verify identity keys, or a server can sit in the middle', C.pink, 'Verify safety'],
+        ['👁️', 'Not hidden', 'metadata, extra devices and backups', C.violet, 'remember metadata'],
       ];
       items.forEach((it, i) => {
-        const p = back(clamp((t - S.w(it[4], it[5]) - 0.1) / 0.6));
+        const p = back(clamp((t - S.w(0, it[4]) - 0.1) / 0.6));
         if (p <= 0) return;
         const y = 225 + i * 165;
         c.save(); c.translate(960, y + 65); c.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p);

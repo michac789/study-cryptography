@@ -1,4 +1,4 @@
-/* Lecture 7 video scenes (Authenticated Encryption (AEAD)). Registered with LV.def(7); see tools/video/README.md.
+/* Lecture 7 video scenes (Inside AES). Registered with LV.def(7); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -8,9 +8,32 @@
   const back = ease.back;
   const HEX = '0123456789abcdef';
   const hx = (v) => HEX[(v >> 4) & 15] + HEX[v & 15];
-  const rbyte = (i, seed) => Math.floor(rnd(i, seed) * 256);
-  const hexStr = (n, seed) => { let s = ''; for (let i = 0; i < n; i++) s += HEX[Math.floor(rnd(i, seed) * 16)]; return s; };
+  const h8 = (v) => (v >>> 0).toString(16).padStart(8, '0');
   const cur = (S, n) => { let k = 0; for (let i = 0; i < n; i++) if (S.t >= S.b(i)) k = i; return k; };
+  const bytes = (s) => { const r = []; for (let i = 0; i < s.length; i += 2) r.push(s.slice(i, i + 2)); return r; };
+
+  // ---------------------------------------------------------------- AES numbers (FIPS 197 Appendix C.1, checked in Java)
+  const PT = bytes('00112233445566778899aabbccddeeff');
+  const KEY = bytes('000102030405060708090a0b0c0d0e0f');
+  const START = bytes('00102030405060708090a0b0c0d0e0f0');
+  const SUB = bytes('63cab7040953d051cd60e0e7ba70e18c');
+  const SROW = bytes('6353e08c0960e104cd70b751bacad0e7');
+  const CT = '69c4e0d86a7b0430d8cdb78070b4c55a';
+
+  // the S-box, computed the same way as the Java toy: GF(2^8) inverse, then the affine bit mix
+  const xtime = (b) => { b <<= 1; return (b & 0x100 ? b ^ 0x11b : b) & 0xff; };
+  const gmul = (a, b) => { let r = 0; for (; b; b >>= 1, a = xtime(a)) if (b & 1) r ^= a; return r; };
+  const SBOX = (() => {
+    const s = new Array(256);
+    for (let x = 0; x < 256; x++) {
+      let inv = 0;
+      for (let y = 1; y < 256 && x; y++) if (gmul(x, y) === 1) { inv = y; break; }
+      let v = inv;
+      for (let i = 1; i <= 4; i++) v ^= ((inv << i) | (inv >> (8 - i))) & 0xff;
+      s[x] = v ^ 0x63;
+    }
+    return s;
+  })();
 
   // a small rounded cell with an optional centred label
   function cell(c, x, y, w, h, label, col, a, o = {}) {
@@ -26,36 +49,31 @@
     c.lineWidth = 1.5;
     c.stroke();
     c.restore();
-    if (label != null && label !== '') E.txt(c, label, x + w / 2, y + h / 2 + 1, { size: o.size || 18, w: o.w || 600, mono: o.mono !== false, al: 'center', col: o.tc || C.ink, a });
+    if (label != null && label !== '') E.txt(c, label, x + w / 2, y + h / 2 + 1, { size: o.size || 20, w: o.w || 600, mono: o.mono !== false, al: 'center', col: o.tc || C.ink, a });
   }
-  // the XOR symbol: a ring with a plus
   function xor(c, x, y, r, col, a) {
     if (a <= 0) return;
     E.ring(c, x, y, r, col, 2.5, a);
     c.save(); c.globalAlpha *= a; c.strokeStyle = col; c.lineWidth = 2.5;
     c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke(); c.restore();
   }
-  // a block-cipher box "E_K"
-  function ebox(c, x, y, w, h, col, a) {
-    E.panel(c, x, y, w, h, { tint: col, a, r: 10 });
-    E.txt(c, 'E', x + w / 2 - 6, y + h / 2, { size: 24, w: 800, col, al: 'center', a });
-    E.txt(c, 'K', x + w / 2 + 9, y + h / 2 + 9, { size: 15, w: 800, col: C.gold, al: 'center', a });
+  // a 4×4 AES state: byte i sits at row i % 4, column i / 4 (column by column)
+  function grid(c, x, y, cs, vals, col, a, o = {}) {
+    if (a <= 0) return;
+    for (let i = 0; i < 16; i++) {
+      const r = i % 4, q = Math.floor(i / 4);
+      const shown = o.reveal == null ? 1 : clamp((o.reveal - i) * 1.5);
+      if (shown <= 0) continue;
+      const hot = o.hot && o.hot.includes(i);
+      cell(c, x + q * cs + 3, y + r * cs + 3, cs - 6, cs - 6, vals ? vals[i] : '', hot ? C.gold : col, a * shown,
+        { size: o.size || Math.round(cs * 0.32), glow: hot ? 1 : 0, fillA: hot ? 0.35 : 0.16 });
+    }
   }
-  // a pop-in panel with a kicker and a line of text, centred at (x, y)
-  function card(c, x, y, w, h, kicker, line, col, p, o = {}) {
-    if (p <= 0) return;
-    c.save(); c.translate(x, y); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
-    const a = clamp(p) * (o.dim == null ? 1 : o.dim);
-    E.panel(c, -w / 2, -h / 2, w, h, { tint: col, glow: o.glow ? col : null, glowA: 0.5, a, r: 18 });
-    E.txt(c, kicker, 0, -h / 2 + 34, { size: o.ks || 19, w: 800, col, ls: 2, al: 'center', a });
-    E.txt(c, line, 0, -h / 2 + 34 + (o.gap || 40), { size: o.size || 24, w: 700, al: 'center', a, mono: o.mono, col: o.lc || C.ink });
-    if (o.line2) E.txt(c, o.line2, 0, -h / 2 + 34 + (o.gap || 40) + 34, { size: o.size2 || 20, w: 600, al: 'center', a, col: C.dim });
-    c.restore();
-  }
+  function label(c, s, x, y, col, a, size = 22) { E.txt(c, s, x, y, { size, w: 800, col, al: 'center', ls: 2, a }); }
 
-  // falling columns of hex bytes (background texture)
+  // drifting hex bytes (background texture)
   function hexRain(c, t, o) {
-    const n = o.n || 28, a0 = o.a == null ? 1 : o.a;
+    const n = o.n || 26, a0 = o.a == null ? 1 : o.a;
     for (let i = 0; i < n; i++) {
       const x = 80 + (i / (n - 1)) * (E.W - 160) + (rnd(i, 3) - 0.5) * 30;
       const sp = 40 + rnd(i, 4) * 60;
@@ -64,12 +82,30 @@
       for (let k = 0; k < len; k++) {
         const y = y0 - k * 34;
         if (y < -20 || y > 1100) continue;
-        const ch = HEX[Math.floor(rnd(i * 31 + k + Math.floor(t * 2 + rnd(i, 7) * 9), 8) * 16)] + HEX[Math.floor(rnd(i * 17 + k, 9) * 16)];
-        const col = i % 3 === 0 ? C.cyan : i % 3 === 1 ? C.mint : C.orange;
+        const ch = hx(SBOX[(i * 37 + k * 11 + Math.floor(t * 2 + rnd(i, 7) * 9)) & 255]);
+        const col = i % 3 === 0 ? C.cyan : i % 3 === 1 ? C.pink : C.orange;
         E.txt(c, ch, x, y, { size: 18, w: 500, mono: true, al: 'center', col, a: a0 * (k === 0 ? 0.55 : 0.22 * (1 - k / len)) });
       }
     }
   }
+
+
+  const mixcol = (a) => [
+    gmul(2, a[0]) ^ gmul(3, a[1]) ^ a[2] ^ a[3],
+    a[0] ^ gmul(2, a[1]) ^ gmul(3, a[2]) ^ a[3],
+    a[0] ^ a[1] ^ gmul(2, a[2]) ^ gmul(3, a[3]),
+    gmul(3, a[0]) ^ a[1] ^ a[2] ^ gmul(2, a[3]),
+  ];
+  const COLS = [C.cyan, C.orange, C.pink, C.violet];
+  function bits(c, x, y, v, n, col, a, o = {}) {
+    const w = o.cw || 50;
+    for (let i = 0; i < n; i++) {
+      const b = (v >> (n - 1 - i)) & 1;
+      const hot = o.hot && o.hot.includes(i);
+      cell(c, x + i * w, y, w - 6, o.h || 50, String(b), hot ? (o.hotCol || C.red) : col, a, { size: o.size || 24, glow: hot ? 1 : 0, fillA: b ? 0.32 : 0.12 });
+    }
+  }
+  const pop = (S, k, ph, d = 0.5) => clamp(back(clamp((S.t - S.w(k, ph)) / d)));
 
   // ================================================================ TITLE
   SC.title = {
@@ -79,40 +115,37 @@
       hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 7', E.W / 2, 228 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = ['Authenticated', 'Encryption (AEAD)'];
-      let k = 0;
-      lines.forEach((title, li) => {
-        const size = 100;
-        const total = E.measure(c, title, size, 800);
-        let x = E.W / 2 - total / 2;
-        for (let i = 0; i < title.length; i++, k++) {
-          const ch = title[i];
-          const w = E.measure(c, ch, size, 800);
-          const p = back(clamp((t - 0.3 - k * 0.025) / 0.6));
-          const col = mixc(mixc(C.cyan, C.mint, clamp(k / 14)), C.orange, clamp((k - 14) / 16));
-          c.save();
-          c.translate(x + w / 2, 340 + li * 116 + (1 - p) * 40);
-          c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
-          E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
-          c.restore();
-          x += w;
-        }
-      });
+      const title = 'Inside AES';
+      const size = 140;
+      const total = E.measure(c, title, size, 800);
+      let x = E.W / 2 - total / 2;
+      for (let i = 0; i < title.length; i++) {
+        const ch = title[i];
+        const w = E.measure(c, ch, size, 800);
+        const p = back(clamp((t - 0.3 - i * 0.04) / 0.6));
+        const col = mixc(C.cyan, C.orange, clamp(i / 9));
+        c.save();
+        c.translate(x + w / 2, 410 + (1 - p) * 40);
+        c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
+        E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
+        c.restore();
+        x += w;
+      }
       c.save();
       const ul = S.at(1.0, 1.2, ease.inOut);
       const g = c.createLinearGradient(E.W / 2 - 520, 0, E.W / 2 + 520, 0);
-      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.mint, 0.9)); g.addColorStop(1, rgba(C.orange, 0));
-      c.fillStyle = g; c.fillRect(E.W / 2 - 520 * ul, 532, 1040 * ul, 3);
+      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.orange, 0.9)); g.addColorStop(1, rgba(C.pink, 0));
+      c.fillStyle = g; c.fillRect(E.W / 2 - 520 * ul, 520, 1040 * ul, 3);
       c.restore();
       const qs = [
-        ['🔒', 'Encryption hides', 'hides', C.cyan],
-        ['🏷️', 'A MAC proves', 'proves', C.orange],
-        ['🧩', 'AEAD: both at once', 'both', C.mint],
+        ['📦', 'A 16-byte black box', 'black box', C.cyan],
+        ['🔓', 'Opened up', 'we open it', C.orange],
+        ['🧩', 'One step at a time', 'one step at a time', C.gold],
       ];
       qs.forEach((q, i) => {
         const p = back(clamp((t - S.w(0, q[2])) / 0.6));
         if (p <= 0) return;
-        const x = 390 + i * 570, y = 720;
+        const x = 390 + i * 570, y = 730;
         c.save(); c.translate(x, y); c.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p);
         E.panel(c, -230, -80, 460, 160, { tint: q[3], glow: q[3], glowA: 0.6, a: clamp(p), r: 24 });
         E.emoji(c, q[0], 0, -28, 52, clamp(p));
@@ -122,610 +155,684 @@
     },
   };
 
-  // ================================================================ MALLEABLE
-  SC.malleable = {
-    head: 'Encryption alone is {malleable}',
+  // ================================================================ THE AES STATE
+  SC.state = {
+    head: 'AES works on a {4 × 4} state of bytes',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.7);
+      const GX = 760, GY = 330, CS = 100;
+      const p1 = S.p(1, 0.6);
+      const fill = clamp((t - S.w(1, 'column by column')) / 3.2) * 16;
+      E.txt(c, 'FIPS 197 TEST PLAINTEXT', 960, 222, { size: 18, w: 800, col: C.dim, al: 'center', ls: 3, a: p1 });
+      PT.forEach((b, i) => {
+        const x = 260 + i * 88;
+        const used = fill > i + 0.5;
+        cell(c, x, 240, 80, 50, b, used ? C.dim : C.orange, p1 * (used ? 0.5 : 1), { size: 20 });
+      });
+      for (let r = 0; r < 4; r++) E.txt(c, 'row ' + r, GX - 22, GY + r * CS + CS / 2, { size: 18, w: 700, col: C.dim, al: 'right', a: a0 });
+      for (let q = 0; q < 4; q++) E.txt(c, 'col ' + q, GX + q * CS + CS / 2, GY + 4 * CS + 26, { size: 18, w: 700, col: C.dim, al: 'center', a: a0 });
+      grid(c, GX, GY, CS, null, C.orange, a0 * 0.5);
+      grid(c, GX, GY, CS, PT, C.orange, a0, { reveal: fill, size: 28 });
+      if (fill > 0 && fill < 16) {
+        const i = Math.floor(fill), r = i % 4, q = Math.floor(i / 4);
+        E.dot(c, GX + q * CS + CS / 2, GY + r * CS + CS / 2, 9, C.gold, 1, true);
+      }
+      E.chip(c, 960, 840, 'byte i → row i mod 4, column i ÷ 4', { col: C.orange, size: 22, glow: false, hollow: true, a: S.pw(1, 'column by column', 0.6) * (1 - S.p(2, 0.5)) });
+      E.chip(c, 960, 840, '16 bytes = 128 bits = one block', { col: C.orange, size: 22, glow: false, hollow: true, a: S.pw(0, 'four by four grid', 0.6) * (1 - S.p(1, 0.5)) });
+      const p2 = S.p(2, 0.6);
+      xor(c, 1255, GY + 2 * CS, 22, C.gold, p2);
+      grid(c, 1330, GY, CS, KEY, C.gold, p2, { size: 28 });
+      label(c, 'ROUND KEY 0', 1530, GY + 4 * CS + 26, C.gold, p2, 18);
+      const steps = ['SubBytes', 'ShiftRows', 'MixColumns', 'AddRoundKey'];
+      const ps = S.pw(2, 'Then every round', 0.6);
+      E.txt(c, 'EACH ROUND', 330, 380, { size: 20, w: 800, col: C.orange, al: 'center', ls: 3, a: ps });
+      steps.forEach((s, i) => {
+        const p = back(clamp((t - S.w(2, 'Then every round') - i * 0.2) / 0.5));
+        E.chip(c, 330, 440 + i * 90, (i + 1) + '. ' + s, { col: C.orange, size: 24, a: clamp(p), s: 0.8 + 0.2 * p, w: 340 });
+      });
+    },
+  };
+
+  // ================================================================ ROUNDS AND THE LAST ROUND
+  SC.structure = {
+    head: '{10, 12 or 14} rounds, and a shorter last round',
     draw(c, S) {
       const t = S.t;
       const a0 = S.at(0, 0.6);
-      const data = 'pay 100';
-      const X0 = 420, CW = 92, Y0 = 260;
-      const flip = S.pw(1, 'flips one', 0.5);
-      const fp = S.pw(1, 'same bit', 0.5);
-      const rows = [
-        ['plaintext', C.ink, Y0],
-        ['keystream', C.orange, Y0 + 90],
-        ['ciphertext', C.cyan, Y0 + 200],
-      ];
-      rows.forEach((r, j) => E.txt(c, r[0], X0 - 24, r[2] + 28, { size: 21, w: 700, col: r[1], al: 'right', a: a0 * S.p(0, 0.5, j * 0.3) }));
-      for (let i = 0; i < data.length; i++) {
-        const q = clamp(S.p(0, 1.4) * 1.6 - i * 0.08);
-        const ks = rbyte(i, 61), dv = data.charCodeAt(i);
-        const hot = i === 4;
-        cell(c, X0 + i * CW, Y0, CW - 10, 56, data[i] === ' ' ? '␣' : data[i], C.ink, a0 * q, { size: 24, fillA: 0.08 });
-        cell(c, X0 + i * CW, Y0 + 90, CW - 10, 56, hx(ks), C.orange, a0 * q, { size: 21 });
-        xor(c, X0 + i * CW + (CW - 10) / 2, Y0 + 173, 12, C.dim, a0 * q);
-        const cv = hot && flip > 0.5 ? (dv ^ ks ^ 0x08) : (dv ^ ks);
-        cell(c, X0 + i * CW, Y0 + 200, CW - 10, 56, hx(cv), hot && flip > 0 ? C.pink : C.cyan, a0 * clamp(q * 1.4 - 0.4), { size: 21, glow: hot ? flip * (1 - S.p(2)) : 0 });
-      }
-      // Mallory
-      const pm = S.p(1, 0.6);
-      const mx = X0 + 4 * CW + (CW - 10) / 2;
-      E.emoji(c, '🦹', mx, Y0 + 340, 52, pm);
-      E.txt(c, 'Mallory: ciphertext ⊕ 08 (one bit)', mx, Y0 + 400, { size: 21, w: 700, al: 'center', col: C.pink, a: pm });
-      E.arrow(c, [[mx, Y0 + 305], [mx, Y0 + 262]], pm, { col: C.pink, lw: 3 });
-      // Bob decrypts
-      const pb = S.pw(1, 'pay 100 becomes', 0.6);
-      E.panel(c, 1240, 230, 560, 390, { tint: C.cyan, a: pb, r: 22 });
-      E.emoji(c, '👨', 1320, 290, 44, pb);
-      E.txt(c, 'BOB DECRYPTS', 1370, 290, { size: 20, w: 800, col: C.cyan, ls: 3, a: pb });
-      const out = fp > 0.5 ? 'pay 900' : 'pay 100';
-      for (let i = 0; i < 7; i++) {
-        const hot = i === 4 && fp > 0.5;
-        cell(c, 1280 + i * 70, 360, 62, 64, out[i] === ' ' ? '␣' : out[i], hot ? C.pink : C.ink, pb, { size: 28, fillA: hot ? 0.3 : 0.08, glow: hot ? 1 : 0 });
-      }
-      E.txt(c, "'1' (0x31) → '9' (0x39)", 1520, 460, { size: 21, w: 600, mono: true, al: 'center', col: C.pink, a: pb * fp });
-      const p2 = S.p(2, 0.6, 0, back);
-      E.check(c, 1320, 560, 34, C.mint, clamp(p2), pb);
-      E.txt(c, 'no error, no warning', 1360, 560, { size: 26, w: 700, col: C.mint, a: clamp(p2) });
-      const p3 = S.pw(2, 'never proves', 0.6, 0, back);
-      E.chip(c, 960, 800, 'encryption hides data; it does not prove integrity', { col: C.pink, size: 28, a: clamp(p3), s: 0.7 + 0.3 * p3 });
-      void t;
+      const rows = [['AES-128', 10, 'ten rounds'], ['AES-192', 12, 'twelve'], ['AES-256', 14, 'fourteen']];
+      const skip = S.pw(1, 'skips Mix Columns', 0.5);
+      rows.forEach((r, i) => {
+        const p = S.pw(0, r[2], 0.6);
+        const y = 225 + i * 66;
+        E.txt(c, r[0], 110, y + 26, { size: 26, w: 800, col: C.cyan, a: a0 * p });
+        for (let j = 0; j < r[1]; j++) {
+          const q = clamp((t - S.w(0, r[2]) - j * 0.06) / 0.3);
+          const last = j === r[1] - 1;
+          cell(c, 270 + j * 82, y, 72, 52, 'R' + (j + 1), last && skip > 0 ? mixc(C.cyan, C.pink, skip) : C.cyan, a0 * q, { size: 19, glow: last ? skip : 0 });
+        }
+        E.txt(c, r[1] + ' rounds', 1450, y + 26, { size: 26, w: 800, col: C.ink, a: a0 * p });
+        E.txt(c, (r[1] + 1) + ' round keys', 1630, y + 26, { size: 22, w: 600, col: C.gold, a: a0 * p });
+      });
+      E.chip(c, 960, 455, 'longer key → more rounds → bigger safety margin', { col: C.cyan, size: 22, hollow: true, glow: false, a: S.pw(0, 'safety margin', 0.6), w: 640 });
+      // the last round, step by step
+      const pl = S.p(1, 0.6);
+      E.panel(c, 90, 500, 1740, 390, { tint: C.pink, a: pl, r: 22 });
+      E.txt(c, 'THE LAST ROUND', 130, 540, { size: 20, w: 800, col: C.pink, ls: 3, a: pl });
+      const st = [['SubBytes', C.orange], ['ShiftRows', C.orange], ['MixColumns', C.pink], ['AddRoundKey', C.gold]];
+      st.forEach((s, i) => {
+        const x = 200 + i * 400;
+        const isMix = i === 2;
+        E.node(c, x, 570, 320, 100, s[0], { col: s[1], a: pl * (isMix ? 1 - 0.6 * skip : 1), size: 28, sub: i === 3 ? 'last round key' : null });
+        if (i < 3) E.arrow(c, [[x + 325, 620], [x + 395, 620]], pl, { col: C.dim, lw: 2.5, a: pl });
+      });
+      E.cross(c, 200 + 800 + 160, 620, 70, C.red, skip, pl);
+      const pw = S.pw(1, 'a linear step', 0.6);
+      E.txt(c, 'linear + no key: anyone could undo it just before the final key XOR, so it adds no security', 960, 720, { size: 23, w: 700, col: C.ink, al: 'center', a: pw });
+      const pm = S.p(2, 0.6);
+      E.chip(c, 960, 810, 'without it, decryption mirrors encryption step for step', { col: C.mint, size: 24, a: pm, w: 760 });
     },
   };
 
-  // ================================================================ ENCRYPT-THEN-MAC
-  SC.etm = {
-    head: 'The older recipe: {encrypt-then-MAC}',
+  // ================================================================ CONFUSION AND DIFFUSION
+  SC.confdiff = {
+    head: 'Two design ideas: {confusion} and {diffusion}',
     draw(c, S) {
       const t = S.t;
-      const k = cur(S, 4);
-      const aTop = k >= 3 ? 0.5 : 1;
-      // sender row
-      const Y = 300;
-      const p0 = S.p(0, 0.6);
-      E.txt(c, 'SENDER', 110, 245, { size: 19, w: 800, col: S.col, ls: 3, a: p0 * aTop });
-      cell(c, 110, Y - 30, 180, 60, 'plaintext', C.ink, p0 * aTop, { size: 21, fillA: 0.08, mono: false });
-      E.arrow(c, [[300, Y], [370, Y]], p0, { col: S.col, lw: 3, a: aTop });
-      E.node(c, 380, Y - 55, 230, 110, 'AES-CBC / CTR', { col: C.cyan, a: p0 * aTop, size: 22 });
-      E.txt(c, 'key K₁', 495, Y + 80, { size: 20, w: 700, col: C.gold, al: 'center', a: p0 * aTop });
-      E.arrow(c, [[620, Y], [690, Y]], S.p(0, 0.6, 0.5), { col: S.col, lw: 3, a: aTop });
-      const pc = S.p(0, 0.6, 0.8);
-      cell(c, 700, Y - 30, 110, 60, 'IV', C.violet, pc * aTop, { size: 21 });
-      cell(c, 815, Y - 30, 260, 60, 'ciphertext', C.cyan, pc * aTop, { size: 21 });
-      const p1 = S.pw(1, 'H mack', 0.6);
-      E.arrow(c, [[1085, Y], [1155, Y]], p1, { col: S.col, lw: 3, a: aTop });
-      E.node(c, 1165, Y - 55, 230, 110, 'HMAC-SHA256', { col: C.orange, a: p1 * aTop, size: 22 });
-      E.txt(c, 'key K₂', 1280, Y + 80, { size: 20, w: 700, col: C.gold, al: 'center', a: p1 * aTop });
-      E.arrow(c, [[1405, Y], [1475, Y]], S.pw(1, 'tag along', 0.5), { col: S.col, lw: 3, a: aTop });
-      const pt = S.pw(1, 'tag along', 0.6, 0, back);
-      cell(c, 1485, Y - 30, 300, 60, 'IV || ciphertext || tag', C.gold, clamp(pt) * aTop, { size: 20 });
-      // receiver row
-      const Y2 = 560;
+      const k = cur(S, 3);
+      const a0 = S.at(0, 0.7) * (k === 0 ? 1 : 0.6);
+      E.panel(c, 90, 220, 840, 440, { tint: C.cyan, a: a0, r: 22 });
+      E.txt(c, 'CONFUSION', 130, 262, { size: 22, w: 800, col: C.cyan, ls: 3, a: a0 });
+      E.txt(c, 'key ↔ ciphertext: tangled, non-linear', 130, 300, { size: 22, w: 600, col: C.dim, a: a0 });
+      const pc = S.pw(0, 'tangled', 1.6, 0, ease.inOut);
+      for (let i = 0; i < 8; i++) {
+        const y1 = 360 + i * 36;
+        cell(c, 150, y1 - 14, 56, 28, 'k' + i, C.gold, a0, { size: 16 });
+        cell(c, 814, y1 - 14, 56, 28, 'c' + i, C.cyan, a0, { size: 16 });
+      }
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) {
+        const o = Math.floor(rnd(i * 3 + j, 11) * 8);
+        const pts = E.bez(210, 360 + i * 36, 810, 360 + o * 36, 24);
+        E.arrow(c, pts, pc, { col: mixc(C.gold, C.cyan, j / 2), lw: 1.6, head: false, a: a0 * 0.7 });
+      }
+      E.chip(c, 510, 625, 'in AES: SubBytes', { col: C.cyan, size: 20, hollow: true, glow: false, a: a0 * pc });
+      const a1 = S.p(1, 0.6) * (k === 2 ? 0.6 : 1);
+      E.panel(c, 990, 220, 840, 440, { tint: C.violet, a: a1, r: 22 });
+      E.txt(c, 'DIFFUSION', 1030, 262, { size: 22, w: 800, col: C.violet, ls: 3, a: a1 });
+      E.txt(c, 'one input bit → many output bits', 1030, 300, { size: 22, w: 600, col: C.dim, a: a1 });
+      const flip = S.pw(1, 'flip one input bit', 0.4);
+      const spread = S.pw(1, 'half the output', 0.9);
+      for (let i = 0; i < 16; i++) {
+        const x = 1040 + i * 47;
+        const inBit = i === 6 ? (flip > 0.5 ? 1 : 0) : Math.floor(rnd(i, 21) * 2);
+        cell(c, x, 360, 40, 46, String(inBit), i === 6 && flip > 0.5 ? C.pink : C.violet, a1, { size: 22, glow: i === 6 ? flip : 0 });
+        const flips = rnd(i, 22) < 0.5;
+        const hot = flips && spread > rnd(i, 24);
+        const ob = Math.floor(rnd(i, 23) * 2) ^ (hot ? 1 : 0);
+        cell(c, x, 540, 40, 46, String(ob), hot ? C.pink : C.violet, a1, { size: 22, glow: hot ? 0.6 : 0 });
+        if (flip > 0) E.arrow(c, [[1040 + 6 * 47 + 20, 410], [x + 20, 536]], clamp(spread * 1.3), { col: C.pink, lw: 1.4, head: false, a: a1 * 0.5 * (flips ? 1 : 0.25) });
+      }
+      E.txt(c, 'input', 1030, 340, { size: 18, w: 700, col: C.dim, a: a1 });
+      E.txt(c, 'output', 1030, 616, { size: 18, w: 700, col: C.dim, a: a1 });
+      E.chip(c, 1650, 625, 'in AES: ShiftRows + MixColumns', { col: C.violet, size: 20, hollow: true, glow: false, a: a1 * spread });
+      const a2 = S.p(2, 0.6);
+      E.txt(c, 'ROUND AFTER ROUND, EACH WITH A FRESH ROUND KEY', 960, 720, { size: 20, w: 800, col: C.gold, al: 'center', ls: 3, a: a2 });
+      for (let i = 0; i < 10; i++) {
+        const p = back(clamp((t - S.b(2) - 0.2 - i * 0.18) / 0.5));
+        const x = 300 + i * 136;
+        const pulse = 0.5 + 0.5 * Math.sin(t * 4 - i * 0.7);
+        cell(c, x, 770, 104, 70, 'R' + (i + 1), C.gold, a2 * clamp(p), { size: 22, glow: pulse * 0.6 });
+        if (i < 9) E.arrow(c, [[x + 106, 805], [x + 134, 805]], clamp(p), { col: C.gold, lw: 2, a: a2 });
+      }
+    },
+  };
+
+  // ================================================================ A BYTE IS A POLYNOMIAL
+  const SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷'];
+  SC.poly = {
+    head: 'A byte is a {polynomial}',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const k = cur(S, 3);
+      const aTop = a0 * (k === 2 ? 0.5 : 1);
+      const X = 470, CW = 110;
+      E.txt(c, 'hex 57 =', X - 30, 330, { size: 34, w: 800, col: C.orange, al: 'right', a: aTop });
+      const ps = S.pw(1, 'bits six', 0.6);
+      for (let i = 0; i < 8; i++) {
+        const e = 7 - i, on = (0x57 >> e) & 1;
+        E.txt(c, 'x' + SUP[e], X + i * CW + 48, 262, { size: 26, w: 700, col: C.dim, al: 'center', a: aTop * S.pw(0, 'coefficients', 0.6) });
+        cell(c, X + i * CW, 290, 96, 80, String(on), on && ps > 0 ? C.orange : C.dim, aTop, { size: 36, glow: on ? ps : 0, fillA: on ? 0.3 : 0.1 });
+        // the term under each set bit
+        const terms = { 6: 'x⁶', 4: 'x⁴', 2: 'x²', 1: 'x', 0: '1' };
+        if (on) E.txt(c, terms[e], X + i * CW + 48, 412, { size: 30, w: 700, col: C.orange, al: 'center', a: aTop * clamp((t - S.w(1, 'x to the six')) / 0.5 - (6 - e) * 0.25) });
+      }
+      E.txt(c, '= x⁶ + x⁴ + x² + x + 1', 960, 475, { size: 36, w: 800, col: C.ink, al: 'center', a: aTop * S.pw(1, 'plus one', 0.6) });
+      // adding = XOR
       const p2 = S.p(2, 0.6);
-      E.txt(c, 'RECEIVER', 110, 505, { size: 19, w: 800, col: S.col, ls: 3, a: p2 * aTop });
-      cell(c, 110, Y2 - 30, 300, 60, 'IV || ciphertext || tag', C.gold, p2 * aTop, { size: 20 });
-      E.arrow(c, [[420, Y2], [490, Y2]], p2, { col: S.col, lw: 3, a: aTop });
-      const pv = S.pw(2, 'tag first', 0.6);
-      E.node(c, 500, Y2 - 60, 380, 120, '1. check the tag', { col: C.orange, a: pv * aTop, size: 24 });
-      E.txt(c, 'constant time (MessageDigest.isEqual)', 690, Y2 - 82, { size: 18, w: 600, col: C.orange, al: 'center', a: pv * aTop });
-      const pok = S.pw(2, 'only decrypts', 0.6);
-      E.arrow(c, [[890, Y2], [960, Y2]], pok, { col: C.mint, lw: 3, a: aTop });
-      E.txt(c, 'match', 925, Y2 - 22, { size: 18, w: 700, col: C.mint, al: 'center', a: pok * aTop });
-      E.node(c, 970, Y2 - 60, 320, 120, '2. decrypt', { col: C.cyan, a: pok * aTop, size: 24 });
-      E.arrow(c, [[690, Y2 + 70], [690, Y2 + 130]], pok, { col: C.red, lw: 3, a: aTop });
-      E.txt(c, 'no match → reject, decrypt nothing', 690, Y2 + 160, { size: 21, w: 700, col: C.red, al: 'center', a: pok * aTop });
-      const pg = S.pw(2, 'only decrypts', 0.6, 0.4, back);
-      E.check(c, 1360, Y2, 40, C.mint, clamp(pg), aTop);
-      // beat 3: the orders
-      const p3 = S.p(3, 0.6, 0, back);
-      const items = [
-        ['MAC-then-encrypt', 'led to padding oracles', C.red, false, 'mack then'],
-        ['Encrypt-then-MAC', 'the safe order', C.mint, true, 'Encrypt then mack'],
-        ['two keys, two steps', 'easy to get wrong', C.gold, null, 'easy to get wrong'],
-      ];
-      items.forEach((it, i) => {
-        const q = S.pw(3, it[4], 0.5, 0, back);
-        if (q <= 0) return;
-        const x = 390 + i * 570, y = 810;
-        c.save(); c.translate(x, y); c.scale(0.8 + 0.2 * q, 0.8 + 0.2 * q);
-        E.panel(c, -260, -60, 520, 120, { tint: it[2], glow: it[3] ? it[2] : null, glowA: 0.5, a: clamp(q) * clamp(p3 * 2), r: 18 });
-        if (it[3] === true) E.check(c, -210, 0, 28, it[2], clamp(q), 1);
-        else if (it[3] === false) E.cross(c, -210, 0, 24, it[2], clamp(q), 1);
-        else E.emoji(c, '⚠️', -210, 0, 34, clamp(q));
-        E.txt(c, it[0], -170, -18, { size: 25, w: 800, col: it[2], a: clamp(q) });
-        E.txt(c, it[1], -170, 20, { size: 21, w: 600, col: C.dim, a: clamp(q) });
-        c.restore();
+      E.panel(c, 250, 530, 1420, 360, { tint: C.gold, a: p2, r: 22 });
+      E.txt(c, 'ADDING: COEFFICIENTS MOD 2', 290, 570, { size: 20, w: 800, col: C.gold, ls: 3, a: p2 });
+      const BX = 640;
+      [[0x57, '57', 600, C.orange], [0x83, '⊕ 83', 664, C.cyan]].forEach(([v, s, y, col]) => {
+        E.txt(c, s, BX - 30, y + 26, { size: 28, w: 800, mono: false, col, al: 'right', a: p2 });
+        bits(c, BX, y, v, 8, col, p2, { cw: 70, h: 52, size: 26 });
       });
-      void t;
+      const pr = S.pw(2, 'just X OR', 0.6);
+      E.txt(c, '= d4', BX - 30, 766, { size: 28, w: 800, col: C.gold, al: 'right', a: pr });
+      bits(c, BX, 740, 0x57 ^ 0x83, 8, C.gold, pr, { cw: 70, h: 52, size: 26, hot: [6, 7], hotCol: C.mint });
+      E.txt(c, '1 + 1 = 0', BX + 6.5 * 70, 830, { size: 22, w: 700, col: C.mint, al: 'center', a: S.pw(2, 'one plus one is zero', 0.5) });
+      E.chip(c, 1440, 700, 'GF(2⁸): 256 bytes', { col: C.gold, size: 22, a: S.pw(2, 'G F of two', 0.6), w: 260 });
+      E.txt(c, 'add = XOR', 1440, 760, { size: 24, w: 800, col: C.gold, al: 'center', a: S.pw(2, 'G F of two', 0.6) });
     },
   };
 
-  // ================================================================ AEAD
-  SC.aead = {
-    head: '{AEAD}: authenticated encryption with associated data',
+  // ================================================================ XTIME
+  SC.xtime = {
+    head: '{xtime}: multiply a byte by 2',
     draw(c, S) {
       const t = S.t;
-      const k = cur(S, 4);
-      // the box
-      const p0 = S.p(0, 0.7, 0, back);
-      const BX = 760, BY = 250, BW = 400, BH = 340;
-      E.panel(c, BX, BY, BW, BH, { tint: S.col, glow: S.col, glowA: 0.4 + 0.2 * Math.sin(t * 2), a: clamp(p0) * (k === 3 ? 0.5 : 1), r: 26 });
-      E.emoji(c, '🧩', BX + BW / 2, BY + 120, 70, clamp(p0) * (k === 3 ? 0.5 : 1));
-      E.txt(c, 'AEAD encrypt', BX + BW / 2, BY + 215, { size: 34, w: 800, al: 'center', col: S.col, a: clamp(p0) * (k === 3 ? 0.5 : 1) });
-      E.txt(c, 'AES-GCM · ChaCha20-Poly1305', BX + BW / 2, BY + 265, { size: 20, w: 600, al: 'center', col: C.dim, a: clamp(p0) * (k === 3 ? 0.5 : 1) });
-      // inputs
-      const ins = [
-        ['key', 'secret', C.gold, 'a key'],
-        ['nonce', 'unique, public', C.violet, 'a nonce'],
-        ['plaintext', 'secret', C.ink, 'the plaintext'],
-        ['associated data', 'optional, public', C.blue, 'associated data'],
-      ];
-      ins.forEach((it, i) => {
-        const q = S.pw(1, it[3], 0.5, 0, back);
-        if (q <= 0) return;
-        const y = BY + 40 + i * 82;
-        const a = clamp(q) * (k === 3 ? 0.5 : 1);
-        cell(c, 120, y - 30, 420, 60, '', it[2], a, { fillA: 0.14 });
-        E.txt(c, it[0], 145, y - 2, { size: 24, w: 700, col: it[2] === C.ink ? C.ink : it[2], a });
-        E.txt(c, it[1], 520, y, { size: 18, w: 600, col: C.dim, al: 'right', a });
-        E.arrow(c, [[550, y], [BX - 10, lerp(y, BY + BH / 2, 0.6)]], q, { col: it[2], lw: 2.5, a });
+      const a0 = S.at(0, 0.6);
+      E.panel(c, 90, 215, 1000, 680, { tint: C.orange, a: a0, r: 22 });
+      const BX = 390;
+      const rowLab = (s, y, col, a) => E.txt(c, s, 290, y + 25, { size: 26, w: 800, col, al: 'right', a });
+      // 57 -> ae
+      rowLab('57', 250, C.dim, a0);
+      bits(c, BX, 250, 0x57, 8, C.cyan, a0, { hot: [0], hotCol: C.mint });
+      const e1 = S.pw(0, 'becomes A E', 0.6);
+      rowLab('× 2', 320, C.dim, e1);
+      bits(c, BX, 320, 0xae, 8, C.cyan, e1);
+      E.txt(c, '= ae', 820, 345, { size: 28, w: 800, mono: true, col: C.gold, a: e1 });
+      E.txt(c, 'bit 7 was 0', 940, 280, { size: 20, w: 700, col: C.mint, a: e1 });
+      // ae -> overflow
+      const e2 = S.p(1, 0.6);
+      const e2o = S.pw(1, 'ninth bit', 0.6);
+      rowLab('ae', 430, C.dim, e2);
+      bits(c, BX, 430, 0xae, 8, C.cyan, e2, { hot: [0] });
+      rowLab('× 2', 500, C.dim, e2o);
+      cell(c, BX - 50, 500, 44, 50, '1', C.red, e2o * (1 - 0.7 * S.pw(2, 'drop that bit', 0.6)), { size: 24, glow: 1 });
+      bits(c, BX, 500, 0x5c, 8, C.cyan, e2o);
+      E.txt(c, 'bit 8 (x⁸)', BX - 28, 570, { size: 18, w: 700, col: C.red, al: 'center', a: e2o * (1 - S.pw(2, 'drop that bit', 0.6)) });
+      E.txt(c, '5c', 820, 525, { size: 28, w: 800, mono: true, col: C.dim, a: e2o });
+      // XOR 1b
+      const e3 = S.pw(2, 'X OR one B', 0.6);
+      rowLab('⊕ 1b', 600, C.gold, e3);
+      bits(c, BX, 600, 0x1b, 8, C.gold, e3);
+      const e4 = S.p(3, 0.6);
+      rowLab('=', 690, C.mint, e4);
+      bits(c, BX, 690, 0x47, 8, C.mint, e4);
+      E.txt(c, '= 47', 820, 715, { size: 30, w: 800, mono: true, col: C.mint, a: e4 });
+      E.chip(c, 590, 820, 'xtime(ae) = 47', { col: C.mint, size: 26, mono: true, a: S.pw(3, 'So x-time', 0.6, 0, back) });
+      // the rule
+      const p0 = S.at(0.3, 0.6);
+      E.panel(c, 1130, 215, 700, 680, { tint: C.gold, a: p0, r: 22 });
+      E.txt(c, 'THE RULE', 1170, 260, { size: 20, w: 800, col: C.gold, ls: 3, a: p0 });
+      E.txt(c, '1. shift left by one bit', 1170, 320, { size: 26, w: 700, col: C.ink, a: p0 });
+      E.txt(c, '2. if bit 7 was 1:', 1170, 380, { size: 26, w: 700, col: C.ink, a: S.p(1, 0.6) });
+      E.txt(c, '    drop bit 8, XOR 1b', 1170, 425, { size: 26, w: 700, col: C.gold, a: e3 });
+      const pp = S.pw(2, 'the polynomial', 0.6);
+      E.txt(c, 'WHY 1b?', 1170, 520, { size: 20, w: 800, col: C.gold, ls: 3, a: pp });
+      E.txt(c, 'AES polynomial:', 1170, 570, { size: 22, w: 600, col: C.dim, a: pp });
+      E.txt(c, 'x⁸ + x⁴ + x³ + x + 1', 1170, 615, { size: 30, w: 800, col: C.ink, a: pp });
+      E.txt(c, '= 1 0001 1011 = 11b', 1170, 665, { size: 28, w: 700, mono: true, col: C.ink, a: pp });
+      E.txt(c, 'so x⁸ is replaced by', 1170, 730, { size: 22, w: 600, col: C.dim, a: e3 });
+      E.txt(c, 'x⁴ + x³ + x + 1 = 1b', 1170, 775, { size: 30, w: 800, col: C.gold, a: e3 });
+    },
+  };
+
+  // ================================================================ MULTIPLY BY ANY CONSTANT
+  SC.gfmul = {
+    head: 'Any multiply = {XOR of xtimes}',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const vals = [['×01', '57', null], ['×02', 'ae', 'A E'], ['×04', '47', 'four seven'], ['×08', '8e', 'eight E'], ['×10', '07', 'zero seven']];
+      const used = [0, 1, 4];
+      const pu = S.pw(1, 'one zero, plus', 0.6);
+      vals.forEach((v, i) => {
+        const x = 150 + i * 340;
+        const p = v[2] ? pop(S, 0, v[2]) : a0;
+        const hot = pu > 0 && used.includes(i);
+        E.txt(c, '57 ' + v[0], x + 120, 255, { size: 24, w: 700, col: C.dim, al: 'center', a: p });
+        cell(c, x, 280, 240, 110, v[1], hot ? C.gold : C.orange, p * (pu > 0 && !hot ? 0.45 : 1), { size: 50, glow: hot ? pu : 0, fillA: hot ? 0.35 : 0.16 });
+        if (i < 4) {
+          const q = pop(S, 0, vals[i + 1][2]);
+          E.arrow(c, [[x + 246, 335], [x + 334, 335]], q, { col: C.orange, lw: 2.5, a: q });
+          E.txt(c, 'xtime', x + 290, 312, { size: 17, w: 700, col: C.dim, al: 'center', a: q });
+        }
       });
-      // outputs
-      const po = S.p(2, 0.6, 0, back);
-      const ao = clamp(po) * (k === 3 ? 0.5 : 1);
-      E.arrow(c, [[BX + BW + 10, BY + BH / 2], [BX + BW + 90, BY + BH / 2]], po, { col: S.col, lw: 3, a: ao });
-      cell(c, 1270, BY + BH / 2 - 35, 330, 70, 'ciphertext', C.cyan, ao, { size: 24 });
-      cell(c, 1605, BY + BH / 2 - 35, 130, 70, 'tag', C.mint, ao, { size: 24, glow: 0.6 });
-      E.txt(c, 'same length as the plaintext', 1435, BY + BH / 2 + 62, { size: 18, w: 600, col: C.dim, al: 'center', a: ao });
-      E.txt(c, '16 bytes', 1670, BY + BH / 2 + 62, { size: 18, w: 600, col: C.mint, al: 'center', a: ao });
-      // beat 3: decryption: all or nothing
+      // 13 in binary
+      const p1 = S.p(1, 0.6);
+      E.panel(c, 150, 450, 1600, 170, { tint: C.gold, a: p1, r: 22 });
+      E.txt(c, 'hex 13 =', 400, 535, { size: 30, w: 800, col: C.gold, al: 'right', a: p1 });
+      bits(c, 430, 510, 0x13, 8, C.gold, p1, { hot: [3, 6, 7], hotCol: C.gold });
+      E.txt(c, '= 10 ⊕ 02 ⊕ 01', 1260, 535, { size: 34, w: 800, col: C.ink, al: 'center', a: pu });
+      // the sum
+      const ps = S.pw(1, 'So five seven times', 0.6);
+      E.txt(c, '57 · 13  =  57·10 ⊕ 57·02 ⊕ 57·01', 960, 690, { size: 34, w: 700, col: C.ink, al: 'center', a: ps });
+      const pf = S.pw(1, 'which is F E', 0.6);
+      E.rich(c, [['=  07 ⊕ ae ⊕ 57  =  ', C.ink, 700], ['fe', C.mint, 800]], 960, 760, { size: 38, al: 'center', a: ps });
+      E.chip(c, 960, 840, 'the worked example in FIPS 197', { col: C.mint, size: 22, a: S.pw(1, 'the example', 0.6, 0, back) * pf });
+    },
+  };
+
+  // ================================================================ SUBBYTES
+  SC.sbox = {
+    head: 'SubBytes: one {S-box} lookup',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const k = cur(S, 5);
+      const Y = 290;
+      const pIn = S.pw(0, 'hex five three', 0.6, 0, back);
+      const pInv = S.p(1, 0.6), pCa = S.pw(1, 'That\'s C A', 0.6, 0, back);
+      const pAff = S.p(2, 0.6), pEd = S.pw(2, 'So S of five three', 0.6, 0, back);
+      const dimTop = k >= 3 ? 0.5 : 1;
+      cell(c, 110, Y, 130, 100, '53', C.orange, clamp(pIn) * dimTop, { size: 44, glow: 0.5 });
+      E.arrow(c, [[246, Y + 50], [286, Y + 50]], pInv, { col: C.dim, lw: 2.5, a: pInv * dimTop });
+      E.node(c, 290, Y, 200, 100, 'inverse', { col: C.violet, sub: 'b · c = 01', a: pInv * dimTop, size: 26 });
+      E.arrow(c, [[496, Y + 50], [526, Y + 50]], pCa, { col: C.dim, lw: 2.5, a: pCa * dimTop });
+      cell(c, 530, Y, 130, 100, 'ca', C.violet, clamp(pCa) * dimTop, { size: 44 });
+      E.chip(c, 595, Y + 150, '53 · ca = 01', { col: C.violet, size: 22, mono: true, hollow: true, glow: false, a: clamp(pCa) * dimTop });
+      E.arrow(c, [[666, Y + 50], [706, Y + 50]], pAff, { col: C.dim, lw: 2.5, a: pAff * dimTop });
+      E.node(c, 710, Y, 200, 100, 'affine map', { col: C.gold, sub: 'fixed bit mix', a: pAff * dimTop, size: 26 });
+      E.arrow(c, [[916, Y + 50], [946, Y + 50]], pEd, { col: C.dim, lw: 2.5, a: pEd * dimTop });
+      cell(c, 950, Y, 130, 100, 'ed', C.mint, clamp(pEd) * dimTop, { size: 44, glow: pEd });
+      // the affine map in detail
+      const rows = [['ca', 'the inverse'], ['95', 'rotated by 1'], ['2b', 'rotated by 2'], ['56', 'rotated by 3'], ['ac', 'rotated by 4'], ['63', 'constant']];
+      const pr = S.pw(2, 'rotated copies', 0.6);
+      rows.forEach((r, i) => {
+        const q = clamp((t - S.w(2, 'rotated copies') - i * 0.25) / 0.4) * dimTop;
+        if (i) E.txt(c, '⊕', 730, 470 + i * 38, { size: 24, w: 700, col: i === 5 ? C.gold : C.ink, a: q });
+        E.txt(c, r[0], 762, 470 + i * 38, { size: 24, w: 700, mono: true, col: i === 5 ? C.gold : C.ink, a: q });
+        E.txt(c, r[1], 860, 470 + i * 38, { size: 19, w: 600, col: C.dim, a: q });
+      });
+      E.txt(c, '=', 730, 470 + 6 * 38 + 6, { size: 26, w: 800, col: C.mint, a: pEd * dimTop * pr });
+      E.txt(c, 'ed', 762, 470 + 6 * 38 + 6, { size: 26, w: 800, mono: true, col: C.mint, a: pEd * dimTop * pr });
+      // zero
       const p3 = S.p(3, 0.6);
-      E.panel(c, 150, 650, 1620, 220, { tint: C.mint, a: p3, r: 22 });
-      E.txt(c, 'AEAD DECRYPT', 190, 692, { size: 20, w: 800, col: C.mint, ls: 3, a: p3 });
-      cell(c, 190, 730, 440, 64, 'key, nonce, AD, ciphertext || tag', C.ink, p3, { size: 20, fillA: 0.08 });
-      E.arrow(c, [[640, 762], [740, 762]], p3, { col: C.mint, lw: 3 });
-      E.node(c, 750, 712, 260, 100, 'check tag', { col: C.mint, a: p3, size: 24 });
-      const pa = S.pw(3, 'or it fails', 0.6, 0, back);
-      E.arrow(c, [[1020, 742], [1180, 712]], pa, { col: C.mint, lw: 3 });
-      E.arrow(c, [[1020, 782], [1180, 812]], pa, { col: C.red, lw: 3 });
-      E.check(c, 1210, 712, 26, C.mint, clamp(pa), p3);
-      E.txt(c, 'the exact plaintext', 1250, 712, { size: 24, w: 700, col: C.mint, a: clamp(pa) });
-      E.cross(c, 1210, 812, 22, C.red, clamp(pa), p3);
-      E.txt(c, 'an error, and no plaintext at all', 1250, 812, { size: 24, w: 700, col: C.red, a: clamp(pa) });
-      const pn = S.pw(3, 'nothing in between', 0.6, 0, back);
-      E.chip(c, 960, 620, 'nothing in between', { col: C.mint, size: 24, a: clamp(pn), s: 0.7 + 0.3 * pn });
-    },
-  };
-
-  // ================================================================ AES-GCM
-  SC.gcm = {
-    head: '{AES-GCM}: counter mode + a polynomial MAC',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 3);
-      const a0 = S.at(0, 0.6);
-      // CTR part
-      const N = 3, X0 = 140, DX = 300;
-      const pc = S.pw(0, 'counter mode', 0.6);
-      E.panel(c, 100, 220, 1000, 620, { tint: C.cyan, a: a0 * 0.9, r: 22 });
-      E.txt(c, 'ENCRYPT: AES IN COUNTER MODE', 130, 258, { size: 19, w: 800, col: C.cyan, ls: 3, a: a0 });
-      for (let i = 0; i < N; i++) {
-        const x = X0 + i * DX;
-        const q = clamp(pc * 2 - i * 0.3);
-        cell(c, x, 290, 240, 54, 'nonce || ' + (i + 2), C.violet, q, { size: 20 });
-        E.arrow(c, [[x + 120, 350], [x + 120, 380]], q, { col: C.cyan, lw: 2.5 });
-        ebox(c, x + 60, 385, 120, 70, C.cyan, q);
-        E.arrow(c, [[x + 120, 460], [x + 120, 490]], q, { col: C.cyan, lw: 2.5 });
-        cell(c, x, 495, 240, 48, hexStr(8, 70 + i), C.orange, q, { size: 18 });
-        // plaintext joins
-        cell(c, x, 575, 240, 48, ['transfer', ' $250 to', ' Bob    '][i], C.ink, q, { size: 20, fillA: 0.08 });
-        xor(c, x + 120, 650, 13, C.dim, q);
-        const flipHere = i === 1 && S.pw(2, 'flip', 0.4) > 0.5;
-        cell(c, x, 680, 240, 54, flipHere ? hexStr(3, 80 + i) + 'e' + hexStr(4, 90 + i) : hexStr(8, 80 + i), flipHere ? C.pink : C.cyan, q, { size: 18, glow: flipHere ? 1 : 0 });
-      }
-      E.txt(c, 'keystream', 1080, 519, { size: 18, w: 600, col: C.orange, al: 'right', a: pc * 0 });
-      E.txt(c, 'ciphertext', 610, 770, { size: 20, w: 700, col: C.cyan, al: 'center', a: pc });
-      // GHASH part
-      const pg = S.pw(1, 'G hash', 0.6);
-      E.panel(c, 1160, 220, 660, 620, { tint: C.gold, glow: k === 1 ? C.gold : null, glowA: 0.4, a: pg, r: 22 });
-      E.txt(c, 'AUTHENTICATE: GHASH', 1190, 258, { size: 19, w: 800, col: C.gold, ls: 3, a: pg });
-      cell(c, 1200, 300, 260, 54, 'AAD', C.blue, pg, { size: 21 });
-      cell(c, 1520, 300, 260, 54, 'ciphertext', C.cyan, pg, { size: 21 });
-      E.arrow(c, [[1330, 360], [1440, 420]], pg, { col: C.gold, lw: 2.5 });
-      E.arrow(c, [[1650, 360], [1540, 420]], pg, { col: C.gold, lw: 2.5 });
-      E.node(c, 1360, 425, 260, 100, 'GHASH', { col: C.gold, a: pg, size: 26 });
-      E.txt(c, 'hash key H = AES_K(0)', 1510, 553, { size: 18, w: 600, col: C.gold, al: 'left', a: pg });
-      E.arrow(c, [[1490, 530], [1490, 575]], pg, { col: C.gold, lw: 2.5 });
-      const pt = S.pw(1, '128-bit tag', 0.6, 0, back);
-      cell(c, 1310, 580, 360, 58, 'tag ' + hexStr(8, 31), C.mint, clamp(pt), { size: 22, glow: 0.5 });
-      E.txt(c, '128 bits, sent with the ciphertext', 1490, 668, { size: 19, w: 600, col: C.dim, al: 'center', a: clamp(pt) * (k < 2 ? 1 : 0) });
-      // beat 2: the bit flip fails
-      const p2 = S.pw(2, 'recomputes', 0.5);
-      if (k >= 2) {
-        E.txt(c, 'recomputed', 1300, 700, { size: 19, w: 600, col: C.dim, a: p2 });
-        E.txt(c, hexStr(8, 47), 1680, 700, { size: 22, w: 600, mono: true, col: C.pink, al: 'right', a: p2 });
-        E.txt(c, 'received', 1300, 740, { size: 19, w: 600, col: C.dim, a: p2 });
-        E.txt(c, hexStr(8, 31), 1680, 740, { size: 22, w: 600, mono: true, col: C.mint, al: 'right', a: p2 });
-        const pf = S.pw(2, "doesn't match", 0.6, 0, back);
-        E.cross(c, 1730, 720, 22, C.red, clamp(pf), 1);
-        const pd = S.pw(2, 'decryption fails', 0.6, 0, back);
-        E.chip(c, 1490, 800, 'decryption fails: no plaintext', { col: C.red, size: 24, a: clamp(pd), s: 0.7 + 0.3 * pd });
-      }
-      void t;
-    },
-  };
-
-  // ================================================================ ChaCha20-Poly1305
-  SC.chacha = {
-    head: 'Two standard AEADs, both {safe defaults}',
-    draw(c, S) {
-      const k = cur(S, 3);
-      const a0 = S.at(0, 0.6);
-      const X = 140, Y = 240, W1 = 380, W2 = 610;
-      const pr = (beat, phrase) => (phrase ? S.pw(beat, phrase, 0.5) : S.p(beat, 0.5));
-      // header row
-      E.panel(c, X, Y, W1 + 2 * W2, 600, { tint: S.col, a: a0, r: 22 });
-      E.txt(c, 'AES-GCM', X + W1 + W2 / 2, Y + 50, { size: 36, w: 800, col: C.cyan, al: 'center', a: a0 });
-      E.txt(c, 'ChaCha20-Poly1305', X + W1 + W2 + W2 / 2, Y + 50, { size: 36, w: 800, col: C.orange, al: 'center', a: a0 * S.p(0, 0.6) });
-      const rows = [
-        ['cipher', 'AES in counter mode', 'ChaCha20 stream cipher', pr(0, 'stream cipher'), 0],
-        ['MAC', 'GHASH', 'Poly1305, one-time key', pr(0, 'one-time'), 0],
-        ['nonce', '96 bits', '96 bits', pr(1, '96-bit'), 1],
-        ['tag', '128 bits', '128 bits', pr(1, '128-bit'), 1],
-        ['fastest on', 'CPUs with AES instructions', 'any CPU, in plain software', pr(1, 'fastest'), 1],
-        ['also', 'NIST SP 800-38D', 'RFC 8439; phones, small devices', pr(2, 'phones'), 2],
-      ];
-      rows.forEach((r, i) => {
-        const y = Y + 120 + i * 74;
-        const a = r[3] * (k === r[4] ? 1 : 0.6);
-        if (i > 0) { c.save(); c.globalAlpha *= a0 * 0.5; c.fillStyle = C.line; c.fillRect(X + 20, y - 37, W1 + 2 * W2 - 40, 1.5); c.restore(); }
-        E.txt(c, r[0], X + 30, y, { size: 22, w: 700, col: C.dim, a });
-        E.txt(c, r[1], X + W1 + W2 / 2, y, { size: 25, w: 700, al: 'center', a, col: i === 4 ? C.cyan : C.ink });
-        E.txt(c, r[2], X + W1 + W2 + W2 / 2, y, { size: 25, w: 700, al: 'center', a, col: i >= 4 ? C.orange : C.ink });
-      });
-      const pb = S.pw(2, 'Both are safe', 0.6, 0, back);
-      E.chip(c, 960, 885, 'either one is a good default: pick what your platform makes fast', { col: S.col, size: 25, a: clamp(pb), s: 0.7 + 0.3 * pb });
-    },
-  };
-
-  // ================================================================ CBC-MAC and CMAC
-  SC.cbcmac = {
-    head: 'CBC-MAC: only safe at {one fixed length}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const xorC = (x, y, a, col) => {
-        if (a <= 0) return;
-        E.ring(c, x, y, 22, col || C.ink, 2.5, a, 1);
-        E.txt(c, '+', x, y + 1, { size: 30, w: 700, al: 'center', col: col || C.ink, a });
-      };
-      const aes = (x, y, a, col, hot) => E.node(c, x - 60, y - 36, 120, 72, 'AES', { col: col || S.col, a, size: 26, mono: true, hot: hot || 0 });
-      // beat 0: the generic chain, 3 blocks
-      const dimA = 1 - 0.55 * S.p(1, 0.6) * (1 - S.p(3, 0.5));
-      const ya = 400;
-      E.txt(c, 'tag = the last block of AES-CBC with IV = 0', 140, 245, { size: 26, w: 700, col: C.ink, a: a0 * dimA });
-      E.node(c, 120, ya - 32, 90, 64, '0', { col: C.faint, a: a0 * dimA, mono: true, size: 26 });
-      const xs = [330, 730, 1130];
-      xs.forEach((x, i) => {
-        const pb = clamp((t - 0.4 - i * 0.6) / 0.5) * a0 * dimA;
-        const last = i === 2;
-        E.chip(c, x, 300, 'm' + (i + 1), { col: C.cyan, size: 24, mono: true, a: pb, w: 90 });
-        E.arrow(c, [[x, 318], [x, ya - 26]], 1, { col: C.cyan, lw: 2.5, a: pb });
-        E.arrow(c, [[i === 0 ? 210 : x - 194, ya], [x - 26, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
-        xorC(x, ya, pb);
-        E.arrow(c, [[x + 24, ya], [x + 56, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
-        aes(x + 120, ya, pb);
-        if (last) {
-          E.arrow(c, [[x + 182, ya], [x + 300, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
-          const tagLab = S.p(3, 0.4) > 0 ? 'CMAC tag' : 'tag';
-          E.chip(c, x + 400, ya, tagLab, { col: C.gold, size: 26, a: pb, w: 190 });
-        }
-      });
-      // beat 3: CMAC adds a subkey on the last block
-      const pk = S.p(3, 0.6);
-      if (pk > 0) {
-        E.chip(c, 1130, 520, 'K₁', { col: C.violet, size: 24, mono: true, a: pk, w: 80 });
-        E.arrow(c, [[1130, 500], [1130, ya + 26]], pk, { col: C.violet, lw: 3, a: pk });
-        E.txt(c, 'CMAC: a secret subkey (from AES_K(0)) goes into the last block', 1190, 520, { size: 20, w: 700, col: C.violet, a: pk });
-      }
-      // beats 1-2: the forgery from two tagged one-block messages
-      const pf = S.p(1, 0.6) * (1 - 0.6 * S.p(3, 0.5));
-      if (pf > 0) {
-        const yb = 700;
-        E.txt(c, 'known:  tag(m1) = t1   tag(m2) = t2', 140, 566, { size: 24, w: 700, mono: true, col: C.dim, a: pf });
-        const p2 = S.p(2, 0.5) * pf;
-        if (p2 > 0) {
-          E.node(c, 120, yb - 32, 90, 64, '0', { col: C.faint, a: p2, mono: true, size: 26 });
-          E.chip(c, 330, 630, 'm1', { col: C.cyan, size: 22, mono: true, a: p2, w: 80 });
-          E.arrow(c, [[330, 646], [330, yb - 26]], 1, { col: C.cyan, lw: 2.5, a: p2 });
-          E.arrow(c, [[210, yb], [304, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
-          xorC(330, yb, p2);
-          E.arrow(c, [[354, yb], [386, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
-          aes(450, yb, p2);
-          const pt1 = S.pw(2, 'chain holds', 0.5) * pf;
-          E.arrow(c, [[512, yb], [600, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
-          E.chip(c, 660, yb, 't1', { col: C.gold, size: 24, mono: true, a: Math.max(0.3 * p2, pt1), w: 90 });
-          E.arrow(c, [[706, yb], [804, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
-          E.chip(c, 830, 630, 'm2 ⊕ t1', { col: C.red, size: 22, a: p2, w: 150 });
-          E.arrow(c, [[830, 646], [830, yb - 26]], 1, { col: C.red, lw: 2.5, a: p2 });
-          xorC(830, yb, p2, C.red);
-          const pc = S.pw(2, 'XOR cancels', 0.6) * pf;
-          E.txt(c, 't1 ⊕ (m2 ⊕ t1) = m2', 830, yb + 62, { size: 24, w: 700, al: 'center', col: C.red, a: pc });
-          E.arrow(c, [[854, yb], [886, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
-          aes(950, yb, p2, C.red, pc * 0.5);
-          const pv = S.pw(2, 'out comes t2', 0.6) * pf;
-          E.arrow(c, [[1012, yb], [1120, yb]], pv, { col: C.red, lw: 3, a: pf });
-          E.chip(c, 1210, yb, 't2', { col: C.red, size: 26, mono: true, a: pv, w: 100 });
-          E.check(c, 1290, yb - 4, 30, C.red, pv, pv);
-          E.txt(c, 'a valid tag for m1 || (m2 ⊕ t1), a message nobody tagged', 1340, yb, { size: 20, w: 700, col: C.red, a: pv });
-        }
-      }
-      // beat 4: CCM
-      const p4 = S.p(4, 0.6, 0, back);
-      E.chip(c, E.W / 2, 868, 'AES-CCM = CTR encryption + CBC-MAC over (lengths || data): Wi-Fi WPA2, Bluetooth LE', { col: C.mint, size: 22, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
-    },
-  };
-
-  // ================================================================ AAD
-  SC.aad = {
-    head: '{Associated data}: authenticated, not encrypted',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 4);
-      // beat 0: the label glued to the ciphertext
-      const p0 = S.p(0, 0.6, 0, back);
-      const a0 = clamp(p0) * (k === 0 ? 1 : 0.55);
-      cell(c, 560, 225, 360, 60, 'AAD: users/42/tax_id', C.blue, a0, { size: 21 });
-      cell(c, 930, 225, 250, 60, 'ciphertext', C.cyan, a0, { size: 21 });
-      cell(c, 1190, 225, 120, 60, 'tag', C.mint, a0, { size: 21 });
-      E.txt(c, 'readable', 740, 312, { size: 18, w: 600, col: C.blue, al: 'center', a: a0 });
-      E.txt(c, 'secret', 1055, 312, { size: 18, w: 600, col: C.cyan, al: 'center', a: a0 });
-      E.txt(c, 'covers both', 1250, 312, { size: 18, w: 600, col: C.mint, al: 'center', a: a0 });
+      cell(c, 110, 560, 130, 80, '00', C.orange, p3 * (k === 4 ? 0.5 : 1), { size: 36 });
+      E.arrow(c, [[246, 600], [286, 600]], p3, { col: C.dim, lw: 2.5, a: p3 });
+      E.node(c, 290, 560, 200, 80, 'no inverse', { col: C.violet, sub: 'use 00', a: p3 * (k === 4 ? 0.5 : 1), size: 22 });
+      E.arrow(c, [[496, 600], [526, 600]], p3, { col: C.dim, lw: 2.5, a: p3 });
+      cell(c, 530, 560, 130, 80, '63', C.mint, S.pw(3, 'S of zero', 0.6) * (k === 4 ? 0.5 : 1), { size: 36 });
+      // only non-linear step
+      const p4 = S.p(4, 0.6);
+      E.chip(c, 400, 730, 'SubBytes: the only non-linear step', { col: C.orange, size: 24, a: p4, w: 470 });
+      E.txt(c, 'ShiftRows, MixColumns, AddRoundKey: linear', 400, 800, { size: 20, w: 600, col: C.dim, al: 'center', a: S.pw(4, 'linear equations', 0.6) });
+      E.txt(c, 'without SubBytes: solvable equations', 400, 840, { size: 20, w: 600, col: C.red, al: 'center', a: S.pw(4, 'solvable', 0.6) });
       // the table
-      const p1 = S.p(1, 0.6);
-      const TX = 130, TY = 390;
-      E.panel(c, TX, TY, 820, 330, { tint: C.cyan, a: p1, r: 20 });
-      E.emoji(c, '🗄️', TX + 46, TY + 40, 34, p1);
-      E.txt(c, 'users', TX + 80, TY + 40, { size: 22, w: 800, col: C.cyan, a: p1 });
-      E.txt(c, 'id', TX + 40, TY + 100, { size: 19, w: 700, col: C.faint, a: p1 });
-      E.txt(c, 'name', TX + 140, TY + 100, { size: 19, w: 700, col: C.faint, a: p1 });
-      E.txt(c, 'tax_id (encrypted)', TX + 360, TY + 100, { size: 19, w: 700, col: C.faint, a: p1 });
-      const ctA = '7f3a91…c4e0', ctB = 'b20d5e…19af';
-      const mv = S.pw(1, 'copies', 1.4, 0, ease.inOut);
-      [['42', 'Alice', ctA, C.ink], ['77', 'Mallory', mv > 0.98 ? ctA : ctB, C.pink]].forEach((r, i) => {
-        const y = TY + 160 + i * 90;
-        E.txt(c, r[0], TX + 40, y, { size: 26, w: 700, mono: true, col: r[3], a: p1 });
-        E.txt(c, r[1], TX + 140, y, { size: 26, w: 700, col: r[3], a: p1 });
-        cell(c, TX + 360, y - 30, 400, 60, r[2], i === 1 && mv > 0.98 ? C.pink : C.cyan, p1, { size: 22, glow: i === 1 && mv > 0.98 ? 1 - S.p(2) : 0 });
-      });
-      if (mv > 0 && mv < 0.98) {
-        const y = lerp(TY + 160, TY + 250, mv);
-        cell(c, TX + 360 + 30 * Math.sin(mv * Math.PI), y - 30, 400, 60, ctA, C.pink, 0.9, { size: 22, glow: 1 });
+      const HX = 1370, HY = 290, HS = 27;
+      E.txt(c, 'THE S-BOX TABLE', HX + 8 * HS, 230, { size: 20, w: 800, col: C.orange, al: 'center', ls: 3, a: a0 });
+      E.txt(c, 'row = first hex digit, column = second', HX + 8 * HS, 258, { size: 17, w: 600, col: C.dim, al: 'center', a: a0 });
+      const hl = t >= S.w(3, 'S of zero') ? 0x00 : 0x53;
+      const pl = t >= S.w(3, 'S of zero') ? S.pw(3, 'S of zero', 0.6) : S.pw(2, 'So S of five three', 0.6);
+      for (let i = 0; i < 16; i++) {
+        E.txt(c, HEX[i], HX - 14, HY + i * HS + HS / 2, { size: 15, w: 700, mono: true, col: (hl >> 4) === i && pl > 0 ? C.gold : C.dim, al: 'center', a: a0 });
+        E.txt(c, HEX[i], HX + i * HS + HS / 2 - 1, HY - 12, { size: 15, w: 700, mono: true, col: (hl & 15) === i && pl > 0 ? C.gold : C.dim, al: 'center', a: a0 });
       }
-      E.emoji(c, '🦹', TX + 790, TY + 250, 40, S.pw(1, 'Mallory', 0.5));
-      // right: two outcomes
-      const pa = S.pw(2, 'Without', 0.6);
-      E.panel(c, 1010, 390, 380, 330, { tint: C.red, glow: k === 2 ? C.red : null, glowA: 0.5, a: pa * (k === 3 ? 0.55 : 1), r: 20 });
-      E.txt(c, 'WITHOUT AAD', 1200, 430, { size: 20, w: 800, col: C.red, ls: 3, al: 'center', a: pa });
-      E.txt(c, 'decrypt for user 77', 1200, 490, { size: 21, w: 600, col: C.dim, al: 'center', a: pa });
-      E.check(c, 1200, 550, 30, C.mint, S.pw(2, 'decrypts fine', 0.5, 0, back), pa);
-      E.txt(c, '123-45-6789', 1200, 615, { size: 30, w: 700, mono: true, col: C.red, al: 'center', a: S.pw(2, 'shows', 0.5) });
-      E.txt(c, "Alice's tax ID, shown to Mallory", 1200, 665, { size: 19, w: 600, col: C.red, al: 'center', a: S.pw(2, 'shows', 0.5) });
-      const pb = S.p(3, 0.6);
-      E.panel(c, 1430, 390, 380, 330, { tint: C.mint, glow: k === 3 ? C.mint : null, glowA: 0.5, a: pb, r: 20 });
-      E.txt(c, 'WITH AAD', 1620, 430, { size: 20, w: 800, col: C.mint, ls: 3, al: 'center', a: pb });
-      E.txt(c, 'AAD = "users/77/tax_id"', 1620, 490, { size: 19, w: 600, mono: true, col: C.blue, al: 'center', a: pb });
-      E.txt(c, 'but it was sealed with 42', 1620, 530, { size: 19, w: 600, col: C.dim, al: 'center', a: pb });
-      const pf = S.pw(3, 'decryption fails', 0.6, 0, back);
-      E.cross(c, 1620, 600, 28, C.red, clamp(pf), pb);
-      E.txt(c, 'tag mismatch: rejected', 1620, 665, { size: 22, w: 700, col: C.mint, al: 'center', a: clamp(pf) });
-      E.chip(c, 960, 820, 'AAD binds a ciphertext to its context: row ID, column, version, tenant', { col: S.col, size: 24, a: clamp(pf), s: 0.7 + 0.3 * pf });
-      void t;
-    },
-  };
-
-  // ================================================================ NONCE RULES
-  SC.nonce = {
-    head: 'The rule: a nonce is {unique per key}',
-    draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 4);
-      const p0 = S.p(0, 0.6, 0, back);
-      E.chip(c, 960, 235, 'never the same (key, nonce) twice  ·  public is fine, repeated is not', { col: S.col, size: 26, a: clamp(p0) * (k === 0 ? 1 : 0.7), s: 0.7 + 0.3 * p0 });
-      // chart: probability of a repeat vs messages (random 96-bit nonces)
-      const p1 = S.p(1, 0.6);
-      const GX = 210, GY = 320, GW = 980, GH = 460;
-      E.panel(c, 120, 290, 1120, 590, { tint: S.col, a: p1, r: 20 });
-      c.save(); c.globalAlpha *= p1; c.strokeStyle = 'rgba(231,229,224,0.35)'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(GX, GY); c.lineTo(GX, GY + GH); c.lineTo(GX + GW, GY + GH); c.stroke(); c.restore();
-      const xOf = (lg) => GX + (lg / 56) * GW;
-      const yOf = (p) => GY + GH - p * GH;
-      [0, 16, 32, 48].forEach((lg) => E.txt(c, lg === 0 ? '1' : '2^' + lg, xOf(lg), GY + GH + 28, { size: 19, w: 600, mono: true, col: C.dim, al: 'center', a: p1 }));
-      E.txt(c, 'messages under one key (log scale)', GX + GW / 2, GY + GH + 62, { size: 18, w: 600, col: C.faint, al: 'center', a: p1 });
-      E.txt(c, '100%', GX - 14, yOf(1), { size: 18, w: 600, col: C.dim, al: 'right', a: p1 });
-      E.txt(c, '50%', GX - 14, yOf(0.5), { size: 18, w: 600, col: C.dim, al: 'right', a: p1 });
-      E.txt(c, '0', GX - 14, yOf(0), { size: 18, w: 600, col: C.dim, al: 'right', a: p1 });
-      E.txt(c, 'chance of a repeated random 96-bit nonce', GX + 20, GY + 10, { size: 20, w: 700, col: S.col, a: p1 });
-      const draw = S.p(1, 2.2, 0.3, ease.inOut);
-      const pts = [];
-      for (let lg = 0; lg <= 56 * draw; lg += 0.5) pts.push([xOf(lg), yOf(1 - Math.exp(-Math.pow(2, 2 * lg - 97)))]);
-      if (pts.length > 1) E.arrow(c, pts, 1, { col: C.pink, lw: 4, head: false, glow: true });
-      // 2^48 marker
-      const p48 = S.pw(1, 'two to the 48', 0.5, 0, back);
-      E.dot(c, xOf(48), yOf(1 - Math.exp(-0.5)), 9, C.pink, clamp(p48), 1);
-      E.txt(c, '2^48: ≈ 40%', xOf(48) - 16, yOf(1 - Math.exp(-0.5)) - 30, { size: 22, w: 700, mono: true, col: C.pink, al: 'right', a: clamp(p48) });
-      // 2^32 cap
-      const p32 = S.pw(2, 'caps', 0.6);
-      c.save(); c.globalAlpha *= p32; c.strokeStyle = C.mint; c.lineWidth = 3; c.setLineDash([10, 8]);
-      c.beginPath(); c.moveTo(xOf(32), GY + 40); c.lineTo(xOf(32), GY + GH); c.stroke(); c.restore();
-      E.txt(c, 'NIST cap: 2^32', xOf(32) - 14, GY + 80, { size: 22, w: 800, mono: true, col: C.mint, al: 'right', a: p32 });
-      E.txt(c, 'repeat chance < 1 in 4 billion', xOf(32) - 14, GY + 114, { size: 19, w: 600, col: C.mint, al: 'right', a: S.pw(2, '4 billion', 0.5) });
-      // right: the options
-      const opts = [
-        ['🎲', 'Random 96-bit nonce', 'simple; ≤ 2^32 messages per key', C.violet, 1, 'easy way'],
-        ['🔢', 'Counter nonce', 'never repeats, if its state survives restarts and isn\'t shared', C.gold, 3, 'counter'],
-        ['🔄', 'Rotate the key', 'before the limit: a new key resets the count', C.mint, 3, 'rotate'],
-      ];
-      opts.forEach((o, i) => {
-        const q = S.pw(o[4], o[5], 0.5, 0, back);
-        if (q <= 0) return;
-        const y = 370 + i * 170;
-        c.save(); c.translate(1535, y); c.scale(0.8 + 0.2 * q, 0.8 + 0.2 * q);
-        E.panel(c, -270, -70, 540, 140, { tint: o[3], a: clamp(q) * (k === o[4] || (k === 2 && i === 0) ? 1 : 0.6), r: 18 });
-        E.emoji(c, o[0], -220, -18, 36, clamp(q));
-        E.txt(c, o[1], -180, -18, { size: 25, w: 800, col: o[3], a: clamp(q) });
-        E.para(c, o[2], -240, 22, 490, { size: 19, w: 600, col: C.dim, a: clamp(q), lh: 1.26 });
+      for (let i = 0; i < 256; i++) {
+        const shown = clamp((t - 0.3 - i * 0.004) / 0.3);
+        if (shown <= 0) continue;
+        const v = SBOX[i];
+        const r = i >> 4, q = i & 15;
+        const onLine = pl > 0 && (r === (hl >> 4) || q === (hl & 15));
+        c.save(); c.globalAlpha *= a0 * shown * (onLine ? 1 : pl > 0 ? 0.55 : 1);
+        c.fillStyle = i === hl && pl > 0 ? C.gold : mixc(C.bg0, mixc(C.violet, C.orange, v / 255), 0.35 + 0.65 * (v / 255));
+        c.fillRect(HX + q * HS, HY + r * HS, HS - 3, HS - 3);
         c.restore();
-      });
-      void t;
+      }
+      const cx = HX + (hl & 15) * HS + HS / 2, cy = HY + (hl >> 4) * HS + HS / 2;
+      E.ring(c, cx - 1, cy - 1, 16, C.gold, 3, pl);
+      E.chip(c, HX + 8 * HS, HY + 16 * HS + 50, hl ? 'row 5, column 3: ed' : 'row 0, column 0: 63', { col: C.gold, size: 22, mono: true, a: pl, w: 330 });
     },
   };
 
-  // ================================================================ NONCE REUSE
-  SC.reuse = {
-    head: 'What {nonce reuse} breaks',
+  // ================================================================ SHIFTROWS
+  SC.shift = {
+    head: 'ShiftRows: row r rotates {left by r}',
     draw(c, S) {
       const t = S.t;
-      const k = cur(S, 4);
-      const aL = k >= 2 ? 0.5 : 1;
-      const p0 = S.p(0, 0.6);
-      E.panel(c, 100, 220, 900, 640, { tint: C.cyan, a: p0 * aL, r: 22 });
-      E.txt(c, 'CONFIDENTIALITY', 130, 258, { size: 19, w: 800, col: C.cyan, ls: 3, a: p0 * aL });
-      E.chip(c, 550, 305, 'same key + same nonce → same keystream KS', { col: C.violet, size: 22, hollow: true, glow: false, a: p0 * aL });
-      const rows = [
-        ['c₁ =', 'p₁ ⊕ KS', C.cyan],
-        ['c₂ =', 'p₂ ⊕ KS', C.cyan],
-      ];
-      rows.forEach((r, i) => {
-        const q = S.p(0, 0.5, 0.4 + i * 0.3);
-        E.txt(c, r[0], 300, 390 + i * 70, { size: 34, w: 700, mono: true, col: r[2], al: 'right', a: q * aL });
-        E.txt(c, r[1], 320, 390 + i * 70, { size: 34, w: 700, mono: true, col: C.ink, a: q * aL });
-      });
-      const px = S.pw(1, 'cancels', 0.6);
-      E.txt(c, 'c₁ ⊕ c₂ = p₁ ⊕ KS ⊕ p₂ ⊕ KS', 160, 560, { size: 32, w: 700, mono: true, col: C.ink, a: S.p(1, 0.5) * aL });
-      // strike the KS terms
-      [[0, 0]].forEach(() => {});
-      const ksW = E.measure(c, 'KS', 32, 700, true);
-      const pre1 = E.measure(c, 'c₁ ⊕ c₂ = p₁ ⊕ ', 32, 700, true);
-      const pre2 = E.measure(c, 'c₁ ⊕ c₂ = p₁ ⊕ KS ⊕ p₂ ⊕ ', 32, 700, true);
-      c.save(); c.globalAlpha *= px * aL; c.strokeStyle = C.pink; c.lineWidth = 4;
-      [pre1, pre2].forEach((x0) => { c.beginPath(); c.moveTo(160 + x0 - 4, 575); c.lineTo(160 + x0 + ksW * px + 4, 545); c.stroke(); });
-      c.restore();
-      const pr = S.pw(1, 'two plaintexts', 0.6, 0, back);
-      E.txt(c, '= p₁ ⊕ p₂', 380, 640, { size: 40, w: 800, mono: true, col: C.pink, a: clamp(pr) * aL, glow: 16, glowCol: rgba(C.pink, 0.6) });
-      E.txt(c, 'the two-time pad: know one, read the other', 550, 730, { size: 23, w: 700, col: C.dim, al: 'center', a: S.pw(1, 'two-time pad', 0.5) * aL });
-      E.cross(c, 160, 800, 22, C.red, S.pw(1, 'two-time pad', 0.5, 0.3, back), aL);
-      E.txt(c, 'secrecy lost', 200, 800, { size: 24, w: 700, col: C.red, a: S.pw(1, 'two-time pad', 0.5, 0.3) * aL });
-      // authenticity
-      const p2 = S.p(2, 0.6);
-      E.panel(c, 1040, 220, 780, 640, { tint: C.gold, glow: k >= 2 ? C.gold : null, glowA: 0.4, a: p2, r: 22 });
-      E.txt(c, 'AUTHENTICITY', 1070, 258, { size: 19, w: 800, col: C.gold, ls: 3, a: p2 });
-      cell(c, 1090, 300, 320, 56, 'tag₁ (nonce N)', C.mint, p2, { size: 20 });
-      cell(c, 1450, 300, 320, 56, 'tag₂ (nonce N)', C.mint, p2, { size: 20 });
-      const ps = S.pw(2, 'solve for', 0.6);
-      E.arrow(c, [[1250, 362], [1400, 430]], ps, { col: C.gold, lw: 3 });
-      E.arrow(c, [[1610, 362], [1460, 430]], ps, { col: C.gold, lw: 3 });
-      E.node(c, 1290, 435, 280, 100, 'hash key H', { col: C.gold, icon: '🗝️', a: ps, size: 24 });
-      const pf = S.pw(2, 'forge', 0.6, 0, back);
-      E.arrow(c, [[1430, 540], [1430, 590]], pf, { col: C.red, lw: 3 });
-      E.chip(c, 1430, 625, 'forged tags for any message', { col: C.red, size: 24, a: clamp(pf), s: 0.7 + 0.3 * pf });
-      const pp = S.pw(3, 'Poly thirteen', 0.6);
-      E.txt(c, 'Poly1305: a one-time key, too', 1430, 715, { size: 23, w: 700, col: C.orange, al: 'center', a: pp });
-      // both broken
-      const pb = S.pw(3, 'both promises', 0.6, 0, back);
-      E.chip(c, 1430, 800, 'one repeat: secrecy ✗  integrity ✗', { col: C.pink, size: 26, a: clamp(pb), s: 0.7 + 0.3 * pb });
-      void t;
+      const a0 = S.at(0, 0.6);
+      const GX = 620, GY = 250, CS = 130;
+      const tr = [S.w(0, 'Row zero stays'), S.w(0, 'Row one'), S.w(0, 'row two by two'), S.w(0, 'row three by three')];
+      const watch = S.p(1, 0.6);
+      E.txt(c, 'FIPS 197 ROUND 1, AFTER SUBBYTES', GX + 2 * CS, 228, { size: 18, w: 800, col: C.dim, al: 'center', ls: 3, a: a0 });
+      for (let r = 0; r < 4; r++) {
+        const sh = r === 0 ? 0 : ease.inOut(clamp((t - tr[r]) / 1.2));
+        E.txt(c, 'row ' + r, GX - 30, GY + r * CS + CS / 2, { size: 22, w: 700, col: C.dim, al: 'right', a: a0 });
+        const labs = ['stays', '← 1', '← 2', '← 3'];
+        E.txt(c, labs[r], GX + 4 * CS + 40, GY + r * CS + CS / 2, { size: 30, w: 800, col: C.gold, a: a0 * clamp((t - tr[r]) / 0.5) });
+        for (let q = 0; q < 4; q++) {
+          let x = q - r * sh;
+          if (x < -0.5) x += 4;
+          const wrapA = sh > 0 && sh < 1 && r > 0 ? clamp(Math.min(x + 0.5, 3.5 - x) * 3) : 1;
+          const isCol0 = q === 0;
+          const hot = watch > 0 && isCol0;
+          cell(c, GX + x * CS + 5, GY + r * CS + 5, CS - 10, CS - 10, SUB[4 * q + r], COLS[q], a0 * wrapA * (watch > 0 && !isCol0 ? 1 - 0.5 * watch : 1), { size: 40, glow: hot ? watch : 0, fillA: hot ? 0.4 : 0.18 });
+        }
+      }
+      for (let q = 0; q < 4; q++) E.txt(c, 'col ' + q, GX + q * CS + CS / 2, GY + 4 * CS + 26, { size: 20, w: 700, col: C.dim, al: 'center', a: a0 });
+      E.chip(c, 330, 420, 'colour = starting column', { col: C.cyan, size: 22, hollow: true, glow: false, a: a0, w: 320 });
+      E.chip(c, 330, 520, 'one column → four columns', { col: C.cyan, size: 24, a: S.pw(1, 'four different columns', 0.6), w: 380 });
+      E.txt(c, 'new column 0: 63 53 e0 8c', 330, 600, { size: 22, w: 700, mono: true, col: C.ink, al: 'center', a: S.pw(1, 'four different columns', 0.6) });
     },
   };
 
-  // ================================================================ AES-GCM IN JAVA
-  const CODE = [
-    'static byte[] seal(SecretKey key, byte[] plain, byte[] aad)',
-    '        throws GeneralSecurityException {',
-    '    byte[] nonce = new byte[12];',
-    '    RNG.nextBytes(nonce);                 // SecureRandom, fresh per message',
-    '    Cipher c = Cipher.getInstance("AES/GCM/NoPadding");',
-    '    c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));',
-    '    c.updateAAD(aad);',
-    '    byte[] ct = c.doFinal(plain);         // ciphertext || 16-byte tag',
-    '    return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();',
-    '}',
+  // ================================================================ MIXCOLUMNS
+  const MM = [[2, 3, 1, 1], [1, 2, 3, 1], [1, 1, 2, 3], [3, 1, 1, 2]];
+  const MCOL = [0xdb, 0x13, 0x53, 0x45];
+  const MOUT = mixcol(MCOL);
+  const MCOL2 = [0xdc, 0x13, 0x53, 0x45];
+  const MOUT2 = mixcol(MCOL2);
+  SC.mix = {
+    head: 'MixColumns: a {matrix} times each column',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const MX = 120, MY = 300, CS = 84;
+      const row0 = S.p(1, 0.6) * (1 - S.p(4, 0.5));
+      E.txt(c, 'FIXED MATRIX', MX + 2 * CS, 260, { size: 18, w: 800, col: C.dim, al: 'center', ls: 3, a: a0 });
+      MM.forEach((row, i) => row.forEach((v, j) => {
+        const shiftHint = S.pw(0, 'shifted right', 0.6) * (1 - S.p(1, 0.5));
+        const hot = (i === 0 && row0 > 0) || (shiftHint > 0 && v === 2);
+        cell(c, MX + j * CS, MY + i * CS, CS - 8, CS - 8, String(v), v === 1 ? C.dim : v === 2 ? C.cyan : C.pink, a0 * (row0 > 0 && i !== 0 ? 0.45 : 1), { size: 34, glow: hot ? 0.8 : 0 });
+      }));
+      E.txt(c, '×', MX + 4 * CS + 24, MY + 2 * CS - 4, { size: 44, w: 800, col: C.dim, al: 'center', a: a0 });
+      const pc = S.p(1, 0.6);
+      const chg = S.pw(4, 'change one input byte', 0.6);
+      const IX = MX + 4 * CS + 60;
+      E.txt(c, 'COLUMN', IX + 50, 260, { size: 18, w: 800, col: C.dim, al: 'center', ls: 3, a: pc });
+      MCOL.forEach((v, i) => {
+        const vv = chg > 0.5 ? MCOL2[i] : v;
+        cell(c, IX, MY + i * CS, 100, CS - 8, hx(vv), C.orange, pc, { size: 32, glow: (i === 0 && chg > 0) ? 1 : 0 });
+      });
+      E.txt(c, '=', IX + 140, MY + 2 * CS - 4, { size: 44, w: 800, col: C.dim, al: 'center', a: pc });
+      const OX = IX + 180;
+      const p3 = S.pw(3, 'eight E', 0.6), pRest = S.pw(3, 'other rows', 0.6);
+      E.txt(c, 'OUT', OX + 50, 260, { size: 18, w: 800, col: C.dim, al: 'center', ls: 3, a: pc });
+      MOUT.forEach((v, i) => {
+        const a = i === 0 ? p3 : clamp((t - S.w(3, 'other rows') - (i - 1) * 0.3) / 0.4);
+        const vv = chg > 0.5 ? MOUT2[i] : v;
+        cell(c, OX, MY + i * CS, 100, CS - 8, hx(vv), C.mint, Math.max(a, 0) * pc, { size: 32, glow: chg > 0.5 ? 1 : (i === 0 ? p3 : 0) });
+      });
+      void pRest;
+      // the working
+      const RX = 1000;
+      const pw = S.p(1, 0.6) * (1 - 0.6 * S.p(4, 0.5));
+      E.panel(c, RX - 30, 230, 855, 520, { tint: C.gold, a: pw, r: 22 });
+      E.txt(c, 'FIRST OUTPUT BYTE (TOP ROW 2 3 1 1)', RX, 270, { size: 19, w: 800, col: C.gold, ls: 2, a: pw });
+      E.txt(c, '2·db ⊕ 3·13 ⊕ 1·53 ⊕ 1·45', RX, 330, { size: 32, w: 700, col: C.ink, a: pw * S.pw(1, 'top row', 0.6) });
+      const p2 = S.p(2, 0.6) * (1 - 0.6 * S.p(4, 0.5));
+      E.txt(c, '2·db = xtime(db):', RX, 410, { size: 24, w: 700, col: C.cyan, a: p2 });
+      E.txt(c, '1101 1011 → 1 1011 0110', RX, 452, { size: 24, w: 700, mono: true, col: C.ink, a: p2 });
+      E.txt(c, 'b6 ⊕ 1b = ad', RX, 494, { size: 28, w: 700, mono: false, col: C.cyan, a: p2 * S.pw(2, 'gives A D', 0.5) });
+      E.txt(c, '3·13 = 2·13 ⊕ 13 = 26 ⊕ 13 = 35', RX, 560, { size: 26, w: 700, mono: false, col: C.pink, a: p2 * S.pw(2, 'Three times', 0.5) });
+      E.rich(c, [['ad ⊕ 35 ⊕ 53 ⊕ 45 = ', C.ink, 700], ['8e', C.mint, 800]], RX, 640, { size: 32, a: S.p(3, 0.6) * (1 - 0.6 * S.p(4, 0.5)) });
+      E.txt(c, 'the other rows: 4d, a1, bc', RX, 700, { size: 22, w: 600, col: C.dim, a: pRest * (1 - 0.6 * S.p(4, 0.5)) });
+      // cheap + all four change
+      const p4 = S.p(4, 0.6);
+      E.chip(c, 360, 700, '×1 = x    ×2 = xtime(x)    ×3 = xtime(x) ⊕ x', { col: C.gold, size: 22, a: p4, w: 530 });
+      E.chip(c, 1415, 810, 'db → dc: all four output bytes change', { col: C.mint, size: 24, a: chg, w: 560 });
+      E.txt(c, 'linear over XOR: Mix(a ⊕ b) = Mix(a) ⊕ Mix(b)', 600, 790, { size: 22, w: 600, col: C.dim, al: 'center', a: p4 });
+    },
+  };
+
+  // ================================================================ THE KEY SCHEDULE
+  SC.schedule = {
+    head: 'Where the {round keys} come from',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const k = cur(S, 4);
+      // AddRoundKey
+      const aK = a0 * (k >= 1 ? 0.5 : 1);
+      const CS = 34;
+      grid(c, 200, 240, CS, START.map(() => ''), C.cyan, aK);
+      label(c, 'STATE', 268, 395, C.cyan, aK, 18);
+      xor(c, 390, 308, 20, C.gold, aK);
+      grid(c, 440, 240, CS, KEY.map(() => ''), C.gold, aK);
+      label(c, 'ROUND KEY', 508, 395, C.gold, aK, 18);
+      E.txt(c, '=', 630, 308, { size: 36, w: 800, col: C.dim, al: 'center', a: aK });
+      grid(c, 670, 240, CS, START.map(() => ''), C.mint, aK);
+      label(c, 'NEW STATE', 738, 395, C.mint, aK, 18);
+      E.txt(c, 'AddRoundKey: XOR 16 key bytes in', 900, 290, { size: 26, w: 700, col: C.ink, a: aK });
+      E.txt(c, 'XOR undoes itself, so decryption uses the same step', 900, 335, { size: 21, w: 600, col: C.dim, a: aK });
+      E.txt(c, 'the key schedule makes the round keys, as 4-byte words', 900, 375, { size: 21, w: 600, col: C.pink, a: aK * S.pw(0, 'key schedule', 0.6) });
+      // the word strip: 44 words for AES-128
+      const p1 = S.p(1, 0.6);
+      const n = Math.round(clamp((t - S.b(1)) / 2.2) * 44);
+      for (let i = 0; i < 44; i++) {
+        if (i >= n) continue;
+        const isKey = i < 4 && S.p(2, 0.5) > 0;
+        const x = 115 + i * 38 + Math.floor(i / 4) * 2;
+        cell(c, x, 450, 32, 44, '', isKey ? C.orange : C.pink, p1, { glow: isKey ? 0.8 : 0, fillA: isKey ? 0.45 : 0.18 });
+        if (i % 4 === 0) E.txt(c, 'rk' + (i / 4), x + 76, 520, { size: 16, w: 700, col: C.dim, al: 'center', a: p1 });
+      }
+      E.txt(c, '44 words = 11 round keys × 4 words  (AES-128)', 960, 570, { size: 26, w: 700, col: C.ink, al: 'center', a: S.pw(1, 'forty-four words', 0.6) });
+      E.txt(c, 'AES-192: 52 words, 13 keys   ·   AES-256: 60 words, 15 keys', 960, 612, { size: 22, w: 600, col: C.dim, al: 'center', a: S.pw(1, 'up to sixty', 0.6) });
+      // the rule
+      const p2 = S.p(2, 0.6);
+      E.chip(c, 400, 690, 'first Nk words = the key (Nk = 4, 6, 8)', { col: C.orange, size: 22, a: p2, w: 520 });
+      E.txt(c, 'w[i] = w[i − Nk] ⊕ temp', 1300, 694, { size: 38, w: 800, col: C.pink, al: 'center', a: S.pw(2, 'Each new word', 0.6) });
+      const p3 = S.p(3, 0.6);
+      E.txt(c, 'usually:  temp = w[i − 1]', 400, 790, { size: 26, w: 700, col: C.ink, al: 'center', a: p3 });
+      E.txt(c, 'i mod Nk = 0:  temp = SubWord(RotWord(w[i − 1])) ⊕ Rcon', 1250, 790, { size: 25, w: 700, col: C.gold, al: 'center', a: S.pw(3, 'three extra steps', 0.6) });
+      E.txt(c, 'AES-256 also: temp = SubWord(w[i − 1]) when i mod 8 = 4', 1250, 840, { size: 20, w: 600, col: C.dim, al: 'center', a: S.pw(3, 'three extra steps', 0.6, 0.6) });
+    },
+  };
+
+  // ================================================================ BUILDING WORD 4
+  const W8 = ['00010203', '04050607', '08090a0b', '0c0d0e0f', 'd6aa74fd', 'd2af72fa', 'daa678f1', 'd6ab76fe'];
+  SC.kword = {
+    head: 'Building word {w[4]}, slowly',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const WX = (i) => 115 + i * 214;
+      const pDone = S.pw(3, 'Word four is', 0.6);
+      W8.forEach((w, i) => {
+        let a = a0;
+        if (i === 4) a = pDone;
+        if (i > 4) a = clamp((t - S.w(3, 'as in the standard') - (i - 5) * 0.3) / 0.5) * 0.6;
+        const hot = (i === 3 && t < S.b(1)) || (i === 0 && S.p(3, 0.5) > 0 && pDone < 1) || i === 4;
+        cell(c, WX(i), 250, 196, 64, i < 4 || a > 0 ? w : '', i < 4 ? C.orange : C.pink, i < 4 ? a0 : Math.max(a, 0), { size: 24, glow: hot ? 0.9 : 0 });
+        E.txt(c, 'w[' + i + ']', WX(i) + 98, 340, { size: 20, w: 700, col: C.dim, al: 'center', a: a0 });
+      });
+      E.txt(c, 'the key (round key 0)', WX(0) + 410, 378, { size: 20, w: 600, col: C.orange, al: 'center', a: a0 });
+      E.txt(c, 'round key 1', WX(4) + 410, 378, { size: 20, w: 600, col: C.pink, al: 'center', a: a0 });
+      // step boxes
+      const BX = (j) => 115 + j * 432, BY = 430, BW = 400;
+      const box = (j, title, a, col) => {
+        cell(c, BX(j), BY, BW, 250, '', col, a, { fillA: 0.08 });
+        E.txt(c, title, BX(j) + 20, BY + 34, { size: 22, w: 800, col, a });
+      };
+      const B4 = (j, arr, y, a, o = {}) => arr.forEach((b, i) => cell(c, BX(j) + 24 + i * 90, y, 80, 56, b, o.cols ? o.cols[i] : C.ink, a * (o.as ? o.as[i] : 1), { size: 26, glow: o.glow ? o.glow[i] : 0 }));
+      // RotWord
+      const p0 = S.p(0, 0.6);
+      box(0, 'RotWord', p0, C.orange);
+      const rot = ease.inOut(S.pw(0, 'moves to the end', 1.0));
+      ['0c', '0d', '0e', '0f'].forEach((b, i) => {
+        let x = i === 0 ? lerp(0, 3, rot) : i - rot;
+        const y = BY + 70 - (i === 0 ? Math.sin(rot * Math.PI) * 40 : 0);
+        cell(c, BX(0) + 24 + x * 90, y + 20, 80, 56, b, i === 0 ? C.gold : C.orange, p0, { size: 26, glow: i === 0 ? 0.6 : 0 });
+      });
+      E.txt(c, '0d0e0f0c', BX(0) + 200, BY + 200, { size: 28, w: 800, mono: true, col: C.orange, al: 'center', a: S.pw(0, 'moves to the end', 0.6, 0.9) });
+      // SubWord
+      const p1 = S.p(1, 0.6);
+      box(1, 'SubWord (S-box each byte)', p1, C.gold);
+      const subs = [['0d', 'd7', 'D seven'], ['0e', 'ab', 'A B'], ['0f', '76', 'seven six'], ['0c', 'fe', 'F E']];
+      subs.forEach((s, i) => {
+        const q = S.pw(1, s[2], 0.4);
+        cell(c, BX(1) + 24 + i * 90, BY + 70, 80, 56, s[0], C.dim, p1, { size: 24 });
+        E.arrow(c, [[BX(1) + 64 + i * 90, BY + 130], [BX(1) + 64 + i * 90, BY + 150]], q, { col: C.gold, lw: 2, a: q });
+        cell(c, BX(1) + 24 + i * 90, BY + 155, 80, 56, s[1], C.gold, q, { size: 26, glow: q * (1 - S.p(2, 0.5)) });
+      });
+      // Rcon
+      const p2 = S.p(2, 0.6);
+      box(2, '⊕ Rcon [01, 00, 00, 00]', p2, C.pink);
+      B4(2, ['d7', 'ab', '76', 'fe'], BY + 70, p2, { cols: [C.gold, C.dim, C.dim, C.dim] });
+      const pr = S.pw(2, 'into the first byte', 0.5);
+      E.txt(c, 'd7 ⊕ 01 = d6', BX(2) + 200, BY + 165, { size: 28, w: 800, mono: false, col: C.pink, al: 'center', a: pr });
+      E.txt(c, 'd6ab76fe', BX(2) + 200, BY + 215, { size: 28, w: 800, mono: true, col: C.pink, al: 'center', a: pr });
+      // XOR w0
+      const p3 = S.p(3, 0.6);
+      box(3, '⊕ w[0]', p3, C.mint);
+      E.txt(c, 'd6ab76fe', BX(3) + 85, BY + 100, { size: 28, w: 700, mono: true, col: C.ink, a: p3 });
+      E.txt(c, '⊕', BX(3) + 40, BY + 145, { size: 28, w: 700, col: C.orange, a: p3 });
+      E.txt(c, '00010203', BX(3) + 85, BY + 145, { size: 28, w: 700, mono: true, col: C.orange, a: p3 });
+      E.txt(c, '=', BX(3) + 40, BY + 205, { size: 30, w: 800, col: C.mint, a: pDone });
+      E.txt(c, 'd6aa74fd', BX(3) + 85, BY + 205, { size: 30, w: 800, mono: true, col: C.mint, a: pDone });
+      for (let j = 0; j < 3; j++) {
+        const q = S.p(j + 1, 0.5);
+        E.arrow(c, [[BX(j) + BW + 4, BY + 125], [BX(j + 1) - 4, BY + 125]], q, { col: C.dim, lw: 2.5, a: q });
+      }
+      // the round constants
+      const pc = S.pw(2, 'The constants double', 0.6);
+      const RC = ['01', '02', '04', '08', '10', '20', '40', '80', '1b', '36'];
+      E.txt(c, 'Rcon:', 200, 760, { size: 24, w: 800, col: C.pink, al: 'right', a: pc });
+      RC.forEach((r, i) => {
+        const q = clamp((t - S.w(2, 'The constants double') - i * 0.22) / 0.4);
+        cell(c, 230 + i * 120, 732, 90, 56, r, i === 8 ? C.gold : C.pink, q, { size: 26, glow: i === 8 ? 0.8 : 0 });
+        if (i < 9) E.txt(c, '→', 230 + i * 120 + 105, 760, { size: 20, w: 700, col: C.dim, al: 'center', a: q });
+      });
+      E.txt(c, 'each = xtime(previous):  80 → 1b', 1510, 830, { size: 22, w: 600, col: C.gold, al: 'center', a: S.pw(2, 'then one B', 0.6) });
+      E.check(c, WX(4) + 98, 222, 24, C.mint, S.pw(3, 'as in the standard', 0.5), 1);
+    },
+  };
+
+  // ================================================================ DECRYPTION
+  SC.decrypt = {
+    head: 'Decryption: undo each step, in {reverse order}',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const ENC = [['SubBytes', C.orange], ['ShiftRows', C.cyan], ['MixColumns', C.pink], ['AddRoundKey', C.gold]];
+      const DEC = [['InvShiftRows', C.cyan, 'inverse Shift Rows'], ['InvSubBytes', C.orange, 'inverse Sub Bytes'], ['AddRoundKey', C.gold, 'Add Round Key, inverse'], ['InvMixColumns', C.pink, 'inverse Mix Columns']];
+      const X = (i) => 330 + i * 380;
+      E.txt(c, 'ENCRYPT', 290, 300, { size: 22, w: 800, col: C.dim, al: 'right', ls: 3, a: a0 });
+      ENC.forEach((s, i) => {
+        E.node(c, X(i), 250, 320, 96, s[0], { col: s[1], a: a0, size: 28 });
+        if (i < 3) E.arrow(c, [[X(i) + 326, 298], [X(i + 1) - 6, 298]], a0, { col: C.dim, lw: 2.5, a: a0 });
+      });
+      const p1 = S.p(1, 0.6);
+      E.txt(c, 'DECRYPT', 290, 520, { size: 22, w: 800, col: C.dim, al: 'right', ls: 3, a: p1 });
+      DEC.forEach((s, i) => {
+        const q = pop(S, 1, s[2]);
+        E.node(c, X(i), 470, 320, 96, s[0], { col: s[1], a: q, size: 28 });
+        if (i < 3) E.arrow(c, [[X(i) + 326, 518], [X(i + 1) - 6, 518]], q, { col: C.dim, lw: 2.5, a: q });
+        const srcI = ENC.findIndex((e) => e[1] === s[1]);
+        E.arrow(c, [[X(srcI) + 160, 350], [X(i) + 160, 466]], q, { col: rgba(s[1], 0.8), lw: 1.8, dash: [6, 6], a: q * 0.8 });
+      });
+      // round keys
+      const p0 = S.pw(0, 'round keys', 0.6);
+      E.txt(c, 'round keys', 290, 652, { size: 20, w: 700, col: C.gold, al: 'right', a: p0 });
+      for (let i = 0; i <= 10; i++) {
+        const back_ = S.pw(0, 'last to first', 0.6);
+        const q = clamp((t - S.w(0, 'last to first') - (10 - i) * 0.12) / 0.3);
+        cell(c, 330 + i * 132, 625, 110, 54, 'k' + i, C.gold, p0, { size: 22, glow: back_ > 0 ? q * 0.8 : 0, fillA: back_ > 0 ? 0.15 + 0.25 * q : 0.15 });
+      }
+      E.arrow(c, [[330 + 10 * 132 + 55, 700], [330 + 55, 700]], S.pw(0, 'last to first', 1.4), { col: C.gold, lw: 3, a: p0 });
+      E.txt(c, 'used in reverse: k10 first', 1100, 730, { size: 20, w: 600, col: C.gold, al: 'center', a: S.pw(0, 'last to first', 0.6) });
+      // inverse S-box + CTR
+      const p2 = S.p(2, 0.6);
+      E.chip(c, 520, 815, 'InvS(ed) = 53', { col: C.orange, size: 26, mono: true, a: S.pw(2, 'maps E D back', 0.6), w: 300 });
+      E.chip(c, 1250, 815, 'CTR (Lecture 6): AES only runs forwards', { col: C.mint, size: 26, a: S.pw(2, 'C T R mode', 0.6), w: 640 });
+      void p2;
+    },
+  };
+
+  // ================================================================ CACHE TIMING AND AES-NI
+  SC.hardware = {
+    head: 'Table lookups {leak}; AES instructions don\'t',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6) * (1 - 0.4 * S.p(1, 0.6));
+      E.panel(c, 90, 220, 900, 650, { tint: C.pink, a: a0, r: 22 });
+      E.txt(c, 'SOFTWARE AES WITH LOOKUP TABLES', 130, 262, { size: 20, w: 800, col: C.pink, ls: 3, a: a0 });
+      E.chip(c, 285, 330, 'index = key ⊕ data byte', { col: C.pink, size: 20, a: a0, w: 370 });
+      const lines = 10;
+      const idx = Math.floor(t / 0.9) % lines;
+      for (let i = 0; i < lines; i++) {
+        const cached = rnd(i, 61) < 0.45;
+        const hit = i === (idx * 7 + 3) % lines;
+        cell(c, 520, 300 + i * 46, 220, 38, cached ? 'cached' : 'in memory', cached ? C.mint : C.dim, a0, { size: 16, glow: hit ? 1 : 0, fillA: hit ? 0.45 : 0.14 });
+      }
+      E.txt(c, 'TABLE', 630, 290, { size: 16, w: 800, col: C.dim, al: 'center', ls: 2, a: a0 });
+      const tgt = (idx * 7 + 3) % lines;
+      E.arrow(c, [[470, 330], [490, 330], [490, 319 + tgt * 46], [516, 319 + tgt * 46]], a0, { col: C.pink, lw: 2.5, a: a0 });
+      const ph = S.pw(0, 'hits are fast', 0.6), pm = S.pw(0, 'misses slow', 0.6);
+      E.emoji(c, '⏱️', 170, 470, 44, ph);
+      E.txt(c, 'attacker times', 210, 460, { size: 20, w: 700, col: C.ink, a: ph });
+      E.txt(c, 'many encryptions', 210, 488, { size: 20, w: 700, col: C.ink, a: ph });
+      E.txt(c, 'hit', 140, 560, { size: 20, w: 700, col: C.mint, a: ph });
+      c.save(); c.globalAlpha *= ph; c.fillStyle = rgba(C.mint, 0.7); c.fillRect(200, 548, 70 * ph, 24); c.restore();
+      E.txt(c, 'miss', 140, 610, { size: 20, w: 700, col: C.red, a: pm });
+      c.save(); c.globalAlpha *= pm; c.fillStyle = rgba(C.red, 0.7); c.fillRect(200, 598, 230 * pm, 24); c.restore();
+      const pr = S.pw(0, 'leak key bytes', 0.6, 0, back);
+      E.chip(c, 540, 800, 'timings can reveal key bytes', { col: C.red, size: 24, a: clamp(pr), s: 0.85 + 0.15 * pr, w: 460 });
+      // hardware
+      const p1 = S.p(1, 0.6);
+      E.panel(c, 1030, 220, 800, 650, { tint: C.gold, a: p1, r: 22 });
+      E.txt(c, 'WITH AES INSTRUCTIONS', 1070, 262, { size: 20, w: 800, col: C.gold, ls: 3, a: p1 });
+      c.save(); c.globalAlpha *= p1; c.strokeStyle = rgba(C.gold, 0.7); c.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        c.beginPath(); c.moveTo(1310 + i * 30, 310); c.lineTo(1310 + i * 30, 330); c.moveTo(1310 + i * 30, 510); c.lineTo(1310 + i * 30, 530); c.stroke();
+        c.beginPath(); c.moveTo(1260, 360 + i * 24); c.lineTo(1280, 360 + i * 24); c.moveTo(1500, 360 + i * 24); c.lineTo(1520, 360 + i * 24); c.stroke();
+      }
+      c.restore();
+      E.panel(c, 1280, 330, 220, 180, { tint: C.gold, glow: C.gold, glowA: 0.4 + 0.3 * Math.sin(t * 3), a: p1, r: 14 });
+      E.txt(c, 'CPU', 1390, 400, { size: 30, w: 800, col: C.gold, al: 'center', a: p1 });
+      E.txt(c, 'AESENC', 1390, 450, { size: 22, w: 800, mono: true, col: C.ink, al: 'center', a: p1 });
+      E.chip(c, 1430, 580, 'x86: AES-NI  ·  ARM: crypto extensions', { col: C.gold, size: 20, glow: false, hollow: true, a: S.pw(1, 'crypto extensions', 0.5) });
+      const pi = S.pw(1, 'rounds in hardware', 0.6);
+      for (let i = 0; i < 10; i++) {
+        const on = ((t - S.w(1, 'rounds in hardware')) * 4) % 12 > i;
+        cell(c, 1080 + i * 72, 640, 62, 52, 'R' + (i + 1), C.gold, p1 * pi, { size: 18, glow: on ? 0.8 : 0, fillA: on ? 0.4 : 0.12 });
+      }
+      E.chip(c, 1260, 780, 'fast', { col: C.mint, size: 22, a: S.pw(1, 'fast and', 0.5), w: 140 });
+      E.chip(c, 1470, 780, 'constant-time', { col: C.mint, size: 22, a: S.pw(1, 'constant-time', 0.5), w: 230 });
+      E.txt(c, 'the JDK uses them automatically', 1430, 840, { size: 20, w: 600, col: C.dim, al: 'center', a: S.pw(1, 'J D K', 0.5) });
+    },
+  };
+
+  // ================================================================ JAVA
+  const JCODE = [
+    'byte[] key = hex.parseHex("000102030405060708090a0b0c0d0e0f");',
+    'byte[] pt  = hex.parseHex("00112233445566778899aabbccddeeff");',
     '',
-    'static byte[] open(SecretKey key, byte[] box, byte[] aad)',
-    '        throws GeneralSecurityException {',
-    '    Cipher c = Cipher.getInstance("AES/GCM/NoPadding");',
-    '    c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, box, 0, 12));',
-    '    c.updateAAD(aad);',
-    '    return c.doFinal(box, 12, box.length - 12);  // AEADBadTagException',
-    '}',
+    'byte[] toy = encryptBlock(key, pt);   // our plain-Java AES-128',
+    '',
+    'Cipher aes = Cipher.getInstance("AES/ECB/NoPadding");',
+    'aes.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"));',
+    'byte[] jdk = aes.doFinal(pt);         // one raw block: test only',
+    '',
+    'System.out.println(Arrays.equals(toy, jdk));',
   ];
   SC.java = {
-    head: 'AES-GCM in {Java}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const k = cur(S, 4);
-      const hl = {};
-      const ranges = [[2, 4], [5, 7], [8, 8], [13, 16]];
-      for (let i = ranges[k][0]; i <= ranges[k][1]; i++) hl[i] = S.col;
-      const lens = CODE.map((l) => l.length + 1);
-      const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
-      const target = [upto(5), upto(8), upto(11), upto(18)];
-      const prev = k === 0 ? 0 : target[k - 1];
-      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.4)));
-      E.codeCard(c, CODE, 90, 220, 1160, { size: 20, title: 'Gcm.java', hl, hlW: 1120, col: S.col, glow: true, a: a0, reveal });
-      const RX = 1555;
-      const notes = [
-        [0, '12-byte nonce', 'fresh from SecureRandom', 'nonce', C.violet],
-        [1, 'GCMParameterSpec(128, …)', 'a 128-bit tag; AAD before doFinal', 'G C M Parameter', C.gold],
-        [2, 'nonce || ciphertext || tag', 'the nonce is public; store it', 'Store the nonce', C.cyan],
-        [3, 'AEADBadTagException', 'treat it as an attack, not a retry', 'Bad Tag', C.red],
-      ];
-      notes.forEach((n, i) => {
-        const p = S.pw(n[0], n[3], 0.5, 0, back);
-        if (p <= 0) return;
-        const y = 240 + i * 155;
-        c.save(); c.translate(RX, y + 55); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
-        E.panel(c, -275, -60, 550, 120, { tint: n[4], a: clamp(p) * (k === n[0] ? 1 : 0.55), r: 18 });
-        E.txt(c, n[1], -245, -18, { size: 24, w: 800, col: n[4], a: clamp(p), mono: true });
-        E.txt(c, n[2], -245, 22, { size: 20, w: 600, col: C.dim, a: clamp(p) });
-        c.restore();
-      });
-    },
-  };
-
-  // ================================================================ ChaCha20-Poly1305 IN JAVA
-  const CODE2 = [
-    'SecretKey key = KeyGenerator.getInstance("ChaCha20").generateKey();',
-    'Cipher c = Cipher.getInstance("ChaCha20-Poly1305");',
-    'c.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(nonce));  // 12 bytes',
-    'c.updateAAD(aad);',
-    'byte[] ct = c.doFinal(plain);                // ciphertext || 16-byte tag',
-    '',
-    'c.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(nonce));  // same again',
-    '// InvalidKeyException: Matching key and nonce from previous initialization',
-  ];
-  SC.javachacha = {
-    head: 'ChaCha20-Poly1305 in {Java}',
+    head: 'Checking a toy AES against {FIPS 197} and the JDK',
     draw(c, S) {
       const t = S.t;
       const a0 = S.at(0, 0.6);
       const k = cur(S, 2);
       const hl = {};
-      if (k === 0) { hl[1] = S.col; hl[2] = S.col; } else { hl[6] = C.pink; hl[7] = C.pink; }
-      const lens = CODE2.map((l) => l.length + 1);
-      const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
-      const target = [upto(5), upto(8)];
-      const prev = k === 0 ? 0 : target[0];
-      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.6)));
-      E.codeCard(c, CODE2, 140, 215, 1640, { size: 21, title: 'ChaCha.java', hl, hlW: 1600, col: S.col, glow: true, a: a0, reveal });
-      E.chip(c, 1560, 260, 'JDK 11+', { col: S.col, size: 20, a: a0 });
-      const p1 = S.pw(1, 'same Cipher object', 0.5, 0, back);
-      card(c, 520, 770, 760, 170, 'SAME CIPHER OBJECT', 'the JDK refuses: exception', C.mint, p1, { size: 27 });
-            const p2 = S.pw(1, 'new Cipher', 0.5, 0, back);
-      card(c, 1400, 770, 760, 170, 'NEW CIPHER, OTHER SERVER, RESTART', 'not stopped: uniqueness is your job', C.red, p2, { size: 27, glow: true });
-      void t;
+      const ranges = [[3, 7], [9, 9]];
+      for (let i = ranges[k][0]; i <= ranges[k][1]; i++) if (JCODE[i]) hl[i] = S.col;
+      E.codeCard(c, JCODE, 90, 230, 1180, { size: 21, title: 'ToyAes.java (main)', hl, hlW: 1140, col: S.col, glow: true, a: a0 });
+      const p1 = S.pw(0, 'E C B only', 0.6, 0, back);
+      E.chip(c, 680, 720, 'ECB only for a single test block, never for data (Lecture 6)', { col: C.orange, size: 21, a: clamp(p1), s: 0.85 + 0.15 * p1, w: 780 });
+      const p2 = S.p(1, 0.6);
+      E.panel(c, 1320, 230, 510, 460, { tint: C.mint, glow: C.mint, glowA: 0.4 * p2, a: p2, r: 22 });
+      E.txt(c, 'OUTPUT', 1350, 270, { size: 20, w: 800, col: C.mint, ls: 3, a: p2 });
+      [['toy ', CT], ['JDK ', CT], ['FIPS', CT]].forEach((r, i) => {
+        const p = clamp((t - S.b(1) - 0.3 - i * 0.4) / 0.5);
+        E.txt(c, r[0], 1350, 330 + i * 90, { size: 20, w: 800, col: C.dim, a: p2 * p });
+        E.txt(c, r[1].slice(0, 16), 1430, 320 + i * 90, { size: 22, w: 700, mono: true, col: C.ink, a: p2 * p });
+        E.txt(c, r[1].slice(16), 1430, 350 + i * 90, { size: 22, w: 700, mono: true, col: C.ink, a: p2 * p });
+      });
+      const pt = clamp((t - S.b(1) - 1.6) / 0.5);
+      E.txt(c, 'true', 1350, 620, { size: 30, w: 800, mono: true, col: C.mint, a: p2 * pt });
+      E.check(c, 1500, 620, 30, C.mint, pt, p2);
+      E.chip(c, 1575, 800, 'real code: always Cipher', { col: C.mint, size: 22, a: S.pw(1, 'always calls Cipher', 0.6), w: 360 });
     },
   };
 
@@ -733,55 +840,75 @@
   SC.meet = {
     head: "Where you'll {meet} it",
     draw(c, S) {
-      const t = S.t;
-      const k = cur(S, 3);
       const items = [
-        ['🗄️', 'Field-level encryption', 'a tax ID column; row ID as AAD', 0, 'field-level', 'users/42/tax_id → nonce ‖ ct ‖ tag'],
-        ['🍪', 'Encrypted cookies & tokens', 'the client holds it, can\'t read or change it', 1, 'cookies', 'session=base64(nonce ‖ ct ‖ tag)'],
-        ['🔐', 'TLS 1.3 records', 'every record sealed with an AEAD', 2, 'under the hood', 'AES-GCM or ChaCha20-Poly1305'],
+        ['🖥️', '"Hardware-accelerated AES"', 'CPU specs and benchmarks', 'C P U specs'],
+        ['🧪', 'Known-answer tests', 'a provider vs FIPS 197: 69c4e0d8…', 'known-answer tests'],
+        ['🔍', 'Code review', 'hand-written AES = red flag', 'code review'],
       ];
       items.forEach((it, i) => {
-        const p = S.pw(it[3], it[4], 0.6, 0, back);
+        const p = S.pw(0, it[3], 0.6, 0, back);
         if (p <= 0) return;
-        const x = 130 + i * 560, y = 240;
-        const on = k === it[3];
-        c.save(); c.translate(x + 250, y + 260); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
-        E.panel(c, -250, -260, 500, 520, { tint: C.mint, glow: on ? C.mint : null, glowA: 0.5, a: clamp(p) * (on ? 1 : 0.6), r: 22 });
-        E.emoji(c, it[0], 0, -170, 64, clamp(p));
-        E.txt(c, it[1], 0, -80, { size: 29, w: 800, al: 'center', a: clamp(p) });
-        E.para(c, it[2], -210, -30, 420, { size: 22, w: 600, col: C.dim, a: clamp(p), lh: 1.36 });
-        // the packet
-        const u = ((t + i * 0.7) % 3) / 3;
-        cell(c, -210, 110, 420, 60, '', C.mint, clamp(p) * (0.6 + 0.4 * Math.sin(u * Math.PI * 2)), { fillA: 0.1 });
-        E.para(c, it[5], -195, 132, 390, { size: 18, w: 600, col: C.mint, a: clamp(p), lh: 1.22 });
+        const x = 130 + i * 560, y = 330;
+        c.save(); c.translate(x + 250, y + 150); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
+        E.panel(c, -250, -150, 500, 300, { tint: C.mint, glow: C.mint, glowA: 0.4, a: clamp(p), r: 22 });
+        E.emoji(c, it[0], 0, -60, 64, clamp(p));
+        E.txt(c, it[1], 0, 30, { size: 28, w: 800, al: 'center', a: clamp(p) });
+        E.txt(c, it[2], 0, 80, { size: 21, w: 600, al: 'center', col: C.dim, a: clamp(p) });
         c.restore();
       });
+      E.txt(c, 'Real code: Cipher.getInstance("AES/…"), never a home-made AES', 960, 760, { size: 26, w: 700, col: C.ink, al: 'center', a: S.pw(0, 'red flag', 0.6) });
     },
   };
 
-  // ================================================================ RECAP
+  // ================================================================ RECAP + FINALE
+  const PAL = [C.cyan, C.orange, C.gold, C.pink, C.violet, C.mint];
   SC.recap = {
-    head: '{Recap}',
+    head: 'AES in {four steps}',
     draw(c, S) {
       const t = S.t;
-      hexRain(c, t, { a: 0.35, n: 22 });
-      const items = [
-        ['🧩', 'One step', 'encrypt and authenticate together: tampering means an error, never plaintext', C.cyan, 'Encrypt and authenticate'],
-        ['🏷️', 'AAD', 'bind each ciphertext to its context (row, column, version)', C.blue, 'Bind context'],
-        ['🎲', 'Nonces', 'never reuse a nonce with a key; random ≤ 2^32 per key, then rotate', C.pink, 'Never reuse'],
-        ['✅', 'Defaults', 'AES-GCM or ChaCha20-Poly1305, 128-bit tag', C.mint, 'Use A E S'],
+      const tFin = S.b(1) - 0.1;
+      const fin = ease.inOut(clamp((t - tFin) / 1.0));
+      const a0 = 1 - fin;
+      const L = [
+        ['SubBytes', 'S-box: inverse + affine map; the confusion', C.orange, 'Sub Bytes'],
+        ['ShiftRows', 'row r rotates left by r', C.cyan, 'Shift Rows'],
+        ['MixColumns', 'matrix 2 3 1 1 per column', C.pink, 'Mix Columns'],
+        ['AddRoundKey', 'XOR a key-schedule round key', C.gold, 'Add Round Key'],
       ];
-      items.forEach((it, i) => {
-        const p = back(clamp((t - S.w(0, it[4]) - 0.1) / 0.6));
+      L.forEach((l, i) => {
+        const p = back(clamp((t - S.w(0, l[3]) + 0.1) / 0.6));
         if (p <= 0) return;
-        const y = 225 + i * 165;
-        c.save(); c.translate(960, y + 65); c.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p);
-        E.panel(c, -820, -70, 1640, 140, { tint: it[3], glow: it[3], glowA: 0.5, a: clamp(p), r: 22 });
-        E.emoji(c, it[0], -740, 0, 56, clamp(p));
-        E.txt(c, it[1], -660, -24, { size: 23, w: 800, col: it[3], ls: 3, a: clamp(p) });
-        E.txt(c, it[2], -660, 20, { size: 28, w: 700, a: clamp(p) });
+        const x = 120 + i * 430, y = 300;
+        c.save(); c.translate(x + 200, y + 130); c.scale(0.75 + 0.25 * p, 0.75 + 0.25 * p);
+        E.panel(c, -200, -130, 400, 260, { tint: l[2], glow: l[2], glowA: 0.6, a: clamp(p) * a0, r: 24 });
+        E.txt(c, String(i + 1), -160, -70, { size: 54, w: 800, col: l[2], a: clamp(p) * a0, glow: 14 });
+        E.para(c, l[0], -160, 0, 340, { size: 30, w: 800, a: clamp(p) * a0 });
+        E.para(c, l[1], -160, 60, 340, { size: 20, w: 600, col: C.dim, a: clamp(p) * a0 });
         c.restore();
       });
+      E.txt(c, '10 / 12 / 14 rounds  ·  built from xtime and XOR', 960, 780, { size: 28, w: 700, col: C.ink, al: 'center', a: a0 * S.pw(0, 'x-time and X OR', 0.6) });
+      if (fin > 0) {
+        const tt = t - tFin;
+        for (let i = 0; i < 120; i++) {
+          const ang = rnd(i, 21) * Math.PI * 2;
+          const r0 = 700 + rnd(i, 22) * 500;
+          const q = ease.out(clamp((tt - rnd(i, 23) * 0.6) / 1.6));
+          const r = lerp(r0, 140 + rnd(i, 24) * 340, q);
+          const x = E.W / 2 + Math.cos(ang + tt * 0.15) * r * 1.4, y = 480 + Math.sin(ang + tt * 0.15) * r * 0.55;
+          E.txt(c, hx(SBOX[i]), x, y, { size: 16 + rnd(i, 25) * 14, w: 700, mono: true, al: 'center', col: PAL[i % 6], a: fin * (0.12 + 0.25 * rnd(i, 26)) });
+        }
+        const pt = back(clamp((tt - 0.1) / 0.9));
+        c.save(); c.translate(E.W / 2, 450); c.scale(0.85 + 0.15 * pt, 0.85 + 0.15 * pt);
+        E.txt(c, "That's AES, from the inside.", 0, 0, { size: 92, w: 800, al: 'center', grad: [C.cyan, C.gold, C.pink, C.violet], a: clamp(pt), glow: 30, glowCol: rgba(C.gold, 0.6) });
+        c.restore();
+        const recap = ['4 × 4 state', 'xtime', 'S-box', 'ShiftRows', 'MixColumns', 'key schedule', 'InvCipher', 'AES-NI'];
+        recap.forEach((r, i) => {
+          const p = back(clamp((tt - 0.8 - i * 0.09) / 0.5));
+          const row = i < 4 ? 0 : 1, k = i % 4;
+          E.chip(c, E.W / 2 + (k - 1.5) * 320, 600 + row * 70, r, { col: PAL[i % 6], size: 22, a: clamp(p) * fin, s: 0.6 + 0.4 * p, hollow: true });
+        });
+        E.txt(c, 'Cryptography for Programmers  ·  Lecture 7  ·  Inside AES', E.W / 2, 810, { size: 24, w: 600, al: 'center', col: C.dim, a: fin * clamp((tt - 1.8) / 0.8), ls: 2 });
+      }
     },
   };
 })();

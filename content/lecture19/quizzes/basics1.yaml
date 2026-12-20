@@ -1,135 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of PCI DSS data rules, EMV cryptograms, PIN blocks, DUKPT, HSMs, key blocks and tokens.
+description: JWE, kid and JWKS, PASETO, the ID token, PKCE, state and nonce, DPoP, passkeys and session cookies.
 questions:
-  - question: Under PCI DSS, which of these may a merchant never keep after a payment has been authorised, even encrypted?
+  - question: A JWS has three base64url parts. How is a JWE in compact form built?
     kind: Definition
     options:
-      - text: The PAN, the long card number
-        explanation: The PAN may be stored if it's rendered unreadable (strong encryption with managed keys, truncation, a token or a keyed hash).
-      - text: The cardholder's name
-        explanation: The name may be stored, protected along with the PAN.
-      - text: The card's CVV2 code
+      - text: The same three parts as a JWS, with the payload Base64-encoded twice
+        explanation: Base64 is an encoding, not encryption. Encoding twice hides nothing.
+      - text: "Five parts: header, wrapped key, IV, ciphertext and tag"
         correct: true
-        explanation: The CVV2 is sensitive authentication data, which must not be stored after authorisation in any form.
-      - text: The card's expiry date
-        explanation: The expiry date may be stored, protected along with the PAN.
+        explanation: RFC 7516. A random content key is wrapped for the recipient (`alg`), and it encrypts the claims with an AEAD (`enc`), with the header as associated data.
+      - text: Two parts, the RSA-encrypted claims and a signature over them
+        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 12).
+      - text: Four parts, a header, the claims, a password-derived salt and a MAC
+        explanation: JWE usually doesn't use a password. Its fifth part is the AEAD tag, and there's also a wrapped key and an IV.
 
-  - question: What is the ARQC that an EMV chip card produces during a purchase?
+  - question: An API gateway receives a JWT whose header is `{"alg":"ES256","kid":"k2"}`. What is `kid` for?
     kind: Definition
     options:
-      - text: A digital signature over the PAN, made with the cardholder's own private key
-        explanation: The ARQC is symmetric. It's a MAC computed with a secret key the card shares with its issuer.
-      - text: A MAC over the transaction data, under a session key from the card's key
+      - text: It's a nonce the gateway must remember, so the token can't be replayed
+        explanation: Replay protection comes from `exp`, `jti` or a `nonce` claim. `kid` names a key.
+      - text: It's the key itself, Base64-encoded, so the gateway can verify without configuration
+        explanation: A key that arrives in the token proves nothing; the attacker would send their own. `kid` is only a name.
+      - text: It names the hash function, so it overrides `alg`
+        explanation: "`kid` says nothing about the algorithm, and the gateway's config, not the header, fixes the algorithm."
+      - text: It picks which public key in the issuer's trusted JWKS should verify this token
         correct: true
-        explanation: "The data covers the amount, currency, date, the card's counter and the terminal's unpredictable number. The issuer re-derives the session key, recomputes the MAC and so knows a genuine chip took part."
-      - text: The PIN block, encrypted under the terminal's key
-        explanation: PIN blocks are a separate thing. The ARQC authenticates the card and the transaction.
-      - text: A static code written on the chip when the card is made
-        explanation: A static code could be copied like the magnetic stripe. The ARQC changes every transaction.
+        explanation: "The issuer publishes several keys (`{\"keys\":[…]}`) during rotation; `kid` selects one of the keys you already trust."
 
-  - question: Why is a skimmed EMV chip transaction much less useful to a fraudster than a skimmed magnetic stripe?
-    kind: Why not?
-    options:
-      - text: The chip encrypts the PAN, so the skimmer never sees the actual card number at all
-        explanation: The PAN is readable from many chip cards. The protection comes from the cryptogram, not from hiding the PAN.
-      - text: Chip cards can only be used with a PIN, so stolen chip data is useless without it
-        explanation: Many chip transactions (contactless, signature, online) don't use a PIN at all.
-      - text: The terminal deletes the chip data after each transaction
-        explanation: What the terminal does doesn't matter to a skimmer who copies the data in transit.
-      - text: Each transaction needs a fresh cryptogram from a key that never leaves the chip
-        correct: true
-        explanation: The stripe sends the same data every time and can be cloned. A replayed ARQC fails because the counter and unpredictable number change, and the card key can't be read out.
-
-  - question: In an ISO 9564 format 0 PIN block, which PAN digits go into the PAN field?
+  - question: In OpenID Connect, which token is the signed statement, for the app, about who signed in?
     kind: Definition
     options:
-      - text: The rightmost 12 digits, excluding the check digit, after four zero digits
+      - text: The ID token, a JWS from the provider that the app verifies
         correct: true
-        explanation: For PAN 43219876543210987 the 12 digits are 987654321098, so the PAN field is 0000987654321098.
-      - text: The first 12 digits, which identify the issuer
-        explanation: Format 0 uses the right end of the PAN, which is more specific to the account.
-      - text: The last 12 digits, including the check digit
-        explanation: The check digit is excluded, because it's computed from the other digits and adds nothing.
-      - text: All of the PAN's digits, hashed down to 8 bytes
-        explanation: Nothing is hashed. The PAN field is just 16 hex digits taken straight from the PAN.
+        explanation: Verify its signature with the provider's JWKS key, then check `iss`, `aud` (your client ID), `exp` and `nonce`.
+      - text: The authorization code, which is signed with the user's password
+        explanation: The code is a short-lived, opaque value the app trades for tokens. It isn't a signed statement.
+      - text: The access token, which must always be a JWT readable by the app
+        explanation: The access token is for the API, not the app, and it may be opaque.
+      - text: The `state` value, which the provider signs on the way back
+        explanation: "`state` is a random value the app generated itself; nobody signs it."
 
-  - question: What is the format 0 PIN field for the 5-digit PIN 90210?
-    kind: Calculation
-    options:
-      - text: "`90210FFFFFFFFFFF`"
-        explanation: The field starts with the format digit 0 and the PIN length.
-      - text: "`0590210FFFFFFFFF`"
-        correct: true
-        explanation: Format digit 0, length 5, the five PIN digits, then F fill to 16 hex digits.
-      - text: "`0090210FFFFFFFFF`"
-        explanation: The second digit is the PIN length (5), not another zero.
-      - text: "`0590210000000000`"
-        explanation: The fill digit in format 0 is F, not 0.
-
-  - question: In DUKPT, what does a payment terminal receive when its keys are injected?
+  - question: With PKCE method `S256`, how is the `code_challenge` computed from the `code_verifier`?
     kind: Definition
     options:
-      - text: The base derivation key (BDK), so it can derive keys on its own
-        explanation: The BDK never leaves the host's HSM. A terminal holding it would expose every terminal's keys.
-      - text: One fixed key it uses for every transaction until it's replaced
-        explanation: That's the static-key design DUKPT replaces. A stolen terminal would reveal every past transaction.
-      - text: The issuer's master key
-        explanation: Issuer master keys are for cards (EMV) and stay in the issuer's HSM.
-      - text: A list of one-time keys, one per future transaction, generated by the host
-        explanation: The terminal derives its keys itself, by one-way steps, from a single injected initial key.
-      - text: An initial key derived from the BDK and its serial number
+      - text: HMAC-SHA256 of the verifier, keyed with the client secret
+        explanation: PKCE uses no key at all, which is why it works for mobile apps that can't keep a secret.
+      - text: The verifier itself, sent unchanged
+        explanation: That's the `plain` method. A thief who sees the authorize request then knows the verifier too.
+      - text: base64url (without padding) of SHA-256 of the verifier's ASCII bytes
         correct: true
-        explanation: From that key the terminal derives a new key per transaction and erases used ones; the host re-derives each from the BDK and the key serial number.
+        explanation: "RFC 7636: the verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` gives `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`."
+      - text: The verifier encrypted with the provider's public key
+        explanation: No encryption is involved. A one-way hash is enough, because only the app can later show a value that hashes to it.
 
-  - question: What does "PIN translation" in a payment HSM mean?
+  - question: What does the OAuth `state` parameter protect against?
     kind: Definition
     options:
-      - text: Decrypting a PIN block and re-encrypting it under another key, inside the HSM
+      - text: Eavesdropping on the token response
+        explanation: TLS protects the token response. `state` is about whose login the callback belongs to.
+      - text: Cross-site request forgery on the callback, where an attacker's code is fed into your session
         correct: true
-        explanation: Each hop (terminal, acquirer, network, issuer) uses its own key, and the clear PIN never leaves the HSM.
-      - text: Converting the PIN from decimal digits to hex for storage in a database
-        explanation: PINs and PIN blocks must never be stored after authorisation.
-      - text: Translating a PIN block from format 0 to a plain PIN so the issuer can compare it
-        explanation: The issuer's HSM verifies the PIN internally and only answers yes or no.
-      - text: Replacing the PIN with a token that the merchant can keep
-        explanation: That describes tokenisation of the PAN, not PIN handling.
+        explanation: The app stores a random `state` in the user's session, sends it on the redirect, and rejects a callback whose `state` doesn't match.
+      - text: Brute-forcing the user's password at the identity provider
+        explanation: Password guessing at the provider isn't affected by anything the app sends.
+      - text: An expired ID token being accepted
+        explanation: That's what checking `exp` is for.
 
-  - question: What does the MAC in a TR-31 key block protect?
-    kind: Definition
-    options:
-      - text: Only the key's check value, so custodians can confirm it loaded
-        explanation: The check value is separate. The key block's MAC covers the header and the encrypted key.
-      - text: The PIN blocks the key will later encrypt
-        explanation: The key block protects the key itself while it's stored or exchanged.
-      - text: Nothing; the MAC is only a checksum against transmission errors
-        explanation: It's keyed, so an attacker can't recompute it after a change.
-      - text: The header, including key usage, and the encrypted key
-        correct: true
-        explanation: Binding the header stops a key from being imported as a different type, such as a PIN key used as a data-decryption key.
-
-  - question: A key is loaded into an HSM as three components, combined by XOR, each held by a different custodian. What does this give?
+  - question: In OpenID Connect, the app puts a random `nonce` in the authorize request. Where does it come back, and why?
     kind: Application
     options:
-      - text: Three times the key length, so 3DES becomes as strong as AES-256
-        explanation: XOR of three components gives a key of the same length as each component.
-      - text: Faster encryption, because the HSM can use the components in parallel
-        explanation: The components are combined once, at load time, into a single key.
-      - text: "Split knowledge and dual control: no custodian knows or loads the key"
+      - text: In the URL fragment, so the browser can delete it after use
+        explanation: The nonce matters because it comes back inside something signed, not in the URL.
+      - text: In the access token, so the API can rate-limit the client
+        explanation: The nonce is for the app, not the API, and rate limiting is unrelated.
+      - text: Nowhere; the provider only stores it in its own logs
+        explanation: If it never came back, the app couldn't check it.
+      - text: Inside the signed ID token, tying the token to this login
         correct: true
-        explanation: Like a one-time pad, any component without the others reveals nothing about the key.
-      - text: Forward secrecy, because each component is deleted after one transaction
-        explanation: Components are about how the key is entered and held, not about per-transaction keys.
+        explanation: Because the nonce sits inside the signature, an attacker can't change it on an old token. The app checks it matches the one it stored.
 
-  - question: How does a network token differ from a vault token?
+  - question: An API accepts DPoP-bound access tokens. Why does a token copied from a log file not work for an attacker?
+    kind: Application
+    options:
+      - text: Each request needs a proof signed by the client's private key
+        correct: true
+        explanation: "RFC 9449: the token's `cnf.jkt` is the SHA-256 thumbprint of the client's public key. Without the private key, no valid proof."
+      - text: DPoP tokens are encrypted, so the attacker can't read the claims
+        explanation: Readability isn't the issue; a bearer token works even unread. The binding to a key is what stops reuse.
+      - text: DPoP tokens expire after one second
+        explanation: DPoP doesn't require tiny lifetimes. The proof is fresh per request; the token can last longer.
+      - text: The API only accepts tokens from IP addresses it has seen before
+        explanation: DPoP is a cryptographic binding to a key, not an IP allowlist.
+
+  - question: A website adds passkeys. What does its database store for each passkey?
     kind: Definition
     options:
-      - text: A network token is the PAN encrypted with AES; a vault token is the PAN hashed
-        explanation: Both are surrogate values, not encryptions or hashes of the PAN.
-      - text: The card network issues it, and it works across the payment chain, tied to one merchant or device
+      - text: A salted Argon2 hash of the private key
+        explanation: The private key never reaches the site, so there's nothing of it to hash.
+      - text: The private key, encrypted with a key held in the site's KMS
+        explanation: The private key stays in the user's authenticator (or their synced keychain); the site never sees it.
+      - text: A credential ID and the public key that verifies sign-ins
         correct: true
-        explanation: It's used with a per-transaction cryptogram. A vault token only means something to the provider or service that keeps the mapping.
-      - text: A vault token can be used at any merchant; a network token only at one bank
-        explanation: It's the other way round. A vault token is only useful with its own provider.
-      - text: There's no difference; both names describe the same EMVCo specification
-        explanation: Vault tokens are a provider's or merchant's own scheme; network tokens are issued by the card networks.
+        explanation: That's why a database leak exposes nothing an attacker can log in with.
+      - text: The user's fingerprint template
+        explanation: Biometrics, if used, only unlock the authenticator on the device; they're never sent to the site.
+
+  - question: "Why can't a PASETO token be forged with an `alg: none` style trick?"
+    kind: Why not?
+    options:
+      - text: PASETO tokens are always encrypted, so the attacker can't edit them
+        explanation: "`public` tokens are signed and readable, not encrypted. The protection is elsewhere."
+      - text: PASETO verifiers try every algorithm and accept the strongest result
+        explanation: That would be worse. A PASETO verifier is set up for one version and purpose.
+      - text: PASETO signatures are longer than JWS signatures
+        explanation: Length has nothing to do with it.
+      - text: "No `alg` header: the prefix, e.g. `v4.public`, fixes one suite"
+        correct: true
+        explanation: "`v4.public` always means Ed25519. A verifier configured for it rejects any other prefix, so there's nothing to negotiate or downgrade."
+
+  - question: "True or false: a session cookie signed with HMAC-SHA256 keeps its contents secret from the user's browser."
+    kind: True / False
+    options:
+      - text: True, because HMAC is a keyed hash and the browser doesn't have the key
+        explanation: The key stops the browser from making a valid tag, not from reading the cookie's contents.
+      - text: False, because HMAC can be reversed by anyone who knows the algorithm
+        explanation: HMAC isn't reversible. The contents are readable simply because they're sent alongside the tag.
+      - text: False, because signing gives integrity, not secrecy
+        correct: true
+        explanation: A signed cookie is the payload plus a tag (Lecture 5), so anyone holding it can decode the payload. Use an AEAD-encrypted cookie or a server-side session for secret contents.
+      - text: True, because cookies marked `HttpOnly` are encrypted by the browser
+        explanation: "`HttpOnly` only hides the cookie from page JavaScript. It doesn't encrypt anything."

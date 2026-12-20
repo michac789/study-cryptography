@@ -1,188 +1,150 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about password storage and key derivation in real code, with Java code reviews of salts, hashes and KDFs, a work-factor calculation, a migration plan, choosing HKDF, plus 2 open-ended questions.
+description: Keystream reuse, RC4's bias, ChaCha20's design and limits, choosing between ChaCha20 and AES-CTR, and Java code review, plus 2 open-ended questions.
 questions:
-  - question: |
-      A sign-up service stores passwords like this. `checkPassword` is used at login. What is the most serious problem?
-
-      ```java
-      static String storePassword(String password) throws GeneralSecurityException {
-          MessageDigest md = MessageDigest.getInstance("SHA-256");
-          byte[] h = md.digest(password.getBytes(StandardCharsets.UTF_8));
-          return HexFormat.of().formatHex(h);        // saved in users.password_hash
-      }
-
-      static boolean checkPassword(String attempt, String storedHex) throws GeneralSecurityException {
-          byte[] expected = HexFormat.of().parseHex(storedHex);
-          byte[] actual = HexFormat.of().parseHex(storePassword(attempt));
-          return MessageDigest.isEqual(expected, actual);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Hex encoding is reversible, so the stored value reveals the password
-        explanation: Hex just spells out the digest's bytes. Decoding it gives the digest, not the password.
-      - text: "`MessageDigest.isEqual` leaks timing; `Arrays.equals` would be safer"
-        explanation: It's the other way round. `MessageDigest.isEqual` is the constant-time comparison (Lecture 4).
-      - text: The hash is fast and unsalted, so a leaked table falls to offline guessing
-        correct: true
-        explanation: Equal passwords also share a hash. A GPU tests billions of SHA-256 guesses a second, and precomputed tables match common passwords instantly. Use Argon2id (or PBKDF2) with a random salt per user, and store the salt and settings with the hash.
-      - text: SHA-256 should be replaced with SHA-512, the recommended hash for passwords
-        explanation: SHA-512 is just as fast. Swapping one fast hash for another changes nothing.
-
-  - question: |
-      A team "fixed" their password storage with PBKDF2. What weakness remains?
-
-      ```java
-      private static final byte[] SALT = "myapp-2024".getBytes(StandardCharsets.UTF_8);
-
-      static byte[] hashPassword(char[] password) throws GeneralSecurityException {
-          PBEKeySpec spec = new PBEKeySpec(password, SALT, 600_000, 256);
-          SecretKeyFactory f = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
-          return f.generateSecret(spec).getEncoded();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "One salt for every user: equal passwords get equal hashes"
-        correct: true
-        explanation: Each guess is also tested against all users at once. A salt only works if it's unique per password. Generate 16 random bytes with `SecureRandom` for each password and store them next to the hash.
-      - text: 600,000 iterations is far too many and will lock users out at peak login times
-        explanation: It's OWASP's suggested minimum for PBKDF2-HMAC-SHA256; one hash takes a fraction of a second.
-      - text: A 256-bit output is too short; PBKDF2 should produce 512 bits
-        explanation: Asking for more than the hash's 32-byte output multiplies the server's cost but not the attacker's, who can check just the first 32 bytes.
-      - text: "`PBEKeySpec` should take a `String`, not a `char[]`"
-        explanation: "`char[]` is the right type: it can be wiped with `spec.clearPassword()`, unlike a `String`."
-
-  - question: |
-      A help-desk tool needs to "read the password out to users who forget it", so passwords are stored like this (`dbKey` is a random AES-256 key from the app config). What is the right review comment?
-
-      ```java
-      static byte[] savePassword(SecretKey dbKey, String password) throws GeneralSecurityException {
-          byte[] nonce = new byte[12];
-          RNG.nextBytes(nonce);
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, dbKey, new GCMParameterSpec(128, nonce));
-          byte[] ct = c.doFinal(password.getBytes(StandardCharsets.UTF_8));
-          return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Use a fixed nonce, so the same password always gives the same ciphertext and logins can compare ciphertexts
-        explanation: A fixed nonce breaks AES-GCM (Lecture 7), and the passwords would still be readable with the key.
-      - text: Switch to AES-CBC, because GCM's tag makes stored passwords too long
-        explanation: The 16-byte tag isn't a problem, and CBC would still be reversible.
-      - text: The code is fine because AES-GCM with a random nonce is a safe AEAD
-        explanation: The AEAD is used correctly, but encryption is the wrong tool for passwords.
-      - text: Passwords must not be recoverable; store a salted Argon2id hash and offer resets
-        correct: true
-        explanation: Anyone who gets `dbKey` (from config, a backup or an insider) decrypts every password at once, and users reuse them elsewhere. Login only needs to check a guess, and the help desk should send a reset link instead.
-
-  - question: A legacy app stores 2 million passwords as PBKDF2-HMAC-SHA256 with 10,000 iterations, each with its own salt. You want to move everyone to Argon2id. What is the standard approach?
-    kind: Application
-    options:
-      - text: Run a migration job tonight that reads every password and rehashes it with Argon2id
-        explanation: The app doesn't have the passwords, only their hashes, so there is nothing to rehash.
-      - text: After each successful login, rehash the typed password with Argon2id
-        correct: true
-        explanation: Verify with the old settings first, then save the new Argon2id string. This is why the algorithm and settings are stored with each hash. For accounts that never log in, you can wrap the old hash in Argon2id meanwhile, or force a reset later.
-      - text: Raise the iteration count in each stored record to 600,000; PBKDF2 will accept it
-        explanation: The stored hash was computed with 10,000 iterations; changing the number doesn't change the hash, so every login would fail.
-      - text: Decrypt the old hashes with the PBKDF2 key and hash the result with Argon2id
-        explanation: PBKDF2 is one-way. There is no key that decrypts it.
-
-  - question: |
-      A developer says "HKDF is a KDF, so it's fine for passwords" and writes this login hash with Bouncy Castle. `salt` is 16 random bytes per user, stored in the row. What's wrong?
-
-      ```java
-      static byte[] hashLogin(String password, byte[] salt) {
-          HKDFBytesGenerator hkdf = new HKDFBytesGenerator(new SHA256Digest());
-          hkdf.init(new HKDFParameters(password.getBytes(StandardCharsets.UTF_8), salt,
-                  "login".getBytes(StandardCharsets.UTF_8)));
-          byte[] out = new byte[32];
-          hkdf.generateBytes(out, 0, out.length);
-          return out;
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The salt must be secret when used with HKDF
-        explanation: HKDF's salt needn't be secret, and secrecy isn't what's missing here.
-      - text: The info label must be random, not the constant "login"
-        explanation: The info label is meant to be a fixed, descriptive context string.
-      - text: "HKDF is fast on purpose: each guess costs only a few HMACs"
-        correct: true
-        explanation: HKDF assumes a high-entropy input and has no work factor; use Argon2id or PBKDF2 for passwords. Here one guess takes microseconds even in plain Java, and far less on a GPU.
-      - text: The output must be 64 bytes, because HKDF output shorter than its input is insecure
-        explanation: 32 bytes of output is normal; the length doesn't fix the speed problem.
-
-  - question: An attacker's GPU computes 10^10 SHA-256 hashes per second. You switch to a password hash that costs the attacker about 10^6 times as much per guess. About how long does trying every 8-letter lowercase password (26^8 ≈ 2.1 × 10^11) now take for one hash?
+  - question: ChaCha20 (RFC 8439) has a 32-bit block counter and 64-byte keystream blocks. How much data can be encrypted under one key and nonce before the counter would wrap around?
     kind: Calculation
     options:
-      - text: About 8 months
+      - text: "2³² × 64 bytes = 2³⁸ bytes, about 256 GB"
         correct: true
-        explanation: The attacker now manages 10^10 ÷ 10^6 = 10^4 guesses per second, and 2.1 × 10^11 ÷ 10^4 = 2.1 × 10^7 s ≈ 243 days. With a random salt per user, that is per user, not for the whole table.
-      - text: About 21 seconds
-        explanation: That is the time with plain SHA-256.
-      - text: About 24 days
-        explanation: That's the cost at 10^5 times, not 10^6.
-      - text: About 2,000 years
-        explanation: That would need another factor of about 3,000.
+        explanation: Each counter value gives one 64-byte block. Past 2³² blocks the counter would wrap and repeat keystream, so longer data needs another nonce.
+      - text: "2³² × 16 bytes = 2³⁶ bytes, about 64 GB"
+        explanation: That's AES-CTR with a 4-byte counter, whose blocks are 16 bytes. ChaCha20's blocks are 64 bytes.
+      - text: "2⁹⁶ × 64 bytes, effectively unlimited"
+        explanation: The 96-bit nonce doesn't count blocks; only the 32-bit counter does.
+      - text: "2³² bytes, about 4 GB"
+        explanation: The counter counts 64-byte blocks, not single bytes.
 
-  - question: "True or false: with bcrypt, letting users choose a 100-character passphrase gives more protection than its first 72 bytes alone."
-    kind: True / False
+  - question: A colleague proposes dropping ChaCha20's final add-back ("add the input state to the output") to save 16 additions per block. What would go wrong?
+    kind: Why not?
     options:
-      - text: True, because every extra character multiplies the number of guesses
-        explanation: Only for characters the hash actually reads.
-      - text: True, because bcrypt hashes long inputs in several blocks
-        explanation: bcrypt has no block chaining for long inputs; its input is cut off.
-      - text: False, because bcrypt rejects any input longer than 16 characters
-        explanation: bcrypt reads up to 72 bytes.
-      - text: False, because classic bcrypt ignores everything after the first 72 bytes
+      - text: Nothing important, because the 20 rounds already mix the key thoroughly
+        explanation: Mixing doesn't help if the mixing can be undone. Every ARX step is invertible.
+      - text: The keystream would become biased like RC4's, leaking secrets by counting
+        explanation: The problem is far worse than a bias. The key itself would come out.
+      - text: Encryption would still work, but decryption would no longer give back the plaintext
+        explanation: Decryption XORs the same keystream, so it would still work. Security is what breaks.
+      - text: Anyone seeing one keystream block could run the rounds backwards and read the key
         correct: true
-        explanation: Two passphrases that share their first 72 bytes verify as the same password (some libraries now reject longer input instead). Argon2id has no such limit. In UTF-8, 72 bytes can be fewer than 72 characters.
+        explanation: "Subtract, XOR and rotate right undo each step, and the key sits in words 4–11 of the input. The add-back means undoing needs the input, which contains the key; it's the same idea as SHA-256's feed-forward (Lecture 4)."
 
-  - question: Your service already has a random 256-bit master key in a secrets manager. You want an AES key for encryption and a separate HMAC key for encrypt-then-MAC (Lecture 7), without storing two more secrets. What fits best?
+  - question: You're picking a stream cipher for firmware on a small microcontroller with no AES instructions. Which choice fits best, and why?
     kind: Application
     options:
-      - text: Hash the master key with Argon2id twice, once for each key
-        explanation: A slow password hash adds nothing to a random 256-bit key; it only costs time.
-      - text: HKDF over the master key with two different info labels, such as "app v1 enc" and "app v1 mac"
+      - text: RC4, because it's the smallest and fastest in software
+        explanation: RC4 is small, but its keystream is biased and RFC 7465 bans it in TLS. Never use it for new designs.
+      - text: ChaCha20, because ARX is fast and constant-time in plain software
         correct: true
-        explanation: The input is already high-entropy, so a fast KDF is right. Different labels give independent keys, and versioned labels make rotation easy.
-      - text: Use the master key directly for both AES and HMAC
-        explanation: Reusing one key for two algorithms is poor practice; encrypt-then-MAC calls for two independent keys.
-      - text: Split the 32-byte master key into two 16-byte halves
-        explanation: That halves the strength of each key and doesn't scale to a third key.
-
-  - question: You are building the login system for a new web app. Describe how you would store and check passwords. Say which algorithm and settings you'd use, how you'd handle salt and pepper, what you store in the database, how you check a login, how you'd raise the settings later, and why you wouldn't encrypt the passwords.
-    kind: Open-ended
-    answer: "Use Argon2id (OWASP's first choice; RFC 9106), at least at OWASP's minimum of 19 MiB memory, 2 iterations and 1 lane, tuned upward until one hash takes as long as login traffic allows on our servers (PBKDF2-HMAC-SHA256 with at least 600,000 iterations if FIPS rules apply). For each password, generate a fresh 16-byte salt with SecureRandom; the salt is public and stored with the hash, and makes equal passwords hash differently and defeats precomputed tables. Optionally add a pepper: a secret key kept outside the database (secrets manager or HSM), applied with HMAC(pepper, password) before Argon2id, so a stolen database alone can't be tested; it's an extra layer, not a replacement, and is hard to rotate. Store one string per user in the standard format, e.g. $argon2id$v=19$m=19456,t=2,p=1$salt$hash, so the algorithm and settings travel with the hash. To check a login, parse the string, rerun Argon2id on the typed password with the same salt and settings, and compare with MessageDigest.isEqual (constant time). When the settings are raised, rehash the password with the new settings after a successful login and save the new string. Don't encrypt passwords: encryption is reversible, so whoever obtains the key reads every password at once (and users reuse them), while login only needs to verify a guess. Rate-limit online attempts as well."
-    points:
-      - Argon2id with at least OWASP's minimum settings, tuned upward (PBKDF2 at 600,000+ iterations under FIPS)
-      - A fresh random salt per password from SecureRandom, stored with the hash; a pepper outside the database as an optional extra layer
-      - Store algorithm, settings, salt and hash together (the PHC string)
-      - Verify by recomputing with the stored salt and settings and comparing in constant time
-      - Rehash at login when settings rise; never encrypt, because it's reversible and login only needs to verify
+        explanation: Add, rotate and XOR are cheap on every CPU and need no tables, so there's no cache-timing leak.
+      - text: AES-CTR with table-based software AES, because AES is the standard
+        explanation: Without AES instructions, fast AES uses key-dependent table lookups that can leak through cache timing (Lecture 7), and it's slower than ChaCha20.
+      - text: Any of them, because all stream ciphers perform the same
+        explanation: Speed and side-channel safety differ a lot between them without AES hardware.
 
   - question: |
-      This helper encrypts a user's file with a password they type. List every problem you can find, explain why each one matters, and say how you'd fix it.
+      This helper encrypts each record before it's stored. What's the bug?
 
       ```java
-      static byte[] encryptFile(String password, byte[] data) throws GeneralSecurityException {
-          byte[] k = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));
-          SecretKey key = new SecretKeySpec(k, "AES");
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, new byte[12]));
-          return c.doFinal(data);
+      private static final byte[] NONCE = new byte[12];      // all zeros
+
+      static byte[] encrypt(SecretKey key, byte[] record) throws Exception {
+          Cipher c = Cipher.getInstance("ChaCha20");
+          c.init(Cipher.ENCRYPT_MODE, key, new ChaCha20ParameterSpec(NONCE, 1));
+          return c.doFinal(record);
       }
       ```
+    kind: Code review
+    options:
+      - text: "`ChaCha20` needs a 16-byte nonce, so `init` fails"
+        explanation: RFC 8439 ChaCha20 uses a 12-byte (96-bit) nonce, so this compiles and runs.
+      - text: The counter must start at 0, so the first 64 bytes are skipped
+        explanation: Any starting counter works as long as both sides agree; 1 is a common choice.
+      - text: Every record uses the same key and nonce, so all records share one keystream
+        correct: true
+        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ for any two records: a known record or a crib reveals the others. Use a fresh 12-byte nonce per record and store it with the ciphertext."
+      - text: A new `Cipher` per call is too slow, so records time out
+        explanation: "`Cipher.getInstance` is cheap enough per message; reusing one instance wouldn't fix the real problem."
+
+  - question: |
+      A service uses a message counter as the ChaCha20 nonce. What's the problem?
+
+      ```java
+      private final AtomicLong counter = new AtomicLong();   // starts at 0
+
+      byte[] nextNonce() {
+          return ByteBuffer.allocate(12).putLong(4, counter.incrementAndGet()).array();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The counter restarts at 0 whenever the process restarts, so the same nonces come back under the same key
+        correct: true
+        explanation: "After a restart, message 1 again gets nonce 1: a two-time pad. Persist the counter (or reserve ranges), rotate the key on restart, or use random 192-bit XChaCha20 nonces."
+      - text: A counter nonce is predictable, and ChaCha20 nonces must be secret
+        explanation: Stream-cipher nonces only need to be unique per key; they're sent in the clear.
+      - text: "`putLong(4, …)` leaves the first 4 bytes zero, which ChaCha20 rejects"
+        explanation: Zero bytes in a nonce are fine; only uniqueness matters.
+      - text: "`AtomicLong` will overflow after 2³² messages"
+        explanation: A `long` has 63 bits of positive range; overflow is not the practical risk here.
+
+  - question: A website encrypted the same session cookie with RC4 in millions of separate connections, each with a different key. Why can an attacker who records the traffic recover cookie bytes?
+    kind: Application
+    options:
+      - text: The different keys are related, so one key reveals all the others
+        explanation: Even with independent keys, the bias leaks the cookie; no key needs to be recovered.
+      - text: For a biased keystream position, the most common ciphertext value reveals the cookie byte there
+        correct: true
+        explanation: "Ciphertext byte = cookie byte ⊕ keystream byte. If the keystream byte is 0 about twice as often as other values (RC4's second byte), the cookie byte shows up most often. Counting over many connections reveals it."
+      - text: RC4 doesn't encrypt bytes that repeat across messages
+        explanation: Every byte is XORed with keystream; the leak is statistical, not a skipped byte.
+      - text: The cookie is sent in plaintext alongside the RC4 ciphertext
+        explanation: The point is that encryption itself leaks when the keystream is biased.
+
+  - question: A system will encrypt about 2⁴⁰ messages under one key and wants to pick nonces at random. Which is the sound choice?
+    kind: Integrative
+    options:
+      - text: ChaCha20 with random 96-bit nonces, since 2⁹⁶ is far more than 2⁴⁰
+        explanation: "By the birthday bound, repeats appear near √(2⁹⁶) = 2⁴⁸; at 2⁴⁰ messages the chance is about 2⁸⁰ / 2⁹⁷ = 2⁻¹⁷, roughly 1 in 130,000. Too high for a two-time pad."
+      - text: AES-CTR with a random 12-byte nonce, since AES is stronger than ChaCha20
+        explanation: The nonce size, not the block cipher, decides the collision risk; 96 random bits have the same birthday problem.
+      - text: XChaCha20 with random 192-bit nonces
+        correct: true
+        explanation: "With 192 bits, a repeat needs around 2⁹⁶ messages, so 2⁴⁰ random nonces are safe. (The alternative is ChaCha20 with a counter nonce that never repeats.)"
+      - text: RC4 with a random key per message, so no nonce is needed
+        explanation: RC4 is biased and banned (RFC 7465), whatever the keying.
+
+  - question: "ChaCha20 encrypts a large file starting with block counter 1. Which counter value produces the keystream for the byte at offset 1,000,000 (counting from 0), and must the earlier blocks be computed first?"
+    kind: Calculation
+    options:
+      - text: Counter 15,626, and no earlier block is needed
+        correct: true
+        explanation: "1,000,000 / 64 = 15,625 exactly, so the byte is the first of block index 15,625, which uses counter 1 + 15,625. Blocks are independent, so random access is cheap."
+      - text: Counter 15,625, but all earlier blocks must be computed first
+        explanation: The counter starts at 1, so add one; and each block depends only on key, nonce and its own counter.
+      - text: Counter 62,501, and no earlier block is needed
+        explanation: "That divides by 16 (AES's block size). ChaCha20's blocks are 64 bytes."
+      - text: Counter 1,000,001, because the counter counts bytes
+        explanation: The counter counts 64-byte blocks, not bytes.
+
+  - question: A backup tool encrypted two nightly backups with ChaCha20 under the same key and the same nonce. Explain what an attacker who holds both encrypted backups can learn, and how the tool should be fixed.
     kind: Open-ended
-    answer: "(1) The key comes from a single fast SHA-256 of the password. An attacker with an encrypted file can guess passwords offline at billions per second, trying each candidate key against the GCM tag. Fix: derive the key with a password KDF, Argon2id (Bouncy Castle) or PBKDF2WithHmacSHA256 with at least 600,000 iterations, producing a 256-bit AES key. (2) There is no salt, so the same password always gives the same key: precomputed tables of common passwords work, and equal passwords are visible across users and files. Fix: a fresh random 16-byte salt from SecureRandom for every file, fed into the KDF. (3) The nonce is a fixed all-zero array. Because the same password gives the same key, every file encrypted with that password reuses the same (key, nonce) pair, which repeats the keystream (c1 xor c2 = p1 xor p2) and exposes GCM's hash key so tags can be forged (Lecture 7). Fix: a fresh random 12-byte nonce per encryption (a per-file salt also gives a new key each time). (4) Nothing needed for decryption is stored. Fix: output salt || KDF settings || nonce || ciphertext || tag, so the reader can rebuild the key and nonce. AES-GCM itself is the right choice: a wrong password then simply fails the tag check."
+    answer: |
+      Both backups were XORed with the same keystream, so XORing the two ciphertexts cancels it: C₁ ⊕ C₂ = P₁ ⊕ P₂. The attacker never needs the key. Backups contain lots of predictable content (file headers, paths, unchanged files that are identical in both, zero padding), so wherever one plaintext is known or guessed, one more XOR reveals the other at the same positions; elsewhere crib-dragging (sliding likely words along P₁ ⊕ P₂ and looking for readable text) recovers more. Where the two backups are identical, P₁ ⊕ P₂ is zero, which also shows exactly what changed. And since ChaCha20 alone has no integrity, the attacker could also flip bits in a backup undetected.
+      Fix: never reuse a key + nonce pair. Use a fresh nonce per backup (a persisted counter, or random 192-bit nonces with XChaCha20, or a fresh random key per backup), store the nonce with the ciphertext, and add a MAC (Lecture 5) so tampering is detected. The two existing backups should be treated as exposed and re-encrypted under a new key.
     points:
-      - A single fast SHA-256 of the password allows fast offline guessing; use Argon2id or PBKDF2 to derive the key
-      - No salt, so the same password always gives the same key; add a random per-file salt
-      - The fixed zero nonce plus a repeated key means nonce reuse, losing secrecy and integrity; use a random 12-byte nonce
-      - Store salt, KDF settings and nonce with the ciphertext and tag
-      - AES-GCM is right; a wrong password fails the tag check
+      - "Same keystream: C₁ ⊕ C₂ = P₁ ⊕ P₂, the key drops out"
+      - Known or guessed content (headers, unchanged files) reveals the other backup; crib-dragging finds more
+      - Identical regions XOR to zero, revealing what changed
+      - Fix with a unique nonce per backup (persisted counter or random XChaCha20 nonce) stored with the ciphertext
+      - Add a MAC, because plain ChaCha20 is malleable; re-encrypt the exposed backups
+
+  - question: "A video service encrypts each uploaded file as one stream under one key and nonce. Files can be up to 500 GB. Clients are phones (some without AES instructions) and the servers have AES instructions. Would you use ChaCha20 or AES-CTR, and what must change for the 500 GB files? Show the limit calculation."
+    kind: Open-ended
+    answer: |
+      Limits: ChaCha20 has a 32-bit block counter and 64-byte blocks, so one nonce covers 2³² × 64 B = 2³⁸ B ≈ 256 GB. AES-CTR with a 12-byte nonce and 4-byte counter covers only 2³² × 16 B = 64 GB. A 500 GB file exceeds both, so encrypting it as one stream would wrap the counter and reuse keystream. The file must be split into chunks (say a few GB each), each encrypted with its own unique nonce (for example the chunk number in a nonce that is otherwise unique to the file, or a per-file key with chunk-number nonces), and each chunk needs integrity (a MAC, Lecture 5) because both ciphers are malleable.
+      Choice: ChaCha20 is the safer default for clients that lack AES instructions, since it's fast and constant-time in plain software, while table-based software AES is slower and can leak through cache timing; the servers are fast with either. AES-CTR is reasonable if every device has AES hardware. Either way, never RC4, and never reuse a nonce.
+    points:
+      - "ChaCha20 per nonce: 2³² × 64 B = 256 GB; AES-CTR with a 4-byte counter: 2³² × 16 B = 64 GB"
+      - 500 GB exceeds both, so the counter would wrap and repeat keystream
+      - Split into chunks, each with its own unique nonce, plus a MAC per chunk
+      - ChaCha20 suits phones without AES instructions (fast, constant-time); AES-CTR is fine with AES hardware

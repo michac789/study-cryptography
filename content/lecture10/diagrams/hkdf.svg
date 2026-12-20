@@ -1,0 +1,34 @@
+<svg viewBox="0 0 640 262">
+  <text x="10" y="16" class="h">HKDF (RFC 5869): extract one uniform key, then expand it into as many keys as you need</text>
+  <rect class="z" x="6" y="28" width="196" height="150" rx="8"/>
+  <text x="104" y="46" text-anchor="middle" class="h ac">1. Extract</text>
+  <g text-anchor="middle">
+    <rect class="b" x="16" y="56" width="84" height="34" rx="5"/><text x="58" y="71" class="s">IKM</text><text x="58" y="84" class="s">input secret</text>
+    <rect class="b" x="108" y="56" width="84" height="34" rx="5"/><text x="150" y="71" class="s">salt</text><text x="150" y="84" class="s">public is fine</text>
+    <rect class="a" x="40" y="104" width="128" height="26" rx="5"/><text x="104" y="121" class="s">HMAC(salt, IKM)</text>
+    <rect class="g" x="54" y="142" width="100" height="26" rx="5"/><text x="104" y="159" class="h">PRK</text>
+  </g>
+  <path class="ln" d="M 58 90 V 102 M 150 90 V 102 M 104 130 V 140" marker-end="url(#ar)"/>
+  <path class="ln gl" d="M 154 155 H 214" marker-end="url(#ar)"/>
+
+  <rect class="z" x="216" y="28" width="418" height="150" rx="8"/>
+  <text x="425" y="46" text-anchor="middle" class="h ac">2. Expand (key = PRK every time)</text>
+  <g text-anchor="middle">
+    <rect class="a" x="228" y="58" width="122" height="44" rx="5"/><text x="289" y="76" class="s">HMAC(PRK,</text><text x="289" y="92" class="s">info ‖ 0x01)</text>
+    <rect class="a" x="370" y="58" width="122" height="44" rx="5"/><text x="431" y="76" class="s">HMAC(PRK,</text><text x="431" y="92" class="s">T(1) ‖ info ‖ 0x02)</text>
+    <rect class="a" x="512" y="58" width="114" height="44" rx="5"/><text x="569" y="76" class="s">HMAC(PRK,</text><text x="569" y="92" class="s">T(2) ‖ info ‖ 0x03)</text>
+    <rect class="g" x="248" y="116" width="82" height="24" rx="4"/><text x="289" y="132" class="s">T(1): 32 B</text>
+    <rect class="g" x="390" y="116" width="82" height="24" rx="4"/><text x="431" y="132" class="s">T(2): 32 B</text>
+    <rect class="g" x="528" y="116" width="82" height="24" rx="4"/><text x="569" y="132" class="s">T(3): 32 B</text>
+  </g>
+  <path class="ln" d="M 289 102 V 114 M 431 102 V 114 M 569 102 V 114" marker-end="url(#ar)"/>
+  <path class="ln dash" d="M 330 128 C 350 128, 352 100, 368 90 M 472 128 C 492 128, 494 100, 510 90" marker-end="url(#ar)"/>
+  <text x="230" y="164" class="s">output = T(1) ‖ T(2) ‖ T(3) ‖ …, cut to the first L bytes you asked for</text>
+
+  <g class="s">
+    <text x="10" y="200"><tspan class="h">Extract</tspan> turns a strong but unevenly spread secret into one uniform 32-byte key. The salt needn't be secret.</text>
+    <text x="10" y="218"><tspan class="h">Expand:</tspan> T(0) is empty; T(i) = HMAC(PRK, T(i−1) ‖ info ‖ i), with i one byte from 1 to 255,</text>
+    <text x="10" y="234">so at most 255 × 32 = 8,160 bytes from HKDF-SHA256.</text>
+    <text x="10" y="252"><tspan class="h">info</tspan> is a label: info = "app v1 enc" and info = "app v1 mac" give two unrelated keys from one secret.</text>
+  </g>
+</svg>

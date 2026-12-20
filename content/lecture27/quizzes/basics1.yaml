@@ -1,0 +1,133 @@
+title: Basics 1
+level: basics
+description: Definitions and one-step applications of post-quantum cryptography (Shor and Grover, harvest now decrypt later, the NIST standards ML-KEM, ML-DSA and SLH-DSA, KEMs, sizes, hybrid TLS and Java 21 with Bouncy Castle).
+questions:
+  - question: Which of these would a large quantum computer running Shor's algorithm break?
+    kind: Definition
+    options:
+      - text: AES-256 encryption, because Shor speeds up every key search
+        explanation: Shor attacks factoring and discrete logarithms. AES has neither structure; only Grover's generic search applies, and AES-256 keeps about 128-bit security.
+      - text: RSA, Diffie–Hellman and elliptic curves (X25519, ECDSA, Ed25519)
+        correct: true
+        explanation: Their security rests on factoring (RSA) or discrete logarithms (DH and elliptic curves), which Shor's algorithm solves efficiently.
+      - text: SHA-256 hashing, because Shor finds collisions in any hash
+        explanation: Hash functions aren't built on factoring or discrete logs. Grover gives at most a square-root speed-up on preimages, so SHA-256 stays fine.
+      - text: HMAC-SHA256, because its shared key works like Diffie–Hellman
+        explanation: HMAC is a symmetric construction; Shor doesn't apply, and a 256-bit key keeps about 128 bits against Grover.
+
+  - question: Grover's algorithm searches N possible keys in about √N steps. What is the approximate security of AES-128 against an attacker running it?
+    kind: Calculation
+    options:
+      - text: About 127 bits
+        explanation: That would be a tiny loss. Grover takes a square root of the search space, which halves the number of bits.
+      - text: About 32 bits
+        explanation: That would be a fourth root. √(2¹²⁸) = 2⁶⁴.
+      - text: About 64 bits
+        correct: true
+        explanation: √(2¹²⁸) = 2⁶⁴, so AES-128 drops to about 64-bit security, which is why AES-256 is the post-quantum recommendation for long-lived data.
+      - text: Zero bits; AES-128 is completely broken
+        explanation: Grover only weakens symmetric ciphers; it doesn't break them the way Shor breaks RSA.
+
+  - question: You want about 128-bit security for a symmetric key even against a quantum attacker using Grover. What key length should you use?
+    kind: Application
+    options:
+      - text: 256 bits, such as AES-256
+        correct: true
+        explanation: Grover halves the bits, so a 256-bit key leaves about 2¹²⁸ steps. This is the "double the key length" rule.
+      - text: 128 bits, since Grover only matters for hashes
+        explanation: Grover is a generic search; it applies to any key search, ciphers included, so 128-bit keys drop to about 64 bits.
+      - text: 3072 bits, like an RSA key
+        explanation: That is an RSA modulus size (Lecture 12), unrelated to symmetric keys; and RSA itself falls to Shor at any size.
+      - text: 512 bits, because Grover quarters the security
+        explanation: Grover takes a square root, which halves the bits; 256 bits is enough. AES doesn't offer 512-bit keys anyway.
+
+  - question: What does "harvest now, decrypt later" mean?
+    kind: Definition
+    options:
+      - text: Stealing password hashes now and cracking them later with faster GPUs
+        explanation: That is offline password guessing (Lecture 10), unrelated to quantum computers.
+      - text: Servers caching TLS session keys so that old traffic can be decrypted for debugging
+        explanation: That describes key logging, not an attack model.
+      - text: Encrypting data now and rotating its key at some later date
+        explanation: That is key rotation (Lecture 25), not an attack.
+      - text: Recording encrypted traffic now, to decrypt it if a quantum computer arrives later
+        correct: true
+        explanation: The recording contains the classical key exchange (e.g. X25519), which Shor could break later, exposing the session keys and every recorded message.
+
+  - question: Which NIST standard defines ML-KEM, the post-quantum key-encapsulation mechanism derived from Kyber?
+    kind: Definition
+    options:
+      - text: FIPS 197
+        explanation: FIPS 197 is AES.
+      - text: FIPS 203
+        correct: true
+        explanation: FIPS 203 (2024) is ML-KEM. FIPS 204 is ML-DSA and FIPS 205 is SLH-DSA.
+      - text: FIPS 204
+        explanation: FIPS 204 is ML-DSA, the lattice-based signature scheme from Dilithium.
+      - text: FIPS 205
+        explanation: FIPS 205 is SLH-DSA, the hash-based signature scheme from SPHINCS+.
+
+  - question: What is SLH-DSA (FIPS 205) built from, and why is it there alongside ML-DSA?
+    kind: Definition
+    options:
+      - text: Elliptic curves, because they give the smallest signatures
+        explanation: Elliptic-curve schemes are exactly what Shor breaks.
+      - text: Lattices, like ML-DSA, but with smaller signatures
+        explanation: SLH-DSA isn't lattice-based, and its signatures are larger (about 7.8 KB at the smallest), not smaller.
+      - text: Only hash functions; a conservative backup in case lattices fall
+        correct: true
+        explanation: Its security rests only on the hash function, which is well understood; the price is large signatures and slow signing.
+      - text: Large prime numbers, as a quantum-safe version of RSA
+        explanation: Any scheme based on factoring falls to Shor; SLH-DSA uses no number theory at all.
+
+  - question: In ML-KEM, what does Alice get when she encapsulates to Bob's public key?
+    kind: Definition
+    options:
+      - text: Bob's private key, encrypted
+        explanation: Private keys never travel. Bob keeps his private key and uses it to decapsulate.
+      - text: A fresh 32-byte shared secret, plus a ciphertext to send to Bob
+        correct: true
+        explanation: That is the KEM pattern from Lecture 12's KEM/DEM. The shared secret then keys an AEAD such as AES-GCM.
+      - text: A signature over her message
+        explanation: Signing is ML-DSA's job. A KEM establishes a shared key; it doesn't sign.
+      - text: Her own public key, which Bob combines with his, as in Diffie–Hellman
+        explanation: ML-KEM isn't a Diffie–Hellman exchange; only Bob's key pair is involved. Alice sends a ciphertext, not a public key.
+
+  - question: Roughly how big is an ML-DSA-65 signature, compared with an Ed25519 signature?
+    kind: Definition
+    options:
+      - text: The same, 64 bytes
+        explanation: Post-quantum signatures are much bigger; ML-DSA-65 produces 3309 bytes.
+      - text: About 128 bytes, twice Ed25519
+        explanation: "Far bigger than that: about 50 times."
+      - text: About 1 MB
+        explanation: Far too big. ML-DSA-65 signatures are about 3.3 KB.
+      - text: 3309 bytes, versus 64 bytes for Ed25519
+        correct: true
+        explanation: Post-quantum schemes are fast, but keys and signatures grow from tens of bytes to kilobytes. Its public key is 1952 bytes, versus 32 for Ed25519.
+
+  - question: TLS libraries and browsers deploy a hybrid key exchange, X25519 + ML-KEM-768. What does an attacker need to break to learn the session keys?
+    kind: Application
+    options:
+      - text: Both, because both shared secrets feed the key schedule
+        correct: true
+        explanation: X25519 needs a quantum computer, and ML-KEM would need a new mathematical attack (or a broken implementation). Either one alone still protects the session.
+      - text: Either one; the weaker of the two decides
+        explanation: Hybrid combines the secrets, so the stronger one decides, which is the point of the design.
+      - text: Only X25519, because ML-KEM is used just for the signature
+        explanation: ML-KEM is a KEM, not a signature. Both parts contribute to the key.
+      - text: Only ML-KEM-768, because X25519 is sent unencrypted
+        explanation: Every key share is public by design; that isn't a weakness. The X25519 secret still needs a discrete-log break.
+
+  - question: "True or false: a Java 21 program can reliably use ML-KEM by calling `KEM.getInstance(\"ML-KEM\")` with no extra library."
+    kind: True / False
+    options:
+      - text: True, because Java 21 introduced the KEM API specifically for ML-KEM
+        explanation: The `javax.crypto.KEM` API exists in Java 21, but the baseline release doesn't promise an ML-KEM implementation behind it.
+      - text: True, because all JDK providers have supported ML-KEM since Java 8
+        explanation: ML-KEM was only standardised in 2024; older JDKs certainly don't have it.
+      - text: False, because you can't count on it in Java 21; use Bouncy Castle's "BC" provider
+        correct: true
+        explanation: Register `BouncyCastleProvider` and call `KEM.getInstance("ML-KEM", "BC")` with an `MLKEMParameterSpec.ml_kem_768` key pair. The same JDK APIs carry the built-in versions in newer JDKs.
+      - text: False, because Java can't do key encapsulation at all; you must call a native library
+        explanation: Java 21 has the `KEM` API, and Bouncy Castle provides ML-KEM behind it in pure Java.

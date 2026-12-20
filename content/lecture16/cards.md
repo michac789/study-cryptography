@@ -1,80 +1,102 @@
-<!-- Lecture 16: Secure Messaging: Signal & MLS -->
-# The Threat Model
-## End-to-End Encryption's Threat Model
-- With plain TLS (Lecture 13), messages are encrypted **to the server**, which decrypts, stores and can read them
-- **End-to-end (E2E) encryption** treats the server as **untrusted**: only the sender's and recipients' devices hold the keys; the server just relays ciphertext
-- The server still matters: it stores public keys, queues messages for offline phones, and could **lie about whose key is whose** (a man in the middle, Lecture 9)
-- Goals beyond confidentiality: **forward secrecy** (old messages stay safe if a device is stolen later) and **post-compromise security** (new messages become safe again after a break-in)
-| | TLS to the server | End-to-end |
-|---|---|---|
-| Who can read messages | Sender, server, recipient | Sender and recipient only |
-| A breached or subpoenaed server leaks | Message content | Metadata, not content |
-| Who holds the keys | Server and client | Only the users' devices |
-
-# Starting a Conversation
-## Prekeys and X3DH
-- Problem: Alice wants to send Bob a first message while **Bob's phone is offline**, so a live Diffie–Hellman exchange is impossible
-- Bob uploads **prekeys** to the server in advance: a long-term **identity key** IK_B, a **signed prekey** SPK_B (signed with IK_B, Lecture 11, and replaced now and then) and a batch of **one-time prekeys** OPK_B
-- Alice fetches Bob's bundle, checks the signature, makes an **ephemeral key** EK_A, and runs up to four X25519 exchanges; she sends her first message with IK_A, EK_A and which OPK she used
-| Exchange | Keys | What it adds |
-|---|---|---|
-| DH1 | IK_A with SPK_B | Authenticates Alice |
-| DH2 | EK_A with IK_B | Authenticates Bob |
-| DH3 | EK_A with SPK_B | Forward secrecy |
-| DH4 (if an OPK is left) | EK_A with OPK_B | Extra forward secrecy and replay protection for the first message |
-- The shared key is **KDF(DH1 ‖ DH2 ‖ DH3 ‖ DH4)**; the server deletes each one-time prekey once it's handed out
-
-# The Double Ratchet
-## The Symmetric KDF Chain
-- After X3DH, each direction has a **chain key**; every message steps the chain once: **message key = HMAC(chain key, 0x01)**, **next chain key = HMAC(chain key, 0x02)** (HMAC from Lecture 4)
-- The message key encrypts **one message** with an AEAD (Lecture 7), then it's **deleted**; the old chain key is deleted too
-- HMAC is one-way, so a stolen chain key gives **future** keys of that chain but **no past** ones
-- Java: `Mac.getInstance("HmacSHA256")`, `mac.init(new SecretKeySpec(chainKey, "HmacSHA256"))`, `mac.doFinal(new byte[] { 0x01 })`; wipe old keys with `Arrays.fill` (best effort on the JVM)
-- **Out-of-order messages:** each message header carries its number N; a receiver that gets message 5 before 3 steps ahead and **stores the skipped keys** for 3 and 4, up to a limit, and deletes each once used
-
-## The DH Ratchet
-- Each message header also carries the sender's current **ratchet public key** (X25519)
-- When the conversation **changes direction**, the new sender makes a **fresh ratchet key pair**; the new DH output is mixed into a **root key** (with a KDF) to start new sending and receiving chains
-- So there are two ratchets: the **symmetric** one turns **per message**, the **DH** one turns **per round trip**
-| Ratchet | Turns | Input | Gives |
+<!-- Lecture 16: How SSH Works -->
+# The Protocol
+## Three Layers and Channels
+- SSH (RFC 4251–4254) gives you a **remote shell**, file copies (`scp`, `sftp`) and tunnels over **one encrypted TCP connection**, usually to port 22
+- It stacks **three layers**: each one runs inside the one below it
+- The client and the server first swap version strings, then a **KEXINIT** list of algorithms each supports; for each slot, the client's first choice that the server also supports wins
+- **Port forwarding** is just more channels: `ssh -L 5432:db.internal:5432 bastion` carries your local port 5432 to the bastion, which connects on to `db.internal:5432`; `-R` forwards a server port back to you; `-D 1080` is a local SOCKS proxy
+- Only the SSH leg is encrypted: from the bastion to `db.internal` the traffic is whatever the application uses; servers can switch forwarding off (`AllowTcpForwarding no`)
+| Layer | RFC | Job | Built from |
 |---|---|---|---|
-| Symmetric (KDF chain) | Every message | The previous chain key | Forward secrecy within a chain |
-| Diffie–Hellman | Every change of speaker | A fresh X25519 exchange | New chains an attacker can't predict |
+| **Transport** | 4253 | Key exchange, **server authentication** with the host key, then encryption and integrity for every packet | Ephemeral DH (Lecture 11), a signature (Lecture 13), AEAD (Lecture 9) or encrypt-then-MAC (Lecture 5) |
+| **User authentication** | 4252 | Proves **who the user is**: password, public key, or other methods | Signatures, inside the encrypted transport |
+| **Connection** | 4254 | Multiplexes **channels**: shells, commands, `sftp`, port forwarding | Flow-controlled streams over the one connection |
 
-## Forward Secrecy and Post-Compromise Security
-- **Forward secrecy:** steal a phone's keys today and you **can't decrypt yesterday's recorded messages**, because those message and chain keys were deleted
-- **Post-compromise security** ("self-healing"): after a one-time key theft, the attacker can follow along briefly, but once the compromised device starts using a **fresh ratchet key** the attacker never saw (within about a round trip), **later messages are safe again**
-- Healing needs the attacker to be **gone**: one who keeps control of the device, or actively impersonates it, keeps reading
-- Neither property protects messages **kept on the device**: a stolen, unlocked phone still shows its chat history
+## The Key Exchange and the Session ID
+- A widely used key exchange is **`curve25519-sha256`** (RFC 8731): an ephemeral **X25519** exchange (Lecture 11) hashed with SHA-256; older servers use finite-field groups such as `diffie-hellman-group14-sha256`
+- The **exchange hash H** covers both version strings, both KEXINIT lists, the server's **host key**, both ephemeral public keys and the shared secret; the server **signs H** with its host private key
+- The first H becomes the **session ID**; the encryption and integrity keys for each direction are hashed from the shared secret, H and the session ID with a different letter per key
+- Ciphers in use today: `chacha20-poly1305@openssh.com`, `aes128-gcm@openssh.com` / `aes256-gcm@openssh.com`, or AES-CTR with an encrypt-then-MAC HMAC (`hmac-sha2-256-etm@openssh.com`)
+- Long connections **re-key** (a fresh exchange after enough data or time); the session ID stays the first H
+| Step | Message | What it does |
+|---|---|---|
+| 1 | Client → `KEX_ECDH_INIT` | The client's ephemeral X25519 public key |
+| 2 | Server → `KEX_ECDH_REPLY` | The server's **host key**, its ephemeral public key, and its **signature over H** |
+| 3 | Client checks | The signature verifies with the host key, **and** the host key is the right one for this server (`known_hosts`) |
+| 4 | Both → `NEWKEYS` | Switch to the derived keys; everything after this is encrypted |
 
-# Trust and Leaks
-## Safety Numbers and Key Verification
-- The server hands out identity keys, so a malicious server could hand Alice **its own key** for Bob: a man in the middle
-- **Safety numbers** (Signal shows 60 digits, or a QR code) are a fingerprint of **both identity keys**; compare them in person or over another channel
-- If they match, no one is in the middle; the app warns when a contact's identity key **changes**
-- A changed key is usually a **new phone or a reinstall**, but it's exactly what an attack looks like too; most users never verify, which is why **key transparency** logs are being added by some apps
+# Trusting the Server
+## Host Keys, known_hosts and Trust on First Use
+- The signature over H only proves the server holds **some** private key; the client must also decide that this **host key** belongs to this server, the problem certificates solve in TLS (Lecture 15)
+- Plain SSH uses **trust on first use** (TOFU): on the first connect it shows the key's **fingerprint** and asks; if you say yes, it saves the key in `~/.ssh/known_hosts`
+- Later connects compare the key with `known_hosts`; a mismatch gives **"REMOTE HOST IDENTIFICATION HAS CHANGED!"** and the connection stops
+- That warning is either a **rebuilt server** or a **man in the middle**: check the new fingerprint through another channel (the console, the provider, the admin) before `ssh-keygen -R host` removes the old line
+- Never "fix" it with `StrictHostKeyChecking=no`: that turns off server authentication; in scripts, pre-load `known_hosts` instead (`accept-new` still trusts the first key blindly)
+| | SSH trust on first use | TLS with X.509 (Lecture 15) |
+|---|---|---|
+| Who vouches for the key | You, the first time you connect | A CA, through a chain to a root in your trust store |
+| First connection | Unprotected unless you check the fingerprint | Protected from the start |
+| Key changes | Loud warning on every client | A new certificate from the CA; clients don't notice |
+| Infrastructure | None | CAs, revocation, CT logs |
 
-## What E2E Doesn't Hide: Metadata, Devices, Backups
-- **Metadata** stays visible to the server: who talks to whom, when, how often, message sizes, IP addresses, often the contact list; some apps reduce it (e.g. Signal's sealed sender hides the sender from the server)
-- **Multi-device:** every phone, laptop and tablet has its own keys, and senders encrypt to **each device**; a linked device you forgot about is another reader
-- **Backups:** a chat history backed up to the cloud **without** E2E encryption gives the provider (or whoever breaches it) a readable copy
-- **The endpoint:** malware, screenshots, notifications on a lock screen and the other person forwarding the message are all outside the protocol
+## Fingerprints
+- A public-key line in `known_hosts`, `authorized_keys` or a `.pub` file is `type Base64(blob) comment`; the **blob** is length-prefixed fields: the key type, then the key itself (Ed25519: a 51-byte blob holding the 32-byte key)
+- The **fingerprint** is **SHA-256 of the decoded blob**, written as `SHA256:` + unpadded Base64 (43 characters); old tools showed MD5 as colon-separated hex
+- `ssh-keygen -lf key.pub` prints it; the server's console or provider shows the same value, so compare it on first connect or after a warning
+- Java: `Base64.getDecoder().decode(parts[1])`, `MessageDigest.getInstance("SHA-256").digest(blob)`, then `Base64.getEncoder().withoutPadding()`
+- Hash the **decoded blob**, not the Base64 text or the whole line; with padding left on, the string won't match
 
-# Groups
-## Sender Keys vs MLS
-- **Sender keys:** each member makes a sender chain key (plus a signing key) and sends it to every other member over the pairwise 1:1 sessions; then each message is **encrypted once** and the server fans it out
-- Sender keys ratchet only **symmetrically**: forward secrecy yes, but weak post-compromise security, and **removing a member** means everyone sends new sender keys to everyone
-- **MLS** (Messaging Layer Security, **RFC 9420**) puts members at the leaves of a **binary tree of key pairs** (TreeKEM); each member knows the keys on its path to the root, and the root gives the group secret for the current **epoch**
-- An add, remove or key update re-keys **one leaf-to-root path**: about **log₂(n)** encryptions, not n, and it heals after compromise like the DH ratchet
-| | Pairwise 1:1 sessions | Sender keys | MLS (RFC 9420) |
-|---|---|---|---|
-| Encrypt one message | n − 1 times | Once | Once |
-| Post-compromise security | Yes | Weak | Yes (after an update) |
-| Removing a member | Easy | Everyone re-sends keys | One path update, about log₂(n) |
-| Fits | Small groups | Medium groups | Large groups, standard interop |
+# Logging In
+## Password and Public-Key Login
+- User authentication runs **inside** the encrypted transport, after the server has been authenticated
+- **Password:** the password travels encrypted, but the server **sees it**: accept a fake host key once and the attacker gets the password itself
+- **Public key:** the server lists allowed keys in `~/.ssh/authorized_keys`; the client **signs** data that includes the **session ID**, the user name and the public key, and the server verifies it
+- The session ID depends on both ephemeral keys, so a signature is valid for **this connection only**: a man in the middle runs a different session and can't replay it, and the server never learns a secret
+- Generate keys with `ssh-keygen -t ed25519`; protect the private key file with a **passphrase** (encrypted with a slow KDF, Lecture 10); servers often disable passwords with `PasswordAuthentication no`
 
+## The Agent, Agent Forwarding and ProxyJump
+- **`ssh-agent`** holds decrypted private keys in memory and **signs on request** through a local socket (`SSH_AUTH_SOCK`); the keys never leave it, and you type the passphrase once
+- **Agent forwarding** (`ssh -A`, `ForwardAgent yes`) gives the remote host a socket to **your** agent: while you're connected, anyone with root there can make it sign logins **as you** to other servers (they can't copy the key, but they don't need to)
+- **ProxyJump** (`ssh -J bastion target`) is the safer way through a bastion: the client tunnels a **separate end-to-end SSH session** to the target through the bastion, which only relays encrypted bytes and holds none of your keys
+- If you must forward, use `ssh-add -c` (confirm every use) and a key that only opens the servers you need
+| Way through a bastion | What the bastion can do |
+|---|---|
+| Copy your private key to it | Steal it: never do this |
+| Agent forwarding (`-A`) | Use your agent while you're connected |
+| **ProxyJump** (`-J`) | Relay ciphertext only |
+
+# Certificates
+## SSH Certificates
+- At scale, TOFU and copying keys into `authorized_keys` on every server break down; OpenSSH has its own **certificates** (a simpler format than X.509)
+- An **SSH CA** is just a key pair: `ssh-keygen -s ca_key -I alice -n alice,deploy -V +8h id_ed25519.pub` signs a **user** key; add `-h` to sign a **host** key
+- A certificate holds the key, a **key ID**, the **principals** (allowed user names or host names), a **validity window**, and options such as `force-command` or `source-address`
+- Servers trust user certificates with `TrustedUserCAKeys` in `sshd_config`; clients trust host certificates with a `@cert-authority *.example.com ssh-ed25519 AAAA…` line in `known_hosts`, which ends TOFU prompts for those hosts
+- There are **no chains**: one CA signs each certificate directly; **short lifetimes** (hours) do most of the revocation work, and `RevokedKeys` blocks specific keys
+| | Plain keys | SSH certificates |
+|---|---|---|
+| Server trusts a user | One `authorized_keys` line per user per server | One CA key in `sshd_config` |
+| Client trusts a server | TOFU per host | One `@cert-authority` line |
+| Removing access | Edit every server | Let it expire, or revoke it |
+
+# Key Types
+## Key Types: Ed25519, rsa-sha2-256 and the End of ssh-rsa
+- **`ssh-ed25519`** (Lecture 13): small keys, fast, derived nonces; the usual choice for new user and host keys
+- `ecdsa-sha2-nistp256` works but needs a good random nonce for every signature (Lecture 13); `ssh-dss` (DSA) is gone
+- RSA keys stay usable with the **`rsa-sha2-256`** / **`rsa-sha2-512`** signature algorithms (RFC 8332); the key line in `authorized_keys` still says `ssh-rsa`, because that names the **key format**
+- The **`ssh-rsa` signature algorithm** means RSA over **SHA-1**; once SHA-1 collisions became practical (Lecture 3), OpenSSH disabled it by default (in 2021), so old clients and servers that only speak it fail to connect
+- An error like "no matching host key type found" usually means one side only offers `ssh-rsa`; **upgrade** that side rather than re-enabling SHA-1
+| Name you'll see | What it is | Use it? |
+|---|---|---|
+| `ssh-ed25519` | Ed25519 key and signature | **Yes**, the default |
+| `rsa-sha2-256`, `rsa-sha2-512` | RSA key, SHA-2 signature | Yes, for RSA keys (3072 bits for new ones) |
+| `ecdsa-sha2-nistp256` | ECDSA P-256 | Acceptable |
+| `ssh-rsa` (as a signature algorithm) | RSA with SHA-1 | No: disabled by default |
+| `ssh-dss` | DSA | No: removed |
+
+# Where You'll Meet It
 ## Where You'll Meet It
-- **"End-to-end encrypted" claims:** ask who holds the keys, what happens to backups and linked devices, and how users verify keys
-- **Messengers:** the Signal protocol (X3DH plus the double ratchet) is used by Signal and was adopted by other large messengers; MLS is an IETF standard for group messaging and cross-app interoperability
-- **Building chat features:** don't design your own protocol; use a vetted library (libsignal, an MLS implementation such as OpenMLS) and keep the server blind to content
-- **Code review:** message keys or chain keys kept "for debugging", one key reused for many messages, no limit on stored skipped keys, and identity-key changes accepted silently
+- **Git over SSH:** `git@host:org/repo.git`; the key you sign with picks your account, and the host's fingerprint is published by the hosting site so you can check it on first connect
+- **CI deploy keys:** a per-repository key (read-only unless you allow writes) stored as a CI secret, with the host key **pinned** in a pre-filled `known_hosts`, never `StrictHostKeyChecking=no`
+- **Bastion hosts:** `ProxyJump` instead of agent forwarding; short-lived SSH certificates from a CA instead of long-lived keys in `authorized_keys`
+- **Rotating host keys:** a rebuilt server gets new keys and every client warns; host certificates, or publishing the new fingerprints first, keep that from becoming a habit of clicking "yes"
+- **Code review:** look for `StrictHostKeyChecking=no`, `UserKnownHostsFile=/dev/null`, private keys committed to repositories or baked into images, `ForwardAgent yes` in shared configs, and re-enabled `ssh-rsa`

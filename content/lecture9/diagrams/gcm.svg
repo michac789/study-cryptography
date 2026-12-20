@@ -1,0 +1,63 @@
+<svg viewBox="0 0 640 330">
+  <text x="10" y="18" class="h">AES-GCM: counter mode for the data, GHASH and a one-time mask for the tag</text>
+  <rect class="b" x="25" y="32" width="130" height="24" rx="4"/><text x="90" y="48" text-anchor="middle" class="s">nonce ‖ 1</text>
+  <path class="ln" d="M 90 56 V 68" marker-end="url(#ar)"/>
+  <rect class="a" x="56" y="70" width="68" height="22" rx="4"/><text x="90" y="85" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 90 92 V 104" marker-end="url(#ar)"/>
+  <rect class="a" x="25" y="106" width="130" height="24" rx="4"/><text x="90" y="122" text-anchor="middle" class="s">mask M</text>
+  <rect class="b" x="235" y="32" width="130" height="24" rx="4"/><text x="300" y="48" text-anchor="middle" class="s">nonce ‖ 2</text>
+  <path class="ln" d="M 300 56 V 68" marker-end="url(#ar)"/>
+  <rect class="a" x="266" y="70" width="68" height="22" rx="4"/><text x="300" y="85" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 300 92 V 104" marker-end="url(#ar)"/>
+  <rect class="y" x="235" y="106" width="130" height="24" rx="4"/><text x="300" y="122" text-anchor="middle" class="s">keystream 1</text>
+  <circle class="ln ink" cx="300" cy="144" r="8"/><path class="ln ink" d="M 292 144 H 308 M 300 136 V 152"/>
+  <text x="316" y="148" class="s">plaintext block P₁</text>
+  <path class="ln" d="M 300 152 V 162" marker-end="url(#ar)"/>
+  <rect class="g" x="235" y="164" width="130" height="24" rx="4"/><text x="300" y="180" text-anchor="middle" class="s">ciphertext C₁</text>
+  <rect class="b" x="445" y="32" width="130" height="24" rx="4"/><text x="510" y="48" text-anchor="middle" class="s">nonce ‖ 3</text>
+  <path class="ln" d="M 510 56 V 68" marker-end="url(#ar)"/>
+  <rect class="a" x="476" y="70" width="68" height="22" rx="4"/><text x="510" y="85" text-anchor="middle" class="s">AES_K</text>
+  <path class="ln" d="M 510 92 V 104" marker-end="url(#ar)"/>
+  <rect class="y" x="445" y="106" width="130" height="24" rx="4"/><text x="510" y="122" text-anchor="middle" class="s">keystream 2</text>
+  <circle class="ln ink" cx="510" cy="144" r="8"/><path class="ln ink" d="M 502 144 H 518 M 510 136 V 152"/>
+  <text x="526" y="148" class="s">plaintext block P₂</text>
+  <path class="ln" d="M 510 152 V 162" marker-end="url(#ar)"/>
+  <rect class="g" x="445" y="164" width="130" height="24" rx="4"/><text x="510" y="180" text-anchor="middle" class="s">ciphertext C₂</text>
+  <text x="25" y="148" class="s">counter 1: kept</text>
+  <text x="25" y="163" class="s">for the tag</text>
+  <text x="25" y="180" class="s fa">data starts at 2</text>
+  <path class="ln thin dash" d="M 10 200 H 630"/>
+  <text x="10" y="220" class="s ac">GHASH with H = AES_K(0¹²⁸): XOR in a block, multiply by H, repeat</text>
+  <rect class="b" x="10" y="270" width="30" height="24" rx="4"/><text x="25" y="286" text-anchor="middle" class="s">0</text>
+  <rect class="b" x="50" y="230" width="60" height="22" rx="4"/><text x="80" y="245" text-anchor="middle" class="s">AAD</text>
+  <path class="ln" d="M 80 252 V 272" marker-end="url(#ar)"/>
+  <path class="ln" d="M 40 282 H 70" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="80" cy="282" r="8"/><path class="ln ink" d="M 72 282 H 88 M 80 274 V 290"/>
+  <path class="ln" d="M 88 282 H 102" marker-end="url(#ar)"/>
+  <rect class="a" x="104" y="271" width="40" height="22" rx="4"/><text x="124" y="286" text-anchor="middle" class="s">·H</text>
+  <rect class="g" x="170" y="230" width="60" height="22" rx="4"/><text x="200" y="245" text-anchor="middle" class="s">C₁</text>
+  <path class="ln" d="M 200 252 V 272" marker-end="url(#ar)"/>
+  <path class="ln" d="M 144 282 H 190" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="200" cy="282" r="8"/><path class="ln ink" d="M 192 282 H 208 M 200 274 V 290"/>
+  <path class="ln" d="M 208 282 H 222" marker-end="url(#ar)"/>
+  <rect class="a" x="224" y="271" width="40" height="22" rx="4"/><text x="244" y="286" text-anchor="middle" class="s">·H</text>
+  <rect class="g" x="290" y="230" width="60" height="22" rx="4"/><text x="320" y="245" text-anchor="middle" class="s">C₂</text>
+  <path class="ln" d="M 320 252 V 272" marker-end="url(#ar)"/>
+  <path class="ln" d="M 264 282 H 310" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="320" cy="282" r="8"/><path class="ln ink" d="M 312 282 H 328 M 320 274 V 290"/>
+  <path class="ln" d="M 328 282 H 342" marker-end="url(#ar)"/>
+  <rect class="a" x="344" y="271" width="40" height="22" rx="4"/><text x="364" y="286" text-anchor="middle" class="s">·H</text>
+  <rect class="b" x="410" y="230" width="60" height="22" rx="4"/><text x="440" y="245" text-anchor="middle" class="s">lengths</text>
+  <path class="ln" d="M 440 252 V 272" marker-end="url(#ar)"/>
+  <path class="ln" d="M 384 282 H 430" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="440" cy="282" r="8"/><path class="ln ink" d="M 432 282 H 448 M 440 274 V 290"/>
+  <path class="ln" d="M 448 282 H 462" marker-end="url(#ar)"/>
+  <rect class="a" x="464" y="271" width="40" height="22" rx="4"/><text x="484" y="286" text-anchor="middle" class="s">·H</text>
+  <path class="ln" d="M 504 282 H 530" marker-end="url(#ar)"/>
+  <circle class="ln ink" cx="540" cy="282" r="8"/><path class="ln ink" d="M 532 282 H 548 M 540 274 V 290"/>
+  <rect class="a" x="512" y="230" width="56" height="22" rx="4"/><text x="540" y="245" text-anchor="middle" class="s">M</text>
+  <path class="ln" d="M 540 252 V 272" marker-end="url(#ar)"/>
+  <path class="ln" d="M 548 282 H 568" marker-end="url(#ar)"/>
+  <rect class="g" x="570" y="270" width="60" height="24" rx="4"/><text x="600" y="286" text-anchor="middle" class="s">tag</text>
+  <text x="10" y="318" class="s">GHASH = AAD·H⁴ ⊕ C₁·H³ ⊕ C₂·H² ⊕ lengths·H (multiplication of 128-bit blocks), then tag = GHASH ⊕ M</text>
+</svg>

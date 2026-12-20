@@ -1,0 +1,28 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="18" class="h">ChaCha20-Poly1305: block 0 makes this message's Poly1305 key</text>
+  <rect class="a" x="10" y="34" width="200" height="28" rx="4"/><text x="110" y="52" text-anchor="middle" class="s">ChaCha20(key, nonce, counter 0)</text>
+  <path class="ln" d="M 210 48 H 236" marker-end="url(#ar)"/>
+  <rect class="g" x="238" y="34" width="96" height="28" rx="4"/><text x="286" y="52" text-anchor="middle" class="s">r (16 bytes)</text>
+  <rect class="g" x="336" y="34" width="96" height="28" rx="4"/><text x="384" y="52" text-anchor="middle" class="s">s (16 bytes)</text>
+  <rect class="z" x="434" y="34" width="196" height="28" rx="4"/><text x="532" y="52" text-anchor="middle" class="s">bytes 32–63: thrown away</text>
+  <text x="335" y="80" text-anchor="middle" class="s gd">the first 32 of the 64 bytes = the one-time Poly1305 key</text>
+  <path class="ln thin dash" d="M 10 94 H 630"/>
+  <text x="10" y="114" class="s ac">Encryption: counters 1, 2, 3, … (64 keystream bytes each)</text>
+  <rect class="b" x="10" y="124" width="150" height="26" rx="4"/><text x="85" y="141" text-anchor="middle" class="s">counter 1: bytes 0–63</text>
+  <rect class="b" x="166" y="124" width="150" height="26" rx="4"/><text x="241" y="141" text-anchor="middle" class="s">counter 2: bytes 64–127</text>
+  <rect class="b" x="322" y="124" width="150" height="26" rx="4"/><text x="397" y="141" text-anchor="middle" class="s">counter 3: 128–191</text>
+  <text x="482" y="141" class="s">…  ⊕ plaintext</text>
+  <path class="ln" d="M 240 150 V 166" marker-end="url(#ar)"/>
+  <rect class="g" x="10" y="168" width="462" height="24" rx="4"/><text x="241" y="184" text-anchor="middle" class="s">ciphertext</text>
+  <path class="ln thin dash" d="M 10 206 H 630"/>
+  <text x="10" y="226" class="s ac">Poly1305(r, s) runs over:</text>
+  <rect class="b" x="10" y="236" width="70" height="26" rx="4"/><text x="45" y="253" text-anchor="middle" class="s">AAD</text>
+  <rect class="z" x="82" y="236" width="40" height="26" rx="4"/><text x="102" y="253" text-anchor="middle" class="s">pad</text>
+  <rect class="g" x="124" y="236" width="150" height="26" rx="4"/><text x="199" y="253" text-anchor="middle" class="s">ciphertext</text>
+  <rect class="z" x="276" y="236" width="40" height="26" rx="4"/><text x="296" y="253" text-anchor="middle" class="s">pad</text>
+  <rect class="b" x="318" y="236" width="88" height="26" rx="4"/><text x="362" y="253" text-anchor="middle" class="s">len(AAD)</text>
+  <rect class="b" x="408" y="236" width="88" height="26" rx="4"/><text x="452" y="253" text-anchor="middle" class="s">len(ct)</text>
+  <path class="ln" d="M 496 249 H 552" marker-end="url(#ar)"/>
+  <rect class="g" x="554" y="236" width="76" height="26" rx="4"/><text x="592" y="253" text-anchor="middle" class="s">16-byte tag</text>
+  <text x="10" y="284" class="s">pad = zeros up to a 16-byte boundary; each length is 8 bytes, little-endian (RFC 8439)</text>
+</svg>

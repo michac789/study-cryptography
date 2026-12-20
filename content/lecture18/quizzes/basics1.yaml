@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of age, chunked AEAD, PGP and S/MIME, email in transit, XTS disk encryption and encryption at rest.
+description: Definitions and one-step applications of end-to-end encryption, prekeys and X3DH, the double ratchet, forward and post-compromise security, safety numbers, metadata, and group messaging with sender keys and MLS.
 questions:
-  - question: When you encrypt a file with age using a passphrase instead of a recipient's public key, how is the passphrase turned into a key?
+  - question: In an end-to-end encrypted messenger, what is the messaging server trusted to do?
     kind: Definition
     options:
-      - text: It is hashed once with SHA-256, which is fast and collision resistant
-        explanation: A single fast hash lets an attacker test billions of guesses per second (Lecture 8).
-      - text: With scrypt, a slow, memory-hard password KDF
+      - text: Decrypt messages to scan them, then re-encrypt them for the recipient
+        explanation: That's TLS to the server, where the server sees every message. End-to-end encryption exists to stop exactly this.
+      - text: Hold a copy of every user's private keys so that it can restore them on a new phone
+        explanation: A server holding private keys can read everything, so the encryption would no longer be end to end.
+      - text: Relay ciphertext and public keys, without reading message content
         correct: true
-        explanation: The scrypt-derived key wraps the file key, so every passphrase guess costs time and memory.
-      - text: It is used directly as the ChaCha20 key, padded to 32 bytes
-        explanation: A passphrase has far less entropy than a random 256-bit key, and padding it adds none.
-      - text: With X25519, by treating the passphrase as a private key
-        explanation: X25519 is for public-key recipients. A guessable passphrase would make a guessable private key.
+        explanation: The server is treated as untrusted for content. It queues ciphertext and hands out public keys, which is why key verification (safety numbers) still matters.
+      - text: Nothing at all; end-to-end messengers work without any server
+        explanation: Phones are often offline and behind NAT, so a server still relays messages and stores prekeys. It just can't read them.
 
-  - question: Why does a tool that encrypts multi-gigabyte files split the plaintext into chunks, each sealed with an AEAD?
-    kind: Application
-    options:
-      - text: AES-GCM and ChaCha20-Poly1305 only accept inputs of exactly 64 KiB
-        explanation: Both accept any length up to very large limits; 64 KiB is a design choice.
-      - text: Chunking hides the file's total size from an attacker
-        explanation: The number of chunks still reveals the size, to within one chunk.
-      - text: Each chunk can use a weaker key, which makes encryption faster
-        explanation: All chunks use a full-strength key; speed comes from streaming, not weaker keys.
-      - text: To stream the file, checking each piece before releasing it
-        correct: true
-        explanation: With one AEAD call over the whole file, nothing could safely be released until the single tag at the end was verified, and the whole file would have to fit in memory.
-
-  - question: A chunked file format includes a "this is the last chunk" flag in each chunk's authenticated data (or nonce). Which attack does the flag stop?
-    kind: Application
-    options:
-      - text: "Truncation: cutting chunks off the end of the file"
-        correct: true
-        explanation: The chunk that ends up last was sealed with the flag off, so its tag check fails. Without the flag, a shortened file would decrypt as if complete.
-      - text: Reordering two chunks in the middle of the file
-        explanation: The chunk index stops reordering; the final flag is about the end of the file.
-      - text: Reading one chunk's plaintext without the file key
-        explanation: The encryption protects secrecy; the flag only authenticates where the file ends.
-      - text: Brute-forcing the file key
-        explanation: The flag has nothing to do with key strength; a random 256-bit key already defeats brute force.
-
-  - question: How does OpenPGP encrypt one email to three recipients?
-    kind: Definition
-    options:
-      - text: It encrypts the whole body three times, once with each recipient's RSA public key
-        explanation: Public-key encryption is slow and takes only small inputs (Lecture 10), so the body is never encrypted with it directly.
-      - text: The three recipients agree a shared password in advance, and the body is encrypted with it
-        explanation: That would be symmetric-only, password-based encryption, not public-key PGP.
-      - text: A random session key encrypts the body once; that key is encrypted to each recipient
-        correct: true
-        explanation: This is hybrid encryption (Lecture 10). Each recipient decrypts their copy of the session key, then the body.
-      - text: The sender signs the body three times, once for each recipient
-        explanation: Signing proves who sent it; it doesn't hide the content.
-
-  - question: What is PGP's "web of trust"?
-    kind: Definition
-    options:
-      - text: A network of key servers that guarantee each key belongs to its owner
-        explanation: Key servers store and distribute keys; they don't verify who owns them.
-      - text: Users sign each other's keys and trust keys vouched for by people they trust
-        correct: true
-        explanation: It replaces certificate authorities with signatures between users.
-      - text: A chain of certificates from a root CA down to the user's certificate
-        explanation: That describes X.509 PKI, which S/MIME uses (Lecture 13).
-      - text: A protocol that encrypts the links between mail servers
-        explanation: That is STARTTLS, which protects mail in transit.
-
-  - question: What does S/MIME use to tell you which public key belongs to a recipient?
-    kind: Definition
-    options:
-      - text: X.509 certificates issued by certificate authorities
-        correct: true
-        explanation: Trust follows the certificate chain to a trusted root, as in TLS (Lecture 13); companies often run their own CA for mailboxes.
-      - text: A web of trust, where users sign each other's keys
-        explanation: That is PGP's model.
-      - text: The recipient's mail server, which looks the key up by DNS on every message
-        explanation: S/MIME doesn't depend on the mail server for keys; the certificate itself carries the public key.
-      - text: Nothing; S/MIME uses a password shared in advance
-        explanation: S/MIME is public-key based.
-
-  - question: SMTP servers use STARTTLS "opportunistically". What does that mean?
-    kind: Definition
-    options:
-      - text: TLS is used only for messages marked confidential by the sender
-        explanation: STARTTLS works per connection, not per message, and doesn't look at the content.
-      - text: The mail is encrypted end to end, but only if both users have keys
-        explanation: STARTTLS protects each hop between servers; every server still sees the plaintext.
-      - text: The server picks a random cipher on each connection to confuse attackers
-        explanation: Cipher choice is negotiated normally; randomness isn't the point.
-      - text: The sender uses TLS if the receiver offers it, otherwise plaintext
-        correct: true
-        explanation: So an active attacker who strips the STARTTLS offer gets plaintext. MTA-STS and DANE let a domain require TLS.
-
-  - question: Why don't full-disk encryption systems simply use AES-GCM for each sector?
+  - question: Why does Bob upload prekeys to the server before anyone writes to him?
     kind: Why not?
     options:
-      - text: AES-GCM is too slow for disks
-        explanation: GCM is very fast with AES hardware; speed isn't the obstacle.
-      - text: AES-GCM can't encrypt data whose length is a multiple of 512 bytes
-        explanation: GCM accepts any length.
-      - text: Ciphertext must fit the sector, with no room for a nonce or tag
+      - text: So that the server can decrypt Bob's first message and check it for spam
+        explanation: Prekeys are public keys. The server can't decrypt anything with them.
+      - text: So that Alice can run a key agreement with Bob while he is offline
         correct: true
-        explanation: The disk exposes fixed-size sectors, so the encryption must be length-preserving. XTS fits, at the cost of integrity.
-      - text: GCM nonces must be secret, and a disk has nowhere secret to keep them
-        explanation: Nonces are public (Lecture 7). The problem is that there's no space for them at all.
+        explanation: A live exchange needs both sides online. With Bob's identity key, signed prekey and a one-time prekey on the server, Alice computes the shared key alone and sends her first message straight away.
+      - text: Because X25519 public keys expire after one hour
+        explanation: X25519 keys don't expire. Signed prekeys are replaced now and then as good hygiene, not because of a built-in expiry.
+      - text: To replace TLS between the phone and the server
+        explanation: The connection to the server still uses TLS. Prekeys are for the end-to-end layer on top.
 
-  - question: In XTS disk encryption, what is the tweak?
+  - question: In X3DH, what is Bob's signed prekey signed with?
     kind: Definition
     options:
-      - text: The sector number, so equal data in two sectors encrypts differently
+      - text: The server's TLS certificate key
+        explanation: The server isn't trusted to vouch for keys in an end-to-end design.
+      - text: Alice's identity key
+        explanation: Alice hasn't even contacted Bob when he uploads his prekeys.
+      - text: A one-time prekey
+        explanation: One-time prekeys are used once in a key exchange; they don't sign anything.
+      - text: Bob's long-term identity key
         correct: true
-        explanation: The tweak is public and comes from the sector's position, so it needs no storage.
-      - text: A random value stored in a header in front of each sector
-        explanation: There's no room to store per-sector values; that is why XTS uses the position.
-      - text: The user's password, mixed into every 16-byte block
-        explanation: The password unlocks the disk key; it isn't the tweak.
-      - text: A 16-byte authentication tag kept for each sector
-        explanation: XTS has no tag; it provides no integrity.
+        explanation: Alice checks that signature (Lecture 13) with Bob's identity key, so the server can't swap in a signed prekey of its own without the identity key changing too.
 
-  - question: A cloud provider says your storage bucket is "encrypted at rest" with keys it manages. What does that mainly protect against?
+  - question: In the double ratchet's symmetric KDF chain, how is each message key produced?
+    kind: Definition
+    options:
+      - text: HMAC of the chain key with one constant; another gives the next chain key
+        correct: true
+        explanation: Message key = HMAC(chain key, 0x01), next chain key = HMAC(chain key, 0x02). Because HMAC is one-way, old keys can't be recomputed from new ones.
+      - text: By encrypting the message counter under the sender's long-term identity key
+        explanation: Identity keys are X25519/signing keys used in the handshake, not to make per-message keys.
+      - text: With a fresh `SecureRandom` value that the sender includes in the message header
+        explanation: Sending the key in the header would hand it to the server. The keys come from a chain both sides can compute.
+      - text: By hashing the previous message's plaintext with SHA-256
+        explanation: Plaintext is no secret from an attacker who can guess it; keys must come from secret key material.
+
+  - question: True or false. Once a message key has decrypted its message, the app should delete it.
+    kind: True / False
+    options:
+      - text: True, because a deleted key can't be stolen later, giving forward secrecy
+        correct: true
+        explanation: Deleting used message keys and old chain keys means a phone compromised later has nothing that decrypts recorded ciphertext.
+      - text: False, because the key is needed again to decrypt the message each time it's shown
+        explanation: The app decrypts once and keeps the plaintext in its local (device-encrypted) store. It doesn't keep the message key.
+      - text: True, because AES-GCM refuses to use a key twice
+        explanation: AES-GCM allows many messages per key with unique nonces (Lecture 9). Deletion is about forward secrecy, not a cipher rule.
+      - text: False, because the next chain key is computed from the message key
+        explanation: The next chain key comes from the chain key (with a different constant), not from the message key.
+
+  - question: When does the Diffie–Hellman ratchet turn?
+    kind: Definition
+    options:
+      - text: Once per message, together with the symmetric chain
+        explanation: The symmetric chain turns per message. A fresh X25519 exchange for every message isn't how the double ratchet works.
+      - text: Only when a user taps "verify safety number"
+        explanation: Verification compares fingerprints; it doesn't change keys.
+      - text: When the conversation changes direction
+        correct: true
+        explanation: The new sender makes a fresh ratchet key pair; its public key rides in the message header, and the new DH output is mixed into the root key to start new chains.
+      - text: Once a year, when the identity key is renewed
+        explanation: Identity keys are long-term and usually stay the same for the life of the install.
+
+  - question: An attacker copies all the keys off Alice's phone once, then loses access. Alice and Bob keep chatting. Which property means their later messages become safe again?
     kind: Application
     options:
-      - text: Someone who steals your cloud access key and downloads the files
-        explanation: The service decrypts for every authorised request, including one made with stolen credentials.
-      - text: Data on a physical drive that is stolen or thrown away
+      - text: Forward secrecy
+        explanation: Forward secrecy protects messages from before the theft. This question is about messages after it.
+      - text: Post-compromise security
         correct: true
-        explanation: The bits on the drive are ciphertext. Anyone the service lets in still sees plaintext.
-      - text: A bug in your app that returns other users' files
-        explanation: The app reads through the service, which decrypts transparently.
-      - text: Tampering, because at-rest encryption proves every file is unchanged
-        explanation: "\"Encrypted at rest\" is about secrecy on the media; it says nothing about who may change files through the service."
+        explanation: Within about a round trip, Alice's phone starts using a fresh ratchet key the attacker never saw, so the new chains are out of their reach. This "self-healing" needs the attacker to be gone.
+      - text: Non-repudiation
+        explanation: That's about proving who signed something (Lecture 13), not recovering from a key theft.
+      - text: Metadata protection
+        explanation: Metadata is about who talks to whom and when. It doesn't heal a key compromise.
+
+  - question: What do safety numbers let two users check?
+    kind: Definition
+    options:
+      - text: That their messages were delivered in order
+        explanation: Message numbers in the headers handle ordering.
+      - text: That the server deleted their messages
+        explanation: Nothing on the client can prove what a server did with its storage.
+      - text: That each holds the real identity key of the other, so no one sits in the middle
+        correct: true
+        explanation: A safety number is a fingerprint of both identity keys. If the numbers match on both phones, the server didn't substitute a key.
+      - text: That their phones run the same app version
+        explanation: Safety numbers are computed from keys, not software versions.
+
+  - question: Which of these does end-to-end encryption on its own NOT hide from the messaging server?
+    kind: Definition
+    options:
+      - text: The text of the messages
+        explanation: Content is exactly what end-to-end encryption hides.
+      - text: The attached photos
+        explanation: Attachments are encrypted end to end too (typically with their own key, sent inside the encrypted message).
+      - text: Who messaged whom, and when
+        correct: true
+        explanation: This is metadata. The server has to route messages, so it typically sees senders, recipients, times, sizes and IP addresses unless extra measures (such as sealed sender) reduce it.
+      - text: The message keys
+        explanation: Message keys never leave the devices.
+
+  - question: What does MLS (RFC 9420) use to make group key changes cheap in large groups?
+    kind: Definition
+    options:
+      - text: A single shared password per group
+        explanation: A static shared secret would give neither forward secrecy nor any way to remove a member.
+      - text: A binary tree of key pairs, with members at the leaves
+        correct: true
+        explanation: This is TreeKEM. A change re-keys one leaf-to-root path, which touches about log₂(n) nodes, so adding, removing or healing costs about log₂(n) encryptions instead of n.
+      - text: Pairwise 1:1 sessions between every two members
+        explanation: That's the simple approach for small groups; each message is then encrypted n − 1 times.
+      - text: The server holds the group key and re-encrypts messages for each member
+        explanation: Then the server could read the group. MLS keeps the delivery service untrusted.

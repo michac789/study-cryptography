@@ -1,0 +1,25 @@
+<svg viewBox="0 0 640 236">
+  <text x="10" y="20" class="h">Cost of one guess: the attacker pays it for every candidate</text>
+  <rect class="z" x="6" y="32" width="310" height="196" rx="8"/>
+  <rect class="za" x="324" y="32" width="310" height="196" rx="8"/>
+  <g text-anchor="middle">
+    <text x="161" y="54" class="h">Fast hash: SHA-256(password)</text>
+    <text x="479" y="54" class="h">Password hash: PBKDF2, 600,000 iterations</text>
+    <text x="161" y="80" class="s">one guess = 1 SHA-256</text>
+    <text x="479" y="80" class="s">one guess = 600,000 HMACs ≈ 1.2 million SHA-256 runs</text>
+  </g>
+  <rect class="r" x="146" y="92" width="30" height="20" rx="3"/>
+  <rect class="g" x="344" y="92" width="270" height="20" rx="3"/>
+  <text x="479" y="106" text-anchor="middle" class="s">work per guess: about a million times more</text>
+  <text x="184" y="106" class="s">work per guess: 1</text>
+  <g text-anchor="middle">
+    <text x="161" y="134" class="s">one GPU: about 10¹⁰ guesses per second</text>
+    <text x="479" y="134" class="s">same GPU: about 10¹⁰ ÷ 10⁶ = 10⁴ guesses per second</text>
+    <text x="161" y="164" class="s">every 8-lowercase-letter password</text>
+    <text x="479" y="164" class="s">every 8-lowercase-letter password</text>
+    <text x="161" y="180" class="s">(26⁸ ≈ 2.1 × 10¹¹ candidates)</text>
+    <text x="479" y="180" class="s">(26⁸ ≈ 2.1 × 10¹¹ candidates)</text>
+    <text x="161" y="210" class="h bd">≈ 21 seconds</text>
+    <text x="479" y="210" class="h gd">≈ 2.1 × 10⁷ s ≈ 8 months, per user</text>
+  </g>
+</svg>

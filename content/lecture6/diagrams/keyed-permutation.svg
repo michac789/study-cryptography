@@ -1,0 +1,41 @@
+<svg viewBox="0 0 640 214">
+  <text x="10" y="18" class="h">A block cipher is a scrambling table chosen by the key (toy: 2-bit blocks)</text>
+  <text x="40" y="44" class="s fa">key K₁</text>
+  <g text-anchor="middle">
+    <rect class="b" x="30" y="56" width="44" height="22" rx="4"/><text x="52" y="71" class="s">00</text>
+    <rect class="b" x="30" y="86" width="44" height="22" rx="4"/><text x="52" y="101" class="s">01</text>
+    <rect class="b" x="30" y="116" width="44" height="22" rx="4"/><text x="52" y="131" class="s">10</text>
+    <rect class="b" x="30" y="146" width="44" height="22" rx="4"/><text x="52" y="161" class="s">11</text>
+    <rect class="a" x="170" y="56" width="44" height="22" rx="4"/><text x="192" y="71" class="s">00</text>
+    <rect class="a" x="170" y="86" width="44" height="22" rx="4"/><text x="192" y="101" class="s">01</text>
+    <rect class="a" x="170" y="116" width="44" height="22" rx="4"/><text x="192" y="131" class="s">10</text>
+    <rect class="a" x="170" y="146" width="44" height="22" rx="4"/><text x="192" y="161" class="s">11</text>
+  </g>
+  <path class="ln acc" d="M 76 67 L 168 127 M 76 97 L 168 157 M 76 127 L 168 97 M 76 157 L 168 67" marker-end="url(#ara)"/>
+  <text x="52" y="188" text-anchor="middle" class="s">P</text>
+  <text x="192" y="188" text-anchor="middle" class="s">E(K₁, P)</text>
+  <text x="122" y="206" text-anchor="middle" class="s">D(K₁, ·) follows the lines back</text>
+
+  <text x="270" y="44" class="s gd">key K₂: a different table</text>
+  <g text-anchor="middle">
+    <rect class="b" x="260" y="56" width="44" height="22" rx="4"/><text x="282" y="71" class="s">00</text>
+    <rect class="b" x="260" y="86" width="44" height="22" rx="4"/><text x="282" y="101" class="s">01</text>
+    <rect class="b" x="260" y="116" width="44" height="22" rx="4"/><text x="282" y="131" class="s">10</text>
+    <rect class="b" x="260" y="146" width="44" height="22" rx="4"/><text x="282" y="161" class="s">11</text>
+    <rect class="g" x="400" y="56" width="44" height="22" rx="4"/><text x="422" y="71" class="s">00</text>
+    <rect class="g" x="400" y="86" width="44" height="22" rx="4"/><text x="422" y="101" class="s">01</text>
+    <rect class="g" x="400" y="116" width="44" height="22" rx="4"/><text x="422" y="131" class="s">10</text>
+    <rect class="g" x="400" y="146" width="44" height="22" rx="4"/><text x="422" y="161" class="s">11</text>
+  </g>
+  <path class="ln gl" d="M 306 67 L 398 97 M 306 97 L 398 67 M 306 127 L 398 157 M 306 157 L 398 127" marker-end="url(#ar)"/>
+  <text x="282" y="188" text-anchor="middle" class="s">P</text>
+  <text x="422" y="188" text-anchor="middle" class="s">E(K₂, P)</text>
+
+  <rect class="z" x="468" y="50" width="166" height="124" rx="6"/>
+  <text x="478" y="70" class="h">Every output is used</text>
+  <text x="478" y="86" class="h">exactly once</text>
+  <text x="478" y="106" class="s">so it can be undone</text>
+  <text x="478" y="126" class="s">AES: the same idea with</text>
+  <text x="478" y="142" class="s ac">2¹²⁸ possible 16-byte blocks</text>
+  <text x="478" y="158" class="s">computed, never stored</text>
+</svg>

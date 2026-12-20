@@ -1,30 +1,30 @@
 {
-  "title": "Public-Key Crypto I: Key Exchange",
+  "title": "Authenticated Encryption (AEAD)",
   "chapters": [
     {
       "id": "intro",
-      "title": "The key-distribution problem",
+      "title": "Encryption isn't enough",
       "color": "#5cc8e0"
     },
     {
-      "id": "dh",
-      "title": "Diffie–Hellman",
+      "id": "aead",
+      "title": "One primitive: AEAD",
       "color": "#f08a4b"
     },
     {
-      "id": "mitm",
-      "title": "Man in the middle",
-      "color": "#ee86b4"
+      "id": "ciphers",
+      "title": "Inside AES-GCM & ChaCha20-Poly1305",
+      "color": "#f0b349"
     },
     {
-      "id": "ec",
-      "title": "Elliptic curves and X25519",
-      "color": "#f0b349",
+      "id": "nonce",
+      "title": "The nonce rules",
+      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "fs",
-      "title": "Forward secrecy",
+      "id": "java",
+      "title": "AEAD in Java",
       "color": "#a99bf5"
     },
     {
@@ -41,212 +41,285 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Every cipher so far needed a key both sides already share. Today: how two strangers agree on one, in public."
+          "text": "Encryption hides a message. A MAC proves nobody changed it. Real systems need both, every time.",
+          "tts": "Encryption hides a message. A mack proves nobody changed it. Real systems need both, every time."
         }
       ]
     },
     {
-      "id": "problem",
+      "id": "malleable",
       "chapter": "intro",
-      "title": "The key-distribution problem",
+      "title": "Encryption alone is malleable",
       "beats": [
         {
-          "text": "AES-GCM and HMAC both assume Alice and Bob already hold the same secret key. But how did it get there?",
-          "tts": "A E S G C M and H mack both assume Alice and Bob already hold the same secret key. But how did it get there?"
+          "text": "As Lectures 6 and 8 showed, CTR mode and stream ciphers just XOR a keystream onto the plaintext.",
+          "tts": "As Lectures 6 and 8 showed, C T R mode and stream ciphers just X OR a keystream onto the plaintext."
         },
         {
-          "text": "Meeting in person doesn't scale. A thousand people who all want private pairs need almost half a million keys."
-        },
-        {
-          "text": "And on the internet, an eavesdropper, Eve, can read every message. We need to agree on a key while she listens."
+          "text": "So Mallory flips one ciphertext bit, the same plaintext bit flips, and pay 100 becomes pay 900, with no error. Encryption never proves integrity.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "paint",
-      "chapter": "dh",
-      "title": "Mixing paint",
+      "id": "etm",
+      "chapter": "aead",
+      "title": "Encrypt-then-MAC",
       "beats": [
         {
-          "text": "In 1976, Diffie and Hellman showed how. The classic picture uses paint.",
-          "tts": "In nineteen seventy-six, Diffie and Hellman showed how. The classic picture uses paint."
+          "text": "The older recipe glues two primitives together. First encrypt, with one key."
         },
         {
-          "text": "Alice and Bob agree on a common colour in public. Each mixes in a secret colour of their own, and sends the mixture."
+          "text": "Then compute an HMAC over the IV and the ciphertext, with a second key, and send the tag along.",
+          "tts": "Then compute an H mack over the I V and the ciphertext, with a second key, and send the tag along."
         },
         {
-          "text": "Each then adds their own secret to the other's mixture. Both end up with the same final colour."
+          "text": "The receiver checks the tag first, in constant time, and only decrypts if it matches."
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "chapter": "aead",
+      "title": "Why the order matters",
+      "beats": [
+        {
+          "text": "MAC-then-encrypt hides the MAC inside the encryption, so the receiver must decrypt and unpad before it can check the MAC.",
+          "tts": "Mack then encrypt hides the mack inside the encryption, so the receiver must decrypt and unpad before it can check the mack."
         },
         {
-          "text": "Eve saw the common colour and both mixtures. But un-mixing paint is hard, so she can't make the final colour.",
+          "text": "Padding errors then leak: Lecture 6's padding oracle. Lucky 13 read them from timing alone.",
+          "tts": "Padding errors then leak: Lecture 6's padding oracle. Lucky thirteen read them from timing alone."
+        },
+        {
+          "text": "Encrypt-and-MAC sends a MAC of the plaintext in the clear. Same plaintext, same tag: an eavesdropper sees which messages repeat.",
+          "tts": "Encrypt and mack sends a mack of the plaintext in the clear. Same plaintext, same tag: an eavesdropper sees which messages repeat."
+        },
+        {
+          "text": "Encrypt-then-MAC rejects forgeries unread, but two keys and two steps are easy to get wrong.",
+          "tts": "Encrypt then mack rejects forgeries unread, but two keys and two steps are easy to get wrong."
+        }
+      ]
+    },
+    {
+      "id": "aead",
+      "chapter": "aead",
+      "title": "Authenticated encryption",
+      "beats": [
+        {
+          "text": "AEAD does both jobs in one primitive: authenticated encryption with associated data.",
+          "tts": "A E A D does both jobs in one primitive: authenticated encryption with associated data."
+        },
+        {
+          "text": "In go a key, a nonce, the plaintext, and optional associated data. Out comes the ciphertext plus a 16-byte tag."
+        },
+        {
+          "text": "Decryption gives back the plaintext, or it fails. Nothing in between.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "gcm",
+      "chapter": "ciphers",
+      "title": "AES-GCM",
+      "beats": [
+        {
+          "text": "The most common AEAD is AES-GCM: counter mode plus a tag. Each counter block is the 96-bit nonce, then a 32-bit counter.",
+          "tts": "The most common A E A D is A E S G C M: counter mode plus a tag. Each counter block is the 96-bit nonce, then a 32-bit counter."
+        },
+        {
+          "text": "Counter 1 is set aside for the tag. The data uses counters 2, 3, 4, and onward."
+        },
+        {
+          "text": "So a message gets 2 to the 32, minus 2, blocks of 16 bytes: about 64 gigabytes.",
+          "tts": "So a message gets two to the 32, minus 2, blocks of 16 bytes: about 64 gigabytes."
+        },
+        {
+          "text": "The tag is GHASH of the AAD and ciphertext, XORed with AES of nonce and counter 1: a one-time mask.",
+          "tts": "The tag is G hash of the A A D and ciphertext, X ORed with A E S of nonce and counter 1: a one-time mask."
+        }
+      ]
+    },
+    {
+      "id": "ghash",
+      "chapter": "ciphers",
+      "title": "GHASH",
+      "beats": [
+        {
+          "text": "GHASH is Lecture 5's Poly1305 idea. Its secret point, the hash key H, is AES of an all-zero block.",
+          "tts": "G hash is Lecture 5's Poly thirteen oh five idea. Its secret point, the hash key H, is A E S of an all-zero block."
+        },
+        {
+          "text": "The AAD, the ciphertext, and a lengths block, in 16-byte blocks, are the coefficients.",
+          "tts": "The A A D, the ciphertext, and a lengths block, in 16-byte blocks, are the coefficients."
+        },
+        {
+          "text": "GHASH evaluates that polynomial at H: AAD times H to the 4, plus C1 times H cubed, plus C2 times H squared, plus lengths times H.",
+          "tts": "G hash evaluates that polynomial at H: A A D times H to the 4, plus C 1 times H cubed, plus C 2 times H squared, plus lengths times H.",
           "hold": 0.4
+        },
+        {
+          "text": "Plus is XOR; times is multiplication of 128-bit blocks, like Lecture 7's bytes as polynomials, but 128 bits wide.",
+          "tts": "Plus is X OR; times is multiplication of 128-bit blocks, like Lecture 7's bytes as polynomials, but 128 bits wide."
+        },
+        {
+          "text": "In practice it's a chain: XOR in a block, multiply by H, repeat.",
+          "tts": "In practice it's a chain: X OR in a block, multiply by H, repeat.",
+          "hold": 0.6
+        },
+        {
+          "text": "Then the mask is XORed on. Like Poly1305's s, it hides the value, if the nonce is new.",
+          "tts": "Then the mask is X ORed on. Like Poly thirteen oh five's s, it hides the value, if the nonce is new."
         }
       ]
     },
     {
-      "id": "numbers",
-      "chapter": "dh",
-      "title": "With numbers",
+      "id": "chacha",
+      "chapter": "ciphers",
+      "title": "ChaCha20-Poly1305",
       "beats": [
         {
-          "text": "Now with numbers. The public values are a prime, p = 23, and a generator, g = 5.",
-          "tts": "Now with numbers. The public values are a prime, p equals 23, and a generator, g equals 5."
+          "text": "ChaCha20-Poly1305 pairs Lecture 8's ChaCha20 with Poly1305.",
+          "tts": "Cha Cha twenty Poly thirteen oh five pairs Lecture 8's Cha Cha twenty with Poly thirteen oh five."
         },
         {
-          "text": "Alice picks the secret a = 6, and sends A = 5^6 mod 23, which is 8.",
-          "tts": "Alice picks the secret, a equals 6, and sends big A, 5 to the 6, mod 23, which is 8."
+          "text": "First, run ChaCha20 with block counter 0. Its first 32 bytes become this message's Poly1305 key, r and s. The rest is thrown away.",
+          "tts": "First, run Cha Cha twenty with block counter zero. Its first 32 bytes become this message's Poly thirteen oh five key, r and s. The rest is thrown away.",
+          "hold": 0.3
         },
         {
-          "text": "Bob picks b = 15, and sends B = 5^15 mod 23, which is 19.",
-          "tts": "Bob picks b equals 15, and sends big B, 5 to the 15, mod 23, which is 19."
+          "text": "The data is encrypted with counters 1, 2, 3, and onward."
         },
         {
-          "text": "Alice computes 19^6 mod 23. Bob computes 8^15 mod 23. Both get 2: the shared secret.",
-          "tts": "Alice computes 19 to the 6, mod 23. Bob computes 8 to the 15, mod 23. Both get 2: the shared secret."
+          "text": "Poly1305 then covers the AAD, zero padding, the ciphertext, more padding, and the two lengths.",
+          "tts": "Poly thirteen oh five then covers the A A D, zero padding, the ciphertext, more padding, and the two lengths."
         },
         {
-          "text": "It works because both equal 5 to the power 6 × 15, mod 23.",
-          "tts": "It works because both equal 5 to the power 6 times 15, mod 23.",
+          "text": "Both are safe defaults: AES-GCM with AES hardware, ChaCha20 in plain software.",
+          "tts": "Both are safe defaults: A E S G C M with A E S hardware, Cha Cha twenty in plain software."
+        }
+      ]
+    },
+    {
+      "id": "cbcmac",
+      "chapter": "ciphers",
+      "title": "CBC-MAC and CMAC",
+      "beats": [
+        {
+          "text": "You can also build a MAC from a block cipher. CBC-MAC runs AES in CBC mode from a zero IV and keeps only the last block as the tag.",
+          "tts": "You can also build a MAC from a block cipher. C B C mack runs A E S in C B C mode from a zero I V and keeps only the last block as the tag."
+        },
+        {
+          "text": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t1 and t2.",
+          "tts": "It's only safe for messages of one fixed length. Take two one-block messages and their tags, t one and t two."
+        },
+        {
+          "text": "Now send m1, then m2 XOR t1. After m1 the chain holds t1, so the XOR cancels, AES sees m2 alone, and out comes t2: a valid tag.",
+          "tts": "Now send m one, then m two X OR t one. After m one the chain holds t one, so the X OR cancels, A E S sees m two alone, and out comes t two: a valid tag.",
           "hold": 0.5
+        },
+        {
+          "text": "CMAC fixes this by XORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from.",
+          "tts": "See-mack fixes this by X ORing a secret subkey into the last block, so a tag is never a state anyone can keep chaining from."
+        },
+        {
+          "text": "AES-CCM, in Wi-Fi and Bluetooth, runs CBC-MAC over an input that starts with its lengths.",
+          "tts": "A E S C C M, in Wi-Fi and Bluetooth, runs C B C mack over an input that starts with its lengths."
         }
       ]
     },
     {
-      "id": "dlog",
-      "chapter": "dh",
-      "title": "The discrete logarithm",
+      "id": "aad",
+      "chapter": "ciphers",
+      "title": "Associated data",
       "beats": [
         {
-          "text": "Eve sees 23, 5, 8 and 19. To get the secret she needs a or b: which power of 5 gives 8?"
+          "text": "Associated data is authenticated but not encrypted: a label the ciphertext is glued to."
         },
         {
-          "text": "That's the discrete logarithm problem. Powers of 5 mod 23 jump around with no pattern, so she has to search.",
-          "tts": "That's the discrete logarithm problem. Powers of 5, mod 23, jump around with no pattern, so she has to search."
+          "text": "A database encrypts user 42's tax ID. Mallory copies that ciphertext into her own row, user 77.",
+          "tts": "A database encrypts user 42's tax I D. Mallory copies that ciphertext into her own row, user 77."
         },
         {
-          "text": "With 23 that takes a moment. Real Diffie–Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time.",
-          "tts": "With 23 that takes a moment. Real Diffie Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time."
-        },
-        {
-          "text": "Forward is fast; backward is infeasible. That one-way step is what public-key crypto is built on."
+          "text": "Without AAD, it decrypts fine and shows her that data. With the row ID as AAD, the tag fails.",
+          "tts": "Without A A D, it decrypts fine and shows her that data. With the row I D as A A D, the tag fails."
         }
       ]
     },
     {
-      "id": "mitm",
-      "chapter": "mitm",
-      "title": "Man in the middle",
+      "id": "nonce",
+      "chapter": "nonce",
+      "title": "Unique per key",
       "beats": [
         {
-          "text": "But Diffie–Hellman has a blind spot: it doesn't tell you who is on the other end.",
-          "tts": "But Diffie Hellman has a blind spot: it doesn't tell you who is on the other end."
+          "text": "Never reuse a nonce with a key. Unlike Lecture 6's CBC IV, it needn't be unpredictable: AES only sees nonce and counter, never your data.",
+          "tts": "Never reuse a nonce with a key. Unlike Lecture 6's C B C I V, it needn't be unpredictable: A E S only sees nonce and counter, never your data."
         },
         {
-          "text": "Mallory sits in the middle, picks her own secret, 3, and swaps her public value, 10, into both directions."
+          "text": "With n random 96-bit nonces, the birthday bound puts the chance of a repeat at about n squared over 2 to the 97.",
+          "tts": "With n random 96-bit nonces, the birthday bound puts the chance of a repeat at about n squared over two to the 97."
         },
         {
-          "text": "Now Alice shares the key 6 with Mallory, and Bob shares the key 5 with Mallory. Neither shares a key with the other."
+          "text": "For n = 2 to the 32: 2 to the 64 over 2 to the 97 is 2 to the minus 33, about one in 8.6 billion. That's NIST's cap per key.",
+          "tts": "For n equals two to the 32: two to the 64 over two to the 97 is two to the minus 33, about one in 8.6 billion. That's nist's cap per key."
         },
         {
-          "text": "Mallory decrypts, reads, re-encrypts and forwards every message. A passive eavesdropper is beaten; an active attacker is not."
+          "text": "At 2 to the 48, a repeat is likely, and a busy service hits 2 to the 32 in days: random nonces are borderline at scale.",
+          "tts": "At two to the 48, a repeat is likely, and a busy service hits two to the 32 in days: random nonces are borderline at scale."
+        },
+        {
+          "text": "So use a counter that survives restarts, rotate keys, or XChaCha20-Poly1305, with Lecture 8's 192-bit nonce.",
+          "tts": "So use a counter that survives restarts, rotate keys, or X Cha Cha twenty Poly thirteen oh five, with Lecture 8's 192-bit nonce."
         }
       ]
     },
     {
-      "id": "auth",
-      "chapter": "mitm",
-      "title": "Authenticate the exchange",
+      "id": "reuse",
+      "chapter": "nonce",
+      "title": "What nonce reuse breaks",
       "beats": [
         {
-          "text": "So a key exchange must be authenticated: each side checks that the public value really came from the other."
+          "text": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad.",
+          "tts": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad."
         },
         {
-          "text": "SSH remembers a server's key the first time you connect, and warns loudly if it ever changes.",
-          "tts": "S S H remembers a server's key the first time you connect, and warns loudly if it ever changes."
+          "text": "In GCM, both messages also get the same mask. XOR the two tags, and the mask cancels.",
+          "tts": "In G C M, both messages also get the same mask. X OR the two tags, and the mask cancels."
         },
         {
-          "text": "Messengers let you compare safety numbers. On the web, a trusted third party vouches for the server's key."
+          "text": "What's left is an equation in H with public coefficients. Solve it, and forge any tag.",
+          "hold": 0.4
         },
         {
-          "text": "Without authentication, Diffie–Hellman only stops eavesdroppers.",
-          "tts": "Without authentication, Diffie Hellman only stops eavesdroppers."
-        }
-      ]
-    },
-    {
-      "id": "curves",
-      "chapter": "ec",
-      "title": "Elliptic curves",
-      "beats": [
-        {
-          "text": "Diffie–Hellman with a prime needs big numbers: about 3072 bits for 128-bit security.",
-          "tts": "Diffie Hellman with a prime needs big numbers: about 3072 bits for one twenty-eight bit security."
+          "text": "It's Lecture 5's mod 13 toy: subtracting two tags cancelled s and left 3 r = 9, so r = 3.",
+          "tts": "It's Lecture 5's mod 13 toy: subtracting two tags cancelled s and left 3 r equals 9, so r equals 3."
         },
         {
-          "text": "Elliptic curves play the same game with points on a curve. Adding a point to itself many times is fast; finding how many times is hard."
-        },
-        {
-          "text": "The best known attacks are much slower here, so a 256-bit key gives about 128-bit security, with far less work.",
-          "tts": "The best known attacks are much slower here, so a 256 bit key gives about one twenty-eight bit security, with far less work."
-        },
-        {
-          "text": "You don't need the maths. You need a good, standard curve."
-        }
-      ]
-    },
-    {
-      "id": "x25519",
-      "chapter": "ec",
-      "title": "X25519",
-      "beats": [
-        {
-          "text": "Today's default is X25519: Diffie–Hellman on Curve25519, from RFC 7748.",
-          "tts": "Today's default is X twenty-five five nineteen: Diffie Hellman on Curve twenty-five five nineteen, from R F C 7748."
-        },
-        {
-          "text": "Private and public keys are just 32 bytes, and it's fast."
-        },
-        {
-          "text": "It was designed to be hard to get wrong: constant-time code is natural, and every 32-byte string is a valid public key, so there's no on-curve check to forget."
+          "text": "In ChaCha20-Poly1305, the same nonce gives the same r and s: the same forgery. One repeat breaks both promises.",
+          "tts": "In Cha Cha twenty Poly thirteen oh five, the same nonce gives the same r and s: the same forgery. One repeat breaks both promises."
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "ec",
-      "title": "X25519 in Java",
+      "chapter": "java",
+      "title": "AES-GCM in Java",
       "beats": [
         {
-          "text": "In Java 21, KeyPairGenerator makes an X25519 key pair. Each side sends only its public key.",
-          "tts": "In Java 21, Key Pair Generator makes an X twenty-five five nineteen key pair. Each side sends only its public key."
+          "text": "In Java, ask Cipher for AES/GCM/NoPadding, with a fresh 12-byte nonce from SecureRandom.",
+          "tts": "In Java, ask Cipher for A E S, G C M, no padding, with a fresh 12-byte nonce from Secure Random."
         },
         {
-          "text": "KeyAgreement takes your private key and their public key, and generateSecret returns 32 shared bytes.",
-          "tts": "Key Agreement takes your private key and their public key, and generate Secret returns 32 shared bytes."
+          "text": "Pass a GCMParameterSpec with a 128-bit tag, add the AAD, and doFinal returns ciphertext plus tag.",
+          "tts": "Pass a G C M Parameter Spec with a 128-bit tag, add the A A D, and do final returns ciphertext plus tag."
         },
         {
-          "text": "Don't use those bytes directly as an AES key. Run them through HKDF, from Lecture 8, with a label for each key.",
-          "tts": "Don't use those bytes directly as an A E S key. Run them through H K D F, from Lecture 8, with a label for each key."
-        }
-      ]
-    },
-    {
-      "id": "forward",
-      "chapter": "fs",
-      "title": "Forward secrecy",
-      "beats": [
-        {
-          "text": "One more choice: how long a key pair lives. Suppose a server reuses one static key for years."
+          "text": "Store the nonce in front: it isn't secret."
         },
         {
-          "text": "An attacker records the traffic today. Years later the static key leaks, and every recorded session can be decrypted."
-        },
-        {
-          "text": "With ephemeral keys, every session uses a fresh key pair, deleted afterwards. A later leak reveals no past session. That's forward secrecy."
-        },
-        {
-          "text": "The long-term key then only authenticates. TLS 1.3 dropped static key exchange, so certificate handshakes always use ephemeral Diffie–Hellman.",
-          "tts": "The long-term key then only authenticates. T L S one point three dropped static key exchange, so certificate handshakes always use ephemeral Diffie Hellman."
+          "text": "Any wrong key, nonce, AAD or bit throws AEADBadTagException: an attack, not a retry. ChaCha20-Poly1305 works the same way.",
+          "tts": "Any wrong key, nonce, A A D or bit throws an A E A D Bad Tag Exception: an attack, not a retry. Cha Cha twenty Poly thirteen oh five works the same way."
         }
       ]
     },
@@ -256,15 +329,8 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet key exchange in every TLS handshake: browsers and servers typically send X25519 key shares.",
-          "tts": "You'll meet key exchange in every T L S handshake: browsers and servers typically send X twenty-five five nineteen key shares."
-        },
-        {
-          "text": "In SSH, where curve25519 is widely used, and in VPNs such as WireGuard.",
-          "tts": "In S S H, where curve twenty-five five nineteen is widely used, and in V P Ns such as Wire Guard."
-        },
-        {
-          "text": "And in end-to-end encrypted messengers, which keep running fresh exchanges as you chat."
+          "text": "You'll meet AEAD in encrypted database fields and cookies, and in every TLS 1.3 record.",
+          "tts": "You'll meet A E A D in encrypted database fields and cookies, and in every T L S one point three record."
         }
       ]
     },
@@ -274,9 +340,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Diffie–Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X25519, derive keys with HKDF, and keep keys ephemeral.",
-          "tts": "Diffie Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X twenty-five five nineteen, derive keys with H K D F, and keep keys ephemeral.",
-          "hold": 1.5
+          "text": "Encrypt and authenticate in one step. Bind context with AAD. Never reuse a nonce with a key. Use AES-GCM or ChaCha20-Poly1305.",
+          "tts": "Encrypt and authenticate in one step. Bind context with A A D. Never reuse a nonce with a key. Use A E S G C M or Cha Cha twenty Poly thirteen oh five.",
+          "hold": 0.8
         }
       ]
     }

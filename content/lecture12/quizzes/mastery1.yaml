@@ -1,146 +1,171 @@
 title: Mastery 1
 level: mastery
-description: Toy-curve calculations, recovering a key from a reused nonce, nonce and validation bugs in Java, malleability, curve choice, plus 2 open-ended questions.
+description: Reasoning about RSA and hybrid encryption, with toy-RSA calculations, Java code reviews of padding, OAEP parameters and hybrid designs, a deterministic-encryption scenario, plus 2 open-ended questions.
 questions:
-  - question: On the toy curve y² = x³ + 2x + 2 mod 17, compute G + 3G with G = (5, 1) and 3G = (10, 6). Which point do you get?
+  - question: A toy RSA key uses p = 7, q = 13 and the public exponent e = 5. What is the private exponent d?
     kind: Calculation
     options:
-      - text: (15, 7)
-        explanation: That isn't on the curve. Recheck x₃ = m² − x₁ − x₂ with m = 1.
-      - text: (3, 16)
-        explanation: That's 15G, the mirror image of the answer. You skipped the final flip, or flipped twice.
-      - text: (3, 1), which is 4G
+      - text: "17"
+        explanation: 5 × 17 = 85 = 72 + 13, which is 13 mod 72, not 1.
+      - text: "65"
+        explanation: 5 × 65 = 325 = 4 × 72 + 37, so this doesn't work either. Use φ(n) = 6 × 12 = 72.
+      - text: "29"
         correct: true
-        explanation: "Slope m = (6 − 1)/(10 − 5) = 5/5 = 1. x₃ = 1 − 5 − 10 = −14 ≡ 3. y₃ = 1 · (5 − 3) − 1 = 1. So G + 3G = (3, 1) = 4G, as the table of multiples says."
-      - text: O, because 5 and 10 are both multiples of 5
-        explanation: O only comes from P + (−P), which needs equal x coordinates.
+        explanation: φ(n) = (7 − 1)(13 − 1) = 72, and 5 × 29 = 145 = 2 × 72 + 1, so e × d = 1 (mod 72). Check with n = 91 and m = 10 → c = 10⁵ mod 91 = 82, and 82²⁹ mod 91 = 10.
+      - text: "73"
+        explanation: That is the inverse of 5 mod n = 91 (5 × 73 = 365 = 4 × 91 + 1). d must be found mod φ(n) = 72.
 
-  - question: |
-      Two toy ECDSA signatures (n = 19) were made with the same key. Message 1 has hash z₁ = 3 and signature (r, s₁) = (6, 7); message 2 has z₂ = 9 and (r, s₂) = (6, 10). Useful inverses mod 19: 3⁻¹ = 13 and 6⁻¹ = 16. What are the nonce k and the private key d?
+  - question: With the toy key (n, e, d) = (55, 3, 27), Bob receives c = 13, the encryption of m = 7. Mallory, who only has the public key, replaces it with c' = 13 × 3³ mod 55. What does Bob's decryption return?
     kind: Calculation
     options:
-      - text: k = 2, d = 5
+      - text: "21"
         correct: true
-        explanation: "k = (z₁ − z₂)/(s₁ − s₂) = (−6)/(−3) = 2. d = (s₁·k − z₁)/r = (14 − 3)/6 = 11 · 16 = 176 ≡ 5 (mod 19). Check: 5G = (9, 16) is the public key, and 2G = (6, 3) has x = 6 = r."
-      - text: k = 3, d = 7
-        explanation: Those are the video's values, from different signatures. Redo k = (3 − 9)/(7 − 10).
-      - text: k = 2, d = 11
-        explanation: 11 is s₁·k − z₁ before dividing by r = 6. Multiply by 6⁻¹ = 16 and reduce mod 19.
-      - text: The key can't be found, because the hashes are different
-        explanation: Different messages are exactly the case that leaks the key; the same r shows k was reused.
+        explanation: 3³ = 27 and 13 × 27 = 351 = 6 × 55 + 21, so c' = 21, which is the encryption of 3 × 7 = 21. Textbook RSA is malleable — (3m)ᵉ = 3ᵉ × mᵉ — and decryption gives no error.
+      - text: "7, because Mallory doesn't know d"
+        explanation: She doesn't need d. Multiplying by 3ᵉ, computed with the public e, multiplies the plaintext by 3.
+      - text: "10, because the change adds 3 to the message"
+        explanation: Multiplying ciphertexts multiplies plaintexts; it doesn't add.
+      - text: An error, because the ciphertext was modified
+        explanation: Textbook RSA has no padding or tag to check, so any number below n decrypts to something.
 
   - question: |
-      A team hand-rolls ECDH on P-256 for an IoT protocol (with `mul` a BigInteger double-and-add like the toy one). Clients send their public point as two numbers. What is the most serious problem?
+      A service encrypts password-reset tokens for another service with its RSA public key. What is the main weakness?
 
       ```java
-      static byte[] sharedSecret(BigInteger serverKey, BigInteger x, BigInteger y) {
-          BigInteger[] peer = { x, y };                 // from the client's message
-          BigInteger[] shared = mul(serverKey, peer);   // our double-and-add on P-256
-          return hkdf(shared[0].toByteArray(), "session");
+      static byte[] encryptToken(PublicKey serverKey, String token) throws GeneralSecurityException {
+          Cipher c = Cipher.getInstance("RSA");
+          c.init(Cipher.ENCRYPT_MODE, serverKey);
+          return c.doFinal(token.getBytes(StandardCharsets.UTF_8));
       }
       ```
     kind: Code review
     options:
-      - text: HKDF shouldn't be applied to an ECDH result; the raw x coordinate is already a uniform key
-        explanation: Running the shared x coordinate through HKDF (Lecture 8) is the right thing to do.
-      - text: The x coordinate alone carries too little entropy, so both x and y should go into HKDF
-        explanation: The x coordinate of a proper shared point is a full-strength 256-bit value; it is what ECDH normally outputs.
-      - text: "`serverKey` should be a point on the curve rather than a number, so the multiplication is backwards"
-        explanation: A private key is a number d; the public key is the point d × G.
-      - text: The client's point is never checked to be on P-256, so small-order points on other curves leak the key
+      - text: "`\"RSA\"` means no padding at all, so this is textbook RSA and the same token always encrypts to the same bytes"
+        explanation: "In the JDK, plain `\"RSA\"` defaults to PKCS #1 v1.5 padding, which is randomized but has its own problem."
+      - text: RSA can't encrypt tokens; it can only encrypt keys
+        explanation: RSA can encrypt any short input. A token is short enough.
+      - text: The token should be hashed before encryption so it can be decrypted faster
+        explanation: A hash can't be decrypted at all, and speed isn't the issue.
+      - text: "`\"RSA\"` defaults to PKCS #1 v1.5 padding, open to Bleichenbacher-style padding oracles; ask for OAEP"
         correct: true
-        explanation: "The formulas never use b, so off-curve points still compute. Each tiny-order point reveals serverKey mod that order; combining many gives the whole key. Check y² ≡ x³ + ax + b (mod p) and reject O, or better, use `KeyAgreement.getInstance(\"ECDH\")`, which rejects off-curve keys. The `mul` here also branches on key bits, a timing leak."
+        explanation: "Use `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` with an explicit `OAEPParameterSpec`. Never rely on a provider default for the padding."
 
   - question: |
-      A developer wants deterministic ECDSA nonces so they never depend on a random generator, and writes this for a hand-rolled signer. Why is it a disaster?
+      A Java service encrypts secrets for a partner whose library uses RSA-OAEP with SHA-256 for both the hash and MGF1. The partner reports that every message fails with a padding error. Why?
 
       ```java
-      BigInteger z = new BigInteger(1, sha256(message)).mod(n);
-      BigInteger k = new BigInteger(1, sha256(message)).mod(n);   // deterministic nonce
-      BigInteger r = mul(k, G)[0].mod(n);
-      BigInteger s = k.modInverse(n).multiply(z.add(r.multiply(d))).mod(n);
+      static byte[] encryptForPartner(PublicKey partnerKey, byte[] secret) throws GeneralSecurityException {
+          Cipher c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+          c.init(Cipher.ENCRYPT_MODE, partnerKey);
+          return c.doFinal(secret);
+      }
       ```
     kind: Code review
     options:
-      - text: The same message signed twice gives the same signature, which reveals d
-        explanation: Repeating an identical signature reveals nothing new. The problem is that k can be computed at all.
-      - text: Anyone can compute k = hash(message), so a single signature gives d = (s·k − z)/r
+      - text: The partner's key is too small for SHA-256
+        explanation: A 2048- or 3072-bit key easily fits OAEP with SHA-256.
+      - text: Without an `OAEPParameterSpec`, the JDK uses SHA-1 inside MGF1 for this name, so the two sides' padding doesn't match
         correct: true
-        explanation: "The nonce must be secret. RFC 6979 makes it deterministic and secret by deriving it with HMAC keyed by the private key d; Ed25519 hashes a secret part of the private key with the message. On the toy curve, z = k = 4 with d = 7 gives (3, 11), and (11·4 − 4)/3 ≡ 7 recovers d."
-      - text: SHA-256 output is too long for a 256-bit n
-        explanation: Reducing a 256-bit hash mod n is the normal way to get z; length isn't the issue.
-      - text: "`modInverse` can't be used on k"
-        explanation: k is between 1 and n − 1 (almost surely), so its inverse mod the prime n exists.
-
-  - question: "True or false: an Ed25519 public key is 32 bytes because it stores x and y as 16 bytes each."
-    kind: True / False
-    options:
-      - text: True, because Ed25519 uses a smaller field than X25519, so 128 bits per coordinate is enough
-        explanation: Both use the same prime, 2²⁵⁵ − 19, so each coordinate needs about 255 bits.
-      - text: "False, because it's a compressed point: y plus one sign bit for x"
-        correct: true
-        explanation: "Given y, the curve equation leaves two candidates for x, ±x; the extra bit picks one. That's why the key fits in 32 bytes (RFC 8032)."
-      - text: True, because Ed25519 keys are hashes of the point, not the point itself
-        explanation: The public key encodes the point itself; hashing appears in signing, not in the key format.
-      - text: False, because an Ed25519 public key is 64 bytes, x and y in full
-        explanation: 64 bytes is the signature size. The public key is 32 bytes.
-
-  - question: "A reviewer sees a server's own elliptic-curve scalar multiplication written as `for each bit: r = add(r, r); if (bit == 1) r = add(r, G);` on a secret key. Why not ship it, even though every result it computes is correct?"
-    kind: Why not?
-    options:
-      - text: 1 bits do an extra addition, so the timing depends on the secret bits
-        correct: true
-        explanation: "Right answers aren't enough: the branch makes the work depend on the key. Libraries use constant-time methods such as the Montgomery ladder (one add and one double per bit) and well-reviewed code; `BigInteger` itself isn't constant-time either."
-      - text: Double-and-add gives wrong answers for scalars larger than the order n of the generator
-        explanation: Larger scalars just wrap around (21G = 2G on the toy curve); the answers are still right.
-      - text: It's far too slow, because a 256-bit key needs about 2²⁵⁶ point additions
-        explanation: Double-and-add needs about 256 doublings and 128 additions; that's the point of it.
-      - text: It only works on curves with cofactor 1
-        explanation: The method works on any curve; the cofactor matters for point validation and clamping, not for this loop.
+        explanation: "Pass `new OAEPParameterSpec(\"SHA-256\", \"MGF1\", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT)` to `init` so both sides use SHA-256 throughout."
+      - text: OAEP is randomized, so the partner can never decrypt the same ciphertext twice, and every retry after a timeout fails
+        explanation: Randomness only affects encryption. Any OAEP ciphertext decrypts with matching parameters and the private key.
+      - text: The secret must be Base64-encoded before RSA encryption
+        explanation: RSA takes raw bytes; encoding has nothing to do with the padding error.
 
   - question: |
-      A payments ledger stores ECDSA-signed transfer requests and rejects a request if its signature bytes are already in the "seen" table, to stop replays. An attacker resubmits a captured request with (r, s) replaced by (r, n − s). What happens?
-    kind: Integrative
-    options:
-      - text: Verification fails, because s was changed
-        explanation: For ECDSA, (r, n − s) is also a valid signature on the same message with the same key.
-      - text: The attacker needs the private key to compute n − s
-        explanation: n is public (part of the curve), so anyone can compute n − s.
-      - text: Nothing, because ECDSA signatures are deterministic and unique
-        explanation: Random-nonce ECDSA gives a different signature each time, and even one signature has a second valid form.
-      - text: It verifies, isn't in the table, and the transfer runs twice
-        correct: true
-        explanation: "ECDSA signatures are malleable: on the toy curve, both (10, 12) and (10, 7) verify. Deduplicate on a request ID or nonce inside the signed message, not on signature bytes (Bitcoin, for one, insists on the low-s form)."
+      This method encrypts a nightly backup (about 2 MB) for the admin's public key. What happens, and what is the fix?
 
-  - question: A partner sends a P-256 public key as 33 bytes beginning with 0x02. A colleague says it must be corrupt, since P-256 points are 65 bytes. Who is right?
+      ```java
+      static byte[] encryptBackup(PublicKey adminKey, Path file) throws Exception {
+          byte[] data = Files.readAllBytes(file);            // about 2 MB
+          Cipher c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+          c.init(Cipher.ENCRYPT_MODE, adminKey, OAEP);       // explicit SHA-256 spec
+          return c.doFinal(data);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: It works but is slow; add a thread pool to encrypt faster
+        explanation: It doesn't work at all, and parallel RSA would still be the wrong tool.
+      - text: It works, because "ECB" in the cipher name tells the JDK to split the file into 318-byte blocks and encrypt each one
+        explanation: The RSA cipher handles one block only; "ECB" is just a label.
+      - text: "`doFinal` throws `IllegalBlockSizeException` (the limit is 318 bytes for RSA-3072); use hybrid encryption: AES-GCM for the file, RSA-OAEP to wrap the AES key"
+        correct: true
+        explanation: The wrapped key, nonce and tag add only 412 bytes (with RSA-3072), and the file is encrypted at AES speed.
+      - text: It silently encrypts only the first 318 bytes; loop over the file in 318-byte chunks instead
+        explanation: The JDK throws rather than truncating. Chunked RSA is slow, and nothing would detect reordered or dropped chunks.
+
+  - question: |
+      A team's hybrid encryption helper is below. What is the most serious problem?
+
+      ```java
+      static byte[] sealFor(PublicKey recipient, byte[] plain) throws GeneralSecurityException {
+          KeyGenerator kg = KeyGenerator.getInstance("AES");
+          kg.init(256);
+          SecretKey dek = kg.generateKey();
+          Cipher aes = Cipher.getInstance("AES/ECB/PKCS5Padding");
+          aes.init(Cipher.ENCRYPT_MODE, dek);
+          byte[] ct = aes.doFinal(plain);
+          Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
+          rsa.init(Cipher.WRAP_MODE, recipient, OAEP);   // explicit SHA-256 spec
+          byte[] wrapped = rsa.wrap(dek);
+          return ByteBuffer.allocate(wrapped.length + ct.length).put(wrapped).put(ct).array();
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The data is encrypted with AES in ECB mode, which leaks repeated blocks and has no integrity; use AES-GCM with a fresh nonce
+        correct: true
+        explanation: The RSA half is fine. The data half needs an AEAD (Lecture 9), so a tampered ciphertext fails with `AEADBadTagException` instead of decrypting to altered data.
+      - text: The RSA cipher's "ECB" must also be changed to GCM
+        explanation: "\"ECB\" in the RSA name is a historical label; `RSA/GCM/...` doesn't exist."
+      - text: A fresh AES key per message is wasteful; generate one at startup and reuse it
+        explanation: A fresh data key per message is the normal hybrid pattern and costs almost nothing.
+      - text: "`wrap` exposes the AES key, because the wrapped bytes are stored in the clear next to the ciphertext, where anyone can read them"
+        explanation: Only the holder of the recipient's private key can unwrap it; storing the wrapped key in the clear is the design.
+
+  - question: An HR survey app encrypts each employee's answer ("yes" or "no") with textbook RSA under the HR team's public key, which is published on the intranet. What can a curious employee who reads the encrypted answers do?
     kind: Application
     options:
-      - text: The colleague, because a 33-byte key holds only half of the point and so is insecure
-        explanation: "Compression loses nothing: y is recomputed from x and the curve equation."
-      - text: The colleague, because 33 bytes is an X25519 key with a prefix
-        explanation: X25519 keys are raw 32-byte values with no prefix byte.
-      - text: The partner; it's a compressed point (0x02 or 0x03, then the 32-byte x)
+      - text: Nothing, because they don't have HR's private key
+        explanation: They don't need it. The public key is enough to encrypt guesses.
+      - text: Encrypt "yes" and "no" with the public key and compare, which reveals every answer
         correct: true
-        explanation: "Uncompressed points are 0x04 ‖ x ‖ y (65 bytes); compressed ones are 0x02 or 0x03 (the parity of y) ‖ x, 33 bytes, and y is recomputed from x and the curve equation. After decompressing, the point should still be validated before use."
-      - text: Neither; P-256 keys are always 91 bytes
-        explanation: 91 bytes is the X.509 SubjectPublicKeyInfo wrapper that Java's `getEncoded()` returns; the point inside is 65 bytes.
+        explanation: Textbook RSA is deterministic, so equal plaintexts give equal ciphertexts. OAEP's random seed makes each encryption different and stops this.
+      - text: Factor n quickly, because the messages are short
+        explanation: Factoring difficulty depends on n, not on the message.
+      - text: Read the answers only if the key is smaller than 3072 bits
+        explanation: Key size doesn't help here. Even a 4096-bit textbook key leaks the answers by comparison.
 
-  - question: Explain an invalid-curve attack on a service that multiplies received points by its private key without validating them. Use the toy curve y² = x³ + 2x + 2 mod 17 (private key d = 7) and the point (8, 1), then give the defences.
-    kind: Open-ended
-    answer: "The addition and doubling formulas use a but never b, so code that doesn't check its input will compute with points from any curve y² = x³ + 2x + b′. The attacker sends (8, 1): it isn't on our curve, because 1² = 1 but 8³ + 2·8 + 2 ≡ 3 (mod 17). It lies on y² = x³ + 2x, where it has order 5 (its multiples are (8, 1), (9, 4), (9, 13), (8, 16), O). The service returns, or uses in a way the attacker can test, 7 · P = (9, 4) = 2P, so the attacker learns d ≡ 2 (mod 5) by trying the 5 possibilities. A second point, (7, 1) of order 3 on y² = x³ + 2x + 1, gives 7 · P = P, so d ≡ 1 (mod 3). Combining them (the Chinese remainder theorem) gives d ≡ 7 (mod 15), which here is the whole key; real attacks use many small orders until the product exceeds n. Defences: check y² ≡ x³ + ax + b (mod p) for every received point; reject O; when the cofactor isn't 1, check the point is in the prime-order subgroup (or use a design like X25519, which clears the scalar's low bits and whose twist is also secure); and prefer library ECDH (`KeyAgreement.getInstance(\"ECDH\")` rejects off-curve keys) over hand-written curve maths."
-    points:
-      - The formulas don't use b, so off-curve points still compute
-      - "(8, 1) is not on the curve (1 ≠ 3) and has order 5 on y² = x³ + 2x"
-      - "7 · P = (9, 4) = 2P reveals d ≡ 2 (mod 5); more small orders combine to the full key"
-      - "Validate: on-curve check and reject O, plus subgroup check when the cofactor isn't 1"
-      - Use library ECDH or X25519 rather than hand-written curve code
+  - question: "True or false: if Bob receives a message that decrypts correctly with his RSA-OAEP private key, he knows it came from Alice."
+    kind: True / False
+    options:
+      - text: True, because only Alice knows Bob's public key
+        explanation: A public key is meant to be published; anyone can have it.
+      - text: True, because OAEP's padding check fails for anyone except the sender Bob expects, so a valid message proves who encrypted it
+        explanation: The padding check only proves the ciphertext wasn't altered after someone made it. Anyone can make a valid one.
+      - text: False, because OAEP messages can only be decrypted by the sender
+        explanation: It's the other way round. Only the private-key holder (Bob) can decrypt.
+      - text: False, because anyone with Bob's public key can create a valid ciphertext; encryption hides the message but doesn't identify the sender
+        correct: true
+        explanation: Proving the sender needs something else, such as a MAC with a shared key (Lecture 5). RSA can also sign, which is a different operation.
 
-  - question: Your Java 21 service must (a) verify Bitcoin-style signatures from a wallet partner and (b) sign internal webhook payloads with a new elliptic-curve scheme. For each, say which curve and API you'd use, and name two pitfalls you'd guard against.
+  - question: Your team must encrypt each nightly database backup so that any one of three on-call admins can restore it, using each admin's RSA public key. Backups are several GB. Design the scheme. Say which primitives and parameters you'd use, what you store with the backup, how each admin decrypts, how tampering is detected, and why you wouldn't simply RSA-encrypt the file.
     kind: Open-ended
-    answer: "(a) Bitcoin signatures are ECDSA on secp256k1. JDK 21's built-in provider doesn't support that curve (`ECGenParameterSpec(\"secp256k1\")` throws `InvalidAlgorithmParameterException`), so use Bouncy Castle's provider (or a well-maintained Bitcoin library) rather than hand-written curve maths. Guard against: unvalidated public keys (decode them through the library, which checks they are on the curve); signature malleability ((r, n − s) also verifies, so don't use signature bytes as an ID, and expect the low-s rule); and never ignoring the boolean from `verify`. (b) For a new internal scheme, prefer Ed25519 (`Signature.getInstance(\"Ed25519\")`, built into JDK 21): its nonce is derived from a secret and the message, so there is no ECDSA nonce to get wrong, its Edwards formulas have no special cases, and keys and signatures are small (32 and 64 bytes). If a standard forces ECDSA, use P-256 with `SHA256withECDSA` from the JDK and never write your own nonce code; a reused or predictable k gives up the key in two lines (k = (z₁ − z₂)/(s₁ − s₂), d = (s₁k − z₁)/r)."
+    answer: "Use hybrid encryption. For each backup, generate a fresh random 256-bit AES key (the data key) and a fresh 12-byte nonce from SecureRandom, and encrypt the backup once with AES-GCM, with a context such as the backup name and date as AAD. For a multi-GB backup, encrypt it in chunks (each with its own nonce and tag, and the chunk number in the AAD), because a single AES-GCM Cipher in the JDK buffers the whole plaintext when decrypting before it releases any of it. Then wrap the data key three times, once with each admin's RSA public key, using RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec (SHA-256 for both the hash and MGF1). The admin keys should be at least 2048 bits, preferably 3072. Store a header with a format version, one entry per admin (an admin or key ID plus the 384-byte wrapped key), the nonce (or one per chunk), then the ciphertext and the 16-byte GCM tag (one per chunk). To restore, an admin finds their entry, unwraps the data key with their private key, and decrypts with AES-GCM using the same nonce and AAD. If any byte of the ciphertext, nonce, AAD or tag was changed, decryption throws AEADBadTagException, and the restore stops. Encrypting the file directly with RSA isn't possible: RSA-OAEP takes at most 318 bytes per operation with a 3072-bit key, it is orders of magnitude slower than AES, and chunking would leave no integrity across chunks. With hybrid encryption the data is encrypted only once, and adding an admin adds only one wrapped key."
     points:
-      - "(a) secp256k1 ECDSA, via Bouncy Castle since JDK 21's built-in provider lacks the curve"
-      - "(a) Validate keys through the library and handle malleability (low-s, don't dedupe on signature bytes)"
-      - "(b) Ed25519 with the JDK's Signature API, because its nonce is derived, not random"
-      - "If ECDSA is required: P-256 from the JDK, no hand-rolled nonces"
-      - "Explain why: a reused or predictable nonce recovers d from public signatures"
+      - A fresh random AES-256 data key and nonce per backup; the backup sealed once with AES-GCM (an AEAD)
+      - The data key wrapped with RSA-OAEP for each of the three admins' public keys, with an explicit SHA-256 OAEPParameterSpec and 2048+ (ideally 3072) bit keys
+      - Stored with the backup are the wrapped keys (with admin IDs), the nonce, the ciphertext and the tag, plus a version
+      - An admin unwraps with their private key, then decrypts; any tampering fails the GCM tag check
+      - Direct RSA fails because of the size limit (318 bytes) and the speed; chunked RSA has no overall integrity
+
+  - question: "A colleague says: \"Padding just wastes space. A 4096-bit RSA key with no padding is the safest option, because the big key is what makes RSA secure.\" Explain what is wrong, using a concrete example, and say what you'd use instead and why."
+    kind: Open-ended
+    answer: "Key size only protects against factoring n; it does nothing about the structural flaws of textbook RSA (c = mᵉ mod n with no padding), which exist at every key size. First, it is deterministic: the same message always gives the same ciphertext, so if the possible messages are few (yes/no, a small amount, a known status), an attacker encrypts each guess with the public key and compares. Second, it is malleable: multiplying a ciphertext by kᵉ mod n multiplies the plaintext by k. With the toy key n = 55, e = 3, the ciphertext 13 of m = 7 becomes 13 × 8 mod 55 = 49, which decrypts to 14, with no key and no error. Small messages with a small e can even be recovered by taking an ordinary e-th root. Instead, use RSA-OAEP (RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec), which mixes a fresh random seed into every message through a hash-based mask: equal messages encrypt differently, and a tampered ciphertext fails the padding check. Avoid PKCS #1 v1.5 encryption padding, whose padding errors enabled Bleichenbacher's oracle attack. 3072 bits gives 128-bit security; 4096 is fine but slower. The 66 bytes of padding are a small cost, and for real data you'd use hybrid encryption anyway: AES-GCM for the data, and RSA-OAEP only to wrap the AES key."
+    points:
+      - Key size defends against factoring only; the flaws of textbook RSA exist at any size
+      - Deterministic, so guessable messages are found by encrypting guesses with the public key
+      - Malleable, with an example such as 13 × 2³ mod 55 = 49 decrypting to 14 = 2 × 7
+      - "Use OAEP with explicit SHA-256 parameters (random seed, padding check); avoid PKCS #1 v1.5"
+      - For real data, use hybrid encryption (AES-GCM plus an RSA-wrapped key); 3072-bit keys suffice

@@ -1,4 +1,4 @@
-/* Lecture 2 video scenes (Security Goals, Attackers & Randomness). Registered with LV.def(2); see tools/video/README.md.
+/* Lecture 2 video scenes (Goals, Attackers & Randomness). Registered with LV.def(2); see tools/video/README.md.
    Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
@@ -35,7 +35,7 @@
       hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
       const pk = S.at(0.15, 0.8);
       E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 2', E.W / 2, 228 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const lines = ['Security Goals,', 'Attackers & Randomness'];
+      const lines = ['Goals, Attackers', '& Randomness'];
       let k = 0;
       lines.forEach((title, li) => {
         const size = 104;

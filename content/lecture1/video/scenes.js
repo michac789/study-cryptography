@@ -1,4 +1,4 @@
-/* Lecture 1 video scenes (Secrets Before Computers: Classical Ciphers). Registered with LV.def(1); see tools/video/README.md.
+/* Lecture 1 video scenes (Classical Ciphers). Registered with LV.def(1); see tools/video/README.md.
    Each scene: draw(c, S, E). S = scene clock (see engine.js sceneCtx). Every frame is a pure function of S.t. */
 (function () {
   'use strict';

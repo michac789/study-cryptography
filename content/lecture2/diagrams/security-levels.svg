@@ -1,0 +1,25 @@
+<svg viewBox="0 0 640 240">
+  <text x="10" y="18" class="h">n bits of security = about 2^n guesses; at a trillion (10^12) guesses a second:</text>
+  <g class="s" text-anchor="end">
+    <text x="62" y="52">2^40</text>
+    <text x="62" y="84">2^64</text>
+    <text x="62" y="116">2^80</text>
+    <text x="62" y="148">2^112</text>
+    <text x="62" y="180" class="h">2^128</text>
+  </g>
+  <rect class="b" x="72" y="38" width="125" height="20" rx="3"/>
+  <rect class="b" x="72" y="70" width="200" height="20" rx="3"/>
+  <rect class="y" x="72" y="102" width="250" height="20" rx="3"/>
+  <rect class="g" x="72" y="134" width="350" height="20" rx="3"/>
+  <rect class="g" x="72" y="166" width="400" height="20" rx="3"/>
+  <g class="s">
+    <text x="205" y="52">≈ 1 second</text>
+    <text x="280" y="84">≈ 7 months</text>
+    <text x="330" y="116">≈ 38,000 years</text>
+    <text x="430" y="148">≈ 1.6 × 10^14 years (NIST's minimum)</text>
+    <text x="480" y="180" class="gd">≈ 10^19 years: usual target</text>
+  </g>
+  <path class="ln acc dash" d="M 380 128 V 196"/>
+  <text x="380" y="212" text-anchor="middle" class="s ac">age of the universe (≈ 1.4 × 10^10 years) ≈ 2^98 guesses</text>
+  <text x="10" y="234" class="s">Bar length grows with the bits; each extra bit doubles the time</text>
+</svg>

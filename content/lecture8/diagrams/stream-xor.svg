@@ -1,0 +1,50 @@
+<svg viewBox="0 0 640 230">
+  <text x="10" y="20" class="h">A stream cipher: a generated one-time pad</text>
+  <g text-anchor="middle">
+    <rect class="a" x="10" y="40" width="90" height="26" rx="4"/><text x="55" y="57" class="s">key (32 B)</text>
+    <rect class="b" x="10" y="74" width="90" height="26" rx="4"/><text x="55" y="91" class="s">nonce</text>
+    <rect class="a" x="140" y="48" width="100" height="44" rx="6"/><text x="190" y="74" class="h">generator</text>
+  </g>
+  <path class="ln" d="M 100 53 L 136 62 M 100 87 L 136 78" marker-end="url(#ar)"/>
+  <path class="ln acc" d="M 240 70 H 272" marker-end="url(#ara)"/>
+  <g text-anchor="middle">
+    <rect class="a" x="280" y="57" width="40" height="26" rx="4"/><text x="300" y="74" class="s">10</text>
+    <rect class="a" x="326" y="57" width="40" height="26" rx="4"/><text x="346" y="74" class="s">f1</text>
+    <rect class="a" x="372" y="57" width="40" height="26" rx="4"/><text x="392" y="74" class="s">e7</text>
+    <rect class="a" x="418" y="57" width="40" height="26" rx="4"/><text x="438" y="74" class="s">e4</text>
+    <rect class="a" x="464" y="57" width="40" height="26" rx="4"/><text x="484" y="74" class="s">d1</text>
+    <rect class="a" x="510" y="57" width="40" height="26" rx="4"/><text x="530" y="74" class="s">3b</text>
+    <rect class="a" x="556" y="57" width="40" height="26" rx="4"/><text x="576" y="74" class="s">59</text>
+    <text x="620" y="74" class="s">…</text>
+  </g>
+  <text x="280" y="102" class="s ac">keystream: as long as the message</text>
+  <g text-anchor="middle">
+    <rect class="b" x="280" y="130" width="40" height="24" rx="4"/><text x="300" y="146" class="s">p</text>
+    <rect class="b" x="326" y="130" width="40" height="24" rx="4"/><text x="346" y="146" class="s">a</text>
+    <rect class="b" x="372" y="130" width="40" height="24" rx="4"/><text x="392" y="146" class="s">y</text>
+    <rect class="b" x="418" y="130" width="40" height="24" rx="4"/><text x="438" y="146" class="s">␣</text>
+    <rect class="b" x="464" y="130" width="40" height="24" rx="4"/><text x="484" y="146" class="s">1</text>
+    <rect class="b" x="510" y="130" width="40" height="24" rx="4"/><text x="530" y="146" class="s">0</text>
+    <rect class="b" x="556" y="130" width="40" height="24" rx="4"/><text x="576" y="146" class="s">0</text>
+    <rect class="a" x="280" y="162" width="40" height="24" rx="4"/><text x="300" y="178" class="s">10</text>
+    <rect class="a" x="326" y="162" width="40" height="24" rx="4"/><text x="346" y="178" class="s">f1</text>
+    <rect class="a" x="372" y="162" width="40" height="24" rx="4"/><text x="392" y="178" class="s">e7</text>
+    <rect class="a" x="418" y="162" width="40" height="24" rx="4"/><text x="438" y="178" class="s">e4</text>
+    <rect class="a" x="464" y="162" width="40" height="24" rx="4"/><text x="484" y="178" class="s">d1</text>
+    <rect class="a" x="510" y="162" width="40" height="24" rx="4"/><text x="530" y="178" class="s">3b</text>
+    <rect class="a" x="556" y="162" width="40" height="24" rx="4"/><text x="576" y="178" class="s">59</text>
+    <rect class="g" x="280" y="194" width="40" height="24" rx="4"/><text x="300" y="210" class="s">60</text>
+    <rect class="g" x="326" y="194" width="40" height="24" rx="4"/><text x="346" y="210" class="s">90</text>
+    <rect class="g" x="372" y="194" width="40" height="24" rx="4"/><text x="392" y="210" class="s">9e</text>
+    <rect class="g" x="418" y="194" width="40" height="24" rx="4"/><text x="438" y="210" class="s">c4</text>
+    <rect class="g" x="464" y="194" width="40" height="24" rx="4"/><text x="484" y="210" class="s">e0</text>
+    <rect class="g" x="510" y="194" width="40" height="24" rx="4"/><text x="530" y="210" class="s">0b</text>
+    <rect class="g" x="556" y="194" width="40" height="24" rx="4"/><text x="576" y="210" class="s">69</text>
+  </g>
+  <text x="270" y="146" class="s" text-anchor="end">plaintext</text>
+  <text x="270" y="178" class="s" text-anchor="end">keystream</text>
+  <text x="270" y="210" class="s" text-anchor="end">ciphertext</text>
+  <text x="10" y="146" class="s">encrypt: C = P ⊕ keystream</text>
+  <text x="10" y="178" class="s">decrypt: P = C ⊕ keystream</text>
+  <text x="10" y="210" class="s gd">same XOR both ways</text>
+</svg>

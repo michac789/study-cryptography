@@ -1,0 +1,29 @@
+<svg viewBox="0 0 640 262">
+  <text x="10" y="18" class="h">An AEAD: four inputs, two outputs, and all-or-nothing decryption</text>
+  <rect class="a" x="10" y="34" width="150" height="26" rx="4"/><text x="20" y="51" class="s">key</text><text x="150" y="51" text-anchor="end" class="s fm">secret</text>
+  <rect class="b" x="10" y="66" width="150" height="26" rx="4"/><text x="20" y="83" class="s">nonce</text><text x="150" y="83" text-anchor="end" class="s fm">unique, public</text>
+  <rect class="b" x="10" y="98" width="150" height="26" rx="4"/><text x="20" y="115" class="s">plaintext</text><text x="150" y="115" text-anchor="end" class="s fm">secret</text>
+  <rect class="b" x="10" y="130" width="150" height="26" rx="4"/><text x="20" y="147" class="s">associated data</text><text x="150" y="147" text-anchor="end" class="s fm">public</text>
+  <path class="ln" d="M 160 47 L 228 84" marker-end="url(#ar)"/>
+  <path class="ln" d="M 160 79 L 228 90" marker-end="url(#ar)"/>
+  <path class="ln" d="M 160 111 L 228 100" marker-end="url(#ar)"/>
+  <path class="ln" d="M 160 143 L 228 106" marker-end="url(#ar)"/>
+  <rect class="a" x="230" y="62" width="150" height="66" rx="8"/>
+  <text x="305" y="86" text-anchor="middle" class="h">AEAD encrypt</text>
+  <text x="305" y="104" text-anchor="middle" class="s">AES-GCM or</text>
+  <text x="305" y="119" text-anchor="middle" class="s">ChaCha20-Poly1305</text>
+  <path class="ln" d="M 380 95 H 404" marker-end="url(#ar)"/>
+  <rect class="b" x="406" y="80" width="150" height="30" rx="4"/><text x="481" y="99" text-anchor="middle" class="s">ciphertext</text>
+  <rect class="g" x="560" y="80" width="70" height="30" rx="4"/><text x="595" y="99" text-anchor="middle" class="s">tag</text>
+  <text x="481" y="128" text-anchor="middle" class="s">as long as the plaintext</text>
+  <text x="595" y="128" text-anchor="middle" class="s gd">16 bytes</text>
+  <path class="ln thin dash" d="M 10 172 H 630"/>
+  <rect class="b" x="10" y="190" width="200" height="30" rx="4"/><text x="110" y="209" text-anchor="middle" class="s">key, nonce, AD, ciphertext ‖ tag</text>
+  <path class="ln" d="M 210 205 H 238" marker-end="url(#ar)"/>
+  <rect class="a" x="240" y="190" width="140" height="30" rx="6"/><text x="310" y="209" text-anchor="middle" class="s">decrypt + check tag</text>
+  <path class="ln gl" d="M 380 200 L 418 192" marker-end="url(#ar)"/>
+  <path class="ln rl" d="M 380 212 L 418 236" marker-end="url(#ar)"/>
+  <rect class="g" x="420" y="180" width="210" height="26" rx="4"/><text x="525" y="197" text-anchor="middle" class="s">tag OK: the exact plaintext</text>
+  <rect class="r" x="420" y="224" width="210" height="26" rx="4"/><text x="525" y="241" text-anchor="middle" class="s">tag wrong: an error, no plaintext</text>
+  <text x="10" y="248" class="s">one changed bit, wrong key, nonce or AD: error</text>
+</svg>

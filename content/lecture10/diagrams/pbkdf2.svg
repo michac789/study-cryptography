@@ -1,0 +1,30 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="14" class="h">PBKDF2: one output block = a chain of c HMACs, XORed together</text>
+  <g text-anchor="middle">
+    <rect class="b" x="10" y="44" width="110" height="34" rx="5"/><text x="65" y="59" class="s">salt ‖ INT(1)</text><text x="65" y="72" class="s">block number 1</text>
+    <rect class="a" x="140" y="44" width="70" height="34" rx="5"/><text x="175" y="65" class="h">HMAC</text>
+    <rect class="b" x="230" y="44" width="46" height="34" rx="5"/><text x="253" y="65" class="h">U₁</text>
+    <rect class="a" x="296" y="44" width="70" height="34" rx="5"/><text x="331" y="65" class="h">HMAC</text>
+    <rect class="b" x="386" y="44" width="46" height="34" rx="5"/><text x="409" y="65" class="h">U₂</text>
+    <text x="460" y="65" class="h">…</text>
+    <rect class="a" x="482" y="44" width="70" height="34" rx="5"/><text x="517" y="65" class="h">HMAC</text>
+    <rect class="b" x="572" y="44" width="56" height="34" rx="5"/><text x="600" y="65" class="h">U_c</text>
+  </g>
+  <path class="ln" d="M 120 61 H 138 M 210 61 H 228 M 276 61 H 294 M 366 61 H 384 M 432 61 H 446 M 472 61 H 480 M 552 61 H 570" marker-end="url(#ar)"/>
+  <path class="ln acc dash" d="M 175 30 V 42 M 331 30 V 42 M 517 30 V 42" marker-end="url(#ar)"/>
+  <text x="175" y="30" class="s ac" text-anchor="middle">key = password P</text>
+  <text x="331" y="30" class="s ac" text-anchor="middle">same key in every step</text>
+  <path class="ln gl" d="M 253 78 V 106 M 409 78 V 106 M 600 78 V 106" marker-end="url(#ar)"/>
+  <rect class="g" x="230" y="108" width="398" height="28" rx="5"/>
+  <text x="429" y="127" text-anchor="middle" class="h">T₁ = U₁ ⊕ U₂ ⊕ … ⊕ U_c   (32 bytes for SHA-256)</text>
+  <g class="s">
+    <text x="10" y="100">U₁ = HMAC(P, salt ‖ INT(1))</text>
+    <text x="10" y="116">U₂ = HMAC(P, U₁), and so on</text>
+    <text x="10" y="132">c = the iteration count</text>
+  </g>
+  <rect class="z" x="6" y="152" width="628" height="90" rx="8"/>
+  <text x="18" y="172" class="h">Asking for 64 bytes?  output = T₁ ‖ T₂</text>
+  <text x="18" y="190" class="s">T₂ is a second, separate chain of c HMACs that starts from salt ‖ INT(2): your server's cost doubles.</text>
+  <text x="18" y="208" class="s">An attacker only needs T₁: if T₁ matches the stored first 32 bytes, the guess is right.</text>
+  <text x="18" y="228" class="s wn">More output than the hash size multiplies the defender's cost, not the attacker's: ask for ≤ 32 bytes.</text>
+</svg>

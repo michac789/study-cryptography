@@ -15,7 +15,7 @@ const partAt = (n) => PARTS.find((p) => p.from === n);
 const PRACTICE = [
   // Tests tab: seven shorter tests (one after each part); the lecture of each question stays hidden behind "Show lecture"
   { key: "exams", tag: "TE", label: "Tests", back: "All Tests", time: "about 45 minutes",
-    title: "Tests", desc: "Seven shorter tests, one per part of the course: **Test 1** covers Lectures 1–4, **Test 2** Lectures 5–8, **Test 3** Lectures 9–12, **Test 4** Lectures 13–16, **Test 5** Lectures 17–20, **Test 6** Lectures 21–23 and **Test 7** Lectures 24–26. Scenarios, Java code reviews, small calculations and \"which primitive?\" design questions, with an explanation for every answer. Aim for 70% or more." },
+    title: "Tests", desc: "Seven shorter tests, one per part of the course: **Test 1** covers Lectures 1–5, **Test 2** Lectures 6–10, **Test 3** Lectures 11–14, **Test 4** Lectures 15–18, **Test 5** Lectures 19–22, **Test 6** Lectures 23–25 and **Test 7** Lectures 26–28. Scenarios, Java code reviews, small calculations and \"which primitive?\" design questions, with an explanation for every answer. Aim for 70% or more." },
 ];
 const PRACTICE_DATA = {}; // key -> loaded collection (missing if it failed to load)
 
@@ -72,7 +72,7 @@ function loadPractice(p) {
 }
 
 const countQuestions = (d) => d.quizzes.reduce((n, q) => n + q.questions.length, 0);
-// a test's short label: "Test 1 · Foundations & Symmetric Crypto", "Lectures 1–8", "30 questions"
+// a test's short label: "Test 1 · Foundations & Symmetric Crypto", "Lectures 1–9", "30 questions"
 const testMeta = (s) => {
   const ls = s.questions.map((q) => Number(q.lecture)).filter((n) => n > 0);
   const lo = Math.min(...ls), hi = Math.max(...ls);

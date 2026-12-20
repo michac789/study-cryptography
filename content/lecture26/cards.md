@@ -1,79 +1,63 @@
-<!-- Lecture 26: Lattice Crypto Hands-On -->
-# Lattices
-## Lattices, Bases and Hard Problems
-- A **lattice** is every integer combination of a few **basis** vectors: with b1 = (2, 1) and b2 = (−1, 3), 3·b1 + 1·b2 = (5, 6) is a lattice point, and nothing between the points is
-- The same lattice has many bases: (5, 13) and (4, 9) build exactly the same points. A **good basis** is short and nearly at right angles; a **bad basis** is long and nearly parallel
-- **Shortest vector problem (SVP):** find the shortest non-zero lattice point. **Closest vector problem (CVP):** find the lattice point nearest a target
-- Easy to see in 2 dimensions; with hundreds of dimensions and only a bad basis, no fast algorithm is known, classical or quantum (unlike factoring, which Shor breaks, as in Lecture 25)
-| Basis of the same lattice | Vectors | Use |
+<!-- Lecture 26: Inside the Quantum Threat: Qubits, Shor & Grover -->
+# Qubits
+## A Qubit Is Two Amplitudes
+- A qubit's state is a vector of two **complex amplitudes**: α|0⟩ + β|1⟩
+- **Measuring** gives 0 with probability |α|² and 1 with probability |β|², and |α|² + |β|² = 1 (e.g. α = 0.6, β = 0.8i gives 36% and 64%)
+- Measurement **collapses** the state: afterwards the qubit simply is the value you saw
+- **n qubits need 2ⁿ amplitudes**, one per bit string: 2 qubits have 4, 50 qubits about 10¹⁵ (around 18 PB as `double` pairs), which is why classical simulation stops at a few dozen qubits
+
+## Gates Are Small Matrices
+- A gate multiplies the amplitude vector by a small matrix; a **state-vector simulator** in plain Java is two `double[]` arrays (real and imaginary parts) updated pair by pair
+- **H twice is the identity:** the two paths into |1⟩ carry +½ and −½ and **cancel**; that cancellation is **interference**
+| Gate | Matrix | Effect |
 |---|---|---|
-| Good | (2, 1), (−1, 3) | Short vectors and closest points are easy to find |
-| Bad | (5, 13), (4, 9) | Hides the short vectors; safe to publish |
+| X (NOT) | [[0, 1], [1, 0]] | Swaps the two amplitudes: 0 becomes 1 |
+| H (Hadamard) | (1/√2)·[[1, 1], [1, −1]] | 0 becomes an equal mix of 0 and 1 (amplitudes 1/√2): a fair coin |
+| CNOT (2 qubits) | 4×4 | Flips the second qubit when the first is 1 |
 
-# Learning With Errors
-## LWE by Hand (Mod 17)
-- **Key:** secret s = (2, 5); random rows a; each b = a·s + e mod 17, with a small error e in {−1, 0, 1}. The public key is (A, b); s stays secret
-- **Encrypt one bit:** add up a random subset of rows. Rows 1, 2 and 4 give u = (10, 6) and Σb = 17 ≡ 0; for bit 1 add ⌊q/2⌋ = 8, so v = 8. The ciphertext is (u, v)
-- **Decrypt:** v − u·s = 8 − 50 ≡ 9 (mod 17), which is 8 plus the summed noise (1 − 1 + 1). Near 0 means bit 0, near q/2 means bit 1, so 9 decrypts to **1**
-- Without e, ordinary elimination solves b = A·s for s (Lecture 25's "noisy equations"); the noise is what makes it hard
-| Row | a | a·s mod 17 | e | b |
-|---|---|---|---|---|
-| 1 | (1, 3) | 0 | +1 | 1 |
-| 2 | (4, 1) | 13 | −1 | 12 |
-| 3 | (2, 6) | 0 | 0 | 0 |
-| 4 | (5, 2) | 3 | +1 | 4 |
+## Entanglement and Interference
+- **H then CNOT** on |00⟩ gives the **Bell pair** (|00⟩ + |11⟩)/√2: you measure 00 or 11, each half the time, never 01 or 10
+- The qubits are **entangled**: measuring the first tells you the second, though neither had a definite value before
+- **Not "every answer at once":** a superposition holds many values, but measuring returns only **one random outcome**
+- Quantum speed-ups come from **interference**: an algorithm arranges for wrong answers' amplitudes to cancel and the right ones to grow, which works only for problems with special structure
 
-## The Noise Budget
-- Decryption sees bit·⌊q/2⌋ **plus the sum of the chosen errors**; rounding removes it only while |total noise| < q/4
-- Mod 17 that budget is about 4: if the errors summed to 5, 8 + 5 = 13 rounds to 0, the **wrong bit**
-- The toy in plain Java (q = 97, 8 secret numbers, 20 rows, `SecureRandom`, `Math.floorMod`): errors in [−1, 1] decrypt 10,000 random bits with 0 failures; errors in [−10, 10] get about 1 in 5 wrong
-- The trade-off: enough noise to hide s, little enough to decrypt. Real schemes choose q, the noise and the dimension so that a failure is astronomically unlikely
-- A toy with 8 secret numbers is trivially breakable: never use it for real data
+# Shor's Algorithm
+## Shor: Factoring by Period Finding
+- Factoring N reduces to finding the **period r** of aˣ mod N (the smallest r > 0 with aʳ = 1 mod N); classically that is as hard as factoring
+- **Quantum part:** put every x in superposition, compute aˣ mod N alongside, then a **quantum Fourier transform** (QFT) makes the amplitudes interfere so that only outcomes matching the period survive
+- **N = 15, a = 7:** with 16 values of x, the QFT gives y = 0, 4, 8 or 12 (25% each), the multiples of 16/r; y = 4 or 12 gives r = 16/gcd(y, 16) = 4, while y = 0 and y = 8 (which gives 2, and 7² ≠ 1 mod 15) mean "run again"
+- Real runs use a register of about 2·log₂ N qubits and a continued-fraction step to read r; the work grows only polynomially in the key size, so bigger RSA keys (Lecture 12) or curves (Lecture 14) don't buy safety
+| x | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| 7ˣ mod 15 | 1 | 7 | 4 | 13 | 1 | 7 | 4 | 13 |
 
-# From the Toy to ML-KEM and ML-DSA
-## Rings, Modules and Compression
-- **Ring:** in Kyber (now ML-KEM, FIPS 203) each number becomes a polynomial with **n = 256** coefficients mod **q = 3329**, multiplied mod xⁿ + 1, so x²⁵⁶ = −1 and products wrap around with a sign flip
-- **Module:** the matrix A is a small k × k matrix of these polynomials: module learning with errors, an LWE problem of dimension 256·k
-- **Compression:** ciphertext coefficients are rounded to fewer bits; that shrinks the ciphertext and adds a little noise, which the noise budget already allows for
-- The message is 256 bits, one per coefficient, each encoded as 0 or about q/2, exactly like the toy; the 32-byte shared secret is derived from it
-| Parameter set | k | Dimension | NIST category | Public key | Ciphertext |
-|---|---|---|---|---|---|
-| ML-KEM-512 | 2 | 512 | 1 | 800 bytes | 768 bytes |
-| ML-KEM-768 | 3 | 768 | 3 | 1184 bytes | 1088 bytes |
-| ML-KEM-1024 | 4 | 1024 | 5 | 1568 bytes | 1568 bytes |
+## The Classical gcd Step
+- With r even, compute h = a^(r/2) mod N; then **gcd(h − 1, N)** and **gcd(h + 1, N)** are factors
+- **N = 15, a = 7, r = 4:** h = 7² = 49 = 4 mod 15; gcd(3, 15) = 3 and gcd(5, 15) = 5, so 15 = 3 × 5
+- **Retry with another a** if r is odd or h = −1 mod N: a = 14 has r = 2 and h = 14, giving only the trivial 1 and 15
+- In Java it's plain `BigInteger`: `a.modPow(BigInteger.valueOf(r / 2), n)`, then `h.subtract(BigInteger.ONE).gcd(n)` and `h.add(BigInteger.ONE).gcd(n)`
 
-## Fujisaki–Okamoto and Implicit Rejection
-- The noisy scheme alone is only safe against eavesdroppers: an attacker who sends **tampered ciphertexts** and learns whether they decrypted can collect clues about the secret key
-- The **Fujisaki–Okamoto (FO) transform** turns it into a KEM that resists this: decapsulation **decrypts**, **re-encrypts** the result, and **compares** with the received ciphertext
-- Match: the real shared key. Mismatch: a key **hashed from a secret value z and the ciphertext**, the implicit rejection from Lecture 25, so there is no error to observe and the AEAD check fails later
-- The comparison and the choice between the two keys must be **constant time**; otherwise the timing reveals what implicit rejection hides
+# Grover's Algorithm
+## Grover: Amplitude Amplification
+- Searches N items with no structure: start with all amplitudes equal (1/√N each)
+- **One round:** the **oracle** flips the sign of the right answer's amplitude; the **diffusion** step reflects every amplitude about the mean, so the marked one grows
+- After about **(π/4)·√N rounds**, measuring finds the answer with high probability: N = 8 takes 2 rounds (about 94.5%); more rounds overshoot and the probability falls again
+- For an n-bit key, √N = 2^(n/2), so Grover **halves the key bits**: AES-128 to about 64, AES-256 to about 128
+- Rounds are **sequential**, and splitting the search over k machines gives only a √k speed-up (a million machines, only 1000× faster), so AES-256 stays far out of reach
 
-## ML-DSA: Fiat–Shamir With Aborts
-- ML-DSA (FIPS 204, from Dilithium) works over polynomials too (n = 256, q = 8380417), with short secret vectors
-- **Sign:** pick a random short mask y, commit to w = A·y, hash (the high bits of) w with the message into a challenge c, answer z = y + c·s
-- **Abort:** if z (or another check) is too big, it could leak s, so the signer discards it and **retries** with a new y; signing takes a few tries on average, verifying is one pass
-- That's why ML-DSA signing time varies between calls: the retry loop is by design, and rejected attempts are never published
-| Parameter set | Public key | Signature |
+# Reality Check
+## Physical vs Logical Qubits
+- Physical qubits are **noisy**: every gate and every moment of waiting adds a small chance of error
+- **Error correction** combines many physical qubits (often hundreds or more) into one reliable **logical qubit**
+- Shor on RSA-2048 needs on the order of a thousand or more logical qubits and billions of gate operations
+- Published estimates keep falling, while today's machines are still far smaller and noisier; demonstrations of Shor have factored only toy numbers such as 15 and 21
+| Estimate for RSA-2048 (approximate) | Noisy physical qubits | Running time |
 |---|---|---|
-| ML-DSA-44 | 1312 bytes | 2420 bytes |
-| ML-DSA-65 | 1952 bytes | 3309 bytes |
-| ML-DSA-87 | 2592 bytes | 4627 bytes |
-
-# Attacks and Implementation
-## Lattice Reduction and Parameters
-- **Lattice reduction** turns a bad basis into a good one. In 2D, **Lagrange–Gauss reduction** is Euclid's gcd for vectors: subtract the nearest whole multiple of the shorter vector, swap, repeat
-- (4, 9), (5, 13) → (1, 4) → (2, 1) → (−1, 3): the same lattice, now with the shortest vector (2, 1) in the basis
-- **LLL** and **BKZ** do this in many dimensions; they crush toy sizes, but the cost of finding short enough vectors grows exponentially with dimension and noise
-- Pick **ML-KEM-768** by default (it's what hybrid `X25519MLKEM768` TLS uses); ML-KEM-1024 when a policy demands category 5. In Java: `MLKEMParameterSpec.ml_kem_768`; `getEncoded()` on the public key gives 1206 bytes, the 1184-byte key plus a 22-byte X.509 header
-
-## Implementation Lessons: Constant Time and KyberSlash
-- Decapsulation uses the secret key on attacker-chosen ciphertexts, so it must run in **constant time**: no secret-dependent branches, table lookups or divisions
-- **KyberSlash** (2023–24): several Kyber implementations divided secret-dependent values by q; division instructions take variable time on many CPUs, and the timing leaked secret-key bits. The fix replaced the division with a multiply and shift
-- Correct math isn't enough: use a **vetted, maintained library** (Bouncy Castle on Java 21, your TLS stack), and apply its security updates
-- Don't hand-roll ML-KEM or ML-DSA from the papers; test any library against the official test vectors
+| Gidney & Ekerå (2019) | about 20 million | about 8 hours |
+| Gidney (2025) | under 1 million | under a week |
 
 ## Where You'll Meet It
-- **Choosing ML-KEM parameter sets:** 768 by default, 1024 for category-5 policies; and budgets for kilobyte keys and ciphertexts in headers, columns and packets
-- **Reviewing PQ libraries:** constant-time decapsulation, FO re-encryption check, implicit rejection, test vectors, maintenance and update history
-- **Timing-bug advisories:** KyberSlash-style reports; understand what leaks, then upgrade the library
-- **Reading the standards:** the n, q, k, compression and abort terms in FIPS 203 and FIPS 204 now map to the toy you ran
+- **Reading "quantum breaks RSA" headlines:** ask whether the count is physical or logical qubits, what the error rates are, and what was actually factored
+- **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–15) takes, with resource estimates that keep falling
+- **Choosing key sizes:** Grover is why long-lived data gets AES-256 and SHA-256 or better, not a new symmetric algorithm
+- **Reviewing vendor claims:** "quantum-safe" must mean new algorithms built on problems Shor doesn't solve, not bigger RSA or curve keys

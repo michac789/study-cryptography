@@ -1,0 +1,59 @@
+<svg viewBox="0 0 640 230">
+  <text x="10" y="18" class="h">Vigenère, key LEMON: each position gets its own Caesar shift</text>
+  <g text-anchor="middle">
+    <rect class="a" x="135" y="35" width="30" height="24" rx="3"/><text x="150" y="52">A</text>
+    <rect class="b" x="173" y="35" width="30" height="24" rx="3"/><text x="188" y="52">T</text>
+    <rect class="b" x="211" y="35" width="30" height="24" rx="3"/><text x="226" y="52">T</text>
+    <rect class="g" x="249" y="35" width="30" height="24" rx="3"/><text x="264" y="52">A</text>
+    <rect class="b" x="287" y="35" width="30" height="24" rx="3"/><text x="302" y="52">C</text>
+    <rect class="a" x="325" y="35" width="30" height="24" rx="3"/><text x="340" y="52">K</text>
+    <rect class="g" x="363" y="35" width="30" height="24" rx="3"/><text x="378" y="52">A</text>
+    <rect class="b" x="401" y="35" width="30" height="24" rx="3"/><text x="416" y="52">T</text>
+    <rect class="b" x="439" y="35" width="30" height="24" rx="3"/><text x="454" y="52">D</text>
+    <rect class="g" x="477" y="35" width="30" height="24" rx="3"/><text x="492" y="52">A</text>
+    <rect class="a" x="515" y="35" width="30" height="24" rx="3"/><text x="530" y="52">W</text>
+    <rect class="b" x="553" y="35" width="30" height="24" rx="3"/><text x="568" y="52">N</text>
+    <rect class="a" x="135" y="75" width="30" height="24" rx="3"/><text x="150" y="92">L</text>
+    <rect class="b" x="173" y="75" width="30" height="24" rx="3"/><text x="188" y="92">E</text>
+    <rect class="b" x="211" y="75" width="30" height="24" rx="3"/><text x="226" y="92">M</text>
+    <rect class="b" x="249" y="75" width="30" height="24" rx="3"/><text x="264" y="92">O</text>
+    <rect class="b" x="287" y="75" width="30" height="24" rx="3"/><text x="302" y="92">N</text>
+    <rect class="a" x="325" y="75" width="30" height="24" rx="3"/><text x="340" y="92">L</text>
+    <rect class="b" x="363" y="75" width="30" height="24" rx="3"/><text x="378" y="92">E</text>
+    <rect class="b" x="401" y="75" width="30" height="24" rx="3"/><text x="416" y="92">M</text>
+    <rect class="b" x="439" y="75" width="30" height="24" rx="3"/><text x="454" y="92">O</text>
+    <rect class="b" x="477" y="75" width="30" height="24" rx="3"/><text x="492" y="92">N</text>
+    <rect class="a" x="515" y="75" width="30" height="24" rx="3"/><text x="530" y="92">L</text>
+    <rect class="b" x="553" y="75" width="30" height="24" rx="3"/><text x="568" y="92">E</text>
+    <text x="150" y="124" class="s ac">+11</text>
+    <text x="188" y="124" class="s">+4</text>
+    <text x="226" y="124" class="s">+12</text>
+    <text x="264" y="124" class="s">+14</text>
+    <text x="302" y="124" class="s">+13</text>
+    <text x="340" y="124" class="s ac">+11</text>
+    <text x="378" y="124" class="s">+4</text>
+    <text x="416" y="124" class="s">+12</text>
+    <text x="454" y="124" class="s">+14</text>
+    <text x="492" y="124" class="s">+13</text>
+    <text x="530" y="124" class="s ac">+11</text>
+    <text x="568" y="124" class="s">+4</text>
+    <rect class="a" x="135" y="139" width="30" height="24" rx="3"/><text x="150" y="156">L</text>
+    <rect class="b" x="173" y="139" width="30" height="24" rx="3"/><text x="188" y="156">X</text>
+    <rect class="b" x="211" y="139" width="30" height="24" rx="3"/><text x="226" y="156">F</text>
+    <rect class="g" x="249" y="139" width="30" height="24" rx="3"/><text x="264" y="156">O</text>
+    <rect class="b" x="287" y="139" width="30" height="24" rx="3"/><text x="302" y="156">P</text>
+    <rect class="a" x="325" y="139" width="30" height="24" rx="3"/><text x="340" y="156">V</text>
+    <rect class="g" x="363" y="139" width="30" height="24" rx="3"/><text x="378" y="156">E</text>
+    <rect class="b" x="401" y="139" width="30" height="24" rx="3"/><text x="416" y="156">F</text>
+    <rect class="b" x="439" y="139" width="30" height="24" rx="3"/><text x="454" y="156">R</text>
+    <rect class="g" x="477" y="139" width="30" height="24" rx="3"/><text x="492" y="156">N</text>
+    <rect class="a" x="515" y="139" width="30" height="24" rx="3"/><text x="530" y="156">H</text>
+    <rect class="b" x="553" y="139" width="30" height="24" rx="3"/><text x="568" y="156">R</text>
+  </g>
+  <text x="10" y="52" class="s">plaintext</text>
+  <text x="10" y="92" class="s">key (repeats)</text>
+  <text x="10" y="124" class="s">shift</text>
+  <text x="10" y="156" class="s">ciphertext</text>
+  <rect class="a" x="10" y="182" width="14" height="12" rx="2"/><text x="32" y="192" class="s">every 5th letter (A, K, W) uses key letter L: one column, one shift, just a Caesar cipher</text>
+  <rect class="g" x="10" y="204" width="14" height="12" rx="2"/><text x="32" y="214" class="s">the four A's become L, O, E, N, so the overall counts look flatter</text>
+</svg>

@@ -1,0 +1,46 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="18" class="h">The server computes P′ = D(K, C₁) ⊕ C′ and only says "padding valid?"</text>
+  <text x="10" y="36" class="s">Toy: AES-128, secret block "session=8f3k2q7z", IV = 00 01 … 0f; last 4 bytes shown</text>
+  <text x="10" y="62" class="h">Step 1: the last byte</text>
+  <text x="10" y="90" class="s">D(K, C₁), hidden</text>
+  <rect class="z" x="138" y="74" width="40" height="24" rx="4"/><text x="158" y="90" text-anchor="middle" class="s">3e</text>
+  <rect class="z" x="182" y="74" width="40" height="24" rx="4"/><text x="202" y="90" text-anchor="middle" class="s">7c</text>
+  <rect class="z" x="226" y="74" width="40" height="24" rx="4"/><text x="246" y="90" text-anchor="middle" class="s">39</text>
+  <rect class="z" x="270" y="74" width="40" height="24" rx="4"/><text x="290" y="90" text-anchor="middle" class="s">75</text>
+  <text x="10" y="124" class="s">C′ she sends</text>
+  <rect class="b" x="138" y="108" width="40" height="24" rx="4"/><text x="158" y="124" text-anchor="middle" class="s">0c</text>
+  <rect class="b" x="182" y="108" width="40" height="24" rx="4"/><text x="202" y="124" text-anchor="middle" class="s">0d</text>
+  <rect class="b" x="226" y="108" width="40" height="24" rx="4"/><text x="246" y="124" text-anchor="middle" class="s">0e</text>
+  <rect class="a" x="270" y="108" width="40" height="24" rx="4"/><text x="290" y="124" text-anchor="middle" class="s">g</text>
+  <text x="10" y="158" class="s">P′ = D ⊕ C′</text>
+  <rect class="b" x="138" y="142" width="40" height="24" rx="4"/><text x="158" y="158" text-anchor="middle" class="s">32</text>
+  <rect class="b" x="182" y="142" width="40" height="24" rx="4"/><text x="202" y="158" text-anchor="middle" class="s">71</text>
+  <rect class="b" x="226" y="142" width="40" height="24" rx="4"/><text x="246" y="158" text-anchor="middle" class="s">37</text>
+  <rect class="a" x="270" y="142" width="40" height="24" rx="4"/><text x="290" y="158" text-anchor="middle" class="s">75⊕g</text>
+  <text x="10" y="190" class="s fa">try g = 00, 01, …: g = 0x74 gives 0x01: valid</text>
+  <text x="10" y="207" class="s">so D's last byte = 0x74 ⊕ 0x01 = 0x75</text>
+  <text x="10" y="224" class="s">plaintext = 0x75 ⊕ real IV byte 0x0f</text>
+  <text x="10" y="241" class="s gd">= 0x7a = "z"</text>
+  <text x="330" y="62" class="h">Step 2: the next byte</text>
+  <text x="330" y="90" class="s">D(K, C₁), hidden</text>
+  <rect class="z" x="458" y="74" width="40" height="24" rx="4"/><text x="478" y="90" text-anchor="middle" class="s">3e</text>
+  <rect class="z" x="502" y="74" width="40" height="24" rx="4"/><text x="522" y="90" text-anchor="middle" class="s">7c</text>
+  <rect class="z" x="546" y="74" width="40" height="24" rx="4"/><text x="566" y="90" text-anchor="middle" class="s">39</text>
+  <rect class="z" x="590" y="74" width="40" height="24" rx="4"/><text x="610" y="90" text-anchor="middle" class="s">75</text>
+  <text x="330" y="124" class="s">C′ she sends</text>
+  <rect class="b" x="458" y="108" width="40" height="24" rx="4"/><text x="478" y="124" text-anchor="middle" class="s">0c</text>
+  <rect class="b" x="502" y="108" width="40" height="24" rx="4"/><text x="522" y="124" text-anchor="middle" class="s">0d</text>
+  <rect class="a" x="546" y="108" width="40" height="24" rx="4"/><text x="566" y="124" text-anchor="middle" class="s">g</text>
+  <rect class="g" x="590" y="108" width="40" height="24" rx="4"/><text x="610" y="124" text-anchor="middle" class="s">77</text>
+  <text x="330" y="158" class="s">P′ = D ⊕ C′</text>
+  <rect class="b" x="458" y="142" width="40" height="24" rx="4"/><text x="478" y="158" text-anchor="middle" class="s">32</text>
+  <rect class="b" x="502" y="142" width="40" height="24" rx="4"/><text x="522" y="158" text-anchor="middle" class="s">71</text>
+  <rect class="a" x="546" y="142" width="40" height="24" rx="4"/><text x="566" y="158" text-anchor="middle" class="s">39⊕g</text>
+  <rect class="g" x="590" y="142" width="40" height="24" rx="4"/><text x="610" y="158" text-anchor="middle" class="s">02</text>
+  <text x="330" y="190" class="s">set the last byte to 0x75 ⊕ 0x02 = 0x77</text>
+  <text x="330" y="207" class="s fa">g = 0x3b gives 02 02: valid, so D byte = 0x39</text>
+  <text x="330" y="224" class="s">plaintext = 0x39 ⊕ real IV byte 0x0e</text>
+  <text x="330" y="241" class="s gd">= 0x37 = "7"</text>
+  <rect class="za" x="10" y="262" width="620" height="30" rx="6"/>
+  <text x="20" y="282" class="s">At most 256 tries per byte, 16 bytes per block, never the key. Then 03 03 03, and so on.</text>
+</svg>

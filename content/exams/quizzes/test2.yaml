@@ -1,9 +1,9 @@
 title: "Test 2: Symmetric Crypto"
 level: exam
-description: "Lectures 5–8 in one sitting (about 45 minutes): block and stream ciphers and their modes, inside AES and ChaCha20, authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 6–10 in one sitting (about 45 minutes): block and stream ciphers and their modes, inside AES and ChaCha20, authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: An attacker uses SQL injection to dump the `users` table, with each user's salt and Argon2id hash. Before hashing, each password was run through `HMAC(pepper, password)`, and the pepper lives in a secrets manager that the attacker did not reach. What can the attacker do offline with the dump?
-    lecture: 8
+    lecture: 10
     kind: Application
     options:
       - text: Crack weak passwords at Argon2id speed, since the salts are in the dump
@@ -17,7 +17,7 @@ questions:
         explanation: "The pepper is a secret key kept outside the database, so a stolen database alone is useless for guessing (NIST SP 800-63B recommends such a secret). It's an extra layer: if the pepper leaks too, the salted Argon2id hashes are what's left."
 
   - question: A 45-byte message is encrypted with `AES/CBC/PKCS5Padding`, and the 16-byte IV is stored in front of the ciphertext. How many bytes are stored in total?
-    lecture: 5
+    lecture: 6
     kind: Calculation
     options:
       - text: "48"
@@ -31,7 +31,7 @@ questions:
         explanation: A whole extra block of padding is added only when the message is already a multiple of 16 bytes; 45 isn't.
 
   - question: A CRM encrypts customers' email addresses with `AES/CBC/PKCS5Padding` under one key and a fixed all-zero IV. Two rows hold `alice.smith@example.com` and `alice.smith@example.org`. What can someone who reads the database, but has no key, tell?
-    lecture: 5
+    lecture: 6
     kind: Application
     options:
       - text: That their first 16 bytes are the same, because the first ciphertext blocks match
@@ -44,8 +44,8 @@ questions:
       - text: The key, because an all-zero IV lets the key leak into the first block
         explanation: An IV isn't secret and doesn't expose the key. The problem is that it's the same every time.
 
-  - question: A service encrypts a 4,096-byte message with AES-256 in CTR mode (Lecture 5). Counting every block of keystream, how many AES rounds does the CPU run for this message?
-    lecture: 6
+  - question: A service encrypts a 4,096-byte message with AES-256 in CTR mode (Lecture 6). Counting every block of keystream, how many AES rounds does the CPU run for this message?
+    lecture: 7
     kind: Calculation
     options:
       - text: "2,560, since AES runs 10 rounds per block"
@@ -59,7 +59,7 @@ questions:
         explanation: CTR makes a stream from AES, but every 16-byte block of keystream is one full AES encryption of a counter value.
 
   - question: A backup tool splits a file into 1 MB chunks and seals each chunk with AES-GCM under the file's key, with a fresh random 12-byte nonce per chunk and no associated data. A malicious storage server swaps chunks 3 and 7 and deletes the last chunk. What happens on restore?
-    lecture: 7
+    lecture: 9
     kind: Application
     options:
       - text: Every chunk still passes its own tag check, so the damaged file restores silently
@@ -73,7 +73,7 @@ questions:
         explanation: Each chunk was sealed independently and decrypts correctly on its own; it's just in the wrong place.
 
   - question: "In AES's MixColumns, the first output byte of a column (a₀, a₁, a₂, a₃) is 2·a₀ ⊕ 3·a₁ ⊕ a₂ ⊕ a₃ in GF(2⁸), where 2·x = xtime(x) and 3·x = xtime(x) ⊕ x. What is it for the column (`d4`, `bf`, `5d`, `30`)?"
-    lecture: 6
+    lecture: 7
     kind: Calculation
     options:
       - text: "`1a`"
@@ -87,7 +87,7 @@ questions:
         explanation: That reduces 2·d4 correctly but forgets the 0x1b step inside 3·bf, where shifting bf left also overflows.
 
   - question: "True or false: using each user's username as their password salt is as good as a random salt, because usernames are unique within the app."
-    lecture: 8
+    lecture: 10
     kind: True / False
     options:
       - text: True, because uniqueness within the app is all a salt needs
@@ -110,7 +110,7 @@ questions:
       ```
 
       What's wrong?
-    lecture: 5
+    lecture: 6
     kind: Code review
     options:
       - text: Nothing, because every message gets a different IV, which is all CTR needs
@@ -124,7 +124,7 @@ questions:
         explanation: IVs and nonces are public by design; they're stored next to the ciphertext.
 
   - question: "True or false: AES-256 in CTR mode is a one-time pad whose pad is generated, so it has perfect secrecy as long as the nonce never repeats."
-    lecture: 5
+    lecture: 6
     kind: True / False
     options:
       - text: True, because the ciphertext is the plaintext XOR a keystream, exactly like a one-time pad
@@ -162,7 +162,7 @@ questions:
       ```
 
       AES-GCM is the right primitive. List the problems you can find, explain why each matters, and give the fix.
-    lecture: 7
+    lecture: 9
     kind: Code review
     answer: |
       **1. The nonce repeats.** It's `tenantId.hashCode()` padded with zeros, so every token a tenant ever stores (each rotation) is sealed with the **same key and nonce**. That repeats the keystream (old token XOR new token leaks), and two messages under one nonce let an attacker recover GCM's hash key and forge ciphertexts. Different tenants can also share a nonce: `hashCode()` is only 32 bits and collides easily (`"Aa"` and `"BB"` have the same one). A new `Cipher` per call means the JDK's same-object check never fires. **Fix:** a fresh 12-byte nonce from `SecureRandom` for every seal, stored in front as now.
@@ -176,7 +176,7 @@ questions:
       - The key is logged in hex on failure; never log keys, log only the tenant and key version
 
   - question: A 1,000-byte message is encrypted with ChaCha20, starting at block counter 0. Comparing the 16-word input state of the first keystream block with that of the last block, what differs?
-    lecture: 6
+    lecture: 7
     kind: Application
     options:
       - text: Only word 12, the block counter, which goes from 0 to 15
@@ -190,7 +190,7 @@ questions:
         explanation: ChaCha20 doesn't chain blocks. Each block is computed from a fresh state (constants, key, counter, nonce), which is also what gives random access.
 
   - question: An app lets users export their notes as a file protected by a passphrase. Argon2id turns the passphrase into a 256-bit key, and that key seals the notes with AES-GCM. What should the file store next to the ciphertext and tag?
-    lecture: 8
+    lecture: 10
     kind: Application
     options:
       - text: The salt and the nonce only, because the Argon2id settings are fixed in the code
@@ -204,7 +204,7 @@ questions:
         explanation: A fast hash of the passphrase lets an attacker test billions of guesses a second and skip Argon2id entirely. The GCM tag already rejects a wrong key.
 
   - question: "True or false: AES's S-box is a fixed, public table, so a software AES that looks it up in memory is just as safe as one that uses AES-NI, only slower."
-    lecture: 6
+    lecture: 7
     kind: True / False
     options:
       - text: True, because nothing secret is stored in a public table, so there is nothing for it to leak
@@ -218,7 +218,7 @@ questions:
         explanation: Table-based AES reads entries at key-dependent addresses, and cached and uncached reads take different times. AES-NI does a whole round in one constant-time instruction on x86 (two on ARM); without it, prefer ChaCha20 or a constant-time AES.
 
   - question: "True or false: encrypting a block with AES-256 takes about twice as long as with AES-128, because the key is twice as long."
-    lecture: 6
+    lecture: 7
     kind: True / False
     options:
       - text: True, because each key bit adds the same amount of work to every block
@@ -232,7 +232,7 @@ questions:
         explanation: AES-NI does one round per instruction on x86, so 14 rounds still cost more than 10.
 
   - question: A video service encrypts files with AES-CTR. When a viewer seeks to byte offset 3,200,000, what does the player need to decrypt from there?
-    lecture: 5
+    lecture: 6
     kind: Calculation
     options:
       - text: All 200,000 earlier blocks first, because each block depends on the one before
@@ -264,14 +264,14 @@ questions:
       ```
 
       PBKDF2-HMAC-SHA256 is the right family here (the service must use FIPS-approved algorithms). List the problems you can find, explain what an attacker gains from each, and give the fix.
-    lecture: 8
+    lecture: 10
     kind: Code review
     answer: |
       **1. One salt for everyone, fixed in the source.** Equal passwords give equal hashes, so a leaked table shows who shares a password, and each guess is computed once and checked against every user at once. A table of common passwords built for this app's salt cracks every account. **Fix:** 16 random bytes from `SecureRandom` per user (and per password change), stored next to the hash.
 
       **2. 10,000 iterations, with no settings stored.** That's 60 times below the OWASP minimum of 600,000 for PBKDF2-HMAC-SHA256, so offline guessing is 60 times faster. And because only the bare hash is stored, the count can never be raised without breaking every login. **Fix:** at least 600,000 iterations (as many as login traffic allows), stored with the algorithm and salt, e.g. `pbkdf2-sha256$600000$<salt>$<hash>`. When an old hash verifies at login, rehash it with the new settings.
 
-      **3. The check leaks through timing.** `String.equals` stops at the first differing character (Lecture 4), so compare the decoded bytes with `MessageDigest.isEqual`. Worse, `stored != null &&` answers instantly for unknown users, while real ones cost a PBKDF2 run, so the response time tells an attacker which usernames exist. **Fix:** for an unknown user, still run the hash against a dummy salt and return `false`.
+      **3. The check leaks through timing.** `String.equals` stops at the first differing character (Lecture 5), so compare the decoded bytes with `MessageDigest.isEqual`. Worse, `stored != null &&` answers instantly for unknown users, while real ones cost a PBKDF2 run, so the response time tells an attacker which usernames exist. **Fix:** for an unknown user, still run the hash against a dummy salt and return `false`.
 
       Also worth saying: the password arrives as a `String`, which can't be wiped from memory; take a `char[]` and call `spec.clearPassword()`.
     points:
@@ -280,7 +280,7 @@ questions:
       - String.equals leaks timing (use MessageDigest.isEqual on bytes), and the instant reply for unknown users reveals which usernames exist; hash a dummy anyway
 
   - question: A leaked `users` table holds 1 million users, each with a random salt and a PBKDF2 hash. The attacker tries the 10,000 most common passwords against every user. How many PBKDF2 computations is that, and how many if all users had shared one app-wide salt?
-    lecture: 8
+    lecture: 10
     kind: Calculation
     options:
       - text: 10^10 with per-user salts; 10^4 with one shared salt
@@ -299,7 +299,7 @@ questions:
       (a) How does she turn it into a payment of $9,005.00? Say which ciphertext byte she changes, and how.
       (b) Why doesn't the server notice, and would switching to AES-CBC fix it?
       (c) Fix it with an AEAD. What changes in the code, and what does the server see when Mallory tries again?
-    lecture: 7
+    lecture: 9
     kind: Open-ended
     answer: |
       **(a)** In CTR, c = p ⊕ keystream, so flipping a ciphertext bit flips the same plaintext bit. The text `{"to":"ACME","cents":"` is 22 bytes long, so the first digit of the amount is plaintext byte 22 (counting from 0), and she changes ciphertext byte 22 (byte 38 of the message, after the 16-byte IV). She XORs it with `'0' ⊕ '9'` = 0x30 ⊕ 0x39 = **0x09**. The server decrypts `"cents":"900500"`, which is $9,005.00, and nothing else changes.
@@ -323,7 +323,7 @@ questions:
     questions:
       - question: |
           (a) You need three independent keys from the master key: one to encrypt phone numbers, one for the phone lookup in part (c), and a pepper for passwords. How do you derive them? Why would a password hash such as Argon2id be the wrong tool for this, even though it is the right tool for the passwords themselves?
-        lecture: 8
+        lecture: 10
         kind: Integrative
         answer: |
           **Derive with HKDF** (RFC 5869, HMAC-SHA256): extract a pseudorandom key from the master key, then expand three times with different **info** labels, e.g. `"clinic v1 phone-enc"`, `"clinic v1 phone-index"`, `"clinic v1 pepper"`, 32 bytes each. JDK 21 has no HKDF class, so use Bouncy Castle's `HKDFBytesGenerator` or a small implementation on `Mac.getInstance("HmacSHA256")` checked against the RFC test vectors. Different labels give independent keys, so each key has one job, and the version in the label lets you rotate later.
@@ -336,7 +336,7 @@ questions:
 
       - question: |
           (b) Design the encryption of the phone number column: the primitive and Java call, the nonce, the associated data, what you store, and what your code does when decryption fails.
-        lecture: 7
+        lecture: 9
         kind: Integrative
         answer: |
           - **Primitive:** AES-256-GCM, `Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)`, using the phone-encryption key from (a). (ChaCha20-Poly1305 would be equally fine.)
@@ -352,7 +352,7 @@ questions:
 
       - question: |
           (c) Receptionists can't search the encrypted column from (b) for a phone number. Why not? A colleague suggests storing `SHA-256(phone)` next to it as a search index. What's wrong with that, and what would you store instead?
-        lecture: 7
+        lecture: 9
         kind: Integrative
         answer: |
           **Why search fails:** each write uses a random nonce, so the same phone number encrypts differently every time (by design, so equal values don't show). There's nothing to compare, short of decrypting every row.

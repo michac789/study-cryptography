@@ -1,149 +1,151 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about lattice crypto, with a toy LWE decryption by hand, the noise budget, two Java code reviews (a rounding bug and an explicit-rejection decapsulation), a Gauss reduction step, choosing an ML-KEM parameter set, ML-DSA timing, true/false on noise, plus 2 open-ended questions.
+description: Reasoning about qubits, Shor and Grover, with code reviews of a broken Hadamard gate and a classical gcd step, the QFT outcomes for N = 15, simulation memory, Grover in parallel, reading qubit headlines, plus 2 open-ended questions.
 questions:
-  - question: "Toy LWE mod 17 with secret s = (2, 5). You receive the ciphertext u = (6, 7), v = 12. Compute d = v − u·s mod 17 and the bit."
-    kind: Calculation
-    options:
-      - text: d = 13, so the bit is 0
-        explanation: u·s = 6·2 + 7·5 = 47 ≡ 13, but d is v − u·s, not u·s itself.
-      - text: d = 16, so the bit is 1, because 16 is greater than q/2
-        explanation: Comparing with q/2 is the wrong rule. On the circle mod 17, 16 is −1, right next to 0.
-      - text: d = 16, which is −1 mod 17, near 0, so the bit is 0
-        correct: true
-        explanation: u·s = 47 ≡ 13 and 12 − 13 = −1 ≡ 16. That is 0 plus a total noise of −1, well inside the q/4 budget, so the bit is 0.
-      - text: d = 8, so the bit is 1
-        explanation: 8 would be a clean encoding of 1, but here v − u·s = 12 − 13 = −1 ≡ 16.
-      - text: The bit can't be found without knowing which rows were summed
-        explanation: The receiver never needs the subset; u already carries the summed rows, and s cancels their a·s part.
-
   - question: |
-      A teammate's toy decryption (q = 97, so ⌊q/2⌋ = 48) passes most tests, but a few bits decrypt wrongly even with errors of only ±1. What's the bug?
-      ```java
-      static int decrypt(int[] u, int v) {
-          long dot = 0;
-          for (int j = 0; j < s.length; j++) dot += (long) u[j] * s[j];
-          int d = mod(v - dot);          // = bit·48 + noise, mod 97
-          return d > Q / 2 ? 1 : 0;      // round to the nearer bit
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "The threshold: a bit 0 with negative noise gives d near 97 (such as 96), which this code reads as 1"
-        correct: true
-        explanation: "Rounding happens on a circle: values just below q are 0 plus negative noise, so it must decode 1 only when q/4 < d < 3q/4. The correct test is `d > Q / 4 && d < 3 * Q / 4`."
-      - text: "`mod` should be `%`, since Java's `%` already returns a value in [0, q)"
-        explanation: Java's `%` can return negative values; `Math.floorMod` (inside `mod`) is the right choice here.
-      - text: The loop should use `int` instead of `long` for the dot product
-        explanation: "`long` avoids overflow; it isn't the bug."
-      - text: Decryption must also subtract the errors e, which the receiver should store alongside s when generating the key
-        explanation: The receiver doesn't need the errors; rounding removes their sum as long as it stays under q/4.
+      A teammate's state-vector simulator gives wrong results. After `re[0] = 1; h(0);` on one qubit, the probabilities of 0 and 1 add up to 0.5. What is the bug?
 
-  - question: |
-      A library wraps its own Kyber-style FO decapsulation like this. What's the main problem?
       ```java
-      static SecretKey decapsulate(byte[] ct) {
-          byte[] m = innerDecrypt(sk, ct);           // noisy decryption
-          byte[] again = innerEncrypt(pk, m);        // FO: re-encrypt
-          if (!Arrays.equals(ct, again)) {
-              throw new BadCiphertextException();    // tell the caller it was tampered with
+      static void h(int q) {
+          double s = 0.5;
+          for (int i = 0; i < re.length; i++) if ((i >> q & 1) == 0) {
+              int j = i | 1 << q;
+              double ar = re[i], ai = im[i], br = re[j], bi = im[j];
+              re[i] = s * (ar + br); im[i] = s * (ai + bi);
+              re[j] = s * (ar - br); im[j] = s * (ai - bi);
           }
-          return kdf(m, ct);
       }
       ```
     kind: Code review
     options:
-      - text: The re-encryption step is unnecessary and only slows decapsulation down
-        explanation: Re-encryption is the heart of the FO transform; it is what detects tampered ciphertexts.
-      - text: "`kdf(m, ct)` should be `kdf(m)`, because including the ciphertext weakens the key"
-        explanation: Binding the ciphertext into the key derivation is fine; that isn't the bug.
-      - text: It should return `null` on a mismatch instead of throwing, so that callers don't need a try/catch around every decapsulation
-        explanation: A null is just another visible signal; the attacker can still tell rejection from success.
-      - text: "It rejects explicitly and compares with `Arrays.equals`; both leak which ciphertexts failed, where ML-KEM rejects implicitly, in constant time"
+      - text: The partner index should be `i ^ q`, not `i | 1 << q`, because the pair differs in bit q
+        explanation: "`i | 1 << q` sets bit q of i, which is the right partner when bit q of i is 0. `i ^ q` would XOR with the qubit number, not its bit."
+      - text: H must also flip the sign of `im[i]` and `im[j]`, because amplitudes are complex
+        explanation: H has only real entries, so it treats the real and imaginary parts the same way; there is no conjugation.
+      - text: The loop must visit only odd values of `i`, or every pair is updated twice
+        explanation: The loop visits each pair once, from the member with bit q equal to 0; that part is correct.
+      - text: "The scale must be `1 / Math.sqrt(2)`, not 0.5"
         correct: true
-        explanation: An exception and an early-exit comparison both tell an attacker which ciphertexts failed; ML-KEM instead returns a key hashed from a secret z and c. Tampered-ciphertext attacks need a signal for "did it decrypt?". Implicit rejection, a constant-time comparison (such as `MessageDigest.isEqual`) and a constant-time selection remove it. Better still, use a vetted library instead of a hand-rolled one.
+        explanation: H = (1/√2)·[[1, 1], [1, −1]]. With 0.5 each amplitude is 0.5 and 0.25 + 0.25 = 0.5; with 1/√2 each probability is 0.5 and they add up to 1, as every gate must keep them. Tested on Java 21.
 
-  - question: "The toy scheme uses q = 97 and sums a random subset of 20 rows, each with an error in [−1, 1]. Why did 10,000 test bits decrypt with zero failures?"
+  - question: |
+      This classical half of Shor passes the test with a = 7, r = 4 (it returns [3, 5]). What is wrong with it?
+
+      ```java
+      static BigInteger[] factor(BigInteger n, BigInteger a, int r) {
+          BigInteger half = a.modPow(BigInteger.valueOf(r / 2), n);
+          BigInteger p = half.subtract(BigInteger.ONE).gcd(n);
+          BigInteger q = half.add(BigInteger.ONE).gcd(n);
+          return new BigInteger[] { p, q };
+      }
+      // factor(15, 14, 2) returns [1, 15]
+      ```
+    kind: Code review
+    options:
+      - text: "It never rejects odd r or a^(r/2) = −1 mod n, so a = 14 gives 1 and 15"
+        correct: true
+        explanation: For a = 14, r = 2 and half = 14 = n − 1, so gcd(13, 15) = 1 and gcd(15, 15) = 15. The algorithm must detect this case (and odd r) and retry with another a. Tested on Java 21.
+      - text: It should use `Math.pow` instead of `modPow`, because `modPow` loses precision on large numbers
+        explanation: It's the other way round. `modPow` is exact; `Math.pow` on doubles overflows and rounds for real key sizes.
+      - text: The gcds should be taken with r, not with n, because r is what the quantum part measured
+        explanation: The factors of n come from gcd(h ± 1, n); r is only used for the exponent.
+      - text: BigInteger can't represent numbers as small as 15 without losing their sign
+        explanation: BigInteger handles any size, small or large, and keeps the sign exactly.
+
+  - question: In the toy Shor run for N = 15, a = 7, with a 16-value register, the measurement after the QFT returns y = 8. What should the program do next?
     kind: Calculation
     options:
-      - text: Because SecureRandom never produces an error of −1
-        explanation: The errors are uniform over −1, 0 and 1.
-      - text: The total noise is at most 20 in size, and that's under q/4 ≈ 24.25, so rounding can never pick the wrong bit
+      - text: Conclude r = 8, because the measured value is the period
+        explanation: The outcome is a multiple of Q/r, not r itself; here Q = 16.
+      - text: Conclude r = 16/gcd(8, 16) = 2, check that 7² = 4 ≠ 1 mod 15, and run the quantum part again
         correct: true
-        explanation: Even if every chosen row's error had the same sign, the sum stays inside the budget. With errors up to ±10 the sum can exceed 24, and about 1 bit in 10 failed.
-      - text: Because errors always cancel out exactly when rows are summed, since −1 and +1 appear equally often in the public key
-        explanation: They partly cancel, but not exactly; the worst case is all 20 errors with the same sign.
-      - text: Because q = 97 is prime, which removes the noise
-        explanation: A prime modulus doesn't remove noise; rounding does, within the q/4 budget.
+        explanation: Outcomes 0, 4, 8 and 12 each come up 25% of the time. Only 4 and 12 give r = 4 directly; 8 gives 2, which fails the check, and 0 says nothing.
+      - text: Use 8 directly as h, so gcd(7, 15) and gcd(9, 15) give the factors
+        explanation: The gcd step uses h = a^(r/2) mod N, not the measured y. Here gcd(7, 15) = 1 and gcd(9, 15) = 3, which only works by luck.
+      - text: Measure again without re-running, because the state still holds the other outcomes
+        explanation: Measurement collapses the state, so you have to run the circuit again to get another sample.
 
-  - question: "True or false: in the toy scheme, raising the error range from ±1 to ±10 is simply better, because more noise makes s harder to recover."
+  - question: "A colleague suggests skipping the QFT. Put every x from 0 to 15 in superposition, compute 7ˣ mod 15 alongside, then simply measure. Why doesn't that find the period?"
+    kind: Why not?
+    options:
+      - text: It does find it, just more slowly, because each measurement reveals one more value of the sequence
+        explanation: Measuring returns one x and its value, and the rest of the superposition is gone. Repeating that is just random sampling, as slow as classical guessing for large N.
+      - text: Computing 7ˣ mod 15 for all x in superposition is physically impossible on any quantum computer
+        explanation: Computing a function into a second register in superposition is exactly what Shor's quantum part does.
+      - text: The second register would need 16 qubits to hold the values of 7ˣ mod 15
+        explanation: Values below 15 fit in 4 qubits. Register size isn't the problem; reading out the period is.
+      - text: One measurement gives one random (x, value) pair; only the QFT's interference reveals r
+        correct: true
+        explanation: The period is a global property of all the amplitudes. The QFT turns it into peaks at multiples of 16/r, which a single measurement can then read.
+
+  - question: How much memory does a plain state-vector simulator need for 40 qubits, if each amplitude is two `double` values (16 bytes)?
+    kind: Calculation
+    options:
+      - text: 640 bytes
+        explanation: That is 40 × 16, one amplitude per qubit. The state has one amplitude per 40-bit string.
+      - text: About 17.6 TB (2⁴⁰ × 16 bytes)
+        correct: true
+        explanation: 2⁴⁰ ≈ 1.1 × 10¹², times 16 bytes ≈ 1.76 × 10¹³ bytes. Each extra qubit doubles it, so 50 qubits need about 18 PB.
+      - text: About 26 KB (40² × 16 bytes)
+        explanation: The growth is exponential, 2ⁿ, not quadratic.
+      - text: About 1 GB (2³⁰ bytes)
+        explanation: 2³⁰ × 16 bytes is about 17 GB for 30 qubits; 40 qubits needs 1024 times more than that.
+
+  - question: "True or false: an attacker who runs Grover against AES-128 on a million quantum computers in parallel finishes a million times sooner than with one."
     kind: True / False
     options:
-      - text: True, because security always increases with noise, and rounding at decryption removes any amount of extra noise anyway
-        explanation: Noise has a cost. In the toy, ±10 made about 1 bit in 10 decrypt wrongly.
-      - text: False, because the noise has no effect on security at all
-        explanation: Noise is what hides s; without it, elimination recovers s immediately.
-      - text: True, because rounding removes any amount of noise
-        explanation: Rounding works only while the total noise stays under q/4.
-      - text: False, because more noise hides s better but breaks decryption once the total can exceed q/4; real schemes balance them
+      - text: True, because splitting the key space a million ways is a million times faster, as it is classically
+        explanation: Classically that's right. Grover's rounds are sequential, so each machine still needs √(N/k) rounds.
+      - text: False, because k machines give only a √k speed-up, about 1000× here
         correct: true
-        explanation: That's the noise budget trade-off. ML-KEM picks its parameters so that a decryption failure is astronomically unlikely while the noise still hides s.
+        explanation: Each machine searches N/k keys in about √(N/k) rounds, so √(2¹²⁸/10⁶) ≈ 2⁶⁴/1000 rounds per machine. That is why Grover is less practical than "64 bits" sounds, though AES-256 is still the recommended fix.
+      - text: False, because Grover can't run on more than one machine
+        explanation: It can be split, by giving each machine part of the key space; the gain is just much smaller.
+      - text: True, because quantum computers share their entanglement across machines
+        explanation: Nothing like that speeds up Grover; the √k limit is the result.
 
-  - question: "You run one step of Lagrange–Gauss reduction on the basis (3, 7), (1, 2): subtract from the longer vector the nearest whole multiple of the shorter one. What do you get?"
-    kind: Calculation
-    options:
-      - text: (2, 5), by subtracting 1·(1, 2)
-        explanation: The multiple is the nearest integer to (u·v)/(u·u) = 17/5 = 3.4, which is 3, not 1.
-      - text: (0, 1), by subtracting 3·(1, 2); the next step gives (1, 0), so the lattice is all integer points
-        correct: true
-        explanation: (u·v)/(u·u) = (3 + 14)/5 = 3.4, rounded to 3; (3, 7) − 3·(1, 2) = (0, 1). Then (1, 2) − 2·(0, 1) = (1, 0). The determinant 3·2 − 7·1 = −1 confirms it is the whole integer grid.
-      - text: (3.4, 6.8), by subtracting the exact projection of the longer vector onto the shorter one
-        explanation: Lattice reduction may only subtract whole multiples; otherwise the result leaves the lattice.
-      - text: (4, 9), by adding the two vectors
-        explanation: Adding makes the basis longer; reduction subtracts to make it shorter.
-
-  - question: Your team must pick an ML-KEM parameter set for a new service. Policy requires NIST security category 3 or higher, and the protocol already runs hybrid TLS. Which choice fits best?
-    kind: Application
-    options:
-      - text: ML-KEM-512, because its 800-byte public key is the smallest
-        explanation: ML-KEM-512 targets category 1, below the policy.
-      - text: A custom set with n = 128 and a smaller q, to save bytes
-        explanation: Never invent parameters; use a standardised set from FIPS 203.
-      - text: ML-KEM-768, category 3, the common default and the one used in hybrid X25519MLKEM768
-        correct: true
-        explanation: It meets the policy, matches what TLS libraries already deploy, and costs a 1184-byte public key and a 1088-byte ciphertext. Choose ML-KEM-1024 only if category 5 is required.
-      - text: ML-KEM-1024, because the biggest parameter set is always the safest choice and the extra kilobytes never matter
-        explanation: It meets the policy but costs about 1.5 KB per key and ciphertext with no requirement for it; size matters in headers and packets.
-
-  - question: A security scanner flags two things in a Java service that uses Bouncy Castle 1.86. (1) ML-DSA signing time varies noticeably between calls. (2) A colleague's hand-written ML-KEM decapsulation takes longer for some ciphertexts than others. Which finding deserves the urgent attention?
+  - question: Your team stores data that must stay secret for 25 years under AES-128-GCM (Lecture 9). A reviewer says Grover's (π/4)·√N rounds make it too weak. Which change addresses the comment?
     kind: Integrative
     options:
-      - text: Both equally, because any timing variation in post-quantum code means the secret key is leaking to the network
-        explanation: Not all variation is a leak. ML-DSA's retries are by design, and the rejected attempts are never published.
-      - text: "(2): decapsulation must be constant time (the KyberSlash lesson); (1) is ML-DSA's expected retry loop"
+      - text: Switch the data keys to AES-256, so Grover still faces about 2¹²⁸ rounds
         correct: true
-        explanation: Decapsulation handles attacker-chosen ciphertexts with the secret key, and the rejected ML-DSA attempts are never published. Variable-time decapsulation is exactly what KyberSlash exploited. Replace the hand-written code with the library's vetted ML-KEM and keep it updated.
-      - text: (1), because ML-DSA should sign in exactly one attempt
-        explanation: Fiat–Shamir with aborts retries whenever z would be too big; a few attempts on average is normal.
-      - text: Neither, because lattice problems are hard even for quantum computers, so timing doesn't matter
-        explanation: Hard math doesn't protect against side channels; KyberSlash leaked keys without solving any lattice problem.
+        explanation: Grover takes about 2⁶⁴ rounds against AES-128 and about 2¹²⁸ against AES-256, which leaves a comfortable margin for 25 years.
+      - text: Encrypt the data with RSA-4096 instead, which Grover can't attack
+        explanation: Grover isn't the threat to RSA, Shor is, and it breaks RSA at any practical size. RSA is also far too slow for bulk data (Lecture 12).
+      - text: Nothing; Grover has to run 2¹²⁸ rounds against any 128-bit key
+        explanation: √(2¹²⁸) = 2⁶⁴, so Grover halves the bits, leaving AES-128 with about 64-bit security.
+      - text: Encrypt each record twice with two different AES-128 keys
+        explanation: Double encryption with block ciphers is weakened by meet-in-the-middle attacks, and a single AES-256 key is the standard fix.
 
-  - question: Explain how the toy one-bit LWE scheme works (key generation, encryption, decryption), using the worked example mod 17 or your own numbers. Then explain why the noise is both necessary and limited, and name two ways ML-KEM goes beyond the toy.
-    kind: Open-ended
-    answer: "Key generation: pick a secret s (here (2, 5) mod 17) and random rows a. For each row publish b = a·s + e mod q with a small random error e in {−1, 0, 1}. The public key is (A, b); s is secret. Encryption of one bit: sum a random subset of the rows, here rows 1, 2 and 4: u = Σa = (10, 6) and Σb = 17 ≡ 0; add ⌊q/2⌋ = 8 for a bit 1, so v = 8. The ciphertext is (u, v). Decryption: compute v − u·s = 8 − 50 ≡ 9 mod 17. The a·s parts cancel and what's left is bit·8 plus the sum of the chosen errors (1 − 1 + 1 = 1). Round on the circle: near 0 gives 0, near q/2 gives 1, so 9 decrypts to 1. The noise is necessary because without it b = A·s is a plain system of linear equations, and elimination recovers s. It is limited because rounding only works while the total noise stays under q/4: mod 17 a total of 5 would give 13, which rounds to 0, the wrong bit. In the Java toy (q = 97, 20 rows) errors of ±1 never failed, since the worst case 20 is under 24.25, while ±10 got about 1 bit in 10 wrong. ML-KEM goes beyond the toy: it uses polynomials with 256 coefficients mod 3329 (multiplied mod x²⁵⁶ + 1) instead of single numbers, in a k × k module (k = 2, 3, 4); it compresses ciphertexts; it encrypts a 256-bit message from which the 32-byte shared secret is derived; and it applies the Fujisaki–Okamoto transform with implicit rejection, so tampered ciphertexts are safe. Its parameters make failures astronomically unlikely and the dimension large enough that lattice reduction can't recover s."
-    points:
-      - "Key generation: secret s, random rows A, public b = A·s + e mod q with small errors"
-      - Encryption sums a random subset of rows into (u, v) and adds ⌊q/2⌋ for a 1; decryption computes v − u·s and rounds to 0 or q/2
-      - A correct worked example (e.g. u = (10, 6), v = 8, d = 9 → bit 1 mod 17)
-      - Noise is necessary (without it elimination finds s) and limited (total noise must stay under q/4, or bits decrypt wrongly)
-      - Two ML-KEM additions, e.g. polynomial ring n = 256, q = 3329, modules, compression, the Fujisaki–Okamoto transform with implicit rejection
+  - question: A news headline says a vendor's new chip has "1,121 qubits" and that RSA is "about to fall". Using published estimates, which response is best?
+    kind: Application
+    options:
+      - text: Agree; RSA-2048 needs about 2048 qubits, so the chip is only a factor of two away from it
+        explanation: Published estimates count noisy physical qubits in the hundreds of thousands to millions, for runs of hours to days.
+      - text: Ignore it; Shor's algorithm has been proven impossible to run on real quantum hardware
+        explanation: It has been demonstrated on toy numbers such as 15. Scaling is an engineering problem, not a proven impossibility.
+      - text: Ask if they are physical or logical, and at what error rates; estimates need far more
+        correct: true
+        explanation: The 2019 estimate (Gidney and Ekerå) was about 20 million noisy qubits for about 8 hours; the 2025 one (Gidney) was under a million for under a week. A thousand-odd noisy qubits is far from either, but the falling trend is why migration starts now.
+      - text: Switch every RSA key to RSA-8192 at once, before the vendor's next chip arrives
+        explanation: Shor's work grows only polynomially with key size, so a bigger RSA key barely slows it; the fix is replacing RSA with algorithms Shor doesn't break.
 
-  - question: Your team is choosing a post-quantum library for a Java 21 service, and a colleague offers to implement ML-KEM from the FIPS 203 text in a weekend instead. Write a short review checklist for any ML-KEM implementation, and say what you'd do about the colleague's offer.
+  - question: Walk through Shor's algorithm for N = 15 with a = 7. Say which steps are quantum and which are classical, how the period is found, and how the factors come out. Also say when the algorithm has to retry.
     kind: Open-ended
-    answer: "Decline the weekend implementation: correct math isn't enough, and the risky parts are exactly the ones a quick implementation gets wrong. Use a vetted, maintained library instead: Bouncy Castle (bcprov-jdk18on) on Java 21 through the standard KeyPairGenerator and javax.crypto.KEM APIs, or the TLS stack's hybrid X25519MLKEM768, and plan to move to the JDK's built-in provider later. Checklist: (1) it implements the standardised FIPS 203 parameter sets, ML-KEM-768 by default (category 3) and 1024 when policy demands category 5, with no custom parameters; (2) decapsulation is constant time: no secret-dependent branches, table lookups or divisions, the class of bug KyberSlash found when several Kyber implementations divided secret-dependent values by q; (3) the Fujisaki–Okamoto re-encryption check is present, the comparison is constant time, and a mismatch returns the implicit-rejection key (hash of the secret z and the ciphertext) rather than throwing; (4) it passes the official test vectors; (5) it uses a cryptographically secure random generator (SecureRandom) for key generation and encapsulation; (6) it is actively maintained, with a record of fixing timing advisories and a way for us to upgrade quickly; (7) the API makes misuse hard, e.g. the shared secret goes into an AEAD or HKDF and the key sizes (1184-byte public key, 1088-byte ciphertext) fit our protocol and storage."
+    answer: "Shor turns factoring into period finding. Pick a with gcd(a, N) = 1, here a = 7. The function 7ˣ mod 15 goes 1, 7, 4, 13, 1, 7, 4, 13, …, so its period r is 4; for a big N, finding r classically is as hard as factoring. The quantum part: put a counting register into an equal superposition of every x (here 0 to 15, using H gates), compute 7ˣ mod 15 into a second register, then apply the quantum Fourier transform to the first register. The QFT makes the amplitudes interfere so that only outcomes matching the period survive: measuring gives y = 0, 4, 8 or 12, each with probability 1/4, the multiples of 16/r. From y = 4 or 12, r = 16 / gcd(y, 16) = 4 (in general a continued-fraction step). The classical part: r is even, so compute h = 7^(r/2) mod 15 = 49 mod 15 = 4, then gcd(h − 1, 15) = gcd(3, 15) = 3 and gcd(h + 1, 15) = gcd(5, 15) = 5, so 15 = 3 × 5; in Java that is BigInteger.modPow and gcd. Retry cases: a measurement of 0 gives no information, and 8 gives a candidate r = 2 that fails the check 7² mod 15 = 4 ≠ 1, so run the quantum part again; and if r is odd, or h = −1 mod N (for example a = 14, r = 2, h = 14), pick another a."
     points:
-      - Don't hand-roll; use a vetted, maintained library (Bouncy Castle on Java 21, or the TLS stack's hybrid)
-      - Constant-time decapsulation, with KyberSlash (division by q on secret-dependent values) as the motivating example
-      - Fujisaki–Okamoto re-encryption with a constant-time comparison and implicit rejection, not an exception
-      - Standard FIPS 203 parameter sets (768 by default) and official test vectors
-      - Maintenance and upgrade path for security fixes; sizes fit the protocol
+      - Factoring reduces to finding the period r of aˣ mod N; here 7ˣ mod 15 = 1, 7, 4, 13, so r = 4
+      - "Quantum part: superposition over x, compute aˣ mod N alongside, QFT, measure"
+      - The QFT's interference leaves outcomes 0, 4, 8, 12 (multiples of 16/r), from which r = 4 is read
+      - "Classical part: h = 7² mod 15 = 4, gcd(3, 15) = 3 and gcd(5, 15) = 5"
+      - Retry when the measurement gives no usable r (0, or 8 giving 2), when r is odd, or when a^(r/2) = −1 mod N (e.g. a = 14)
+
+  - question: 'A manager says: "Today''s quantum computers have about a thousand qubits and have only factored 15, so we can drop our plan to replace RSA and elliptic curves and revisit it in ten years." Explain what is right and wrong about this, using what you know about qubits, Shor, Grover and published estimates.'
+    kind: Open-ended
+    answer: "What's right: today's machines are small and noisy, and Shor has only been demonstrated on toy numbers such as 15 and 21. Breaking RSA-2048 needs error-corrected logical qubits, each built from many (often hundreds or more) noisy physical qubits, and on the order of a thousand or more logical qubits running billions of operations. What's wrong: the gap is closing from both sides. Published estimates have fallen sharply: Gidney and Ekerå (2019) estimated about 20 million noisy physical qubits for about 8 hours, and Gidney (2025) estimated under a million noisy qubits for under a week, while hardware keeps growing and error rates keep improving. Nobody can say when a large machine arrives, and the decision depends on how long data must stay secret plus how long replacing RSA, DH and ECC across a codebase takes (often years); if that sum reaches past the falling estimates, the work is already late. Shor's cost grows only polynomially, so bigger RSA or curve keys don't buy time. Grover is the smaller problem: it only halves symmetric key bits, so AES-256 and SHA-256 stay fine. So: keep the plan going, starting with an inventory of where RSA and elliptic-curve keys are used, move data keys to AES-256, and track new estimates rather than waiting for a headline."
+    points:
+      - "Right: today's machines are small and noisy, and only toy numbers have been factored"
+      - Physical vs logical qubits; RSA-2048 needs about a thousand or more logical qubits from many noisy physical ones
+      - "Published estimates keep falling: about 20 million noisy qubits / 8 hours (2019) to under a million / under a week (2025)"
+      - Data lifetime plus migration time decides urgency; bigger RSA keys don't help against Shor
+      - Grover only halves symmetric bits, so AES-256 is enough; keep the plan going, starting with an inventory of RSA and ECC use

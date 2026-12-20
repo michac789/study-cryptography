@@ -1,0 +1,27 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">Padding "abc" into one 512-bit (64-byte) block</text>
+  <g text-anchor="middle">
+    <rect class="g" x="10" y="32" width="96" height="30" rx="4"/><text x="58" y="51" class="s">61 62 63</text>
+    <rect class="a" x="108" y="32" width="40" height="30" rx="4"/><text x="128" y="51" class="s">80</text>
+    <rect class="b" x="150" y="32" width="300" height="30" rx="4"/><text x="300" y="51" class="s">00 00 00 … 00   (52 zero bytes)</text>
+    <rect class="y" x="452" y="32" width="178" height="30" rx="4"/><text x="541" y="51" class="s">00 00 00 00 00 00 00 18</text>
+    <text x="58" y="80" class="s">"abc": 3 bytes</text>
+    <text x="300" y="80" class="s">zeros until 8 bytes are left</text>
+    <text x="541" y="80" class="s">the length: 24 bits = 0x18</text>
+  </g>
+  <path class="ln thin" d="M 128 62 V 92 H 170" />
+  <text x="174" y="96" class="s">0x80 = 1000 0000: a single 1 bit, then zeros</text>
+  <text x="320" y="118" text-anchor="middle" class="s fa">3 + 1 + 52 + 8 = 64 bytes = 512 bits</text>
+  <text x="10" y="150" class="h">How many blocks? floor((L + 8) / 64) + 1 for L bytes</text>
+  <g text-anchor="middle">
+    <rect class="g" x="10" y="162" width="190" height="26" rx="4"/><text x="105" y="179" class="s">55 bytes + 80 + length = 64</text>
+    <text x="250" y="179" class="s gd">1 block</text>
+    <rect class="y" x="10" y="196" width="190" height="26" rx="4"/><text x="105" y="213" class="s">56 bytes + 80 + 7 zeros</text>
+    <rect class="y" x="202" y="196" width="150" height="26" rx="4"/><text x="277" y="213" class="s">56 zeros + length</text>
+    <text x="390" y="213" class="s wn">2 blocks</text>
+  </g>
+  <text x="440" y="172" class="s">a 1 MB file (1,048,576 bytes):</text>
+  <text x="440" y="190" class="s">floor(1,048,584 / 64) + 1</text>
+  <text x="440" y="208" class="s fa">= 16,385 blocks</text>
+  <text x="320" y="242" text-anchor="middle" class="s">Padding is always added: even the empty message becomes one block</text>
+</svg>

@@ -1,185 +1,155 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about modes, IVs and nonces, padding oracles, malleability and old ciphers, with Java code reviews, plus 2 open-ended questions.
+description: Reasoning about MAC constructions, timing attacks, Poly1305 keys, replays and webhook verification, plus 2 open-ended questions.
 questions:
   - question: |
-      A service encrypts customer records (JSON) before storing them. `key` is a random 256-bit AES key from `KeyGenerator`. What is the most serious problem?
-
-      ```java
-      static byte[] encryptRecord(String json) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES");
-          cipher.init(Cipher.ENCRYPT_MODE, key);
-          return cipher.doFinal(json.getBytes(StandardCharsets.UTF_8));
-      }
-      ```
-    kind: Code review
+      To avoid length extension, a developer puts the secret last: `tag = SHA-256(message ‖ key)`. An attacker can make the API tag messages of their choice and is able to find SHA-256 collisions for block-aligned messages (as is practical for MD5 and SHA-1). What can they do?
+    kind: Why not?
     options:
-      - text: The key is too short; AES needs a 512-bit key for customer data that is stored long-term
-        explanation: AES keys are 128, 192 or 256 bits, and 256 is the largest. The key is fine.
-      - text: "`doFinal` should be called in a loop, once per 16-byte block"
-        explanation: "`doFinal` handles the whole input and the padding in one call."
-      - text: "`\"AES\"` defaults to ECB, so equal 16-byte blocks encrypt the same and leak patterns"
+      - text: Nothing, because the key is hashed last and stays secret
+        explanation: The key stays secret, but the attacker doesn't need it. Two colliding messages get the same tag whatever the key is.
+      - text: Recover the key from two tags by subtracting them
+        explanation: That's the Poly1305 key-reuse attack. A hash tag gives no such equations.
+      - text: Get a colliding message A tagged, then send message B with A's tag; it verifies
         correct: true
-        explanation: In the JDK, `"AES"` alone is `AES/ECB/PKCS5Padding`. Records share field names and values, so repeats show up. Always spell out the mode, e.g. `"AES/CBC/PKCS5Padding"` with a fresh random IV.
-      - text: JSON must be Base64-encoded before it can be encrypted
-        explanation: AES encrypts any bytes. Base64 adds nothing here.
+        explanation: "After A and after B the chain is in the same state, so appending the key and padding gives the same digest. The MAC is only as strong as the hash's collision resistance. HMAC doesn't have this weakness: its security rests on the key, not on collisions being hard to find."
+      - text: Extend the tag with `&amount=1000000`, because the key at the end is part of the padding
+        explanation: Extending gives SHA-256(message ‖ key ‖ padding ‖ extra). A valid tag needs the key at the very end again, so this isn't the tag of anything the attacker can send.
 
   - question: |
-      A notes app encrypts each note like this. What goes wrong?
+      A payment service checks incoming tags like this. What is wrong?
 
       ```java
-      private static final byte[] IV = new byte[16];
-
-      static byte[] encrypt(String note) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(IV));
-          return cipher.doFinal(note.getBytes(StandardCharsets.UTF_8));
+      static boolean verifyTag(byte[] body, byte[] receivedTag) throws Exception {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(KEY, "HmacSHA256"));
+          byte[] expected = mac.doFinal(body);
+          return Arrays.equals(expected, receivedTag);
       }
       ```
     kind: Code review
     options:
-      - text: The IV never changes, so equal notes (or equal first blocks) give equal ciphertext
+      - text: "`Arrays.equals` exits at the first differing byte, leaking the tag by timing"
         correct: true
-        explanation: The CBC IV must be fresh and unpredictable per message. Fill 16 bytes from `SecureRandom` each time and store them in front of the ciphertext.
-      - text: The IV is public, so it should be encrypted with the key before being used
-        explanation: The IV isn't meant to be secret. The problem is that it never changes.
-      - text: CBC can't encrypt UTF-8 text with accented characters
-        explanation: CBC encrypts bytes; the character set doesn't matter.
-      - text: "`PKCS5Padding` only works for 8-byte blocks, so AES rejects it"
-        explanation: "In the JDK, `PKCS5Padding` with AES means PKCS #7 padding to 16 bytes. It works."
+        explanation: Replace it with `MessageDigest.isEqual(expected, receivedTag)`, which takes the same time wherever the bytes differ.
+      - text: A new `Mac` per call is a security risk; it should be one shared static instance
+        explanation: The opposite. A `Mac` is stateful and not thread-safe, so a fresh one per call (or per thread) is right.
+      - text: "`doFinal` returns a hex string, so comparing it with bytes always fails"
+        explanation: "`doFinal` returns a `byte[]` of 32 bytes, so the types match."
+      - text: "HMAC-SHA256 should be replaced with `SHA-256(KEY ‖ body)`, which is faster"
+        explanation: That construction is open to length extension. HMAC is the fix, not the problem.
 
-  - question: |
-      A chat service encrypts every message with AES-CTR like this, using one key for the whole service. What is the most serious problem?
-
-      ```java
-      private static final byte[] COUNTER0 =
-          HexFormat.of().parseHex("a3f1c2d4e5b697880000000000000000");
-
-      static byte[] encrypt(byte[] msg) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(COUNTER0));
-          return cipher.doFinal(msg);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: CTR needs padding, so with `NoPadding` any message that isn't a multiple of 16 bytes fails
-        explanation: CTR is a stream mode. It encrypts any length, and the ciphertext is as long as the plaintext.
-      - text: The hex string reveals the key to anyone who reads the code
-        explanation: It is the starting counter block, not the key. It isn't secret, but it must never repeat.
-      - text: Eight bytes of zeros leave too few counter values for long messages
-        explanation: A 64-bit counter covers 2^64 blocks per message, far more than any chat message.
-      - text: Every message reuses one keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ and one known message reveals all
-        correct: true
-        explanation: This is the two-time pad. Each message needs a nonce never used before under this key, e.g. random bytes from `SecureRandom`, stored with the ciphertext.
-
-  - question: |
-      An API decrypts AES-CBC request bodies (IV first) like this. Why is this dangerous even though the key never leaves the server?
-
-      ```java
-      Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-      cipher.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
-      try {
-          byte[] plain = cipher.doFinal(ct);
-          process(plain);
-          return 200;
-      } catch (BadPaddingException e) {
-          return 400;                      // "invalid padding"
-      } catch (IllegalArgumentException e) {
-          return 422;                      // "invalid request data"
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Catching exceptions leaks the stack trace, which contains the key
-        explanation: Neither the status code nor a `BadPaddingException` contains the key.
-      - text: "Two distinct errors form a padding oracle; tweaking and resubmitting decrypts without the key"
-        correct: true
-        explanation: At most 256 requests per byte reveal the plaintext. Return one identical error, and more importantly detect tampered ciphertext with an integrity check before decrypting.
-      - text: CBC decryption is too slow for an API, so it allows denial of service
-        explanation: AES decryption is fast. The leak is in what the responses reveal.
-      - text: "`DECRYPT_MODE` should be `ENCRYPT_MODE`, because CBC decryption runs the block cipher forwards"
-        explanation: CBC decryption uses the block cipher's decryption function. `DECRYPT_MODE` is right.
-
-  - question: A legacy VPN still uses 3DES-CBC and keeps one key for long sessions. By the birthday bound (Lecture 3), after roughly how much data under one key do repeated ciphertext blocks become likely, and why does AES avoid the problem?
+  - question: A service truncates its HMAC-SHA256 tags to 16 bytes and compares them with an early-exit loop. In the worst case, about how many guesses does a byte-by-byte timing attack need (ignoring the repeats needed to average out noise), and how does that compare with guessing the whole tag?
     kind: Calculation
     options:
-      - text: After about 2^56 bytes, because 3DES is built from 56-bit DES keys
-        explanation: The repeat depends on the block size, not the key size.
-      - text: After about 2^112 blocks, because 3DES gives 112 bits of security
-        explanation: 112 bits is the key search cost. Block repeats come from the 64-bit block.
-      - text: Never, because CBC with a random IV can't produce repeated blocks
-        explanation: CBC hides equal plaintext blocks, but with only 2^64 possible blocks, random-looking blocks still collide by the birthday bound.
-      - text: After about 2^64 blocks of 8 bytes, around 128 EB; AES's keys are longer, so it's the same
-        explanation: The birthday bound for an n-bit block is about 2^(n/2) blocks, so 2^32 for 64-bit blocks, not 2^64.
-      - text: After about 2^32 blocks of 8 bytes, around 32 GB; AES's 128-bit blocks push that to about 2^64 blocks
+      - text: 16 + 256 = 272 guesses, versus 2^16 for the whole tag
+        explanation: Each of the 16 bytes needs up to 256 guesses, so the counts multiply. The whole tag has 128 bits, so 2^128.
+      - text: 256^16 = 2^128 guesses, exactly the same as guessing the whole tag at once
+        explanation: That is the cost without the leak. Timing lets the attacker solve each byte separately.
+      - text: 2^64 guesses, because of the birthday bound
+        explanation: The birthday bound is about finding any two colliding inputs; here the attacker needs one specific tag.
+      - text: 16 × 256 = 4,096 guesses, versus about 2^128 for the whole tag
         correct: true
-        explanation: With n-bit blocks, collisions appear after about 2^(n/2) blocks. 2^32 × 8 bytes = 32 GB is reachable in a long VPN session, which is one reason 3DES is retired.
+        explanation: Each byte is found on its own in at most 256 tries. That collapses a 128-bit search into a few thousand tries, which is why tags need a constant-time comparison.
 
-  - question: A web app stores `user=alice;admin=0` in a cookie, encrypted with AES-CTR under a fresh random nonce. An attacker flips one bit of the last ciphertext byte, and the app now reads `admin=1`. What is the right fix?
-    kind: Application
+  - question: MD5 collisions can be found in seconds. An API that tags messages with `MD5(message ‖ key)` can be forged, yet HMAC-MD5 has no practical forgery. Why the difference?
+    kind: Why not?
     options:
-      - text: Verify an integrity tag (e.g. HMAC, Lecture 4, own key) over nonce and ciphertext first
+      - text: HMAC-MD5 tags are longer than MD5 digests, so collisions between them are harder to find
+        explanation: Both are 16 bytes, the size of an MD5 output. Tag length isn't the difference.
+      - text: HMAC hashes twice, which squares the work of finding an MD5 collision and puts it out of reach of today's hardware
+        explanation: Hashing twice doesn't square anything. The difference is when the key enters, not how many hashes run.
+      - text: HMAC-MD5 swaps MD5's compression function for a keyed one that has never been broken
+        explanation: HMAC uses the hash unchanged. Only the key's position (first, as K ⊕ ipad and K ⊕ opad) protects it.
+      - text: Inside HMAC the birthday bound no longer applies, so internal collisions can't happen at all
+        explanation: They can, but only online. For MD5's 128-bit state the server would have to tag about 2^64 messages of the attacker's choice (the birthday bound, Lecture 3).
+      - text: With the key last, collisions are searched offline with no key; with K ⊕ ipad first, every state needs the key
         correct: true
-        explanation: Encryption hides the cookie but doesn't prove it unchanged. A keyed integrity check detects any edit, and checking it first means tampered data is never decrypted.
-      - text: Switch to AES-256, so the keystream can't be guessed
-        explanation: The attacker never guessed the keystream. Flipping a ciphertext bit flips the plaintext bit with any key size.
-      - text: Switch to CBC with a random IV, because CBC ciphertext can't be edited in a controlled way
-        explanation: CBC is malleable too. Flipping a bit of the IV or of block i−1 flips the same bit of the next plaintext block.
-      - text: Keep the cookie format secret so attackers can't know where `admin` is
-        explanation: That is security by obscurity (Kerckhoffs, Lecture 1); the format is easy to guess or learn.
-
-  - question: "True or false: for data that might be tampered with, CBC with a random IV is safer than CTR, because changing one ciphertext byte garbles a whole plaintext block."
-    kind: True / False
-    options:
-      - text: True, because the garbled block always makes decryption fail
-        explanation: CBC decryption doesn't fail on a garbled block. Only the padding of the last block is checked.
-      - text: True, because the attacker can't control which plaintext bits will change in the next block
-        explanation: They can. A bit flipped in ciphertext block i−1 flips exactly that bit in plaintext block i.
-      - text: False, because a flip in block i−1 (or the IV) flips the same bit in plaintext block i
-        correct: true
-        explanation: Both modes are malleable, and CBC's padding check can even become an oracle. Editing the IV changes the first plaintext block with nothing garbled at all. Neither mode proves integrity.
-      - text: False, because CTR detects changes and CBC doesn't
-        explanation: Neither detects changes; that isn't what a mode of encryption does.
-
-  - question: A video platform must encrypt 4 GB files using all CPU cores at once, with ciphertext exactly as long as the plaintext so byte offsets still line up. Which choice fits?
-    kind: Integrative
-    options:
-      - text: AES-ECB, because each block is independent and it parallelises perfectly
-        explanation: It parallelises, but equal blocks leak, and it pads, so lengths change.
-      - text: AES-CTR with a unique nonce per file
-        correct: true
-        explanation: Every counter block is independent, so all cores can work at once, there is no padding, and any offset can be decrypted on its own. The nonce must never repeat under the key.
-      - text: AES-CBC with a random IV
-        explanation: CBC encryption is sequential (each block needs the previous ciphertext block), and padding makes the output longer.
-      - text: RC4, because stream ciphers have no padding
-        explanation: No padding, but RC4's keystream is biased and it is banned in TLS. Use ChaCha20 or AES-CTR.
-
-  - question: An intern encrypts an image with `Cipher.getInstance("AES")` and is surprised that the picture's outline is still visible. Explain what is happening, why the key size doesn't matter, and what the code should do instead.
-    kind: Open-ended
-    answer: "In the JDK, \"AES\" on its own means AES/ECB/PKCS5Padding. ECB splits the data into 16-byte blocks and encrypts each one independently with the same key, so equal plaintext blocks always give equal ciphertext blocks. Large areas of one colour produce the same blocks over and over, so the outline (the ECB penguin) stays visible; repeats and structure leak, and blocks can be cut, swapped or replayed. A bigger key doesn't help, because the leak comes from the mode, not from AES. Instead, always name algorithm, mode and padding, e.g. AES/CBC/PKCS5Padding with a fresh random 16-byte IV from SecureRandom (or AES/CTR/NoPadding with a nonce never reused under the key), store the IV with the ciphertext, and remember that encryption alone doesn't prove integrity."
-    points:
-      - "`\"AES\"` alone defaults to ECB"
-      - ECB encrypts blocks independently, so equal blocks give equal ciphertext
-      - The leak comes from the mode, so a longer key doesn't help
-      - Name the mode (CBC with a random IV, or CTR with a unique nonce) and store the IV
+        explanation: "For MD5(message ‖ key) the attacker searches for a same-length, block-aligned colliding pair on their own machines, then needs just one tag from the server. In HMAC nothing can be computed without the key, so every step of an attack must go through the server. HMAC-MD5 is still deprecated: use HMAC-SHA256."
 
   - question: |
-      You are reviewing this helper from an old backup tool. List every problem you can find, explain why each one matters, and say how you'd fix it.
+      A toy version of Poly1305 works modulo 13 with one-number messages: `tag = (c·r + s) mod 13`. A system reuses one key (r, s), and an attacker sees message c = 2 with tag 9 and message c = 5 with tag 5. What tag should they attach to the message c = 4?
+    kind: Calculation
+    options:
+      - text: "7, because the tags fall by 4 for every 3 that c goes up"
+        explanation: "The step is 3r ≡ −4 (mod 13). You have to solve for r: that gives r = 3, not a step of −4/3."
+      - text: "2, because 3r ≡ −4 ≡ 9 gives r = 3 and s = 3"
+        correct: true
+        explanation: "Subtracting the two equations cancels s: 3r ≡ 5 − 9 = −4 ≡ 9, so r = 3, and s = 9 − 2·3 = 3. The forged tag is 4·3 + 3 = 15 ≡ 2. Real Poly1305 works the same way, modulo 2^130 − 5, which is why each key may tag only one message."
+      - text: "It can't be done: with s unknown, the attacker has more unknowns than equations"
+        explanation: "Two equations, two unknowns: s falls out once r is known (s = 9 − 2r = 3)."
+      - text: "9, because the key is the same, so every message gets the same tag"
+        explanation: "The tag depends on c. Only the key is the same, which is exactly what lets the attacker solve for it."
+
+  - question: "True or false: HMAC-SHA256 is vulnerable to length extension, because SHA-256 is."
+    kind: True / False
+    options:
+      - text: True, because HMAC passes the message through SHA-256, which leaks its internal state
+        explanation: The inner hash could be extended, but its result isn't the tag; it is hashed again with the key.
+      - text: False, because the inner digest stays secret and an extended tag is no valid HMAC
+        correct: true
+        explanation: Extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra). A real HMAC's outer hash always covers exactly 96 bytes, and making a new inner digest would need K ⊕ ipad.
+      - text: True, unless the key is longer than 64 bytes
+        explanation: A longer key is just hashed down first; key length doesn't change the argument.
+      - text: False, because SHA-256 itself isn't vulnerable to length extension
+        explanation: SHA-256 is vulnerable (it is a Merkle–Damgård hash, Lecture 4). HMAC is safe despite that.
+
+  - question: |
+      A message queue tags every message with Poly1305 from Bouncy Castle. What is wrong?
 
       ```java
-      static byte[] encryptBackup(byte[] data) throws Exception {
-          SecretKeySpec key = new SecretKeySpec(
-              "BackupKey2024!!!".getBytes(StandardCharsets.UTF_8), "AES");
-          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(new byte[16]));
-          return cipher.doFinal(data);
+      private static final byte[] POLY_KEY = loadKey();   // 32 bytes, loaded once at startup
+
+      static byte[] tag(byte[] msg) {
+          Poly1305 poly = new Poly1305();
+          poly.init(new KeyParameter(POLY_KEY));
+          poly.update(msg, 0, msg.length);
+          byte[] out = new byte[16];
+          poly.doFinal(out, 0);
+          return out;
       }
       ```
+    kind: Code review
+    options:
+      - text: A 16-byte tag is too short to be secure
+        explanation: 16 bytes is Poly1305's standard tag size. The problem is the key.
+      - text: A new `Poly1305` object per call wastes memory
+        explanation: That's cheap and correct. The danger is what goes into `init`.
+      - text: Bouncy Castle's Poly1305 is unsafe; the JDK's `Mac.getInstance("Poly1305")` should be used instead
+        explanation: JDK 21 has no standalone Poly1305 `Mac`. Bouncy Castle's implementation is fine when used correctly.
+      - text: The same key tags every message, and two tags under one key let an attacker recover it and forge
+        correct: true
+        explanation: Poly1305 is a one-time MAC. Derive a fresh key per message, or use HMAC-SHA256 with a long-term key.
+
+  - question: An attacker records a valid, correctly tagged webhook "refund order 1234" and sends it again an hour later. The receiver verifies the HMAC in constant time. What stops this?
+    kind: Application
+    options:
+      - text: Nothing more is needed; a valid HMAC proves the message is fresh
+        explanation: A tag never expires. The same bytes give the same valid tag every time they arrive.
+      - text: Comparing the tag in constant time
+        explanation: That stops timing attacks on the tag, not resending a genuine message.
+      - text: MAC a timestamp or unique ID too, and reject old or repeated ones
+        correct: true
+        explanation: This is why Stripe MACs "timestamp.body". The receiver checks the timestamp is recent and can also remember the IDs it has seen.
+      - text: Switch from HMAC-SHA256 to HMAC-SHA512, whose longer tag is harder to reuse
+        explanation: A longer tag is just as valid the second time.
+
+  - question: A developer writes `tag = SHA-256(key + message)` for a new API, and a colleague says it's "a MAC already, because it uses a secret key". Explain why it's not safe, and how HMAC fixes the problem.
     kind: Open-ended
-    answer: "(1) The key is a string's bytes hard-coded in the source: anyone with the code or the binary has it, every installation shares it, and a human-chosen string has far less entropy than 128 random bits. Generate a random key with KeyGenerator.getInstance(\"AES\") and init(256) (or SecureRandom), and keep it outside the code, e.g. in a key store or secret manager. (2) The IV is 16 zero bytes for every backup: CBC needs a fresh, unpredictable IV per message, otherwise equal backups, or backups that start the same, produce equal ciphertext. Fill the IV from SecureRandom each time and store it in front of the ciphertext. (3) There is no integrity check: CBC is malleable (flipping a bit in block i−1 flips the same bit in block i), and a restore that reports padding errors can become a padding oracle. Add an integrity check over the IV and ciphertext with a separate key, such as an HMAC from Lecture 4, and verify it before decrypting. The mode itself (CBC with PKCS5Padding) is acceptable for legacy data once these are fixed."
+    answer: "SHA-256 is a Merkle–Damgård hash (Lecture 4): it processes the padded input block by block, and the digest is the final internal state. So from tag = SHA-256(key ‖ m) and the length of key ‖ m, an attacker can carry on hashing from that state and compute SHA-256(key ‖ m ‖ padding ‖ extra) for data of their choice, without the key (length extension). They can, for example, append &amount=1000000 and present a valid tag. HMAC (RFC 2104) hashes twice: inner = H((K ⊕ ipad) ‖ m), tag = H((K ⊕ opad) ‖ inner). Extending the inner hash only gives a new inner digest; turning it into a tag needs the outer hash keyed with K again, which the attacker can't do. In Java use Mac.getInstance(\"HmacSHA256\") with a random key of at least 32 bytes, and compare tags with MessageDigest.isEqual."
     points:
-      - Key from a hard-coded string, so it is shared, guessable and low-entropy; use a random key from `KeyGenerator`, stored outside the code
-      - Fixed all-zero IV, so equal backups or equal starts show up; use a fresh `SecureRandom` IV, stored with the ciphertext
-      - No integrity check, so ciphertext is malleable and padding errors can become an oracle
-      - Verify an integrity check (e.g. an HMAC with its own key) before decrypting
+      - "SHA-256's digest is its internal state (Merkle–Damgård)"
+      - Length extension forges a tag for m ‖ padding ‖ extra without the key
+      - "HMAC: inner hash with K ⊕ ipad, outer hash with K ⊕ opad"
+      - The outer hash needs the key again, so extension fails
+      - Use `Mac.getInstance("HmacSHA256")`
+
+  - question: "You are writing the receiver for a webhook from a payment provider that sends `X-Signature: sha256=<hex HMAC>` and a timestamp header. List the steps your handler should take to accept only genuine, fresh deliveries, and explain the reason for each."
+    kind: Open-ended
+    answer: "(1) Read the raw request body as bytes before parsing it, because the MAC covers exact bytes and re-serialised JSON can differ. (2) Load the webhook secret from configuration or a secret store, not source code; it should be long and random (from SecureRandom). (3) Compute HMAC-SHA256 with Mac.getInstance(\"HmacSHA256\") over exactly what the provider signs, e.g. timestamp + \".\" + body. (4) Check the header format and decode the hex to bytes, rejecting malformed input. (5) Compare with MessageDigest.isEqual, never Arrays.equals or String.equals, to avoid a timing leak. (6) Reject the delivery if the timestamp is too old (for example a few minutes) or the event ID was already processed, because a valid tag can be replayed. (7) Only then parse and act on the body, and return an error without processing on any failure."
+    points:
+      - MAC the raw body bytes (plus the timestamp), not re-parsed data
+      - HMAC-SHA256 with a random secret kept out of the code
+      - Decode the hex and compare with `MessageDigest.isEqual` (constant time)
+      - Reject old timestamps or repeated IDs (replay)
+      - Parse and act only after verification succeeds

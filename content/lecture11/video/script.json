@@ -1,30 +1,30 @@
 {
-  "title": "Digital Signatures",
+  "title": "Public-Key Crypto I: Key Exchange",
   "chapters": [
     {
       "id": "intro",
-      "title": "Signing without a shared key",
+      "title": "The key-distribution problem",
       "color": "#5cc8e0"
     },
     {
-      "id": "how",
-      "title": "What a signature proves",
+      "id": "dh",
+      "title": "Diffie–Hellman",
       "color": "#f08a4b"
     },
     {
-      "id": "algos",
-      "title": "RSA-PSS, ECDSA, Ed25519",
-      "color": "#f0b349"
+      "id": "mitm",
+      "title": "Man in the middle",
+      "color": "#ee86b4"
     },
     {
-      "id": "nonce",
-      "title": "The ECDSA nonce",
-      "color": "#ee86b4",
+      "id": "ec",
+      "title": "Elliptic curves and X25519",
+      "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "jwt",
-      "title": "JWT pitfalls",
+      "id": "fs",
+      "title": "Forward secrecy",
       "color": "#a99bf5"
     },
     {
@@ -41,260 +41,212 @@
       "title": "Title",
       "beats": [
         {
-          "text": "A MAC proves a message wasn't changed, but only to someone who shares the key.",
-          "tts": "A mack proves a message wasn't changed, but only to someone who shares the key."
-        },
-        {
-          "text": "A digital signature needs no shared secret: a private key signs, and anyone with the public key checks."
+          "text": "Every cipher so far needed a key both sides already share. Today: how two strangers agree on one, in public."
         }
       ]
     },
     {
-      "id": "keys",
+      "id": "problem",
       "chapter": "intro",
-      "title": "One key signs, everyone verifies",
+      "title": "The key-distribution problem",
       "beats": [
         {
-          "text": "Alice generates a key pair. She keeps the private key, and publishes the public key."
+          "text": "AES-GCM and HMAC both assume Alice and Bob already hold the same secret key. But how did it get there?",
+          "tts": "A E S G C M and H mack both assume Alice and Bob already hold the same secret key. But how did it get there?"
         },
         {
-          "text": "Signing her message with the private key gives a signature."
+          "text": "Meeting in person doesn't scale. A thousand people who all want private pairs need almost half a million keys."
         },
         {
-          "text": "Anyone can verify: message, signature and public key go in; yes or no comes out."
-        },
-        {
-          "text": "The public key only checks. Nobody can sign with it."
+          "text": "And on the internet, an eavesdropper, Eve, can read every message. We need to agree on a key while she listens."
         }
       ]
     },
     {
-      "id": "tamper",
-      "chapter": "how",
-      "title": "Change one bit, and it fails",
+      "id": "paint",
+      "chapter": "dh",
+      "title": "Mixing paint",
       "beats": [
         {
-          "text": "Bob receives pay Bob 10, with Alice's signature. It verifies."
+          "text": "In 1976, Diffie and Hellman showed how. The classic picture uses paint.",
+          "tts": "In nineteen seventy-six, Diffie and Hellman showed how. The classic picture uses paint."
         },
         {
-          "text": "Mallory changes it to pay Bob 90. Verification fails, and without the private key she can't sign again."
+          "text": "Alice and Bob agree on a common colour in public. Each mixes in a secret colour of their own, and sends the mixture."
         },
         {
-          "text": "Every scheme signs a hash of the message, so the hash must resist collisions."
+          "text": "Each then adds their own secret to the other's mixture. Both end up with the same final colour."
+        },
+        {
+          "text": "Eve saw the common colour and both mixtures. But un-mixing paint is hard, so she can't make the final colour.",
+          "hold": 0.4
         }
       ]
     },
     {
-      "id": "vsmac",
-      "chapter": "how",
-      "title": "Signatures vs MACs",
+      "id": "numbers",
+      "chapter": "dh",
+      "title": "With numbers",
       "beats": [
         {
-          "text": "With a MAC, both sides hold the same key, so every verifier can also forge.",
-          "tts": "With a mack, both sides hold the same key, so every verifier can also forge."
+          "text": "Now with numbers. The public values are a prime, p = 23, and a generator, g = 5.",
+          "tts": "Now with numbers. The public values are a prime, p equals 23, and a generator, g equals 5."
         },
         {
-          "text": "With a signature, verifiers hold only the public key. That's non-repudiation: Alice can't claim Bob made it up."
+          "text": "Alice picks the secret a = 6, and sends A = 5^6 mod 23, which is 8.",
+          "tts": "Alice picks the secret, a equals 6, and sends big A, 5 to the 6, mod 23, which is 8."
         },
         {
-          "text": "The price: signatures are slower and bigger. Between two services that share a key, HMAC is still fine.",
-          "tts": "The price: signatures are slower and bigger. Between two services that share a key, H mack is still fine."
+          "text": "Bob picks b = 15, and sends B = 5^15 mod 23, which is 19.",
+          "tts": "Bob picks b equals 15, and sends big B, 5 to the 15, mod 23, which is 19."
+        },
+        {
+          "text": "Alice computes 19^6 mod 23. Bob computes 8^15 mod 23. Both get 2: the shared secret.",
+          "tts": "Alice computes 19 to the 6, mod 23. Bob computes 8 to the 15, mod 23. Both get 2: the shared secret."
+        },
+        {
+          "text": "It works because both equal 5 to the power 6 × 15, mod 23.",
+          "tts": "It works because both equal 5 to the power 6 times 15, mod 23.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "proves",
-      "chapter": "how",
-      "title": "What it proves, and what it doesn't",
+      "id": "dlog",
+      "chapter": "dh",
+      "title": "The discrete logarithm",
       "beats": [
         {
-          "text": "A valid signature proves one thing: the holder of this private key signed these exact bytes."
+          "text": "Eve sees 23, 5, 8 and 19. To get the secret she needs a or b: which power of 5 gives 8?"
         },
         {
-          "text": "Not who holds the key: that needs a public key you trust, or a signed statement binding a name to a key."
+          "text": "That's the discrete logarithm problem. Powers of 5 mod 23 jump around with no pattern, so she has to search.",
+          "tts": "That's the discrete logarithm problem. Powers of 5, mod 23, jump around with no pattern, so she has to search."
         },
         {
-          "text": "Not when: old messages replay, so sign an expiry too. And it hides nothing: it isn't encryption."
+          "text": "With 23 that takes a moment. Real Diffie–Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time.",
+          "tts": "With 23 that takes a moment. Real Diffie Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time."
+        },
+        {
+          "text": "Forward is fast; backward is infeasible. That one-way step is what public-key crypto is built on."
         }
       ]
     },
     {
-      "id": "schemes",
-      "chapter": "algos",
-      "title": "Three schemes",
+      "id": "mitm",
+      "chapter": "mitm",
+      "title": "Man in the middle",
       "beats": [
         {
-          "text": "Three schemes cover nearly everything."
+          "text": "But Diffie–Hellman has a blind spot: it doesn't tell you who is on the other end.",
+          "tts": "But Diffie Hellman has a blind spot: it doesn't tell you who is on the other end."
         },
         {
-          "text": "RSA, with the key pairs from Lecture 10: use PSS padding, which adds a random salt.",
-          "tts": "R S A, with the key pairs from Lecture 10: use P S S padding, which adds a random salt."
+          "text": "Mallory sits in the middle, picks her own secret, 3, and swaps her public value, 10, into both directions."
         },
         {
-          "text": "ECDSA on P-256: small keys, 64-byte signatures, and a random nonce per signature.",
-          "tts": "E C D S A on P two fifty-six: small keys, 64-byte signatures, and a random nonce per signature."
+          "text": "Now Alice shares the key 6 with Mallory, and Bob shares the key 5 with Mallory. Neither shares a key with the other."
         },
         {
-          "text": "Ed25519, RFC 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce.",
-          "tts": "Ed twenty-five five nineteen, R F C 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce."
+          "text": "Mallory decrypts, reads, re-encrypts and forwards every message. A passive eavesdropper is beaten; an active attacker is not."
+        }
+      ]
+    },
+    {
+      "id": "auth",
+      "chapter": "mitm",
+      "title": "Authenticate the exchange",
+      "beats": [
+        {
+          "text": "So a key exchange must be authenticated: each side checks that the public value really came from the other."
         },
         {
-          "text": "For new code, prefer Ed25519; use the others when a standard or partner requires them.",
-          "tts": "For new code, prefer Ed twenty-five five nineteen; use the others when a standard or partner requires them."
+          "text": "SSH remembers a server's key the first time you connect, and warns loudly if it ever changes.",
+          "tts": "S S H remembers a server's key the first time you connect, and warns loudly if it ever changes."
+        },
+        {
+          "text": "Messengers let you compare safety numbers. On the web, a trusted third party vouches for the server's key."
+        },
+        {
+          "text": "Without authentication, Diffie–Hellman only stops eavesdroppers.",
+          "tts": "Without authentication, Diffie Hellman only stops eavesdroppers."
+        }
+      ]
+    },
+    {
+      "id": "curves",
+      "chapter": "ec",
+      "title": "Elliptic curves",
+      "beats": [
+        {
+          "text": "Diffie–Hellman with a prime needs big numbers: about 3072 bits for 128-bit security.",
+          "tts": "Diffie Hellman with a prime needs big numbers: about 3072 bits for one twenty-eight bit security."
+        },
+        {
+          "text": "Elliptic curves play the same game with points on a curve. Adding a point to itself many times is fast; finding how many times is hard."
+        },
+        {
+          "text": "The best known attacks are much slower here, so a 256-bit key gives about 128-bit security, with far less work.",
+          "tts": "The best known attacks are much slower here, so a 256 bit key gives about one twenty-eight bit security, with far less work."
+        },
+        {
+          "text": "You don't need the maths. You need a good, standard curve."
+        }
+      ]
+    },
+    {
+      "id": "x25519",
+      "chapter": "ec",
+      "title": "X25519",
+      "beats": [
+        {
+          "text": "Today's default is X25519: Diffie–Hellman on Curve25519, from RFC 7748.",
+          "tts": "Today's default is X twenty-five five nineteen: Diffie Hellman on Curve twenty-five five nineteen, from R F C 7748."
+        },
+        {
+          "text": "Private and public keys are just 32 bytes, and it's fast."
+        },
+        {
+          "text": "It was designed to be hard to get wrong: constant-time code is natural, and every 32-byte string is a valid public key, so there's no on-curve check to forget."
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "algos",
-      "title": "Signing in Java",
+      "chapter": "ec",
+      "title": "X25519 in Java",
       "beats": [
         {
-          "text": "In Java it's one class, Signature. Ask for Ed25519 and initSign with the private key.",
-          "tts": "In Java it's one class, Signature. Ask for Ed twenty-five five nineteen, and init sign with the private key."
+          "text": "In Java 21, KeyPairGenerator makes an X25519 key pair. Each side sends only its public key.",
+          "tts": "In Java 21, Key Pair Generator makes an X twenty-five five nineteen key pair. Each side sends only its public key."
         },
         {
-          "text": "Update with the message; sign returns 64 bytes."
+          "text": "KeyAgreement takes your private key and their public key, and generateSecret returns 32 shared bytes.",
+          "tts": "Key Agreement takes your private key and their public key, and generate Secret returns 32 shared bytes."
         },
         {
-          "text": "To check, initVerify with the public key, update, and verify. It returns a boolean: act on it.",
-          "tts": "To check, init verify with the public key, update, and verify. It returns a boolean: act on it."
-        },
-        {
-          "text": "Change 10 to 90, and verify returns false."
+          "text": "Don't use those bytes directly as an AES key. Run them through HKDF, from Lecture 10, with a label for each key.",
+          "tts": "Don't use those bytes directly as an A E S key. Run them through H K D F, from Lecture 10, with a label for each key."
         }
       ]
     },
     {
-      "id": "javaother",
-      "chapter": "algos",
-      "title": "ECDSA and RSA-PSS in Java",
+      "id": "forward",
+      "chapter": "fs",
+      "title": "Forward secrecy",
       "beats": [
         {
-          "text": "ECDSA is SHA256withECDSA, with a P-256 key from KeyPairGenerator EC.",
-          "tts": "E C D S A is S H A two fifty-six with E C D S A, with a P two fifty-six key from KeyPairGenerator E C."
+          "text": "One more choice: how long a key pair lives. Suppose a server reuses one static key for years."
         },
         {
-          "text": "RSA-PSS needs a PSSParameterSpec: SHA-256, MGF1, 32-byte salt. Without it, sign throws.",
-          "tts": "R S A P S S needs a P S S parameter spec: S H A two fifty-six, M G F one, 32-byte salt. Without it, sign throws."
+          "text": "An attacker records the traffic today. Years later the static key leaks, and every recorded session can be decrypted."
         },
         {
-          "text": "Sign twice: ECDSA and PSS differ each time; Ed25519 repeats.",
-          "tts": "Sign twice: E C D S A and P S S differ each time; Ed twenty-five five nineteen repeats."
-        }
-      ]
-    },
-    {
-      "id": "nonce",
-      "chapter": "nonce",
-      "title": "ECDSA's fragile nonce",
-      "beats": [
-        {
-          "text": "That ECDSA nonce is a trap. Each signature uses a secret one-time number, k.",
-          "tts": "That E C D S A nonce is a trap. Each signature uses a secret one-time number, k."
+          "text": "With ephemeral keys, every session uses a fresh key pair, deleted afterwards. A later leak reveals no past session. That's forward secrecy."
         },
         {
-          "text": "The signature is a pair, r and s. r comes from k alone; s mixes k, the message hash and the private key."
-        },
-        {
-          "text": "Sign two messages with the same k, and r repeats: two equations, two unknowns."
-        },
-        {
-          "text": "Subtract them and k falls out; the private key follows."
-        }
-      ]
-    },
-    {
-      "id": "console",
-      "chapter": "nonce",
-      "title": "It really happened",
-      "beats": [
-        {
-          "text": "The PlayStation 3 signed its software with ECDSA, but used the same k every time.",
-          "tts": "The PlayStation 3 signed its software with E C D S A, but used the same k every time."
-        },
-        {
-          "text": "Researchers computed the signing key from public signatures, and could sign any code."
-        },
-        {
-          "text": "Wallets with faulty random generators lost Bitcoin the same way."
-        },
-        {
-          "text": "The fix: deterministic nonces. RFC 6979 derives k with HMAC from the key and message; Ed25519 hashes a secret with the message.",
-          "tts": "The fix: deterministic nonces. R F C 6979 derives k with H mack from the key and message; Ed twenty-five five nineteen hashes a secret with the message."
-        },
-        {
-          "text": "A different message gives a different nonce, with no random generator to get wrong."
-        }
-      ]
-    },
-    {
-      "id": "jwt",
-      "chapter": "jwt",
-      "title": "Inside a JWT",
-      "beats": [
-        {
-          "text": "You'll meet signatures in JWTs: header, payload and signature, base64url-encoded and joined by dots.",
-          "tts": "You'll meet signatures in J W Ts: header, payload and signature, base64 U R L encoded, and joined by dots."
-        },
-        {
-          "text": "The header names the algorithm, say RS256; the payload holds claims, like the user and the expiry.",
-          "tts": "The header names the algorithm, say R S two fifty-six; the payload holds claims, like the user and the expiry."
-        },
-        {
-          "text": "The signature covers the first two parts. The payload isn't encrypted: anyone can read it."
-        }
-      ]
-    },
-    {
-      "id": "algnone",
-      "chapter": "jwt",
-      "title": "alg: none",
-      "beats": [
-        {
-          "text": "The trap: whoever made the token wrote the header, alg included. Maybe the attacker."
-        },
-        {
-          "text": "JWT allows alg none: an unsecured token with an empty signature.",
-          "tts": "J W T allows alg none: an unsecured token with an empty signature."
-        },
-        {
-          "text": "A library that trusts the header accepts admin true with no signature at all."
-        }
-      ]
-    },
-    {
-      "id": "confusion",
-      "chapter": "jwt",
-      "title": "RS / HS confusion",
-      "beats": [
-        {
-          "text": "Subtler: the server verifies RS256 with its RSA public key, which anyone can download.",
-          "tts": "Subtler: the server verifies R S two fifty-six with its R S A public key, which anyone can download."
-        },
-        {
-          "text": "The attacker sets alg to HS256 and HMACs the token, using that public key as the secret.",
-          "tts": "The attacker sets alg to H S two fifty-six, and H macks the token, using that public key as the secret."
-        },
-        {
-          "text": "A library that follows the header runs HMAC with the same bytes. The tags match: accepted.",
-          "tts": "A library that follows the header runs H mack with the same bytes. The tags match: accepted."
-        }
-      ]
-    },
-    {
-      "id": "jwtfix",
-      "chapter": "jwt",
-      "title": "Verify first, with a fixed algorithm",
-      "beats": [
-        {
-          "text": "The fix: the server picks the algorithm and key type, never the token. Reject anything else."
-        },
-        {
-          "text": "Verify the signature over the exact header-dot-payload bytes before trusting any claim."
-        },
-        {
-          "text": "Then check expiry, issuer and audience."
+          "text": "The long-term key then only authenticates. TLS 1.3 dropped static key exchange, so certificate handshakes always use ephemeral Diffie–Hellman.",
+          "tts": "The long-term key then only authenticates. T L S one point three dropped static key exchange, so certificate handshakes always use ephemeral Diffie Hellman."
         }
       ]
     },
@@ -304,19 +256,15 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "Where you'll meet it: JWTs and OpenID Connect ID tokens, and SAML's signed XML assertions.",
-          "tts": "Where you'll meet it: J W Ts and Open I D Connect I D tokens, and sam'l's signed X M L assertions."
+          "text": "You'll meet key exchange in every TLS handshake: browsers and servers typically send X25519 key shares.",
+          "tts": "You'll meet key exchange in every T L S handshake: browsers and servers typically send X twenty-five five nineteen key shares."
         },
         {
-          "text": "Code and package signing: app stores, OS updates, Linux repositories, Maven Central.",
-          "tts": "Code and package signing: app stores, O S updates, Linux repositories, Maven Central."
+          "text": "In SSH, where curve25519 is widely used, and in VPNs such as WireGuard.",
+          "tts": "In S S H, where curve twenty-five five nineteen is widely used, and in V P Ns such as Wire Guard."
         },
         {
-          "text": "Git: git commit -S signs with an SSH or GPG key.",
-          "tts": "Git: git commit dash capital S signs with an S S H or G P G key."
-        },
-        {
-          "text": "And key exchange: Diffie-Hellman needs authentication, and a signature provides it."
+          "text": "And in end-to-end encrypted messengers, which keep running fresh exchanges as you chat."
         }
       ]
     },
@@ -326,15 +274,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Private key signs, public key verifies: anyone can check, only the holder can sign."
-        },
-        {
-          "text": "Prefer Ed25519, never reuse an ECDSA nonce, and set the PSS parameters.",
-          "tts": "Prefer Ed twenty-five five nineteen, never reuse an E C D S A nonce, and set the P S S parameters."
-        },
-        {
-          "text": "In JWTs, fix the algorithm and verify before you trust a claim. That's digital signatures.",
-          "tts": "In J W Ts, fix the algorithm, and verify before you trust a claim. That's digital signatures."
+          "text": "Diffie–Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X25519, derive keys with HKDF, and keep keys ephemeral.",
+          "tts": "Diffie Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X twenty-five five nineteen, derive keys with H K D F, and keep keys ephemeral.",
+          "hold": 1.5
         }
       ]
     }

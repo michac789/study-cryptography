@@ -1,0 +1,50 @@
+<svg viewBox="0 0 640 280">
+  <text x="10" y="20" class="h">Same key + nonce twice: the keystream cancels</text>
+  <g text-anchor="middle">
+    <rect class="b" x="150" y="40" width="40" height="24" rx="4"/><text x="170" y="56" class="s">a</text>
+    <rect class="b" x="196" y="40" width="40" height="24" rx="4"/><text x="216" y="56" class="s">t</text>
+    <rect class="b" x="242" y="40" width="40" height="24" rx="4"/><text x="262" y="56" class="s">t</text>
+    <rect class="b" x="288" y="40" width="40" height="24" rx="4"/><text x="308" y="56" class="s">a</text>
+    <rect class="b" x="334" y="40" width="40" height="24" rx="4"/><text x="354" y="56" class="s">c</text>
+    <rect class="b" x="380" y="40" width="40" height="24" rx="4"/><text x="400" y="56" class="s">k</text>
+    <rect class="g" x="150" y="72" width="40" height="24" rx="4"/><text x="170" y="88" class="s">5d</text>
+    <rect class="g" x="196" y="72" width="40" height="24" rx="4"/><text x="216" y="88" class="s">d5</text>
+    <rect class="g" x="242" y="72" width="40" height="24" rx="4"/><text x="262" y="88" class="s">2a</text>
+    <rect class="g" x="288" y="72" width="40" height="24" rx="4"/><text x="308" y="88" class="s">f3</text>
+    <rect class="g" x="334" y="72" width="40" height="24" rx="4"/><text x="354" y="88" class="s">74</text>
+    <rect class="g" x="380" y="72" width="40" height="24" rx="4"/><text x="400" y="88" class="s">bf</text>
+    <rect class="b" x="150" y="114" width="40" height="24" rx="4"/><text x="170" y="130" class="s">d</text>
+    <rect class="b" x="196" y="114" width="40" height="24" rx="4"/><text x="216" y="130" class="s">e</text>
+    <rect class="b" x="242" y="114" width="40" height="24" rx="4"/><text x="262" y="130" class="s">f</text>
+    <rect class="b" x="288" y="114" width="40" height="24" rx="4"/><text x="308" y="130" class="s">e</text>
+    <rect class="b" x="334" y="114" width="40" height="24" rx="4"/><text x="354" y="130" class="s">n</text>
+    <rect class="b" x="380" y="114" width="40" height="24" rx="4"/><text x="400" y="130" class="s">d</text>
+    <rect class="g" x="150" y="146" width="40" height="24" rx="4"/><text x="170" y="162" class="s">58</text>
+    <rect class="g" x="196" y="146" width="40" height="24" rx="4"/><text x="216" y="162" class="s">c4</text>
+    <rect class="g" x="242" y="146" width="40" height="24" rx="4"/><text x="262" y="162" class="s">38</text>
+    <rect class="g" x="288" y="146" width="40" height="24" rx="4"/><text x="308" y="162" class="s">f7</text>
+    <rect class="g" x="334" y="146" width="40" height="24" rx="4"/><text x="354" y="162" class="s">79</text>
+    <rect class="g" x="380" y="146" width="40" height="24" rx="4"/><text x="400" y="162" class="s">b0</text>
+    <rect class="r" x="150" y="196" width="40" height="24" rx="4"/><text x="170" y="212" class="s">05</text>
+    <rect class="r" x="196" y="196" width="40" height="24" rx="4"/><text x="216" y="212" class="s">11</text>
+    <rect class="r" x="242" y="196" width="40" height="24" rx="4"/><text x="262" y="212" class="s">12</text>
+    <rect class="r" x="288" y="196" width="40" height="24" rx="4"/><text x="308" y="212" class="s">04</text>
+    <rect class="r" x="334" y="196" width="40" height="24" rx="4"/><text x="354" y="212" class="s">0d</text>
+    <rect class="r" x="380" y="196" width="40" height="24" rx="4"/><text x="400" y="212" class="s">0f</text>
+  </g>
+  <g text-anchor="end">
+    <text x="140" y="56" class="s">P₁</text>
+    <text x="140" y="88" class="s">C₁ = P₁ ⊕ K</text>
+    <text x="140" y="130" class="s">P₂</text>
+    <text x="140" y="162" class="s">C₂ = P₂ ⊕ K</text>
+    <text x="140" y="212" class="s bd">C₁ ⊕ C₂</text>
+  </g>
+  <path class="ln dash" d="M 140 182 H 420"/>
+  <text x="436" y="56" class="s">keystream K =</text>
+  <text x="436" y="72" class="s">3c a1 5e 92 17 d4</text>
+  <text x="436" y="94" class="s">(used for both)</text>
+  <text x="436" y="196" class="s bd">= P₁ ⊕ P₂: no K left</text>
+  <text x="436" y="212" class="s">5d ⊕ 58 = 05 = 'a' ⊕ 'd'</text>
+  <text x="10" y="246" class="s">Know or guess P₁ ("attack") → P₂ = C₁ ⊕ C₂ ⊕ P₁ ("defend").</text>
+  <text x="10" y="266" class="s">Crib-dragging: slide a guessed word along C₁ ⊕ C₂; readable text means a hit.</text>
+</svg>

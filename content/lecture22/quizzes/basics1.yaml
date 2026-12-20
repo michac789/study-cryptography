@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of side channels, timing statistics, cache and power leaks, faults and constant-time defences.
+description: Hash-linked blocks, Merkle roots, proof of work, addresses, Keccak versus SHA-3, seed phrases, HD wallets and pseudonymity.
 questions:
-  - question: What is a side-channel attack?
+  - question: Each block header in a blockchain contains the hash of the previous block header. What happens if someone changes a transaction in an old block?
     kind: Definition
     options:
-      - text: An attack that finds a mathematical weakness in the algorithm itself, such as a shortcut for factoring
-        explanation: That's cryptanalysis of the algorithm. A side channel attacks an implementation of a sound algorithm.
-      - text: An attack that learns a secret from how the code runs, such as its timing, cache use or power draw
+      - text: Nothing visible, because only the newest block is ever hashed
+        explanation: Every header is hashed, and the next header stores that hash.
+      - text: Its hash changes, breaking the next block's link, so every later block must be rebuilt
         correct: true
-        explanation: The output can be perfectly correct while the time, memory access pattern or power trace still depends on the key.
-      - text: An attack that intercepts traffic on a second network path that the developers forgot to encrypt
-        explanation: That's a missing-encryption problem. A side channel leaks through physical or timing behaviour of the computation.
-      - text: An attack that tricks a user into revealing a password through a fake login page
-        explanation: That's phishing, a social-engineering attack, not a leak from the computation.
+        explanation: The Merkle root changes, the header hash changes, and fixing each broken link changes the next hash, all the way to the newest block. That is the chain's tamper evidence.
+      - text: The transaction is decrypted and its sender is revealed
+        explanation: Block contents aren't encrypted; hash links give integrity, not secrecy.
+      - text: The change is accepted as long as the new transaction carries a valid signature from the sender
+        explanation: A valid signature on the new transaction doesn't repair the broken hash links of the block and its successors.
 
-  - question: A Java service checks the `X-Api-Key` header against a secret API key. Which comparison should it use?
-    kind: Application
-    options:
-      - text: "`expected.equals(received)`, because `String.equals` is implemented natively and is fast"
-        explanation: "`String.equals` returns at the first differing character, so its timing reveals how much of the key is right (Lecture 4)."
-      - text: "`Arrays.equals(expectedBytes, receivedBytes)`, because comparing bytes rather than strings removes the leak"
-        explanation: "`Arrays.equals` exits early too. Bytes are the right input, but the comparison must not stop at the first difference."
-      - text: "`expected.hashCode() == received.hashCode()`, so no secret characters are compared directly"
-        explanation: A 32-bit hash code collides easily, so other keys would be accepted. That is a forgery problem, not a fix.
-      - text: "`MessageDigest.isEqual(expectedBytes, receivedBytes)`, after decoding both to bytes"
-        correct: true
-        explanation: "`MessageDigest.isEqual` reads every byte whatever the content, so its time doesn't depend on where the inputs differ."
-
-  - question: "A textbook RSA implementation uses left-to-right square-and-multiply: for each exponent bit after the leading 1, it squares, and it also multiplies if the bit is 1. For Lecture 10's toy private exponent d = 27 = 11011 in binary, how many multiplies does a power trace show after the leading bit?"
+  - question: A block holds 1,024 transactions under one Merkle root. How many sibling hashes does a light client need to check that one transaction is included?
     kind: Calculation
     options:
-      - text: "2"
-        explanation: "After the leading 1, the bits are 1, 0, 1, 1, which contain three 1s."
-      - text: "3"
+      - text: "1,024"
+        explanation: That would be all the leaves. An inclusion proof needs only one sibling per level of the tree.
+      - text: "512"
+        explanation: Half the leaves is still far more than a proof needs.
+      - text: "32"
+        explanation: "That's √1024. A Merkle proof grows with log₂(n), not √n."
+      - text: "10"
         correct: true
-        explanation: "The bits after the leading 1 are 1, 0, 1, 1, so the trace is S M, S, S M, S M: four squares and three multiplies, which spells out d."
-      - text: "4"
-        explanation: "There are four squares (one per bit after the leading 1), but only the 1 bits add a multiply."
-      - text: "5"
-        explanation: "d has five bits, but the leading 1 sets up the start value and the 0 bit adds no multiply."
+        explanation: "log₂(1024) = 10 levels, so 10 sibling hashes (320 bytes with SHA-256); the client rehashes up to the root in the header (Lecture 3)."
 
-  - question: An attacker averages n timing samples per guess. By how much must n grow to make the standard error of the mean 10 times smaller?
+  - question: In proof of work, what is a miner searching for?
+    kind: Definition
+    options:
+      - text: A nonce that makes the hash of the block header fall below the target
+        correct: true
+        explanation: The only known method is to try nonces one by one; checking a found nonce takes a single hash.
+      - text: The private key of the previous block's miner
+        explanation: Mining doesn't touch anyone's keys; it's a hash puzzle.
+      - text: Two transactions with the same SHA-256 hash
+        explanation: That would be a collision search; mining is a search for a small hash value.
+      - text: The shortest possible block, so it spreads through the network fastest
+        explanation: Block size isn't the puzzle; the header hash must be below the target.
+
+  - question: A toy chain requires the SHA-256 of the header to start with 20 zero bits. About how many hashes does mining one block take, on average?
     kind: Calculation
     options:
-      - text: 10 times as many samples
-        explanation: "The standard error is σ/√n, so 10 times the samples only reduces it by √10, about 3.2 times."
-      - text: 20 times as many samples
-        explanation: "The error falls with √n, so doubling-style rules don't apply: 20 times gives about 4.5 times smaller."
-      - text: 100 times as many samples
+      - text: "20"
+        explanation: Each extra zero bit halves the chance of success, so the cost grows exponentially, not linearly.
+      - text: About 400, which is 20 squared
+        explanation: The cost is 2 to the number of bits, not the number squared.
+      - text: About 1 million (2^20)
         correct: true
-        explanation: "σ/√(100n) = (σ/√n)/10. Noise costs the attacker more samples, but doesn't stop them."
-      - text: Noise can't be averaged away, so no number of samples helps
-        explanation: Random noise averages out; a fixed, secret-dependent difference doesn't, so it emerges with enough samples.
+        explanation: "Each try succeeds with probability 2^−20, so the expected number of tries is 2^20 ≈ 1,048,576. In general it's 2^256 / target."
+      - text: About 2^236, the size of the target
+        explanation: "2^236 is the target itself (2^256 / 2^20). The expected work is 2^256 divided by the target."
 
-  - question: Why can a software AES that uses lookup tables leak its key through cache timing?
-    kind: Why not?
+  - question: What does proof of stake replace the mining work with?
+    kind: Definition
     options:
-      - text: Its table indexes are derived from key and plaintext bytes, so which cache lines it touches depends on the key
+      - text: A faster hash function, so that blocks become cheaper and quicker to mine
+        explanation: Proof of stake doesn't make mining cheaper; it removes the hash puzzle altogether.
+      - text: Validators who stake coins, sign blocks, and lose stake for cheating
         correct: true
-        explanation: Another process on the same CPU can prime or flush the cache and time its own accesses to learn which lines were used.
-      - text: The tables are stored in the cache in plaintext, so another process can read the key from them directly
-        explanation: The tables are public constants. The leak is which entries are accessed, measured through timing, not their contents.
-      - text: Its lookup tables make each round take longer, so the total time reveals the key length
-        explanation: The key length is public anyway (128, 192 or 256 bits). The leak is per key byte, through cache-line access patterns.
-      - text: Lookup tables force AES into ECB mode, whose repeated blocks are visible in the cache
-        explanation: The mode is unrelated. Even AES-GCM leaks if the underlying block cipher uses secret-indexed tables.
+        explanation: Security rests on value at stake rather than on electricity spent. Ethereum moved to proof of stake in 2022.
+      - text: A central server that decides the order of blocks
+        explanation: That's an ordinary database. Proof of stake still spreads the decision across many validators.
+      - text: Encryption of every block, so nobody can change it
+        explanation: Neither proof of work nor proof of stake encrypts blocks.
 
-  - question: A smart card signs with RSA using the CRT speed-up. A glitch makes one half of the computation wrong, and the card outputs the faulty signature s′. What can an attacker do with s′, the message m and the public key (n, e)?
-    kind: Application
+  - question: How is a classic Bitcoin address derived from a public key?
+    kind: Definition
     options:
-      - text: Nothing useful; a wrong signature fails verification and is simply discarded
-        explanation: It fails verification, but s′ is still right modulo one prime and wrong modulo the other, and that difference is the leak.
-      - text: "Factor n: gcd(s′ᵉ − m, n) is one of the secret primes"
+      - text: The public key encrypted with AES under the owner's wallet password
+        explanation: Addresses are public and hash-based; nothing is encrypted.
+      - text: The last 20 bytes of the Keccak-256 hash of the public key
+        explanation: That is Ethereum's rule.
+      - text: The SHA-256 of the private key
+        explanation: An address must never be computed from (or reveal anything about) the private key.
+      - text: RIPEMD-160 of SHA-256 of the public key, encoded with a checksum
         correct: true
-        explanation: "s′ᵉ − m is divisible by p but not by q, so the gcd with n gives p, and the whole private key follows. The defence is to verify before output."
-      - text: Forge signatures on new messages without factoring n, by multiplying s′ by other signatures
-        explanation: The fault attack goes further than that; one faulty signature reveals a prime factor of n, and so the whole key.
-      - text: Learn only the hash function the card uses, which narrows down later attacks
-        explanation: The hash is public. The attack recovers a prime factor of n.
+        explanation: "This 20-byte \"hash160\" is then written in Base58Check (`1…`) or, for newer addresses, Bech32 (`bc1…`)."
 
-  - question: Which attacker can most realistically carry out differential power analysis?
-    kind: Application
-    options:
-      - text: Someone on the internet sending many requests to a public HTTPS API
-        explanation: That attacker can time responses, but can't measure the server CPU's power draw.
-      - text: A passive eavesdropper recording TLS traffic on the network
-        explanation: Traffic shows sizes and timings of packets, not the power consumed by the computation.
-      - text: Another tenant's virtual machine on a different physical host in the same cloud region
-        explanation: A different host shares no CPU, cache or power supply with the victim.
-      - text: Someone holding the device, such as a stolen smart card or hardware wallet, with a probe on its power supply
-        correct: true
-        explanation: DPA (Kocher, Jaffe and Jun, 1999) needs power traces of many operations, so it targets devices the attacker can physically measure.
-
-  - question: "True or false: Java's `BigInteger.modPow` runs in constant time, so a private-key RSA operation written with it doesn't leak through timing."
+  - question: "True or false: Ethereum's Keccak-256 and NIST's SHA3-256 give the same digest, so `MessageDigest.getInstance(\"SHA3-256\")` can compute Ethereum addresses."
     kind: True / False
     options:
-      - text: True, because `BigInteger` methods are intrinsics that the JIT compiles to fixed-time machine code
-        explanation: Some methods have intrinsics for speed, not for constant time. Their running time still depends on the values.
-      - text: True, because the exponent's bit length is fixed for a given key size
-        explanation: Even with a fixed length, the work per bit and the size of intermediate values depend on the secret data.
-      - text: False, because `BigInteger` arithmetic takes time that depends on the values and their bit lengths
+      - text: True, because SHA-3 is the standardised name for Keccak
+        explanation: SHA-3 is based on Keccak, but the final standard changed the padding.
+      - text: False, because FIPS 202 changed Keccak's padding, so the digests differ
         correct: true
-        explanation: "`BigInteger` isn't designed to be constant-time. Use `Signature` or `Cipher` from a vetted provider, which applies countermeasures such as blinding."
-      - text: False, because `modPow` is only slow for exponents above 2048 bits
-        explanation: The problem isn't overall speed; it's that the time varies with secret values at any size.
+        explanation: "For the empty input, SHA3-256 starts `a7ffc6f8…` and Keccak-256 starts `c5d24601…`. JDK 21 has no Keccak-256; Bouncy Castle's `KeccakDigest(256)` does."
+      - text: True, because both have a 256-bit output
+        explanation: Equal output length says nothing about equal outputs.
+      - text: False, because Keccak-256 is a Merkle–Damgård hash like SHA-256
+        explanation: Keccak is a sponge, like SHA-3. The difference is the padding, not the structure.
 
-  - question: What does RSA blinding do?
+  - question: How does BIP39 turn a 12-word seed phrase into the 64-byte wallet seed?
     kind: Definition
     options:
-      - text: Multiplies the input by rᵉ for a fresh random r before the private-key step, then removes r from the result
+      - text: A single SHA-256 over the words, joined with single spaces into one string
+        explanation: A single fast hash isn't what BIP39 specifies, and it would give only 32 bytes.
+      - text: AES-encrypts the words with the passphrase
+        explanation: Nothing is encrypted. The words are the input of a key-derivation function.
+      - text: PBKDF2-HMAC-SHA512, salt "mnemonic" + passphrase, 2048 iterations
         correct: true
-        explanation: The private-key operation then works on a random-looking value, so its timing and power trace don't correlate with the real input.
-      - text: Encrypts the private key with AES while it sits in memory, so a memory dump can't read it
-        explanation: That protects the key at rest. Blinding randomises the value being exponentiated.
-      - text: Adds a random sleep after each signature so response times look uniform
-        explanation: A random delay is noise that averages out. Blinding removes the correlation instead.
-      - text: Hides which RSA key size the server uses by padding every response to 4096 bits
-        explanation: The key size is public. Blinding randomises the input to each private-key operation.
+        explanation: "In Java: `SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA512\")` with `new PBEKeySpec(words, salt, 2048, 512)` (Lecture 10)."
+      - text: Argon2id with 19 MiB of memory
+        explanation: Argon2id is a good password hash (Lecture 10), but BIP39 predates it and uses PBKDF2.
 
-  - question: What did the Spectre attacks (2018) show?
-    kind: Definition
+  - question: In BIP32, what can a server do with only an extended public key (xpub)?
+    kind: Application
     options:
-      - text: That RSA keys below 2048 bits can be factored on ordinary laptops
-        explanation: Spectre has nothing to do with factoring; it's about how CPUs execute code.
-      - text: That AES has a mathematical weakness when the same key encrypts too many blocks
-        explanation: Spectre isn't an attack on AES. It leaks memory through CPU behaviour.
-      - text: That browser timers are accurate enough to break TLS 1.3 handshakes remotely
-        explanation: Browsers coarsened their timers in response, but Spectre isn't an attack on TLS.
-      - text: That a CPU's speculative execution of code it later discards still leaves traces in the cache, which can leak secrets
+      - text: Derive new receiving addresses without holding any private key
         correct: true
-        explanation: Even code that checks bounds correctly can leak, because the speculated work changes the cache, and cache timing reads it.
+        explanation: That's why shops and exchanges keep an xpub on their web servers and keep the signing keys elsewhere.
+      - text: Sign transactions that spend the wallet's coins
+        explanation: Signing needs a private key; an xpub has none.
+      - text: Recover the seed phrase, and with it every key in the wallet
+        explanation: The seed can't be computed from public keys.
+      - text: Derive the hardened child keys at every level of the tree
+        explanation: Hardened children need the parent private key by design.
+
+  - question: "True or false: Bitcoin transactions are anonymous, because addresses don't contain names."
+    kind: True / False
+    options:
+      - text: True, because addresses are hashes, and hashes can't be reversed
+        explanation: Hashing hides the public key, not the history. Every payment to and from the address is public.
+      - text: "False: transactions are public and addresses are only pseudonymous"
+        correct: true
+        explanation: A blockchain gives tamper evidence, not privacy. One address linked to a person (say, through an exchange) exposes its whole history.
+      - text: True, because transactions are encrypted with the receiver's public key
+        explanation: Transactions are signed, not encrypted; anyone can read amounts and addresses.
+      - text: False, because each address contains the owner's IP address
+        explanation: Addresses don't contain IP addresses; the problem is that the transaction graph is public.

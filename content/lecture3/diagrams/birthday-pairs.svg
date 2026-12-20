@@ -1,0 +1,19 @@
+<svg viewBox="0 0 640 230">
+  <text x="10" y="20" class="h">Count pairs, not people</text>
+  <g class="ln thin">
+    <path d="M 90 50 L 140 86 M 90 50 L 121 145 M 90 50 L 59 145 M 90 50 L 40 86 M 140 86 L 121 145 M 140 86 L 59 145 M 140 86 L 40 86 M 121 145 L 59 145 M 121 145 L 40 86 M 59 145 L 40 86"/>
+  </g>
+  <g>
+    <circle class="a" cx="90" cy="50" r="9"/><circle class="a" cx="140" cy="86" r="9"/><circle class="a" cx="121" cy="145" r="9"/><circle class="a" cx="59" cy="145" r="9"/><circle class="a" cx="40" cy="86" r="9"/>
+  </g>
+  <text x="90" y="180" text-anchor="middle" class="s">5 people make 10 pairs</text>
+  <text x="90" y="196" text-anchor="middle" class="s">(5 × 4 / 2)</text>
+  <text x="200" y="56" class="h">23 people</text>
+  <text x="200" y="78" class="s">person 1 pairs with 22 others, person 2 with 21 more, …</text>
+  <text x="200" y="98" class="s">22 + 21 + … + 1 = 23 × 22 / 2 = <tspan class="ac">253 pairs</tspan></text>
+  <text x="200" y="118" class="s">each pair: a 1 in 365 chance, so <tspan class="ac">50.7%</tspan> that some pair matches</text>
+  <rect class="za" x="194" y="134" width="440" height="72" rx="8"/>
+  <text x="206" y="156" class="h">An n-bit hash</text>
+  <text x="206" y="176" class="s">k digests make about k²/2 pairs, each matching with chance 1/2^n</text>
+  <text x="206" y="196" class="s">so a collision after about <tspan class="ac">√(2^n) = 2^(n/2)</tspan> digests (SHA-256: 2^128)</text>
+</svg>

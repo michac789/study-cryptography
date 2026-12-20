@@ -1,0 +1,23 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">One-time pad: XOR with a random pad to encrypt, XOR with the same pad to decrypt</text>
+  <rect class="z" x="6" y="30" width="304" height="150" rx="8"/>
+  <rect class="z" x="330" y="30" width="304" height="150" rx="8"/>
+  <text x="158" y="50" text-anchor="middle" class="h">Encrypt</text>
+  <text x="482" y="50" text-anchor="middle" class="h">Decrypt</text>
+  <g>
+    <text x="20" y="78" class="s">message 'H'</text><text x="130" y="78">0100 1000</text>
+    <text x="20" y="102" class="s">⊕ pad</text><text x="130" y="102" class="ac">0100 1011</text>
+    <path class="ln" d="M 128 112 H 220"/>
+    <text x="20" y="132" class="s">ciphertext</text><text x="130" y="132" class="gd">0000 0011</text>
+
+    <text x="344" y="78" class="s">ciphertext</text><text x="454" y="78" class="gd">0000 0011</text>
+    <text x="344" y="102" class="s">⊕ same pad</text><text x="454" y="102" class="ac">0100 1011</text>
+    <path class="ln" d="M 452 112 H 544"/>
+    <text x="344" y="132" class="s">message</text><text x="454" y="132">0100 1000</text><text x="554" y="132" class="s">= 'H'</text>
+  </g>
+  <text x="20" y="166" class="s">XOR: 1 where the bits differ, 0 where they match</text>
+  <text x="344" y="166" class="s">(p ⊕ k) ⊕ k = p: the pad cancels out</text>
+  <rect class="r" x="6" y="194" width="628" height="50" rx="8"/>
+  <text x="20" y="214" class="h">Reuse the pad and it cancels between two messages:</text>
+  <text x="20" y="234" class="s">C₁ ⊕ C₂ = (P₁ ⊕ K) ⊕ (P₂ ⊕ K) = P₁ ⊕ P₂, no key needed; guess a word in one message and the other appears</text>
+</svg>

@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of lattice crypto (lattices and bases, the shortest vector problem, learning with errors by hand, rounding, ML-KEM's ring, the Fujisaki–Okamoto transform, ML-DSA's aborts and KyberSlash).
+description: Definitions and one-step applications of qubits (amplitudes, measurement, H, X, CNOT, Bell pairs), Shor's period finding and gcd step for N = 15, Grover's round count, and physical vs logical qubits.
 questions:
-  - question: What is a lattice, in the sense used by lattice cryptography?
+  - question: A qubit is in the state α|0⟩ + β|1⟩. What is the probability that measuring it gives 1?
     kind: Definition
     options:
-      - text: A grid of every real-number combination of the basis vectors, filling the whole plane
-        explanation: Real-number combinations of two independent vectors fill the plane; a lattice allows only whole-number coefficients, so it is a set of separate points.
-      - text: All integer combinations of some basis vectors, a grid of separate points
+      - text: β itself, the amplitude of 1
+        explanation: Amplitudes can be negative or complex, so they can't be probabilities themselves. The probability is the squared size of the amplitude.
+      - text: "|β|², the squared size of the amplitude"
         correct: true
-        explanation: For example, with b1 = (2, 1) and b2 = (−1, 3), 3·b1 + 1·b2 = (5, 6) is a lattice point, and nothing between the points is.
-      - text: A tree of hash values, as in a Merkle tree
-        explanation: That is a hash-based structure (the family SLH-DSA comes from), not a lattice.
-      - text: The set of points on an elliptic curve mod p
-        explanation: Elliptic curves (Lecture 9) are a different structure, and Shor's algorithm breaks their discrete logarithm.
+        explanation: The measurement rule is |α|² for 0 and |β|² for 1, and the two always add up to 1.
+      - text: 1/2, because a qubit is always a fair coin
+        explanation: Only an equal superposition, such as H|0⟩, is a fair coin. The amplitudes decide the odds.
+      - text: The product α × β of the two amplitudes
+        explanation: The product of the two amplitudes isn't a probability. Each outcome's probability depends only on its own amplitude.
 
-  - question: The vectors (2, 1), (−1, 3) and the vectors (5, 13), (4, 9) generate exactly the same lattice. What makes the second pair a "bad" basis?
-    kind: Definition
-    options:
-      - text: It generates fewer lattice points than the first pair, so some points of the good lattice are missing from it
-        explanation: Both pairs generate exactly the same points; that's what "the same lattice" means.
-      - text: Its vectors aren't integers
-        explanation: All four vectors have integer coordinates.
-      - text: It can't be used to compute any lattice point
-        explanation: Every lattice point is still an integer combination of (5, 13) and (4, 9); it's just hard to see which ones are short.
-      - text: Its vectors are long and nearly parallel, which hides the short vectors
-        correct: true
-        explanation: A good basis is short and nearly at right angles. A bad basis describes the same lattice but gives no easy way to find short or nearby points, which is why it can be made public.
-
-  - question: What does the shortest vector problem (SVP) ask?
-    kind: Definition
-    options:
-      - text: Find the shortest non-zero vector in a lattice
-        correct: true
-        explanation: In the lattice of (2, 1) and (−1, 3) the answer is (2, 1), of length √5. With hundreds of dimensions and only a bad basis, no fast algorithm is known.
-      - text: Find the lattice point nearest a given target point
-        explanation: That is the closest vector problem (CVP), the companion problem.
-      - text: Find the shortest key that still gives 128-bit security
-        explanation: SVP is a geometric problem about lattices, not about key lengths.
-      - text: Find the smallest prime factor of a lattice's determinant
-        explanation: SVP has nothing to do with factoring, which is the problem Shor's algorithm solves.
-
-  - question: In a learning-with-errors public key, each entry is b = a·s + e mod q. What is e, and why is it there?
-    kind: Definition
-    options:
-      - text: A public constant that makes all the b values equal
-        explanation: e is random and secret, and different in every row.
-      - text: The encrypted message bit
-        explanation: The bit is added during encryption, as 0 or ⌊q/2⌋; e is part of the key.
-      - text: A small random error; without it, elimination would solve b = A·s for s
-        correct: true
-        explanation: Noise-free linear equations are easy to solve. Adding a small error to each one is what makes recovering s hard (Lecture 25's "noisy equations").
-      - text: A checksum over the rows of A, which lets anyone detect a tampered or corrupted public key
-        explanation: The error provides hardness, not integrity.
-
-  - question: In the toy one-bit LWE scheme with q = 17, how does the sender encrypt the bit 1?
-    kind: Application
-    options:
-      - text: By multiplying every public-key row by 1
-        explanation: That would change nothing. The sender sums a random subset of rows, then shifts v by half of q.
-      - text: By summing a random subset of public-key rows into (u, v), then adding ⌊q/2⌋ = 8 to v
-        correct: true
-        explanation: For example, rows 1, 2 and 4 give u = (10, 6) and Σb ≡ 0, so v = 0 + 8 = 8. A bit 0 would add nothing.
-      - text: By sending s + 1 to the receiver
-        explanation: s is the receiver's secret; the sender never knows it.
-      - text: By choosing a new secret s for every bit
-        explanation: The secret belongs to the receiver's key pair; the sender uses only the public key (A, b).
-
-  - question: With q = 17, decryption computes d = v − u·s mod 17 and gets d = 7. Which bit was sent?
+  - question: A qubit has amplitudes α = 0.6 and β = 0.8i. What are the probabilities of measuring 0 and 1?
     kind: Calculation
     options:
-      - text: 1, because 7 is near q/2 = 8.5
+      - text: 60% and 80%
+        explanation: Those are the amplitudes, not probabilities; they don't even add up to 100%.
+      - text: 36% and −64%, because i² = −1
+        explanation: The probability uses the squared size |β|² = 0.8² = 0.64, which is never negative. The phase i doesn't change it.
+      - text: 50% and 50%
+        explanation: That would need equal-sized amplitudes. Here |α|² = 0.36 and |β|² = 0.64.
+      - text: 36% and 64%
         correct: true
-        explanation: The rule rounds to 0 or to q/2. Values between about 4.25 and 12.75 decode as 1; 7 is 8 with a noise of −1.
-      - text: 0, because 7 is less than half of 17
-        explanation: Comparing with q/2 is the wrong rule; it would decode d = 16 (that is, −1) as a 1. The question is whether d is nearer 0 or nearer q/2 on the circle.
-      - text: 7, because decryption returns d directly
-        explanation: The scheme encrypts one bit; d is that bit's encoding plus noise, and rounding removes the noise.
-      - text: It can't be decided without knowing the errors e
-        explanation: The receiver never knows the individual errors; rounding works as long as their total stays under q/4.
+        explanation: "|0.6|² = 0.36 and |0.8i|² = 0.64, and 0.36 + 0.64 = 1, as it must."
 
-  - question: ML-KEM (FIPS 203) replaces the toy's numbers with polynomials. Which ring does it use?
+  - question: What does the Hadamard gate H do to a qubit in state |0⟩?
     kind: Definition
     options:
-      - text: Integers mod a 2048-bit prime
-        explanation: That is the scale of RSA or classic Diffie–Hellman moduli, which Shor breaks.
-      - text: Points on Curve25519, the same curve as X25519, with the polynomial coefficients as coordinates
-        explanation: That is X25519 (Lecture 9), an elliptic curve, not a lattice.
-      - text: Polynomials with 8 coefficients mod 97
-        explanation: Those are toy-sized numbers like the lecture's Java demo, far too small to be secure.
-      - text: Polynomials with n = 256 coefficients mod q = 3329, multiplied mod x²⁵⁶ + 1
+      - text: It gives the equal superposition (|0⟩ + |1⟩)/√2, so measuring gives 0 or 1 with 50% each
         correct: true
-        explanation: So x²⁵⁶ = −1 and products wrap around with a sign flip. A k × k matrix of these (k = 2, 3 or 4) gives ML-KEM-512, -768 and -1024.
+        explanation: H = (1/√2)·[[1, 1], [1, −1]] maps |0⟩ to both amplitudes 1/√2, and (1/√2)² = 1/2.
+      - text: It flips it to |1⟩
+        explanation: That is the X gate, the quantum NOT, which swaps the two amplitudes.
+      - text: It measures the qubit
+        explanation: A gate is a matrix applied to the amplitudes; it doesn't measure or collapse anything.
+      - text: It copies the qubit into a second qubit
+        explanation: No gate copies an arbitrary qubit. A CNOT on a superposition entangles two qubits instead.
 
-  - question: In ML-KEM decapsulation, the Fujisaki–Okamoto transform re-encrypts the decrypted message and compares the result with the received ciphertext. What happens if they don't match?
+  - question: "True or false: a quantum computer speeds things up by trying every possible answer at once and then reading off the right one."
+    kind: True / False
+    options:
+      - text: True, because n qubits hold 2ⁿ values in superposition, so all answers are checked in parallel
+        explanation: The state does have 2ⁿ amplitudes, but you can't read them out; a measurement returns one random outcome.
+      - text: True, because measuring a superposition returns the best answer
+        explanation: Measuring returns an outcome at random, with probabilities |amplitude|². Nothing picks out the best one.
+      - text: "False: measuring gives one random outcome, so algorithms rely on interference"
+        correct: true
+        explanation: Shor and Grover arrange for the amplitudes of wrong answers to cancel and the right ones to grow, which only works for problems with special structure.
+      - text: False, because qubits can only hold 0 or 1, like bits
+        explanation: Qubits can be in superposition; the myth is about what you can read out, not about what the state holds.
+
+  - question: How many complex amplitudes does a classical state-vector simulator need for 20 qubits?
+    kind: Calculation
+    options:
+      - text: "40"
+        explanation: That would be 2 per qubit, as if each qubit were separate. n qubits together need one amplitude per bit string.
+      - text: "400"
+        explanation: That is 20², but the count grows exponentially, not quadratically.
+      - text: 2²⁰ = 1,048,576
+        correct: true
+        explanation: One amplitude per 20-bit string. Every added qubit doubles the count, which is why classical simulation stops at a few dozen qubits.
+      - text: "20"
+        explanation: One number per qubit is enough for classical bits, not for a quantum state.
+
+  - question: Starting from |00⟩, you apply H to the first qubit and then a CNOT with the first qubit as control. What do measurements of both qubits give?
+    kind: Application
+    options:
+      - text: 00, 01, 10 and 11, each 25% of the time
+        explanation: That would be H on both qubits, with no CNOT. The CNOT ties the second qubit to the first.
+      - text: Always 11
+        explanation: The first qubit is in superposition after H, so the result isn't fixed.
+      - text: 01 or 10, each half the time
+        explanation: The CNOT flips the second qubit only when the first is 1, so the two bits always agree.
+      - text: 00 or 11, each half the time
+        correct: true
+        explanation: The result is the Bell pair (|00⟩ + |11⟩)/√2. The qubits are entangled; measuring one tells you the other.
+
+  - question: In Shor's algorithm for N = 15 with a = 7, what is the period r of 7ˣ mod 15?
+    kind: Calculation
+    options:
+      - text: "4"
+        correct: true
+        explanation: 7⁰ = 1, 7¹ = 7, 7² = 49 = 4, 7³ = 343 = 13 and 7⁴ = 2401 = 1 (mod 15), so the values repeat every 4 steps.
+      - text: "2"
+        explanation: 7² = 49 = 4 mod 15, not 1, so the period isn't 2.
+      - text: "15"
+        explanation: 15 is N itself, not the period of 7ˣ mod 15.
+      - text: "7"
+        explanation: 7 is the base a. The sequence 1, 7, 4, 13 repeats every 4 steps.
+
+  - question: With N = 15, a = 7 and the period r = 4, the classical step computes h = 7² mod 15 = 4. Which calculation gives the factors?
+    kind: Application
+    options:
+      - text: 15 / 4 and 15 mod 4
+        explanation: Dividing by h doesn't give factors. The factors come from gcds.
+      - text: gcd(4, 15) and gcd(7, 15)
+        explanation: Both are 1. The step uses h − 1 and h + 1.
+      - text: gcd(4 − 1, 15) and gcd(4 + 1, 15)
+        correct: true
+        explanation: Because h² = 1 mod N, N divides (h − 1)(h + 1), so the gcds split it. In Java that's `BigInteger.gcd`.
+      - text: √15, rounded to 4, then trial division
+        explanation: Trial division is the slow classical method that Shor avoids; it doesn't use the period at all.
+
+  - question: Grover's algorithm searches N items in about (π/4)·√N rounds. About how many rounds does it need for N = 2²⁰ (about a million) items?
+    kind: Calculation
+    options:
+      - text: About 524,000 (N / 2)
+        explanation: N/2 is the average for a classical brute-force search. Grover needs a square root.
+      - text: About 800
+        correct: true
+        explanation: √(2²⁰) = 1024 and (π/4) × 1024 ≈ 804 rounds.
+      - text: About 20 (log₂ N)
+        explanation: A logarithmic count would be a far bigger speed-up than Grover gives; it is a square root.
+      - text: One, because the oracle marks the answer
+        explanation: The oracle only flips the sign of the right amplitude; it takes about (π/4)·√N oracle-plus-diffusion rounds to make it likely.
+
+  - question: What is the difference between a physical qubit and a logical qubit?
     kind: Definition
     options:
-      - text: Decapsulation throws an exception, so that the calling code can log the attack and drop the connection straight away
-        explanation: That is explicit rejection, which gives the attacker a signal. ML-KEM deliberately avoids it.
-      - text: Decapsulation returns the real key anyway, since the noise might explain the difference
-        explanation: A mismatch means the ciphertext wasn't honestly made for this key; returning the real key would defeat the check.
-      - text: Decapsulation returns a key hashed from a secret z and the ciphertext; the AEAD check fails later
+      - text: A logical qubit is a simulated qubit in software; a physical qubit is real hardware
+        explanation: Both are about hardware. A logical qubit is built from physical qubits by error correction.
+      - text: There is no difference; vendors use the words interchangeably
+        explanation: The distinction matters a lot when reading claims; a thousand physical qubits might make only a handful of logical ones.
+      - text: A physical qubit stores one bit and a logical qubit stores many
+        explanation: Each still holds one qubit's state; the logical one is just far more reliable.
+      - text: A reliable qubit built from many noisy physical qubits by error correction
         correct: true
-        explanation: This is the implicit rejection you met in Lecture 25. A tampered ciphertext gives an unrelated key, and there's no error for the attacker to observe.
-      - text: Decapsulation asks the sender for a new ciphertext
-        explanation: A KEM is one message; there is no round trip.
-
-  - question: Why does ML-DSA signing sometimes take several attempts before it outputs a signature?
-    kind: Definition
-    options:
-      - text: "Fiat–Shamir with aborts: a z = y + c·s that is too big could leak the secret, so the signer retries"
-        correct: true
-        explanation: The retries are by design. Only an accepted z is published, and verification is always a single pass.
-      - text: The network drops large signatures, so the library resends them
-        explanation: Signing is a local computation; the retries happen before anything is sent.
-      - text: The signer waits for a quantum-safe random number to arrive from a server
-        explanation: The mask y comes from the local random generator; no server is involved.
-      - text: The verifier deliberately rejects the first signature it receives from each signer, so the signer has to send another one
-        explanation: Verifiers don't reject valid signatures. The retry loop is entirely inside signing.
-
-  - question: What were the KyberSlash bugs (2023–24)?
-    kind: Definition
-    options:
-      - text: A mathematical attack that solves module learning with errors for ML-KEM-512
-        explanation: KyberSlash didn't break the math; the lattice problem stayed hard.
-      - text: "Timing leaks: Kyber code divided secret values by q, and variable division time leaked key bits"
-        correct: true
-        explanation: The fix replaced the division with a multiply and shift. The lesson is constant-time code, vetted libraries, and applying security updates.
-      - text: A flaw in the Fujisaki–Okamoto transform that made decapsulation throw exceptions
-        explanation: The issue was variable-time arithmetic, not the FO design.
-      - text: A padding-oracle attack, where servers that reported bad ML-KEM ciphertext padding let attackers decrypt traffic byte by byte
-        explanation: "Padding oracles belong to CBC (Lecture 5) and RSA PKCS #1 v1.5 (Lecture 10); KyberSlash was a timing side channel."
+        explanation: Physical qubits pick up errors with every gate; error correction combines many (often hundreds or more) into one logical qubit, which Shor needs at scale.

@@ -1,86 +1,85 @@
-<!-- Lecture 22: Side Channels & Constant-Time Code -->
-# Leaks Beside the Output
-## What a Side Channel Is
-- A **side channel** leaks a secret through **how** the code runs, not through what it returns: time taken, cache state, power drawn, electromagnetic noise
-- The maths can be perfect (AES, HMAC, RSA-OAEP) while the **implementation** leaks the key
-- The leak is usually tiny per run; the attacker **repeats** the operation and uses statistics
-- Some channels work over a network (timing); others need the device in hand (power, EM, faults)
-| Channel | What leaks | Attacker needs |
-|---|---|---|
-| Timing | Work that depends on a secret | Many timed requests, possibly remote |
-| Cache | Which memory addresses were used | Code on the same CPU (another process, VM or tab) |
-| Power / EM | The operations, bit by bit | A probe or antenna near the device |
-| Faults | A wrong result that reveals the key | Physical access: a glitch or a laser |
-
-# Timing
-## Secret-Dependent Work
-- **Early exit:** `Arrays.equals` on a MAC tag stops at the first wrong byte, so the tag can be guessed **byte by byte** (Lecture 4)
-- **Branches on secrets:** `if (secretBit == 1) doMore()` makes the 1 bits slower
-- **RSA square-and-multiply:** the private exponent d is processed bit by bit, with an extra **multiply for each 1 bit**; with Lecture 10's toy d = 27 = **11011**₂, the pattern S M S S M S M spells out d
-- Also: loops whose length depends on a secret, division by a secret, lookups at secret-derived addresses
-- **Kocher (1996)** showed timing attacks on RSA and DH implementations; they have kept turning up in real libraries since
-## Measuring Through Noise
-- One timing is mostly noise: a timer tick, interrupts, the JIT, the garbage collector, the network
-- The **mean** of n samples has a **standard error σ/√n**: 100× more samples make the error 10× smaller
-- So a fixed gap δ shows up once σ/√n is well below δ; noise **slows** the attacker but doesn't stop one who can keep sending requests
-- **Remote** timing is feasible: Brumley and Boneh (2003) extracted an RSA key from an OpenSSL server over a local network
-- Measured on this course's laptop (JDK 21): a 32-byte early-exit compare, wrong at byte 0 vs byte 31, timed **one call per sample**, where the timer ticks in steps of about 42 ns:
-| Samples per guess | Wrong at byte 0 (mean ± SE) | Wrong at byte 31 (mean ± SE) | Verdict |
-|---|---|---|---|
-| 1 | 250 ns | 84 ns | Points the **wrong way** (other runs: 0 vs 0, 83 vs 125) |
-| 10 | 0.0 ns | 12.5 ± 6.4 ns | Noise |
-| 1,000 | 7.8 ± 0.5 ns | 10.1 ± 0.6 ns | A hint |
-| 1,000,000 | 6.57 ± 0.03 ns | 9.49 ± 0.03 ns | **Clear**: about 3 ns |
-
-## The Timing Demo, Batched
-- Each sample times **1,000** calls and divides (beats the 42 ns tick); **20,001** samples per guess, the two guesses interleaved, after a JIT warm-up
-- Naive loop: the gap is about **5 ns per call**, and the two distributions **don't overlap** (p90 of one is below p10 of the other)
-- `MessageDigest.isEqual`: **no measurable gap**; it's slower per call (it always reads every byte), and that's the point
-- Honest limits: one machine, a hot JIT, in-process; three runs agreed, but over a network the jitter is **thousands of times** larger, so a remote attacker needs far more samples
-| Comparison (ns per call) | p10 | Median | p90 |
-|---|---|---|---|
-| Naive, wrong at byte 0 | 0.46 | 0.50 | 0.50 |
-| Naive, wrong at byte 31 | 5.04 | 5.63 | 5.71 |
-| `MessageDigest.isEqual`, byte 0 | 10.83 | 11.83 | 11.96 |
-| `MessageDigest.isEqual`, byte 31 | 10.83 | 11.83 | 11.96 |
-
-# Cache, Power and Faults
-## Cache Timing and Spectre
-- Reading memory that's **in the cache** takes a few nanoseconds; a **miss** costs far more, and the cache is **shared** with other code on the same CPU
-- So a lookup at a **secret-derived index** leaves a trace: an attacker who primes, flushes or reloads the cache learns which lines were touched (Prime+Probe, Flush+Reload)
-- **Table-based software AES** (the lookup tables mentioned in Lecture 6) indexes tables with key ⊕ plaintext bytes; cache-timing attacks on it were published in 2005
-- Fixes: **AES hardware instructions** (AES-NI and its ARM equivalent), bitsliced or table-free code, or ChaCha20, whose add-rotate-XOR rounds use no tables
-- **Spectre** (2018): the CPU's speculative execution runs code it later discards, but the cache keeps its footprint, so even bounds-checked code can leak
-## Power, EM and Fault Injection
-- **Simple power analysis:** one power trace of an RSA operation shows each square and multiply, so it reads off the exponent's bits
-- **Differential power analysis** (Kocher, Jaffe and Jun, 1999): correlate thousands of traces with a guess of a key byte; the right guess stands out
-- **Electromagnetic** leakage carries the same information, sometimes from centimetres away, without touching the chip
-- **Fault injection:** a voltage or clock glitch, or a laser, makes one step compute wrong; **RSA-CRT:** one faulty signature s′ gives p = **gcd(s′ᵉ − m, n)** (toy: s′ = 13, 13³ − 7 = 52 − 7 = 45 mod 55, gcd(45, 55) = **5**)
-- Defences: smart cards and HSMs are designed and tested against these (noise, masking, sensors); RSA code **verifies its own signature** before releasing it
-
-# Writing Constant-Time Code
-## Why It's Hard on the JVM
-- **Constant-time** means the time, branches and memory addresses don't depend on secret data, only on public lengths
-- The **JIT** compiles the same method several times (interpreter, then optimising compilers), and may add or remove branches or vectorise a loop; what you wrote isn't what runs
-- `BigInteger` **isn't constant-time**: `modPow`, `multiply` and `mod` take time that depends on the values and their bit lengths, and it strips leading zeros
-- Hidden branches: `String.equals`, hex and Base64 decoders, `switch` on secret bytes, exceptions thrown on bad input
-- So **don't hand-roll** crypto arithmetic in Java; call vetted primitives and treat your own "constant-time" loop as best effort
-| Leaky pattern | Constant-time pattern |
+<!-- Lecture 22: Blockchain & Cryptocurrency -->
+# The Chain
+## Hash-Linked Blocks
+- A blockchain is an **append-only log** copied by many nodes; each block's header contains the **hash of the previous header**
+- Change any old block and its hash changes, so the next block's "previous hash" no longer matches; repairing that link changes the next block's hash, and so on up to the newest block: tampering is **evident**
+- The transactions in a block are summarised by a **Merkle root** in the header (Lecture 3): a light client checks that its transaction is included with log₂(n) sibling hashes
+- Bitcoin hashes headers and Merkle nodes with **double SHA-256** (SHA-256 of SHA-256)
+| Header field (Bitcoin) | Purpose |
 |---|---|
-| `if (a[i] != b[i]) return false` | OR every `a[i] ^ b[i]` into `diff`; test `diff == 0` once, at the end |
-| `table[secretByte]` | Hardware AES, or a primitive with no tables |
-| `if (bit == 1) r = r * x` | A Montgomery ladder: the same operations for every bit |
-| `m.modPow(d, n)` on a private key | `Signature`/`Cipher` from a vetted provider (blinded) |
+| Previous block hash | Links the chain |
+| Merkle root | Commits to every transaction in the block |
+| Time, target | When, and how hard the puzzle is |
+| Nonce | The counter miners change |
 
-## Mitigations That Work
-- **`MessageDigest.isEqual(expected, received)`** for every tag, token, API key and reset-link comparison; decode to bytes first
-- **Blinding** (RSA): multiply the input by rᵉ for a fresh random r, do the private-key step, then divide out r, so timing and power traces don't correlate with the real input
-- **Vetted libraries:** the JDK's `Signature`, `Cipher`, `Mac` and `KeyAgreement`, or Tink and libsodium, use hardware instructions, ladders and blinding; X25519 and Ed25519 were designed to be easy to implement in constant time
-- **Check for faults:** verify a signature before sending it; keep keys in HSMs or smart cards that resist physical attacks
-- **Reduce what's measurable:** rate limits and lockouts, but these make attacks slower and don't remove the leak
+## Proof of Work
+- **Mining:** try nonce after nonce until **hash(header) < target**; the only known method is guessing, like a preimage search (Lecture 3)
+- Each try succeeds with probability **target / 2^256**, so the expected number of hashes is **2^256 / target**: k leading zero bits cost about **2^k** hashes
+- Checking takes **one hash**; the network adjusts the target (Bitcoin: every 2016 blocks, aiming for about 10 minutes per block)
+- Rewriting history means **redoing the work** of every later block and overtaking the honest miners, so an attacker needs most of the hash power (a "51% attack")
+- **Proof of stake** (Ethereum since 2022) replaces work with validators who lock up coins and sign blocks, and lose part of that stake if caught signing conflicting blocks
+| Leading zero bits | Expected hashes |
+|---|---|
+| 16 | 2^16 ≈ 65,000 (a laptop: instant) |
+| 32 | 2^32 ≈ 4.3 billion |
+| Bitcoin today | well over 2^70 per block: the whole network's specialised hardware needs about 10 minutes |
+
+# Keys and Addresses
+## Signatures Authorize Spending
+- A coin is locked to a **public key**; spending it needs a **signature** from the matching private key over the new transaction (Lecture 13)
+- Bitcoin and Ethereum use **ECDSA on the curve secp256k1** (Lecture 14); Bitcoin's Taproot upgrade added **Schnorr signatures** (BIP 340): 64 bytes, 32-byte keys, and keys can be combined (MuSig2) so a group signs as one key
+- There's no password reset: **whoever holds the private key owns the coins**, and a confirmed transfer can't be reversed
+- Every signature stays **public forever**, so scanners search the chain for repeated ECDSA `r` values; a reused or biased nonce has emptied real wallets (Lecture 13)
+- Java: stock OpenJDK 21's SunEC no longer offers `secp256k1`; wallet code uses Bouncy Castle or the C library libsecp256k1
+
+## Addresses Are Hashes of Public Keys
+| Chain | Address is | Encoding |
+|---|---|---|
+| **Bitcoin** (classic) | **RIPEMD-160(SHA-256(public key))**, 20 bytes ("hash160") | Base58Check (`1…`) or Bech32 (`bc1…`), both with a checksum |
+| **Ethereum** | **last 20 bytes of Keccak-256**(64-byte public key x‖y) | Hex `0x…`, with an optional mixed-case checksum (EIP-55) |
+- A short address is easier to share, and with classic Bitcoin addresses the public key itself only appears when the coins are spent
+- **Keccak-256 ≠ SHA3-256:** Ethereum adopted Keccak before NIST finalised SHA-3, and FIPS 202 changed the padding, so the outputs differ
+- Empty input: SHA3-256 = `a7ffc6f8…`, Keccak-256 = `c5d24601…`; `MessageDigest.getInstance("SHA3-256")` gives **wrong** Ethereum addresses
+- JDK 21 has neither RIPEMD-160 nor Keccak-256: use Bouncy Castle (`RIPEMD160Digest`, `KeccakDigest(256)`)
+
+# Wallets
+## BIP39 Seed Phrases
+- Generate **128–256 bits** of entropy with `SecureRandom`, append a short checksum (the first bits of its SHA-256), and split into **11-bit** chunks, each a word from a 2048-word list
+- 12 words = 128 bits + 4 checksum bits; 24 words = 256 + 8. The checksum catches a mistyped word
+- **Seed = PBKDF2-HMAC-SHA512**(password = the words, salt = `"mnemonic"` + optional passphrase, **2048** iterations, 64 bytes) (Lecture 10)
+- 2048 rounds is light by Lecture 10's standards: the security comes from the **128+ random bits**, not the stretching. A different passphrase silently gives a **different wallet**
+- Java: `SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")` with `new PBEKeySpec(words, salt, 2048, 512)` (NFKD-normalise both strings); check against the official test vectors
+
+## BIP32 Hierarchical Derivation
+- **Master key:** `HMAC-SHA512(key = "Bitcoin seed", seed)`; the left 32 bytes are the master private key, the right 32 bytes the **chain code**
+- **Child keys:** HMAC-SHA512 keyed by the parent's chain code over the parent key and an index; one seed gives a whole tree of keys (paths like `m/44'/0'/0'/0/0`)
+- **Normal** children can be derived from the parent **public** key (an `xpub`): a server can make fresh receiving addresses without any private key
+- **Hardened** children (`'`, index ≥ 2^31) need the parent private key; use them at the top levels, because a leaked normal child private key plus the parent `xpub` reveals the parent private key
+- One backup (the seed phrase) recovers every key, which also means one leak exposes them all
+
+## Custody
+| Approach | How it works | Main risk |
+|---|---|---|
+| Hot wallet | Keys on an online server or phone | Malware, server compromise |
+| **Hardware wallet** | Key stays in a small device that signs inside and shows the transaction on its own screen | Losing the device and the seed backup |
+| **Multisig** | The chain itself requires m of n signatures (e.g. 2-of-3) | More complex setup; visible on-chain |
+| **Threshold signing** | Parties hold key **shares** and jointly make one ordinary signature (e.g. FROST for Schnorr); no one ever holds the whole key | Complex protocols; implementation bugs |
+- Nonce-reuse thefts are a custody failure too: in 2013 a flaw in Android's random generator gave some Bitcoin wallet apps repeated ECDSA nonces, and coins were stolen
+- Back up the seed **offline**; never type it into a website or store it in plain cloud notes
+
+# What It Gives
+## What a Blockchain Gives and Doesn't
+| Gives | Doesn't give |
+|---|---|
+| **Tamper evidence** through hash links, made costly to rewrite by work (or stake) | **Privacy**: every transaction is public; addresses are **pseudonymous**, and chain analysis links them |
+| Agreement on one history among parties who don't trust one operator | **Truth** of the data put in ("garbage in, forever") |
+| Anyone can verify signatures and work | Recovery of lost keys or reversal of mistaken transfers |
+| Censorship resistance (to a degree) | Speed or cheap storage: every node keeps everything |
+- Finality under proof of work is **probabilistic**: wait for several blocks on top before treating a payment as final
+- If one organisation runs the system anyway, a **signed, Merkle-tree append-only log** (like Certificate Transparency) usually gives the same tamper evidence far more cheaply
+
 ## Where You'll Meet It
-- **Reviewing auth code:** `equals` on API keys, session tokens, webhook HMACs, reset tokens, TOTP codes; anything secret compared with an early exit
-- **Hand-rolled crypto:** `BigInteger.modPow` with a private key, home-made AES tables, custom curve arithmetic; replace it with a vetted primitive
-- **Shared hardware:** multi-tenant cloud hosts, browsers running many sites (site isolation and coarser timers came after Spectre)
-- **HSM and smart-card threat models:** payment cards, hardware wallets and HSMs are evaluated against power, EM and fault attacks; a "secure element" claim is about these
-- **Security advisories:** "timing side channel" fixes in TLS, crypto and JWT libraries are a reason to keep dependencies updated
+- **Crypto-wallet integrations:** derive receiving addresses from an `xpub` on the server, keep signing keys in hardware or a threshold service, and check every hash and encoding against test vectors
+- **"Blockchain" proposals:** ask who must be prevented from rewriting what; a signed append-only log often suffices
+- **Key-custody design:** seed backups, hardware wallets, multisig and threshold signing, and deterministic or well-tested nonces
+- **Code review:** SHA3-256 where Keccak-256 is needed, `new Random()` for wallet entropy, a missing `"mnemonic"` salt prefix, and treating addresses as anonymous

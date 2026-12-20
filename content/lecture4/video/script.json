@@ -1,30 +1,36 @@
 {
-  "title": "MACs: Proving a Message Wasn't Changed",
+  "title": "Inside SHA-256",
   "chapters": [
     {
       "id": "intro",
-      "title": "Integrity needs a key",
+      "title": "Why look inside",
       "color": "#5cc8e0"
     },
     {
-      "id": "mac",
-      "title": "MACs, and a broken shortcut",
+      "id": "pad",
+      "title": "Padding into blocks",
       "color": "#f08a4b"
     },
     {
-      "id": "hmac",
-      "title": "HMAC",
-      "color": "#f0b349"
-    },
-    {
-      "id": "timing",
-      "title": "Checking tags safely",
-      "color": "#ee86b4",
+      "id": "chain",
+      "title": "The chain",
+      "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "beyond",
-      "title": "Poly1305 & signatures",
+      "id": "inside",
+      "title": "Inside the compression function",
+      "color": "#7aa7f5",
+      "music": "fault"
+    },
+    {
+      "id": "attack",
+      "title": "Length extension",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "designs",
+      "title": "Designs that resist it",
       "color": "#a99bf5"
     },
     {
@@ -41,255 +47,257 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Encryption hides a message. But how do you know nobody changed it on the way?"
-        },
-        {
-          "text": "That's the job of a message authentication code: a MAC.",
-          "tts": "That's the job of a message authentication code: a mack."
+          "text": "Lecture 3 treated SHA-256 as a black box. Today we open it up.",
+          "tts": "Lecture 3 treated S H A two fifty-six as a black box. Today we open it up.",
+          "hold": 1.0
         }
       ]
     },
     {
-      "id": "tamper",
+      "id": "why",
       "chapter": "intro",
-      "title": "Mallory edits the message",
+      "title": "Why look inside",
       "beats": [
         {
-          "text": "A shop's server tells the payment service: pay Bob 10."
+          "text": "A hash takes any length of input, but inside, it only works on fixed 64-byte pieces."
         },
         {
-          "text": "Mallory, an active attacker in the middle, changes it to pay Eve 1000."
+          "text": "How they're chained explains a real attack: anyone holding a digest can keep hashing from it."
         },
         {
-          "text": "Attaching a SHA-256 hash doesn't help. As we saw with hash functions, there's no key, so Mallory just recomputes it.",
-          "tts": "Attaching an S H A two fifty-six hash doesn't help. As we saw with hash functions, there's no key, so Mallory just recomputes it."
+          "text": "And why other designs, like the SHA-3 sponge, are built differently.",
+          "tts": "And why other designs, like the S H A three sponge, are built differently."
         }
       ]
     },
     {
-      "id": "macidea",
-      "chapter": "mac",
-      "title": "Add a secret key",
+      "id": "padding",
+      "chapter": "pad",
+      "title": "Padding and blocks",
       "beats": [
         {
-          "text": "The fix is a secret key, shared only by the sender and the receiver."
+          "text": "First, padding. SHA-256 works on fixed blocks: 64 bytes, 512 bits.",
+          "tts": "First, padding. S H A two fifty-six works on fixed blocks: 64 bytes, 512 bits."
         },
         {
-          "text": "The sender computes a short tag from the key and the message, and sends both."
+          "text": "Take abc: three bytes, 24 bits. Append a single 1 bit, the byte 80 in hex, then zeros.",
+          "tts": "Take A B C: three bytes, 24 bits. Append a single one bit, the byte 80 in hex, then zeros."
         },
         {
-          "text": "The receiver recomputes the tag with the same key, and compares."
+          "text": "The last 8 bytes hold the message length in bits: 24, which is 18 in hex. Now abc is exactly one block.",
+          "tts": "The last 8 bytes hold the message length in bits: 24, which is 18 in hex. Now A B C is exactly one block."
         },
         {
-          "text": "Change a single bit and the tags don't match. Without the key, Mallory can't make a new one."
+          "text": "55 bytes fit in one block; 56 bytes need two. A one-megabyte file needs 16,385."
         },
         {
-          "text": "So a MAC gives integrity and authenticity. It doesn't hide anything: the message is still in the clear.",
-          "tts": "So a mack gives integrity and authenticity. It doesn't hide anything: the message is still in the clear."
+          "text": "The length ties the blocks to one exact message, which the security proof needs."
         }
       ]
     },
     {
-      "id": "naive",
-      "chapter": "mac",
-      "title": "Why hash(key ‖ msg) fails",
+      "id": "chain",
+      "chapter": "chain",
+      "title": "The Merkle–Damgård chain",
       "beats": [
         {
-          "text": "Why not just hash the key and the message together: SHA-256 of key, then message?",
-          "tts": "Why not just hash the key and the message together: S H A two fifty-six of key, then message?"
+          "text": "The engine is a compression function, f: a 256-bit state plus a 512-bit block in, a new state out."
         },
         {
-          "text": "Because of length extension: the digest is the hash's final internal state."
+          "text": "The first state is a fixed IV: eight 32-bit words, taken from the square roots of the first eight primes.",
+          "tts": "The first state is a fixed I V: eight 32-bit words, taken from the square roots of the first eight primes."
         },
         {
-          "text": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key."
+          "text": "Root 2 is 1.414 and so on, and its fraction gives the first word. Anyone can check: nothing up my sleeve."
         },
         {
-          "text": "Putting the key last isn't safe either. The key comes after the message, so Mallory finds two colliding messages offline, and they get the same tag.",
-          "hold": 0.3
+          "text": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle–Damgård chain.",
+          "tts": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle Damgard chain."
         },
         {
-          "text": "Lesson: don't build a MAC from a bare hash. Use HMAC.",
-          "tts": "Lesson: don't build a mack from a bare hash. Use H MAC."
+          "text": "Why this design? If one fixed-size f resists collisions, so does the whole hash, for any length."
         }
       ]
     },
     {
-      "id": "hmackey",
-      "chapter": "hmac",
-      "title": "Fit the key to one block",
+      "id": "compress",
+      "chapter": "inside",
+      "title": "Inside f",
       "beats": [
         {
-          "text": "HMAC, defined in RFC 2104, hashes twice. First it fits the key to exactly one SHA-256 block: 64 bytes.",
-          "tts": "H MAC, defined in R F C 2104, hashes twice. First it fits the key to exactly one S H A two fifty-six block: 64 bytes."
+          "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule."
         },
         {
-          "text": "A shorter key, like this 8-byte one, is padded with zero bytes. A key longer than 64 bytes is hashed first, then padded."
+          "text": "Eight working words, a to h, start as the state. Each of 64 rounds stirs in one word, and one constant from a prime's cube root."
         },
         {
-          "text": "Then one key becomes two: XOR every byte with 36 hex for the inner key, and with 5c hex for the outer key.",
-          "tts": "Then one key becomes two: X OR every byte with three-six hex for the inner key, and with five-C hex for the outer key.",
-          "hold": 0.3
-        },
-        {
-          "text": "The two pads differ in half their bits, so the inner and outer keys look nothing alike."
+          "text": "The operations are cheap: addition that drops the carry, rotation, XOR, and two bit-picking functions, choose and majority.",
+          "tts": "The operations are cheap: addition that drops the carry, rotation, X OR, and two bit-picking functions, choose and majority."
         }
       ]
     },
     {
-      "id": "hmac",
-      "chapter": "hmac",
-      "title": "Two nested hashes",
+      "id": "chmaj",
+      "chapter": "inside",
+      "title": "Choose and majority",
       "beats": [
         {
-          "text": "Now the two hashes. Here's the whole formula."
+          "text": "Choose works one bit at a time. Where e has a 1, take the bit from f. Where e has a 0, take it from g.",
+          "tts": "Choose works one bit at a time. Where e has a one, take the bit from f. Where e has a zero, take it from g."
         },
         {
-          "text": "The inner hash runs over the key XOR ipad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent.",
-          "tts": "The inner hash runs over the key X OR i-pad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent."
-        },
-        {
-          "text": "The outer hash runs over the key XOR opad, then that inner digest: 96 bytes in all. Its output is the tag.",
-          "tts": "The outer hash runs over the key X OR o-pad, then that inner digest: 96 bytes in all. Its output is the tag."
-        },
-        {
-          "text": "Can Mallory extend the tag? She'd only get SHA-256 of the outer block, the inner digest, padding and her data.",
-          "tts": "Can Mallory extend the tag? She'd only get S H A two fifty-six of the outer block, the inner digest, padding and her data."
-        },
-        {
-          "text": "That isn't the HMAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
-          "tts": "That isn't the H MAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
-          "hold": 0.4
-        }
-      ]
-    },
-    {
-      "id": "hmacjava",
-      "chapter": "hmac",
-      "title": "HMAC in Java",
-      "beats": [
-        {
-          "text": "In Java, ask for Mac.getInstance HmacSHA256.",
-          "tts": "In Java, ask for mack dot get instance, H MAC S H A two fifty-six."
-        },
-        {
-          "text": "Initialise it with a key: 32 random bytes from SecureRandom, or a KeyGenerator.",
-          "tts": "Initialise it with a key: 32 random bytes from secure random, or a key generator."
-        },
-        {
-          "text": "Then doFinal on the message bytes returns a 32-byte tag.",
-          "tts": "Then do final, on the message bytes, returns a 32-byte tag."
-        },
-        {
-          "text": "Change 10 to 90, and the tag is completely different."
-        },
-        {
-          "text": "Two rules: a Mac isn't thread-safe, and you MAC the exact bytes you received, not a re-serialised copy.",
-          "tts": "Two rules: a mack object isn't thread-safe, and you mack the exact bytes you received, not a re-serialised copy."
-        }
-      ]
-    },
-    {
-      "id": "timing",
-      "chapter": "timing",
-      "title": "An early exit leaks",
-      "beats": [
-        {
-          "text": "Now the check. The obvious one, Arrays.equals, stops at the first byte that differs.",
-          "tts": "Now the check. The obvious one, arrays dot equals, stops at the first byte that differs."
-        },
-        {
-          "text": "So a forged tag with the right first byte takes a tiny bit longer to reject."
-        },
-        {
-          "text": "Mallory times every guess for the first byte, keeps the slowest, and moves on to the second."
-        }
-      ]
-    },
-    {
-      "id": "timingfix",
-      "chapter": "timing",
-      "title": "Constant-time comparison",
-      "beats": [
-        {
-          "text": "That's at most 256 guesses per byte: about 8,000 for a 32-byte tag, instead of 2 to the 256.",
-          "tts": "That's at most 256 guesses per byte: about eight thousand for a 32-byte tag, instead of two to the two fifty-six."
-        },
-        {
-          "text": "Real attacks repeat each guess many times to average out the noise, and they have worked across networks."
-        },
-        {
-          "text": "The fix: MessageDigest.isEqual, which takes the same time wherever the bytes differ. Never compare tags with String.equals.",
-          "tts": "The fix: message digest dot is equal, which takes the same time wherever the bytes differ. Never compare tags with string dot equals."
-        }
-      ]
-    },
-    {
-      "id": "taglen",
-      "chapter": "timing",
-      "title": "How long must a tag be?",
-      "beats": [
-        {
-          "text": "Without the key, a forger can only guess. Each guess at a t-bit tag has a 1 in 2 to the t chance, and each one has to be sent to you.",
-          "tts": "Without the key, a forger can only guess. Each guess at a t-bit tag has a one in two to the t chance, and each one has to be sent to you."
-        },
-        {
-          "text": "The birthday trick doesn't help here: finding two matching tags would mean computing tags, and that needs the key."
-        },
-        {
-          "text": "So truncating is fine. Keep the first 16 bytes of an HMAC-SHA256 tag, and a forgery is still 1 in 2 to the 128.",
-          "tts": "So truncating is fine. Keep the first 16 bytes of an H MAC S H A two fifty-six tag, and a forgery is still one in two to the 128."
-        },
-        {
-          "text": "Short codes need rate limits. A six-digit authenticator code is one in a million per guess, so servers lock you out after a few tries."
-        }
-      ]
-    },
-    {
-      "id": "poly",
-      "chapter": "beyond",
-      "title": "Poly1305",
-      "beats": [
-        {
-          "text": "HMAC isn't the only MAC. Poly1305 is a very fast one, built from arithmetic modulo 2 to the 130, minus 5.",
-          "tts": "H MAC isn't the only mack. Poly thirteen oh five is a very fast one, built from arithmetic modulo two to the one thirty, minus five."
-        },
-        {
-          "text": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient.",
-          "tts": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient."
-        },
-        {
-          "text": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes.",
-          "tts": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes."
-        },
-        {
-          "text": "Its catch: each key may authenticate only one message. Two tags under the same key give two equations, and an attacker solves them."
-        },
-        {
-          "text": "In a toy version mod 13, tags 9 and 5 for messages 2 and 5 give r equals 3 and s equals 3. Now she can tag anything.",
+          "text": "Here e is 1100, so the first two bits come from f and the last two from g. Choose gives 0111.",
+          "tts": "Here e is one one zero zero, so the first two bits come from f, and the last two from g. Choose gives zero one one one.",
           "hold": 0.5
         },
         {
-          "text": "So protocols like TLS derive a fresh Poly1305 key for every single message.",
-          "tts": "So protocols like T L S derive a fresh Poly thirteen oh five key for every single message."
+          "text": "Majority is a vote: each output bit is whatever at least two of a, b and c have."
+        },
+        {
+          "text": "Here the four columns vote 1, 1, 1 and 0, so majority gives 1110.",
+          "tts": "Here the four columns vote one, one, one and zero, so majority gives one one one zero.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "vssig",
-      "chapter": "beyond",
-      "title": "A MAC's limit",
+      "id": "round",
+      "chapter": "inside",
+      "title": "One round traced",
       "beats": [
         {
-          "text": "A MAC has one built-in limit: both sides hold the same key.",
-          "tts": "A mack has one built-in limit: both sides hold the same key."
+          "text": "Now one round, traced on abc. The eight words start as the IV.",
+          "tts": "Now one round, traced on A B C. The eight words start as the I V."
         },
         {
-          "text": "So the receiver could have made any tag itself. A MAC can't prove to a judge who sent the message.",
-          "tts": "So the receiver could have made any tag itself. A mack can't prove to a judge who sent the message."
+          "text": "First, a sum T1: h, plus sigma-1 of e, three rotations of e XORed, plus choose, plus K0, plus the first message word.",
+          "tts": "First, a sum T 1: h, plus sigma one of e, three rotations of e X ORed, plus choose, plus K zero, plus the first message word."
         },
         {
-          "text": "And every verifier holds the secret, so every verifier can forge. The next step needs no shared key: sign with a private key, verify with a public one."
+          "text": "Then T2: sigma-0 of a, plus majority of a, b and c.",
+          "tts": "Then T 2: sigma zero of a, plus majority of a, b and c."
+        },
+        {
+          "text": "Only two words get new values. The new a is T1 plus T2, and the new e is d plus T1.",
+          "tts": "Only two words get new values. The new a is T 1 plus T 2, and the new e is d plus T 1."
+        },
+        {
+          "text": "The other six just shift one place: b takes the old a, c the old b, and so on. That's one round of 64.",
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "feedfwd",
+      "chapter": "inside",
+      "title": "The feed-forward",
+      "beats": [
+        {
+          "text": "After 64 rounds, f adds the incoming state back in, word by word. That's the feed-forward."
+        },
+        {
+          "text": "Why? If you know the block, each round runs backwards: the shifted words give back the old ones, and subtraction undoes the rest."
+        },
+        {
+          "text": "So without it, the output and the block would give back the input. With it, f is one-way."
+        },
+        {
+          "text": "SHA-512 is the same design with 64-bit words, bigger blocks and 80 rounds.",
+          "tts": "S H A five twelve is the same design with 64-bit words, bigger blocks and 80 rounds."
+        }
+      ]
+    },
+    {
+      "id": "lengthext",
+      "chapter": "attack",
+      "title": "Length extension",
+      "beats": [
+        {
+          "text": "Now the catch. An API signs requests as SHA-256 of a secret plus the message: the whole final state.",
+          "tts": "Now the catch. An A P I signs requests as S H A two fifty-six of a secret plus the message: the whole final state."
+        },
+        {
+          "text": "Step one. The attacker guesses the secret's length. That's enough to write out the padding the server added."
+        },
+        {
+          "text": "Step two. They load the signature as the state and keep going: f over their own block, with new padding for the new total length."
+        },
+        {
+          "text": "Out comes a valid signature for the message, the old padding, and amount equals a million."
+        },
+        {
+          "text": "Step three. They send it, and the server's own hash agrees. That's length extension."
+        }
+      ]
+    },
+    {
+      "id": "forged",
+      "chapter": "attack",
+      "title": "Counting the forged bytes",
+      "beats": [
+        {
+          "text": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C8 in hex.",
+          "tts": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C 8 in hex."
+        },
+        {
+          "text": "So the padding is 80, then 30 zero bytes, then the length ending in C8. One block, exactly.",
+          "tts": "So the padding is 80, then 30 zero bytes, then the length ending in C 8. One block, exactly.",
+          "hold": 0.5
+        },
+        {
+          "text": "In the URL, those bytes are percent-encoded: percent 80, the zeros, percent C8, then the new amount.",
+          "tts": "In the U R L, those bytes are percent-encoded: percent 80, the zeros, percent C 8, then the new amount."
+        },
+        {
+          "text": "The new padding covers the new total: 79 bytes, or 632 bits."
+        }
+      ]
+    },
+    {
+      "id": "sponge",
+      "chapter": "designs",
+      "title": "The SHA-3 sponge",
+      "beats": [
+        {
+          "text": "SHA-3 is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly.",
+          "tts": "S H A three is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly."
+        },
+        {
+          "text": "For SHA3-256, that's 1088 bits of rate and 512 of capacity, starting at zero.",
+          "tts": "For S H A three two fifty-six, that's 1088 bits of rate and 512 of capacity, starting at zero."
+        },
+        {
+          "text": "Absorb: XOR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation.",
+          "tts": "Absorb: X OR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation."
+        },
+        {
+          "text": "Squeeze: read 256 bits of output from the rate. The other 1344 bits never come out, so there's nothing to resume from."
+        },
+        {
+          "text": "SHAKE128 and SHAKE256 just keep squeezing, for output of any length.",
+          "tts": "Shake one twenty-eight and shake two fifty-six just keep squeezing, for output of any length."
+        }
+      ]
+    },
+    {
+      "id": "variants",
+      "chapter": "designs",
+      "title": "Variants that resist extension",
+      "beats": [
+        {
+          "text": "Length extension needs the whole final state. Hide part of it, or mark the last block, and it stops."
+        },
+        {
+          "text": "Truncated versions hide bits: SHA-384 hides 128, but SHA-224 only 32.",
+          "tts": "Truncated versions hide bits: S H A three eighty-four hides 128, but S H A two twenty-four only 32."
+        },
+        {
+          "text": "BLAKE2 and BLAKE3 flag the last block, so a digest can't continue.",
+          "tts": "Blake two and Blake three flag the last block, so a digest can't continue."
+        },
+        {
+          "text": "And Bitcoin's double hash, SHA-256 of SHA-256: extending it gives no message's double hash.",
+          "tts": "And Bitcoin's double hash, S H A two fifty-six of S H A two fifty-six: extending it gives no message's double hash."
         }
       ]
     },
@@ -299,33 +307,15 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "Where will you meet MACs? In webhooks: GitHub sends an HMAC-SHA256 of the request body in a signature header.",
-          "tts": "Where will you meet macks? In webhooks: GitHub sends an H MAC S H A two fifty-six of the request body in a signature header."
+          "text": "In 2009, Flickr signed API calls as MD5 of a secret plus the parameters. Researchers extended them to forge calls.",
+          "tts": "In 2009, Flickr signed A P I calls as M D 5 of a secret plus the parameters. Researchers extended them to forge calls."
         },
         {
-          "text": "Stripe MACs a timestamp together with the body, so old deliveries can be rejected as replays.",
-          "tts": "Stripe macks a timestamp together with the body, so old deliveries can be rejected as replays."
+          "text": "So code reviews flag any hash of a secret plus data used as a signature."
         },
         {
-          "text": "Signed cookies carry a tag, so users can read the value but not change it."
-        },
-        {
-          "text": "And AWS Signature Version 4 signs every API request with a chain of HMACs.",
-          "tts": "And A W S Signature Version 4 signs every A P I request with a chain of H MACs."
-        }
-      ]
-    },
-    {
-      "id": "webhook",
-      "chapter": "wrap",
-      "title": "Verifying a webhook",
-      "beats": [
-        {
-          "text": "Here's a complete webhook check. Recompute the tag over the raw body, with the shared secret."
-        },
-        {
-          "text": "Decode the hex from the header, and compare the bytes with MessageDigest.isEqual.",
-          "tts": "Decode the hex from the header, and compare the bytes with message digest dot is equal."
+          "text": "And many x86 and ARM processors have SHA-256 instructions, which the JVM uses.",
+          "tts": "And many x eighty-six and arm processors have S H A two fifty-six instructions, which the J V M uses."
         }
       ]
     },
@@ -335,16 +325,7 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "A MAC is a keyed checksum: integrity and authenticity, between parties who share a key.",
-          "tts": "A mack is a keyed checksum: integrity and authenticity, between parties who share a key."
-        },
-        {
-          "text": "Use HMAC-SHA256, never a hash of key and message. Compare tags in constant time. And never reuse a Poly1305 key.",
-          "tts": "Use H MAC S H A two fifty-six, never a hash of key and message. Compare tags in constant time. And never reuse a poly thirteen oh five key."
-        },
-        {
-          "text": "That's message authentication.",
-          "hold": 3.5
+          "text": "Blocks, a chain, cheap rounds, a feed-forward. The digest is the whole state, so it extends; sponges hide theirs."
         }
       ]
     }

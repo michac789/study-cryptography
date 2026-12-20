@@ -1,78 +1,100 @@
-<!-- Lecture 5: Symmetric Encryption: Block & Stream Ciphers -->
-# Two Kinds of Cipher
-## Block vs Stream Ciphers
-- **Symmetric** encryption: the **same secret key** encrypts and decrypts; the algorithm is public (Kerckhoffs, Lecture 1)
-- A **block cipher** is a keyed scramble of one fixed-size block; a **mode of operation** says how to encrypt longer messages with it
-- A **stream cipher** makes a **keystream** from key + nonce and XORs it with the data: a one-time pad (Lecture 1) whose pad is generated, not stored
-- The keystream must **never repeat**: the same key + nonce twice gives c₁ ⊕ c₂ = p₁ ⊕ p₂, the "two-time pad"
-| | Block cipher | Stream cipher |
-|---|---|---|
-| Works on | Fixed blocks (AES: **16 bytes**) | Any length, byte by byte |
-| Needs | A **mode** (CBC, CTR, …) and sometimes **padding** | A **nonce** that never repeats per key |
-| Examples | DES, 3DES, **AES** | RC4 (broken), **ChaCha20** |
-
-## From DES to AES
-- **DES** (1970s): a **56-bit** key; by the late 1990s, purpose-built hardware found a DES key in days
-- **3DES** runs DES three times: about **112 bits** of security, but slow and stuck with **64-bit blocks** (repeats appear after about 2³² blocks, ≈ 32 GB, by the birthday bound of Lecture 3); NIST has retired it
-- **AES** (FIPS 197, 2001): **128-bit blocks**, 128/192/256-bit keys, hardware instructions in modern CPUs: **the default block cipher**
-| Cipher | Block | Key | Brute force at 10¹² keys/s | Status |
-|---|---|---|---|---|
-| DES | 64 bits | 56 bits | 2⁵⁶: **under a day** | Broken |
-| 3DES | 64 bits | 168 bits (≈ 112 bits of security) | Out of reach | Retired, legacy only |
-| **AES** | **128 bits** | **128 / 192 / 256 bits** | 2¹²⁸: ≈ 10¹⁹ years | **Use it** |
-
-## From RC4 to ChaCha20
-- **RC4:** a tiny, fast stream cipher that was everywhere (WEP Wi-Fi, early TLS); its keystream is **biased**, so repeated secrets (like cookies) leak; TLS now forbids it (RFC 7465)
-- **ChaCha20** (RFC 8439): **256-bit key**, **96-bit nonce**, a 32-bit block counter, 64-byte keystream blocks
-- Fast and constant-time in plain software, so it shines on devices **without AES hardware**; widely used in TLS and VPNs
-- Java: `Cipher.getInstance("ChaCha20")` with a `ChaCha20ParameterSpec(nonce, counter)`
-
-# Modes of Operation
-## ECB: The Penguin
-- **Electronic Codebook:** split into blocks, encrypt each block **on its own** with the same key
-- **Equal plaintext blocks give equal ciphertext blocks**: encrypt a bitmap of the Linux penguin and the penguin is still visible
-- Leaks repeats and structure, and blocks can be cut, swapped and replayed
-- **Never use ECB** for data; beware: `Cipher.getInstance("AES")` in the JDK means `AES/ECB/PKCS5Padding`
-
-## CBC: Chaining, IV and Padding
-- **Cipher Block Chaining:** XOR each plaintext block with the **previous ciphertext block**, then encrypt: Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁)
-- The first block uses an **IV** (16 bytes for AES): **random and unpredictable for every message**, not secret, stored next to the ciphertext
-- Needs **padding** to a whole number of blocks: PKCS #7 (Java calls it `PKCS5Padding`) adds n bytes of value n
-- 20 bytes → **32** bytes (12 bytes of `0x0c`); exactly 16 bytes → **32** (a full block of `0x10`), so padding is always removable
-- Encryption is sequential; a fixed or reused IV makes equal messages (and equal starts) show up
-
-## CTR: A Stream from a Block Cipher
-- **Counter mode:** encrypt nonce‖0, nonce‖1, nonce‖2, … to make a **keystream**, then XOR it with the data
-- **No padding** (ciphertext length = plaintext length), **parallel**, and **random access**: decrypt block i without the others
-- The counter math: 1 MB = 2²⁰ bytes = **2¹⁶ = 65,536** blocks of 16 bytes, each with its own counter value
-- **Nonce + counter must never repeat under one key**: a repeat reuses the keystream (the two-time pad)
-| Mode | Equal blocks visible? | Padding? | Parallel encryption? | The IV / nonce rule |
-|---|---|---|---|---|
-| ECB | **Yes** | Yes | Yes | None (that's the problem) |
-| CBC | No | Yes | No | **Random, unpredictable** per message |
-| CTR | No | No | Yes | **Unique** per message; never reuse |
-
-# What Encryption Doesn't Give You
-## Padding Oracles and Malleability
-- **Malleable:** in CTR (or any stream cipher), flipping a ciphertext bit flips **the same plaintext bit**: `pay 100` becomes `pay 900` with no key and no error
-- In CBC, flipping a bit in block i−1 flips the same bit in plaintext block i (block i−1 turns to garbage)
-- **Padding oracle:** if a server reveals whether the CBC **padding was valid** (a different error, status code or timing), an attacker who tweaks bytes and asks **at most 256 times per byte** decrypts the whole message without the key (Vaudenay, 2002; POODLE against SSL 3.0)
-- Equal error messages help, but the real lesson: **encryption alone doesn't prove integrity**; tampered ciphertext must be detected **before** it's decrypted (an integrity check, like the MACs of Lecture 4)
-
-# In Practice
-## Encryption in Java
-- Key: `KeyGenerator.getInstance("AES")` + `init(256)` → `SecretKey` (never a password or a string's bytes)
-- IV: 16 bytes from `SecureRandom`, wrapped in `new IvParameterSpec(iv)`; store it **in front of** the ciphertext
-- Always spell out the transformation: `"algorithm/mode/padding"`
-| Transformation | Meaning |
+<!-- Lecture 5: MACs -->
+# Integrity Needs a Key
+## What a MAC Is
+- A **message authentication code** takes a **secret key** and a message and returns a short **tag**: `tag = MAC(key, message)`
+- The sender sends **message + tag**; the receiver **recomputes** the tag with the same key and compares
+- Without the key, an attacker can't produce a valid tag for **any** changed or new message (**unforgeable**)
+- Gives **integrity** (it wasn't changed) and **authenticity** (it came from a key holder); it gives **no confidentiality**: the message travels in the clear
+| Attached to the message | Can Mallory change the message and fix it up? |
 |---|---|
-| `"AES"` | **AES/ECB/PKCS5Padding**: the unsafe default |
-| `"AES/CBC/PKCS5Padding"` | CBC with PKCS #7 padding; needs a random IV |
-| `"AES/CTR/NoPadding"` | CTR; the 16-byte `IvParameterSpec` is the starting counter block |
-| `"DESede/CBC/PKCS5Padding"` | 3DES: legacy data only |
+| Nothing | Yes, nobody notices |
+| A hash, `SHA-256(m)` | Yes: no key, so she **recomputes** the hash (Lecture 3) |
+| A MAC tag, `HMAC(k, m)` | **No**: a new tag needs the key |
+![The sender computes a tag from the key and the message and sends both; the receiver recomputes the tag with the same key and accepts only if it equals the received tag](diagrams/mac-flow.svg)
+## Why hash(key ‖ msg) Fails
+- Gluing a secret onto a hash looks like a MAC, but **SHA-256(key ‖ msg)** is open to **length extension**: the digest is the chain's final state (Lecture 4)
+- From the tag and the length of key ‖ msg, Mallory writes out the padding and keeps hashing, which gives a valid tag for **msg ‖ padding ‖ `&amount=1000000`** without ever seeing the key
+- **SHA-256(msg ‖ key)** stops length extension, but the key enters only **after** the message, so any **collision** of the hash becomes a forged tag (see "Why HMAC Holds Up" below)
+- **Lesson:** don't invent MACs from a bare hash; use a construction designed and proven as a MAC
+| Construction | Verdict |
+|---|---|
+| `SHA-256(key ‖ msg)` | **Broken**: length extension forges tags |
+| `SHA-256(msg ‖ key)` | **Weak**: a collision for the hash becomes a forgery |
+| `HMAC-SHA256(key, msg)` | **Secure**: the standard choice (RFC 2104) |
 
+# HMAC
+## How HMAC Works
+- In plain words: hash the key and the message, then hash the key **again** together with that result. Two nested hashes (RFC 2104): **HMAC(K, m) = H( (K ⊕ opad) ‖ H( (K ⊕ ipad) ‖ m ) )**
+- **ipad** = the byte `0x36` repeated 64 times, **opad** = `0x5c` repeated; they differ in **4 of every 8 bits**, so they turn one key into two very different **inner** and **outer** keys
+- **Why length extension fails:** the inner digest is **never sent**, and extending the tag only gives SHA-256(K ⊕ opad ‖ inner ‖ padding ‖ extra), which is **not the HMAC of any message**: a real outer hash always covers exactly 96 bytes, and a new inner digest needs the key
+- Works with any good hash: **HMAC-SHA256** (32-byte tag) is the default; use a **random key** of at least 32 bytes from `SecureRandom` or `KeyGenerator` (Lecture 2), not a password
+| Step | SHA-256 input | Output |
+|---|---|---|
+| 1. Fit the key | Shorter than 64 bytes: pad with zero bytes. Longer: SHA-256 it first (32 bytes), then pad | K: exactly **64 bytes** = one SHA-256 block (Lecture 4) |
+| 2. Inner hash | (K ⊕ ipad) ‖ message | a **32-byte** inner digest (never sent) |
+| 3. Outer hash | (K ⊕ opad) ‖ inner digest = 64 + 32 = **96 bytes** (2 blocks) | the **32-byte tag** |
+![HMAC in three steps: the key is padded to one 64-byte block; the inner SHA-256 hashes K XOR ipad then the message into a 32-byte inner digest; the outer SHA-256 hashes K XOR opad then the inner digest, 96 bytes, into the 32-byte tag](diagrams/hmac-nested.svg)
+## Why HMAC Holds Up: Offline vs Online
+- Without the key, a forger has only three options. **Offline** work happens on her own computers, unseen and limited only by her budget; **online** work has to go **through the receiver** (or the server that makes tags), which can see it, slow it and lock it out
+- **SHA-256(msg ‖ key)** fails because its search is offline: the key enters after the message, so Mallory looks for two colliding messages with no key at all (same length, whole 64-byte blocks, so the chain states match), gets **one** of them tagged, and the tag fits the other
+- **HMAC** hashes **K ⊕ ipad first**, so every internal state depends on the key and there is nothing to search offline. That's why **HMAC-MD5** has no practical forgery even though MD5 collisions take seconds (it's still deprecated: use HMAC-SHA256)
+- **Truncation is allowed** because guessing is online: keep the **leftmost** bytes. HMAC-SHA256 cut to **16 bytes** gives 1 in 2^128 per guess, e.g. IPsec's HMAC-SHA-256-128 (RFC 4868); a 6-digit TOTP code is 1 in a million, so servers **lock out** after a few tries
+- Guessing stays blind only if the receiver **compares all t bytes in constant time** and **rejects tags of the wrong length** (otherwise a 1-byte tag would be a 1 in 256 guess)
+| A forger's option | Cost | Where she works |
+|---|---|---|
+| Recover the key | 2^keybits tries (2^256 for a 32-byte key) | **Offline**: one known message and tag let her test each key guess |
+| Guess a tag | 1 in 2^t per try (2^128 for 16 bytes, 10^6 for 6 digits) | **Online**: every guess goes to the receiver |
+| Wait for an internal collision | About 2^128 messages the server must tag (birthday bound on the 256-bit state, Lecture 3) | **Online**: needs the server's tags |
+![Left, SHA-256(msg ‖ key): two colliding messages found offline reach the same state, adding the key keeps them equal, so one tag fits both. Right, HMAC: K XOR ipad comes first, every state depends on K, so nothing can be searched offline and a collision needs about 2^128 server-made tags](diagrams/offline-online.svg)
+## HMAC in Java
+- `Mac mac = Mac.getInstance("HmacSHA256"); mac.init(new SecretKeySpec(keyBytes, "HmacSHA256")); byte[] tag = mac.doFinal(body);`
+- Or `KeyGenerator.getInstance("HmacSHA256").generateKey()` for a fresh 256-bit key
+- A `Mac` is **stateful and not thread-safe**: create one per use or per thread, never a shared static one
+- MAC the **exact bytes** you send or receive (the raw request body), not a re-serialised copy: JSON key order or whitespace changes break the tag
+- A tag never expires: to stop **replays**, put a timestamp or unique ID **inside** the MACed data and reject old or repeated ones
+
+# Verifying Safely
+## Constant-Time Comparison
+- `Arrays.equals` and `String.equals` **return at the first differing byte**, so a wrong tag is rejected slightly faster the earlier it differs
+- Mallory measures that **timing**, fixes the first byte, then the second, …: at most **256 guesses per byte**
+- 32-byte tag: about **32 × 256 = 8,192** guesses (each timed many times to average out noise) instead of **2^256**
+- Fix: **`MessageDigest.isEqual(expected, received)`**, which takes the same time wherever the bytes differ
+- Decode the received hex or Base64 to bytes **first** (reject bad input), then compare the raw bytes
+| Check | Time depends on the content? | Use it for tags? |
+|---|---|---|
+| `Arrays.equals(a, b)` | Yes, stops at the first difference | **No** |
+| `hexA.equals(hexB)` | Yes, the same early exit | **No** |
+| `MessageDigest.isEqual(a, b)` | No, constant time | **Yes** |
+![Early exit: guesses with more correct leading bytes take longer to reject. Constant time: every guess takes the same time](diagrams/timing-compare.svg)
+
+# Other MACs, and Their Limits
+## Poly1305: A One-Time MAC
+- A very fast MAC (designed by Daniel Bernstein, specified in RFC 8439) with a **16-byte** tag; its 32-byte key splits into **r** (16 bytes, a few bits forced to 0) and **s** (16 bytes)
+- **How:** cut the message into **16-byte chunks**; each chunk, read as a number with a `0x01` byte added, is a coefficient cᵢ. The tag is **(c₁·rⁿ + c₂·rⁿ⁻¹ + … + cₙ·r) mod 2^130 − 5**, plus s, keeping the low 16 bytes: a polynomial **evaluated at the secret point r**
+- **One-time key:** two tags under the same r and s give two equations; subtracting them cancels s and leaves an equation an attacker solves for r, then s, and then **forges any tag**
+- **Toy, mod 13** with tag = c·r + s: tags 9 for c = 2 and 5 for c = 5 give 3r ≡ −4 ≡ 9, so **r = 3, s = 3**, and the forged tag for c = 4 is 15 mod 13 = **2**
+- So protocols derive a **fresh Poly1305 key for every message** from a master key (TLS does this); JDK 21 has no standalone Poly1305 `Mac`, but Bouncy Castle has `org.bouncycastle.crypto.macs.Poly1305`
+| | HMAC-SHA256 | Poly1305 |
+|---|---|---|
+| Built from | A hash, nested twice | Arithmetic mod 2^130 − 5 |
+| Key | Long-term, reusable | **One message only** |
+| Tag | 32 bytes | 16 bytes |
+| In JDK 21 | `Mac.getInstance("HmacSHA256")` | Inside protocols / Bouncy Castle |
+![Poly1305: the message is cut into 16-byte chunks c1, c2, c3; starting from h = 0, each chunk is added and the sum multiplied by r, modulo 2^130 − 5; then s is added and the low 16 bytes are the tag. A toy mod 13 example gives tag 10](diagrams/poly1305.svg)
+## MAC vs Signature
+- Both sides hold the **same key**, so the receiver could have made any tag itself
+- So a MAC proves the sender to the **receiver**, but not to a **third party**: **no non-repudiation** (Lecture 2)
+- Every verifier holds the secret, so every verifier **can also forge**, and each pair of parties needs its own key shared in advance
+- The next step needs **no shared key**: sign with a **private** key, and anyone verifies with the **public** key
+| | MAC | Digital signature |
+|---|---|---|
+| Keys | One shared secret | Private key signs, public key verifies |
+| Who can create a tag | Everyone who can verify | Only the private-key holder |
+| Non-repudiation | No | Yes |
+| Speed | Very fast | Much slower |
 ## Where You'll Meet It
-- **Disk and file encryption:** full-disk encryption uses AES in a disk mode (often XTS) so any sector can be read on its own
-- **Databases:** transparent data encryption, encrypted columns and backups (AES under a key held outside the data)
-- **Encrypted backups and archives:** AES with a random IV per file
-- **Legacy CBC code:** look for `"AES"` (ECB), a fixed or zero IV, a key from a string, distinct "bad padding" errors, and no integrity check
+- **Webhook signatures:** GitHub sends `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body>`; Stripe MACs `timestamp.body` so stale deliveries can be rejected
+- **Signed cookies and sessions:** `value.tag`, so users can read the value but not change it (still **not** encrypted)
+- **API request signing:** **AWS Signature Version 4** derives a signing key through a chain of HMAC-SHA256 steps (date, region, service) and MACs a canonical form of each request
+- **One-time codes:** authenticator-app codes (HOTP/TOTP) are an HMAC of a counter or the current time step, cut down to 6 digits
+- **Code review:** look for `sha256(secret + data)`, `Arrays.equals` or `String.equals` on tags, and MACs over re-serialised data

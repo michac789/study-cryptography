@@ -1,91 +1,69 @@
 <!-- Lecture 3: Hash Functions -->
 # What a Hash Is
 ## A Hash Function
-- Maps an input of **any length** to a short, **fixed-size digest** (SHA-256: 256 bits = 32 bytes = 64 hex characters)
-- **Deterministic** and **public**: no key; anyone can compute the same digest from the same input
-- **One-way**: easy to compute, infeasible to run backwards; it's a **fingerprint**, not a container for the data
-- **Avalanche effect:** flip one input bit and about **half the output bits** flip, so similar inputs give unrelated digests
-| Input | SHA-256 (first 16 hex) |
+- In plain words: a hash turns **any data** into a short **fingerprint**. It maps an input of **any length** (an empty string, a word, a 4 GB video) to a **fixed-size digest**; SHA-256 always gives **256 bits = 32 bytes = 64 hex characters** (8 bits per byte, 4 bits per hex character)
+- **Deterministic** and **public**: there's **no key**, so anyone who hashes the same bytes gets exactly the same digest, on any machine
+- **One-way**: computing the digest is fast, but going back from the digest to the input is infeasible. It's a **fingerprint, not a container**: 32 bytes can't hold a 4 GB video, so the data isn't "inside" the digest
+- **Avalanche effect:** change one input bit and about **half the output bits** flip. `H` is `0x48` = `01001000` and `h` is `0x68` = `01101000`, one bit apart, yet their digests look unrelated
+- **So what:** a digest tells you "same bytes" or "different bytes", never "almost the same bytes"
+| Input | SHA-256 (first 16 hex characters) |
 |---|---|
 | `hello` | `2cf24dba5fb0a30e…` |
-| `Hello` (one bit different) | `185f8db32271fe25…` (125 of 256 bits differ) |
+| `Hello` (one bit different) | `185f8db32271fe25…` (**125 of 256** bits differ) |
 ## Three Resistance Properties
+- **Preimage resistance** ("you can't go back"): given only a digest, nobody can find **any** input that produces it. Example: a log shows the digest `2cf24dba…` and nothing else; working out an input that hashes to it is infeasible
+- **Second-preimage resistance** ("you can't forge a twin"): given one input, nobody can find a **different** input with the same digest. Example: an installer's checksum is published; an attacker can't build a **different** installer with that checksum
+- **Collision resistance** ("you can't make any matching pair"): nobody can find **any two** inputs with the same digest, even ones they design themselves. Example: an attacker can't write a fair contract and an unfair one with the same digest, get the fair one approved by its digest, then swap in the other
+- **Collisions must exist** (the pigeonhole principle): there are only 2^256 digests but far more inputs (2^264 inputs of just 33 bytes), so some inputs **must share** a digest. A good hash makes them infeasible to **find**
+- **Collision resistance breaks first:** the attacker chooses **both** inputs and any match will do, so it's the cheapest attack (2^(n/2), the birthday bound below) and the first property real hashes lose. That's what "MD5 is broken" means
 | Property | The attacker is given | and must find | Generic cost (n-bit digest) |
 |---|---|---|---|
 | **Preimage** | a digest h | **any** m with H(m) = h | about **2^n** |
 | **Second preimage** | an input m | a **different** m′ with H(m′) = H(m) | about **2^n** |
 | **Collision** | nothing | **any two** inputs with the same digest | about **2^(n/2)** |
-- Collisions **must exist** (infinitely many inputs, finitely many digests); a good hash makes them infeasible to **find**
-- Collision resistance is the **first to break** and the hardest to keep, so it's what "MD5 is broken" means
+![Three panels. Preimage: the attacker gets a digest and must find any input. Second preimage: the attacker gets an input and must find a different input with the same digest. Collision: the attacker gets nothing and may choose both inputs, which only need to match each other](diagrams/three-properties.svg)
+
+# Collisions and Digest Size
 ## The Birthday Bound
-- With 23 people, two **share a birthday** with probability about 50%: 253 pairs, not 23 people, are competing
-- For an n-bit digest, a collision appears after about **√(2^n) = 2^(n/2)** random inputs (≈ 1.18 · 2^(n/2) for 50%)
-- So an n-bit hash gives at most **n/2 bits** of collision security: SHA-256 → 128 bits
-| Digest bits | Collision after about | Use |
+- **The puzzle:** in a room of **23 people**, the chance that two share a birthday is about **50%** (50.7%), although there are 365 days
+- **Why so few: count pairs, not people.** Person 1 can match any of the 22 others, person 2 any of 21 more, and so on: 22 + 21 + … + 1 = 23 × 22 / 2 = **253 pairs**, each a 1-in-365 chance. 253 chances at 1/365 each give about 0.69 expected matches, so a match is more likely than not
+- **For hashes:** k digests make about k²/2 pairs, and each pair matches with chance 1/2^n. That reaches about one match at k ≈ **√(2^n) = 2^(n/2)** (≈ 1.18 · 2^(n/2) for exactly 50%). So an n-bit hash gives at most **n/2 bits** of collision security: SHA-256 → **128 bits**
+- **Worked example (short IDs):** keep the first **8 hex characters** of a SHA-256 digest as an ID. That's 8 × 4 = **32 bits**, about 4.3 billion possible IDs. √(2^32) = 2^16 = **65,536**, × 1.18 ≈ **77,000**: after only 77,000 IDs, two of them share an ID with 50% probability
+- **So what:** a truncated digest is fine for display (like Git's short commit IDs), never as a unique key; keep enough bits that 2^(n/2) is out of reach
+| Digest bits | 50% collision after about | Use |
 |---|---|---|
 | 32 (8 hex chars) | **77,000** items | Fine for display, never as a unique key |
-| 128 (MD5 size) | 2^64 | Too small today even without MD5's flaws |
+| 64 (16 hex chars) | **5 billion** items | Unique keys for modest data, not against attackers |
+| 128 (MD5's size) | 2^64 | Too small today, even without MD5's flaws |
 | 256 (SHA-256) | 2^128 | Out of reach |
-# Inside SHA-256
-## Padding and 512-Bit Blocks
-- SHA-256 never reads the whole input at once: it works on fixed **512-bit (64-byte) blocks**, so the message is first **padded** to a multiple of 512 bits (inputs up to 2^64 − 1 bits)
-- **Padding:** one **1 bit** (the byte `0x80`), then **zeros**, then the **message length in bits** as a **64-bit** number in the block's last 8 bytes
-- Padding is **always** added: an L-byte message becomes ⌊(L + 8) / 64⌋ + 1 blocks, so up to **55 bytes** fit in one block and **56 bytes** need two
-- The length at the end means two different messages never pad to the same blocks, which is what the security proof of the chain relies on
-| Message | Size | After padding |
-|---|---|---|
-| `abc` | 3 bytes = 24 bits | **1 block**: `61 62 63` · `80` · 52 × `00` · `00 00 00 00 00 00 00 18` (24 in hex) |
-| 56 × `a` | 56 bytes | **2 blocks** (56 + 1 + 8 = 65 bytes, more than one block holds) |
-| a 1 MB file | 1,048,576 bytes | **16,385 blocks** |
-## The Compression Function and the Chain
-- The **compression function f** has fixed sizes: it takes a **256-bit state** plus **one 512-bit block** and outputs a **new 256-bit state**
-- The first state is a fixed **IV** from the standard: eight 32-bit words, the first 32 bits of the fractional parts of √2, √3, √5 … √19 (public "nothing up my sleeve" numbers)
-- **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden
-- **Why build it this way:** designers only have to make one fixed-size f secure; if f is collision-resistant, so is the whole hash for any input length (the **Merkle–Damgård theorem**, which needs the length in the padding)
-- Not to be confused with a **Merkle tree**: same Merkle, but this is a chain of blocks, not a tree of hashes
-![The message abc is padded into one 512-bit block. A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest](diagrams/md-chain.svg)
-## Inside the Compression Function
-- **Message schedule:** the 512-bit block is split into **16 words of 32 bits**, then stretched to **64 words** by rotating, shifting, XORing and adding earlier words
-- **64 rounds:** eight working words **a … h** start as the incoming state; each round mixes in one schedule word and one constant Kᵢ (from cube roots of the first 64 primes)
-- Each round uses only cheap 32-bit operations: **addition mod 2³², rotation, XOR**, and two bitwise functions, **Ch** ("choose": each bit of e picks the bit from one of two other words) and **Maj** ("majority": each output bit is the majority vote of a, b and c)
-- **Feed-forward:** at the end, the incoming state is **added back** word by word. If you know the block, the rounds alone can be undone, so this is what makes f one-way
-| | SHA-256 | SHA-512 |
-|---|---|---|
-| Block | 512 bits (16 × 32-bit words) | 1024 bits (16 × 64-bit words) |
-| State and digest | 256 bits (8 × 32-bit words) | 512 bits (8 × 64-bit words) |
-| Length field in padding | 64 bits | 128 bits |
-| Rounds in f | 64 | 80 |
-# Choosing a Hash
+![Five people as dots with every pair joined by a line: 5 people make 10 pairs. For 23 people, 23 times 22 over 2 gives 253 pairs, each a 1 in 365 chance, which adds up to a 50.7 percent chance of a shared birthday. For an n-bit hash the same counting gives a collision after about 2 to the n over 2 digests](diagrams/birthday-pairs.svg)
 ## Broken and Current Hashes
-| Hash | Digest | Status |
+- **"Broken"** means someone found an attack much cheaper than the generic cost. For MD5 and SHA-1 it's **collisions**: anyone can now make two different inputs with the same digest, on purpose
+- **MD5**: collisions take seconds on a laptop, and attackers have used them to forge certificates. **SHA-1**: a practical collision was shown in **2017**, two different PDF files with the same SHA-1
+- Use **SHA-256** or **SHA-512** (SHA-2) by default. **SHA-3** is a newer standard with a **different internal design**, a backup in case SHA-2 is ever weakened; **BLAKE2/BLAKE3** are fast modern alternatives
+- MD5 and SHA-1 are only acceptable for **non-adversarial** checksums (catching disk or network corruption). A collision attack doesn't give preimages, but a broken property means **migrate**, not wait
+| Hash | Digest bits | Status |
 |---|---|---|
 | **MD5** | 128 | **Broken**: collisions in seconds; used to forge certificates |
-| **SHA-1** | 160 | **Broken** for collisions (a practical one was shown in 2017) |
+| **SHA-1** | 160 | **Broken** for collisions (two PDFs with one digest, 2017) |
 | **SHA-256 / SHA-512** (SHA-2) | 256 / 512 | Secure; the default choice (FIPS 180-4) |
-| **SHA3-256** (SHA-3) | 256 | Secure; a different design (**Keccak sponge**, FIPS 202), not a SHA-2 patch |
+| **SHA3-256** (SHA-3) | 256 | Secure; a different internal design (FIPS 202), not a SHA-2 patch |
 | **BLAKE2 / BLAKE3** | 256 (typical) | Secure and fast in software; not in the JDK |
-- MD5 and SHA-1 are only acceptable for **non-adversarial** checksums (catching disk or network corruption)
-- Collision attacks don't give preimages, but a broken property means **migrate**, not wait
-## Length Extension
-- A server signs requests as `sig = SHA-256(secret ‖ msg)` and publishes `sig`. That digest is the chain's **whole final state**
-- The attacker doesn't know the secret but knows (or tries) its **length**, so they can write out the **padding P** the server's hash added: `80 00 … 00` + the length
-- They load `sig` as the state and run f over `&amount=1000000` with **new padding for the new total length**, getting a valid SHA-256 of **secret ‖ msg ‖ P ‖ `&amount=1000000`**, without the secret
-- The forged request carries P's bytes in the middle, e.g. `amount=10%80%00…%00%C8&amount=1000000` for a 16-byte secret (secret + `amount=10` = 25 bytes = 200 bits = `0xC8`)
-- **SHA-3** (a **sponge**: it outputs only 256 of its 1600 state bits), **BLAKE2/3** (they flag the last block) and truncated **SHA-512/256** don't publish their whole state, so they can't be extended
-![The input is split into blocks m1, m2 and padding; starting from a fixed IV, the compression function f absorbs each block and the final state is the digest. An attacker takes that digest as the starting state, feeds f an extra block of their own, and gets a valid digest for the longer message without knowing the first part](diagrams/length-extension.svg)
 
-## What a Hash Is Not
-- **Not encryption:** there's no key and nothing to decrypt, but a **guessable input** (an email, a phone number, a PIN) is found by hashing guesses, so hashing isn't anonymization
-- **Not a MAC:** anyone can recompute a hash, so an attacker who changes the data **recomputes the hash too**; a hash only proves integrity if the digest itself arrives over a **trusted channel**
-- **Not a source of randomness:** `sha256(email + time)` is only as unpredictable as its inputs
-- **Not password storage on its own:** a fast hash lets attackers try billions of guesses per second
 # Using Hashes
+## What a Hash Is Not
+- **Not encryption:** there's no key and nothing to decrypt. But a **guessable input** (an email, a phone number, a PIN) is found by hashing guesses: hash `alice@example.com`, compare, done. So hashing isn't anonymization
+- **Not a MAC:** anyone can recompute a hash, so an attacker who changes a file **recomputes its hash too**. A checksum only proves integrity if the digest itself arrives over a **trusted channel** (for example from a server you trust, not the mirror that served the file)
+- **Not a source of randomness:** `sha256(email + time)` looks random but is only as unpredictable as its inputs; use `SecureRandom` (Lecture 2)
+- **Not password storage on its own:** a fast hash lets an attacker who steals the table try **billions of guesses per second**; passwords need a deliberately slow, salted password hash
 ## Hashing in Java
-- `MessageDigest.getInstance("SHA-256")` (also `"SHA-512"`, `"SHA3-256"`); `digest(bytes)` in one shot, or `update(...)` per chunk then `digest()`
-- Turn text into bytes explicitly: `s.getBytes(StandardCharsets.UTF_8)`
-- Print digests with `HexFormat.of().formatHex(d)`, never `d.toString()` (that prints an object ID like `[B@626b2d4a`)
-- A `MessageDigest` is **stateful and not thread-safe**: get a fresh one per use (it's cheap), don't share a static one
-- Large files: wrap the stream in a `DigestInputStream`; BLAKE2/BLAKE3 come from a library such as Bouncy Castle
+- `MessageDigest.getInstance("SHA-256")` (also `"SHA-512"`, `"SHA3-256"`); `digest(bytes)` in one shot, or `update(...)` per chunk then `digest()`: both give the same 32 bytes
+- Turn text into bytes explicitly: `s.getBytes(StandardCharsets.UTF_8)`, so every machine hashes the same bytes
+- Print digests with `HexFormat.of().formatHex(d)`, never `d.toString()` (that prints an object ID like `[B@626b2d4a`, different every run)
+- A `MessageDigest` is **stateful and not thread-safe**: get a fresh one per use (it's cheap), don't share a static one between threads
+- Large files: wrap the stream in a `DigestInputStream`, which hashes the bytes as they're read, without loading the file into memory; BLAKE2/BLAKE3 come from a library such as Bouncy Castle
+
+# Hashes of Hashes
 ## Merkle Trees
 - **Build:** hash each data block (the **leaves**), then hash each **pair** of child hashes together, `H(left ‖ right)`, level by level, up to one **root** hash. With an odd count, the last node is carried up (Certificate Transparency) or duplicated (Bitcoin)
 - The root **commits to every leaf**: change one block and its hash, every parent above it and the root all change
@@ -97,6 +75,7 @@
 | Leaf level | H(C), and the sibling **H(D)** (right) | H_CD = H(H(C) ‖ H(D)) |
 | Next level | H_CD, and the sibling **H_AB** (left) | root = H(H_AB ‖ H_CD) |
 | Check | the trusted root | equal? Then C is in the tree |
+![A Merkle tree over four blocks A, B, C and D. The leaf hashes H(A) to H(D) pair up into H_AB and H_CD, which hash into the root. To prove C, the proof sends H(D), on the right, and H_AB, on the left; the verifier computes H_CD and then the root, and compares it with the trusted root](diagrams/merkle-proof.svg)
 
 ## Where You'll Meet It
 - **Download checksums** (`sha256sum`): catch corruption; they stop attackers only if the checksum comes from a trusted place
