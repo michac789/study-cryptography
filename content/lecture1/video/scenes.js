@@ -408,62 +408,77 @@
     },
   };
 
-  // ================================================================ VIGENERE BREAK
+  // ================================================================ VIGENERE BREAK (Kasiski)
+  // Worked example (checked in Python): THE at positions 0, 15 and 40 meets key letters L E M each time -> ELQ.
+  const KP = 'THEMAPSHOWSGOLDTHEGOLDISBURIEDBYANOLDOAKTHERE';
+  const vigEnc = (p, k) => p.split('').map((ch, i) => shiftCh(ch, idx(k[i % k.length]))).join('');
+  const KCT = vigEnc(KP, VK); // ELQANAWTCJDKAZQELQUBWHUGOFVUSQMCMBBWHAOXELQFR
+  const KREP = [0, 15, 40];
   SC.vigbreak = {
-    head: 'The key {repeats}, so the ciphertext leaks',
+    head: 'Repeats give away the {key length}',
     draw(c, S) {
       const t = S.t;
-      const x0 = 400, cw = 96, yK = 300, yC = 390;
+      const n = KP.length, cw = 36, x0 = (E.W - n * cw) / 2, yP = 292, yC = 384;
+      const xi = (i) => x0 + i * cw + cw / 2;
       const a0 = S.at(0, 0.6);
-      E.txt(c, 'key', x0 - 40, yK, { size: 20, w: 700, al: 'right', col: C.gold, a: a0 });
-      E.txt(c, 'ciphertext', x0 - 40, yC, { size: 20, w: 700, al: 'right', col: C.gold, a: a0 });
-      const pcol = S.p(1, 0.6);
-      for (let i = 0; i < 12; i++) {
-        const x = x0 + i * cw + cw / 2;
-        const kc = KCOL[i % 5];
-        tile(c, x, yK, 76, 62, VK[i % 5], { a: a0, size: 30, col: kc, tc: kc });
-        tile(c, x, yC, 76, 62, VC[i], { a: a0, size: 30, col: kc, tc: kc, glow: i % 5 === 0 ? 0.6 * pcol : 0 });
+      const pH = S.pw(1, 'becomes', 0.5);
+      const p3 = S.p(3, 0.6);
+      E.txt(c, 'plaintext (hidden from the attacker)', x0, 246, { size: 18, w: 700, col: C.faint, a: a0 });
+      E.txt(c, 'ciphertext (what the attacker sees)', x0, 338, { size: 18, w: 700, col: C.gold, a: a0 });
+      for (let i = 0; i < n; i++) {
+        const rep = KREP.some((s) => i >= s && i < s + 3) ? pH : 0;
+        tile(c, xi(i), yP, 30, 40, KP[i], { a: a0 * (0.55 + 0.45 * rep), size: 20, col: rep ? C.gold : C.faint, tc: rep ? C.gold : C.dim, r: 6 });
+        const kc = mixc(C.ink, KCOL[i % 5], p3);
+        tile(c, xi(i), yC, 30, 40, KCT[i], { a: a0, size: 22, col: rep ? C.gold : kc, tc: rep ? C.gold : kc, glow: rep * 0.7, r: 6 });
       }
-      // beat 0: period brackets
-      const pr = S.p(0, 0.8, 0.4);
-      [0, 5, 10].forEach((s, j) => {
-        const len = Math.min(5, 12 - s);
-        const xa = x0 + s * cw + 8, xb = x0 + (s + len) * cw - 8;
-        const q = clamp(pr * 3 - j);
+      // beat 1: distances between the repeats (start to start)
+      const dist = [[0, 15, 'fifteen'], [15, 40, 'twenty-five']];
+      dist.forEach(([s, e, w]) => {
+        const q = S.pw(1, w, 0.6) * (1 - p3);
         if (q <= 0) return;
-        E.arrow(c, [[xa, yK - 46], [xa, yK - 56], [lerp(xa, xb, q), yK - 56]], 1, { col: C.gold, lw: 2.5, head: 0, a: q });
-        if (j < 2) E.txt(c, 'period 5', (xa + xb) / 2, yK - 74, { size: 17, w: 700, al: 'center', col: C.gold, a: q });
+        const xa = xi(s) - 12, xb = xi(e) - 12, yb = yC + 48;
+        E.arrow(c, [[xa, yC + 26], [xa, yb], [lerp(xa, xb, ease.out(clamp(q * 1.4))), yb]], 1, { col: C.gold, lw: 2.5, head: 0, a: clamp(q * 3) });
+        E.arrow(c, [[xb, yb], [xb, yC + 26]], clamp(q * 1.4 - 0.9) * 10, { col: C.gold, lw: 2.5, head: 0 });
+        E.txt(c, (e - s) + ' apart', (xa + xb) / 2, yb + 24, { size: 22, w: 800, al: 'center', col: C.gold, a: q });
       });
-      // beat 1: five columns, each a Caesar cipher
-      const cols = [[0, 5, 10], [1, 6, 11], [2, 7], [3, 8], [4, 9]];
+      // beat 2: the common factor
+      const pg = S.p(2, 0.6) * (1 - S.p(3, 0.4));
+      if (pg > 0) {
+        E.panel(c, 360, 500, 1200, 250, { tint: C.gold, glow: C.gold, glowA: 0.4, a: pg, r: 24 });
+        E.rich(c, [['15 = 3 × ', C.ink, 700], ['5', C.gold, 800], ['        25 = ', C.ink, 700], ['5', C.gold, 800], [' × 5', C.ink, 700]], 960, 566, { size: 44, al: 'center', a: pg });
+        const pf = S.pw(2, 'common factor', 0.5);
+        E.txt(c, 'common factor 5  →  the key has 5 letters', 960, 646, { size: 34, w: 800, al: 'center', col: C.gold, a: pg * pf, glow: 12 });
+        E.chip(c, 960, 712, 'the Kasiski method (1863)', { col: C.gold, size: 20, hollow: true, a: pg * S.pw(2, 'Kasiski method', 0.5) });
+      }
+      // beat 3: five columns, each a Caesar cipher
       const px = 150, pw = 300, gap = 30, py = 470, ph = 300;
-      const pbreak = S.pw(2, 'frequency analysis', 0.6);
-      cols.forEach((cl, j) => {
-        const pj = clamp((t - S.b(1) - j * 0.25) / 0.5);
-        if (pj <= 0) return;
+      const pbreak = S.pw(4, 'frequency analysis', 0.6);
+      for (let j = 0; j < 5; j++) {
+        const pj = clamp((t - S.b(3) - 0.3 - j * 0.25) / 0.5);
+        if (pj <= 0) continue;
         const x = px + j * (pw + gap);
         const kc = KCOL[j];
-        E.panel(c, x, py, pw, ph, { tint: kc, glow: kc, glowA: j === 0 ? 0.6 * pcol : 0, a: pj, r: 18 });
+        const col = [];
+        for (let i = j; i < n; i += 5) col.push(KCT[i]);
+        E.panel(c, x, py, pw, ph, { tint: kc, a: pj, r: 18 });
         E.txt(c, 'COLUMN ' + (j + 1), x + 24, py + 34, { size: 18, w: 800, col: kc, ls: 2, a: pj });
-        E.txt(c, cl.map((i) => VC[i]).join(' ') + ' …', x + 24, py + 86, { size: 32, w: 700, mono: true, a: pj });
-        E.txt(c, 'one Caesar shift', x + 24, py + 136, { size: 19, w: 600, col: C.dim, a: pj * S.pw(1, 'that column', 0.5) });
-        // beat 2: mini frequency bars and the recovered key letter
+        E.txt(c, col.join(' '), x + 24, py + 84, { size: 23, w: 700, mono: true, a: pj });
+        E.txt(c, 'one Caesar shift', x + 24, py + 126, { size: 19, w: 600, col: C.dim, a: pj * S.pw(3, 'one key letter', 0.5) });
         if (pbreak > 0) {
           for (let b = 0; b < 8; b++) {
             const h = (8 + 50 * rnd(b + j * 9, 4)) * pbreak;
             const hot = b === (j * 3 + 2) % 8;
             c.save(); c.globalAlpha = pj * pbreak;
             c.fillStyle = rgba(hot ? C.gold : kc, hot ? 0.9 : 0.35);
-            E.rr(c, x + 24 + b * 32, py + 220 - h - (hot ? 26 : 0), 22, h + (hot ? 26 : 0), 4); c.fill(); c.restore();
+            E.rr(c, x + 24 + b * 32, py + 228 - h - (hot ? 26 : 0), 22, h + (hot ? 26 : 0), 4); c.fill(); c.restore();
           }
-          const pkey = clamp((t - S.w(2, 'frequency analysis') - 0.6 - j * 0.25) / 0.5);
+          const pkey = clamp((t - S.w(4, 'lemon') + 0.4 - j * 0.2) / 0.5);
           E.txt(c, 'key letter:', x + 24, py + 264, { size: 20, w: 600, col: C.dim, a: pj * pkey });
           E.txt(c, VK[j], x + 170, py + 264, { size: 36, w: 800, mono: true, col: kc, a: pj * pkey, glow: 14 });
         }
-      });
-      E.txt(c, 'a long message gives each column hundreds of letters: plenty for counting', 960, py + ph + 30, { size: 20, w: 600, al: 'center', col: C.dim, a: S.pw(2, 'Find the key length', 0.6) * (1 - S.p(3, 0.3)) });
-      E.chip(c, 1720, yK - 64, '1800s: Babbage, Kasiski', { col: C.gold, size: 18, hollow: true, a: S.pw(2, 'eighteen hundreds', 0.6) });
-      lesson(c, 330, 812, 1260, 'LESSON 3', 'a repeating key leaks: never reuse key material', C.gold, S.p(3, 0.7));
+      }
+      E.txt(c, 'a real message gives each column hundreds of letters: plenty for counting', 960, py + ph + 30, { size: 20, w: 600, al: 'center', col: C.dim, a: S.pw(4, 'frequency analysis', 0.6, 0.8) * (1 - S.p(5, 0.3)) });
+      lesson(c, 330, 812, 1260, 'LESSON 3', 'a repeating key leaks: never reuse key material', C.gold, S.p(5, 0.7));
     },
   };
 
@@ -653,71 +668,267 @@
     },
   };
 
-  // ================================================================ ENIGMA
-  SC.enigma = {
-    head: 'Enigma: a new substitution at {every key press}',
+  // ================================================================ ENIGMA: a simplified 8-letter machine
+  // Made-up wiring (shown as "simplified" on screen). Checked in Python: rotor R at position B, A -> F;
+  // at position C, A -> C; the machine is reciprocal and never maps a letter to itself.
+  const EN = {
+    rot: [[6, 1, 2, 0, 7, 4, 5, 3], [2, 0, 7, 6, 3, 1, 4, 5], [2, 5, 0, 7, 3, 6, 1, 4]], // L, M, R
+    ref: [6, 5, 7, 4, 3, 1, 0, 2],
+    plug: [3, 5, 2, 0, 4, 1, 6, 7], // A<->D, B<->F
+  };
+  const m8 = (v) => ((v % 8) + 8) % 8;
+  const enF = (P, x, o) => m8(P[m8(x + o)] - o);
+  const enB = (P, x, o) => m8(P.indexOf(m8(x + o)) - o);
+  // rows the current passes: key, after plug, after R, M, L, after reflector, after L, M, R (back), lamp
+  function enRows(key, ro) {
+    const offs = [0, 0, ro];
+    let x = EN.plug[key];
+    const r = [key, x];
+    for (const i of [2, 1, 0]) { x = enF(EN.rot[i], x, offs[i]); r.push(x); }
+    x = EN.ref[x]; r.push(x);
+    for (const i of [0, 1, 2]) { x = enB(EN.rot[i], x, offs[i]); r.push(x); }
+    r.push(EN.plug[x]);
+    return r;
+  }
+  const EG = { y0: 362, dy: 56, xRef: 280, xL: [400, 560], xM: [680, 840], xR: [960, 1120], xP: [1240, 1380], xK: 1500 };
+  const ey = (i) => EG.y0 + i * EG.dy;
+  const refPairs = [[3, 4], [1, 5], [2, 7], [0, 6]]; // nested by span; loop depth by index
+  const refX = (row) => 262 - 24 * refPairs.findIndex((p) => p.includes(row));
+  // the path as 4 polylines: plugboard in, rotors in, reflector + rotors back, plugboard out to the lamp
+  function enSegs(key, ro) {
+    const r = enRows(key, ro);
+    const A = [[EG.xK - 28, ey(r[0])], [EG.xP[1], ey(r[0])], [EG.xP[0], ey(r[1])], [EG.xR[1], ey(r[1])]];
+    const B = [[EG.xR[1], ey(r[1])], [EG.xR[0], ey(r[2])], [EG.xM[1], ey(r[2])], [EG.xM[0], ey(r[3])], [EG.xL[1], ey(r[3])], [EG.xL[0], ey(r[4])], [EG.xRef, ey(r[4])]];
+    const xl = refX(r[4]);
+    const Cs = [[EG.xRef, ey(r[4])], [xl, ey(r[4])], [xl, ey(r[5])], [EG.xRef, ey(r[5])], [EG.xL[0], ey(r[5])], [EG.xL[1], ey(r[6])], [EG.xM[0], ey(r[6])], [EG.xM[1], ey(r[7])], [EG.xR[0], ey(r[7])], [EG.xR[1], ey(r[8])]];
+    const D = [[EG.xR[1], ey(r[8])], [EG.xP[0], ey(r[8])], [EG.xP[1], ey(r[9])], [EG.xK - 28, ey(r[9])]];
+    return { r, segs: [A, B, Cs, D] };
+  }
+  // draw a path: progress per segment, forward cyan, return gold; a dot at the moving front
+  function enPath(c, segs, ps, a, cols) {
+    const cf = (cols && cols[0]) || C.cyan, cb = (cols && cols[1]) || C.gold;
+    segs.forEach((s, i) => {
+      const p = ps[i];
+      if (p <= 0) return;
+      E.arrow(c, s, p, { col: i < 2 ? cf : cb, lw: 5, head: 0, a, glow: 10 });
+      if (p < 1) { const q = E.pointAt(s, p); E.dot(c, q[0], q[1], 9, C.ink, a, 14); }
+    });
+  }
+  // the whole machine. st: { a, ro (continuous R position), hlPlug, hlRot, hlRef, key, keyA, lamp, lampA }
+  function enMachine(c, S, st) {
+    const a = st.a;
+    if (a <= 0) return;
+    const rowsY = [...Array(8).keys()].map(ey);
+    const top = EG.y0 - 40, bot = ey(7) + 40;
+    const lab = (s, x, col) => E.txt(c, s, x, 246, { size: 18, w: 800, al: 'center', col, ls: 2, a });
+    // reflector
+    E.panel(c, 150, top, 150, bot - top, { tint: C.violet, glow: C.violet, glowA: 0.6 * (st.hlRef || 0), a, r: 16 });
+    lab('REFLECTOR', 225, C.violet);
+    refPairs.forEach(([p, q], k) => {
+      const xl = 262 - 24 * k;
+      E.arrow(c, [[EG.xRef, ey(p)], [xl, ey(p)], [xl, ey(q)], [EG.xRef, ey(q)]], 1, { col: rgba(C.violet, 0.45 + 0.4 * (st.hlRef || 0)), lw: 2, head: 0, a });
+    });
+    // rotors L, M, R
+    const names = ['L', 'M', 'R'], xs = [EG.xL, EG.xM, EG.xR];
+    for (let i = 0; i < 3; i++) {
+      const [xa, xb] = xs[i];
+      E.panel(c, xa - 22, top, xb - xa + 44, bot - top, { tint: C.blue, glow: C.blue, glowA: 0.6 * (st.hlRot || 0), a, r: 16 });
+      lab(i === 2 ? 'R (right)' : i === 1 ? 'M (middle)' : 'L (left)', (xa + xb) / 2, C.blue);
+      const ro = i === 2 ? st.ro : 0;
+      const o0 = Math.floor(ro + 1e-6), f = ro - o0;
+      [[o0, 1 - f], [o0 + 1, f]].forEach(([o, w]) => {
+        if (w <= 0.01) return;
+        for (let x = 0; x < 8; x++) {
+          const y2 = ey(enF(EN.rot[i], x, o));
+          c.save(); c.globalAlpha = a * w;
+          E.arrow(c, [[xb, ey(x)], [xa, y2]], 1, { col: rgba(C.blue, 0.5), lw: 2, head: 0 });
+          c.restore();
+        }
+      });
+      // window letter
+      const wl = AZ[m8(Math.round(ro))];
+      tile(c, (xa + xb) / 2, 296, 44, 40, wl, { a, size: 24, col: i === 2 ? C.gold : C.blue, tc: i === 2 ? C.gold : C.ink, glow: i === 2 ? (st.stepGlow || 0) : 0 });
+    }
+    // plugboard
+    E.panel(c, EG.xP[0] - 22, top, EG.xP[1] - EG.xP[0] + 44, bot - top, { tint: C.mint, a, r: 16 });
+    lab('PLUGBOARD', (EG.xP[0] + EG.xP[1]) / 2, C.mint);
+    for (let x = 0; x < 8; x++) {
+      const sw = EN.plug[x] !== x;
+      E.arrow(c, [[EG.xP[1], ey(x)], [EG.xP[0], ey(EN.plug[x])]], 1, { col: rgba(C.mint, sw ? 0.5 + 0.5 * (st.hlPlug || 0) : 0.4), lw: sw ? 2 + 2 * (st.hlPlug || 0) : 2, head: 0, a });
+    }
+    // connectors and contacts
+    const links = [[EG.xRef, EG.xL[0]], [EG.xL[1], EG.xM[0]], [EG.xM[1], EG.xR[0]], [EG.xR[1], EG.xP[0]], [EG.xP[1], EG.xK - 28]];
+    rowsY.forEach((y) => {
+      links.forEach(([x1, x2]) => E.arrow(c, [[x1, y], [x2, y]], 1, { col: rgba(C.ink, 0.12), lw: 2, head: 0, a }));
+      [EG.xRef, ...EG.xL, ...EG.xM, ...EG.xR, ...EG.xP].forEach((x) => E.dot(c, x, y, 4, C.dim, a));
+    });
+    // keys and lamps
+    lab('KEYS / LAMPS', EG.xK + 10, C.ink);
+    for (let x = 0; x < 8; x++) {
+      const k = st.key === x ? (st.keyA || 0) : 0, l = st.lamp === x ? (st.lampA || 0) : 0;
+      const col = l ? C.gold : k ? C.cyan : C.ink;
+      tile(c, EG.xK, ey(x), 56, 46, AZ[x], { a, size: 26, col, tc: l || k ? col : C.ink, glow: Math.max(k, l), fill: l ? rgba(C.gold, 0.35 * l) : null });
+    }
+  }
+  // info chips on the right (x 1580..1820)
+  function enInfo(c, y, text, col, a) {
+    if (a <= 0) return;
+    E.panel(c, 1580, y - 30, 240, 60, { tint: col, glow: col, glowA: 0.4 * a, a, r: 14 });
+    E.txt(c, text, 1700, y, { size: 23, w: 800, al: 'center', col, a });
+  }
+  function enNote(c, text, a) {
+    if (a <= 0) return;
+    E.txt(c, text, 960, 852, { size: 20, w: 600, al: 'center', col: C.dim, a });
+  }
+  const EP1 = enSegs(0, 1), EP2 = enSegs(0, 2), EP2r = enSegs(2, 2);
+
+  SC.enigmaPath = {
+    head: 'Inside Enigma: one key press, {one path}',
     draw(c, S) {
       const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const fade = 1 - 0.5 * S.p(3, 0.6);
-      // three rotors stepping with each key press
-      const presses = Math.max(0, Math.floor((t - 1.0) / 0.9));
-      const rx = [260, 440, 620], ry = 420, R = 80;
-      E.panel(c, 120, 230, 640, 560, { tint: C.blue, a: a0 * fade });
-      E.txt(c, 'ROTORS', 150, 268, { size: 18, w: 800, col: C.blue, ls: 3, a: a0 * fade });
-      rx.forEach((x, k) => {
-        const steps = k === 0 ? presses : k === 1 ? Math.floor(presses / 4) : Math.floor(presses / 16);
-        const frac = k === 0 ? ease.out(clamp(((t - 1.0) % 0.9) / 0.3)) : 0;
-        const rot = (steps + (k === 0 ? frac - 1 : 0)) * (Math.PI * 2 / 26);
-        E.ring(c, x, ry, R, C.blue, 3, a0 * fade);
-        for (let i = 0; i < 26; i += 2) {
-          const ang = -Math.PI / 2 + i * (Math.PI * 2 / 26) - rot;
-          E.txt(c, AZ[i], x + Math.cos(ang) * (R - 20), ry + Math.sin(ang) * (R - 20), { size: 15, w: 700, al: 'center', mono: true, col: C.dim, a: a0 * fade });
-        }
-        E.dot(c, x, ry, 10, C.blue, a0 * fade, 10);
-        E.txt(c, AZ[(steps % 26 + 26) % 26], x, ry - R - 26, { size: 22, w: 800, al: 'center', mono: true, col: C.blue, a: a0 * fade });
+      const a0 = S.at(0, 0.8);
+      const tp = S.w(1, 'Press A');
+      const step = ease.inOut(clamp((t - tp) / 0.5));
+      const sp = [S.pw(1, 'plugboard', 1.4, 0, ease.lin), S.pw(2, 'three rotors', 2.4, 0, ease.lin), S.pw(3, 'reflector', 3.2, 0, ease.lin), S.pw(4, 'plugboard again', 1.2, 0, ease.lin)];
+      const lampA = S.pw(4, 'lamp lights', 0.4);
+      enMachine(c, S, {
+        a: a0, ro: step, stepGlow: Math.sin(Math.PI * step) * 0.8,
+        hlPlug: S.pw(1, 'swaps pairs', 0.5) * (1 - S.p(2, 0.6)), hlRot: S.pw(2, 'fixed internal wiring', 0.5) * (1 - S.p(3, 0.6)), hlRef: S.pw(3, 'reflector', 0.5) * (1 - S.p(4, 0.6)),
+        key: 0, keyA: S.pw(1, 'Press A', 0.3), lamp: EP1.r[9], lampA,
       });
-      // key presses: A typed again and again gives different letters (illustrative)
-      const OUT = 'GQTMBXHCRWPKZUL';
-      const shown = Math.min(OUT.length, presses);
-      E.txt(c, 'type', 160, 600, { size: 20, w: 700, col: C.dim, a: a0 * fade });
-      E.txt(c, 'out', 160, 680, { size: 20, w: 700, col: C.dim, a: a0 * fade });
-      for (let i = 0; i < Math.min(shown, 10); i++) {
-        const j = shown > 10 ? shown - 10 + i : i;
-        tile(c, 250 + i * 48, 600, 40, 48, 'A', { a: a0 * fade, size: 22 });
-        tile(c, 250 + i * 48, 680, 40, 48, OUT[j], { a: a0 * fade, size: 22, col: C.blue, tc: C.blue });
+      enPath(c, EP1.segs, sp, a0);
+      enInfo(c, 380, 'press A', C.cyan, S.pw(1, 'Press A', 0.4));
+      enInfo(c, 460, 'A ↔ D swapped', C.mint, S.pw(1, 'A and D', 0.4));
+      enInfo(c, 540, 'sent back', C.violet, S.pw(3, 'sends the current back', 0.4));
+      enInfo(c, 640, 'A → F', C.gold, lampA);
+      enNote(c, 'simplified: 8 letters (real: 26), made-up wiring, 2 plugboard pairs (real: usually 10)', S.at(1.0, 0.6));
+    },
+  };
+
+  SC.enigmaStep = {
+    head: 'The right rotor {steps}: same key, new letter',
+    draw(c, S) {
+      const t = S.t;
+      const ts = S.w(0, 'turns the right rotor');
+      const step = ease.inOut(clamp((t - ts) / 0.6));
+      const old = 1 - clamp((t - ts) / 0.4);
+      const p2 = S.pw(0, 'Press A again', 1.4, 0, ease.lin);
+      const sp2 = [clamp(p2 * 4), clamp(p2 * 4 - 1), clamp(p2 * 4 - 2), clamp(p2 * 4 - 3)];
+      const lamp2 = clamp((t - Math.max(S.w(0, 'now A becomes C'), S.w(0, 'Press A again') + 1.4)) / 0.4);
+      // beat 3: same settings, press C -> lamp A (the same path, run backwards)
+      const tr = S.w(3, 'typing C');
+      const pr = clamp((t - tr) / 2.0);
+      const back3 = pr > 0;
+      const lampR = S.pw(3, 'lights A', 0.4);
+      const hl4 = S.p(4, 0.6);
+      enMachine(c, S, {
+        a: 1, ro: 1 + step, stepGlow: Math.sin(Math.PI * step) * 0.8,
+        key: back3 ? 2 : 0, keyA: back3 ? 1 : Math.max(old, S.pw(0, 'Press A again', 0.3)),
+        lamp: back3 ? 0 : (old > 0 ? EP1.r[9] : EP2.r[9]), lampA: back3 ? lampR : Math.max(old, lamp2),
+        hlRef: hl4,
+      });
+      if (old > 0) enPath(c, EP1.segs, [1, 1, 1, 1], old);
+      if (!back3) enPath(c, EP2.segs, sp2, 1);
+      else enPath(c, EP2r.segs, [clamp(pr * 4), clamp(pr * 4 - 1), clamp(pr * 4 - 2), clamp(pr * 4 - 3)], 1, [C.mint, C.mint]);
+      enInfo(c, 380, '1st press: A → F', C.dim, 1 - 0.6 * S.p(3, 0.5));
+      enInfo(c, 460, '2nd press: A → C', C.gold, lamp2 * (1 - 0.6 * S.p(3, 0.5)));
+      enInfo(c, 560, 'same settings: C → A', C.mint, lampR);
+      if (hl4 > 0) {
+        enInfo(c, 660, 'never A → A', C.red, hl4);
+        E.txt(c, 'in on one wire,', 1700, 722, { size: 19, w: 600, al: 'center', col: C.dim, a: S.pw(4, 'never comes back', 0.5) });
+        E.txt(c, 'out on another', 1700, 748, { size: 19, w: 600, al: 'center', col: C.dim, a: S.pw(4, 'went in on', 0.5) });
       }
-      E.txt(c, 'same key, a different letter each time (illustration)', 440, 750, { size: 17, w: 600, al: 'center', col: C.faint, a: a0 * fade });
-      // beat 1: broken by
+      // beat 1: the real machine's odometer
+      const po = S.p(1, 0.5) * (1 - S.p(2, 0.4));
+      if (po > 0) {
+        const k = Math.max(0, Math.floor((t - S.b(1) - 0.6) * 11));
+        const win = [AZ[Math.floor(k / 676) % 26], AZ[Math.floor(k / 26) % 26], AZ[k % 26]];
+        E.txt(c, 'real machine:', 420, 852, { size: 20, w: 700, al: 'right', col: C.dim, a: po });
+        win.forEach((ch, i) => tile(c, 460 + i * 50, 852, 42, 40, ch, { a: po, size: 22, col: i === 2 ? C.gold : C.blue, tc: i === 2 ? C.gold : C.ink }));
+        E.txt(c, 'like an odometer: pattern repeats after 26 × 25 × 26 = 16,900 letters', 620, 852, { size: 22, w: 600, col: C.ink, a: po * S.pw(1, 'repeats', 0.5) });
+      }
+      // beat 2: the key
+      const pk = S.p(2, 0.5) * (1 - S.p(3, 0.4));
+      if (pk > 0) {
+        E.rich(c, [['key = ', C.dim, 700], ['60', C.gold, 800], [' rotor orders  ×  ', C.ink, 600], ['26³', C.gold, 800], [' start positions  ×  ', C.ink, 600], ['1.5 × 10¹⁴', C.gold, 800], [' plugboard wirings  ≈  ', C.ink, 600], ['1.6 × 10²⁰', C.gold, 800]], 960, 852, { size: 22, al: 'center', a: pk });
+      }
+      enNote(c, 'with the same settings, encrypting the ciphertext gives back the plaintext', S.p(3, 0.5) * (1 - S.p(4, 0.4)));
+      enNote(c, 'the reflector always returns the current on a different wire, so no letter maps to itself', hl4);
+    },
+  };
+
+  // ================================================================ ENIGMA: how it was broken
+  // Real Enigma I (rotors I-II-III, reflector B, start AXK, rings A, no plugboard) encrypts
+  // HEUTEWETTERKLAR ("today weather clear") as WOBKTLUPEMEZSRP; checked in Python against the BDZGO test vector.
+  const ECT = 'WOBKTLUPEMEZSRP', EPT = 'HEUTEWETTERKLAR', CRIB = 'WETTER';
+  const cribHits = (o) => [...CRIB].map((ch, i) => (ECT[o + i] === ch ? i : -1)).filter((i) => i >= 0);
+  SC.enigma = {
+    head: 'How Enigma was {broken}',
+    draw(c, S) {
+      const t = S.t;
       const items = [
-        ['🇵🇱', 'Polish mathematicians', 'first breaks, 1930s', 'Polish'],
-        ['🏰', 'Bletchley Park', 'Alan Turing and the codebreakers', 'Bletchley'],
+        ['🇵🇱', 'Polish mathematicians', 'Marian Rejewski and colleagues, 1930s', 'Polish mathematicians', 130],
+        ['🏰', 'Bletchley Park', "Alan Turing's bombe tested rotor settings", 'Bletchley Park', 980],
       ];
-      items.forEach((it, i) => {
-        const p = back(clamp((t - S.w(1, it[3]) + 0.1) / 0.6));
+      items.forEach((it) => {
+        const p = back(clamp((t - S.w(it[3] === 'Bletchley Park' ? 1 : 0, it[3]) + 0.1) / 0.6));
         if (p <= 0) return;
-        const x = 820, y = 240 + i * 150;
-        E.panel(c, x, y, 480, 124, { tint: C.blue, glow: C.blue, glowA: 0.5, a: clamp(p) * fade, r: 20 });
-        E.emoji(c, it[0], x + 56, y + 62, 46, clamp(p) * fade);
-        E.txt(c, it[1], x + 106, y + 46, { size: 26, w: 800, a: clamp(p) * fade });
-        E.txt(c, it[2], x + 106, y + 84, { size: 19, w: 600, col: C.dim, a: clamp(p) * fade });
+        const x = it[4], y = 230;
+        E.panel(c, x, y, 810, 120, { tint: C.blue, glow: C.blue, glowA: 0.5, a: clamp(p), r: 20 });
+        E.emoji(c, it[0], x + 60, y + 60, 46, clamp(p));
+        E.txt(c, it[1], x + 112, y + 42, { size: 28, w: 800, a: clamp(p) });
+        E.txt(c, it[2], x + 112, y + 84, { size: 21, w: 600, col: C.dim, a: clamp(p) });
       });
-      E.chip(c, 1060, 570, 'an enormous number of settings', { col: C.blue, size: 20, hollow: true, a: S.pw(1, 'enormous', 0.5) * fade });
-      // beat 2: how
-      const hows = [
-        ['cribs', 'guessed plaintext, e.g. WETTER (weather)', 'cribs'],
-        ['operator mistakes', 'repeated keys, predictable messages', 'operator mistakes'],
-        ['A never → A', 'a letter never encrypts to itself', 'never encrypted'],
-      ];
-      hows.forEach((h, i) => {
-        const p = back(clamp((t - S.w(2, h[2]) + 0.1) / 0.6));
-        if (p <= 0) return;
-        const x = 1340, y = 240 + i * 150;
-        E.panel(c, x, y, 470, 124, { tint: C.gold, glow: C.gold, glowA: 0.4, a: clamp(p) * fade, r: 20 });
-        E.txt(c, h[0], x + 28, y + 44, { size: 26, w: 800, col: C.gold, a: clamp(p) * fade });
-        E.txt(c, h[1], x + 28, y + 84, { size: 19, w: 600, col: C.dim, a: clamp(p) * fade });
-      });
-      lesson(c, 330, 810, 1260, 'LESSON 4', 'complexity is not security', C.blue, S.p(3, 0.7));
+      // beats 2-3: sliding the crib along the ciphertext
+      const x0 = 400, cw = 74, yC = 470, yK = 548;
+      const xi = (i) => x0 + i * cw + cw / 2;
+      const pc = S.pw(2, 'crib', 0.6);
+      const pm = S.at(0.6, 0.8);
+      E.txt(c, 'intercepted', x0 - 30, yC, { size: 22, w: 700, al: 'right', col: C.gold, a: pm });
+      for (let i = 0; i < ECT.length && pc <= 0; i++) tile(c, xi(i), yC, 60, 56, ECT[i], { a: pm, size: 30, col: C.gold, tc: C.gold });
+      // beat 1: the bombe, many rotor sets spinning through settings
+      const pb = S.pw(1, 'bombe', 0.6) * (1 - pc);
+      if (pb > 0) {
+        for (let k = 0; k < 18; k++) {
+          const gx = 560 + (k % 9) * 100, gy = 600 + Math.floor(k / 9) * 100;
+          E.gear(c, gx, gy, 34, (t * (1.5 + 0.4 * (k % 3))) * (k % 2 ? 1 : -1), C.blue, pb * 0.8);
+        }
+        E.txt(c, 'a bombe: dozens of Enigma rotor sets spinning through settings', 960, 772, { size: 21, w: 600, al: 'center', col: C.dim, a: pb });
+      }
+      if (pc > 0) {
+        E.txt(c, 'crib', x0 - 30, yK, { size: 22, w: 700, al: 'right', col: C.cyan, a: pc });
+        const tsl = S.w(2, "can't sit") - 0.2;
+        const sl = clamp((t - tsl) / 0.75, 0, 9.999);
+        const o = Math.floor(sl);
+        const started = t >= tsl;
+        const settle = S.pw(3, 'contradicted', 0.8);
+        const ox = started ? lerp(o + ease.inOut(clamp((sl - o - 0.7) / 0.3)), 5, settle) : 0;
+        const hits = started && settle <= 0 ? cribHits(o) : [];
+        const showPlain = S.pw(3, 'contradicted', 0.6, 0.8);
+        for (let i = 0; i < ECT.length; i++) {
+          const hit = hits.some((h) => o + h === i);
+          tile(c, xi(i), yC, 60, 56, ECT[i], { a: pc, size: 30, col: hit ? C.red : C.gold, tc: hit ? C.red : C.gold, glow: hit ? 0.8 : 0 });
+          if (showPlain > 0) E.txt(c, EPT[i], xi(i), yC - 52, { size: 20, w: 700, mono: true, al: 'center', col: i >= 5 && i < 11 ? C.mint : C.faint, a: showPlain });
+        }
+        for (let i = 0; i < CRIB.length; i++) {
+          const hit = hits.includes(i);
+          const good = settle > 0.5;
+          tile(c, xi(i + ox), yK, 60, 56, CRIB[i], { a: pc, size: 30, col: hit ? C.red : good ? C.mint : C.cyan, tc: hit ? C.red : good ? C.mint : C.cyan, glow: hit ? 0.8 : 0 });
+        }
+        // results per position
+        for (let k = 0; k < 10; k++) {
+          const done = started && (sl >= k + 0.6 || settle > 0);
+          const x = xi(k), y = 650;
+          E.txt(c, String(k + 1), x, y - 30, { size: 16, w: 700, al: 'center', col: C.faint, a: pc });
+          if (!done) continue;
+          if (cribHits(k).length) E.cross(c, x, y + 6, 22, C.red, 1, pc);
+          else E.check(c, x, y + 6, 26, C.mint, 1, pc);
+        }
+        E.txt(c, 'position', x0 - 30, 620, { size: 18, w: 700, al: 'right', col: C.faint, a: pc });
+        E.txt(c, '8 of 10 positions ruled out by the flaw; the bombe tests settings for the rest', 960, 724, { size: 22, w: 600, al: 'center', col: C.ink, a: S.pw(3, 'ruled out', 0.5) });
+        E.txt(c, 'real Enigma I, rotors I-II-III, start AXK, no plugboard: HEUTE WETTER KLAR = "today weather clear"', 960, 762, { size: 17, w: 600, al: 'center', col: C.faint, a: showPlain });
+      }
+      lesson(c, 330, 810, 1260, 'LESSON 4', 'complexity is not security', C.blue, S.p(4, 0.7));
     },
   };
 
@@ -812,31 +1023,33 @@
     head: 'Four lessons and {one principle}',
     draw(c, S) {
       const t = S.t;
-      const tFin = S.b(2) - 0.1;
+      const tFin = S.b(3) - 0.1;
       const fin = ease.inOut(clamp((t - tFin) / 1.0));
       const a0 = 1 - fin;
       const L = [
         ['1', 'Huge key space', 'Caesar fell to 25 tries', C.orange, 'key space huge'],
         ['2', 'Hide the patterns', 'frequency analysis', C.gold, 'hide the patterns'],
-        ['3', 'Never reuse key material', 'Vigenère, reused pads', C.pink, 'never reuse'],
-        ['4', "Complexity isn't security", 'Enigma', C.blue, "don't trust complexity"],
+        ['3', 'Never reuse key material', 'Vigenère, reused pads', C.pink, 'never reuse', 'repeats → key length', 'give away'],
+        ['4', "Complexity isn't security", 'Enigma', C.blue, "don't trust complexity", 'reflector: never A → A', 'no letter ever'],
       ];
       L.forEach((l, i) => {
         const p = back(clamp((t - S.w(0, l[4]) + 0.1) / 0.6));
         if (p <= 0) return;
         const x = 120 + i * 430, y = 250;
         c.save(); c.translate(x + 200, y + 130); c.scale(0.75 + 0.25 * p, 0.75 + 0.25 * p);
-        E.panel(c, -200, -130, 400, 260, { tint: l[3], glow: l[3], glowA: 0.6, a: clamp(p) * a0, r: 24 });
+        const pm = l[5] ? S.pw(1, l[6], 0.6) : 0;
+        E.panel(c, -200, -130, 400, 260, { tint: l[3], glow: l[3], glowA: 0.6 + 0.6 * pm, a: clamp(p) * a0, r: 24 });
         E.txt(c, l[0], -160, -70, { size: 54, w: 800, col: l[3], a: clamp(p) * a0, glow: 14 });
         E.para(c, l[1], -160, 10, 330, { size: 30, w: 800, a: clamp(p) * a0 });
         E.txt(c, l[2], -160, 95, { size: 20, w: 600, col: C.dim, a: clamp(p) * a0 });
         c.restore();
+        if (pm > 0) E.chip(c, x + 200, y + 310, l[5], { col: l[3], size: 22, a: pm * a0, s: 0.8 + 0.2 * pm });
       });
-      const pk = S.p(1, 0.6, 0, back);
+      const pk = S.p(2, 0.6, 0, back);
       if (pk > 0) {
-        E.panel(c, 460, 600, 1000, 130, { tint: C.mint, glow: C.mint, glowA: 0.6, a: clamp(pk) * a0, r: 30 });
-        E.emoji(c, '🔑', 540, 665, 56, clamp(pk) * a0);
-        E.txt(c, 'Kerckhoffs: the algorithm is public, only the key is secret', 600, 665, { size: 30, w: 700, a: clamp(pk) * a0 });
+        E.panel(c, 460, 650, 1000, 130, { tint: C.mint, glow: C.mint, glowA: 0.6, a: clamp(pk) * a0, r: 30 });
+        E.emoji(c, '🔑', 540, 715, 56, clamp(pk) * a0);
+        E.txt(c, 'Kerckhoffs: the algorithm is public, only the key is secret', 600, 715, { size: 30, w: 700, a: clamp(pk) * a0 });
       }
       if (fin > 0) {
         const tt = t - tFin;
@@ -852,7 +1065,7 @@
         c.save(); c.translate(E.W / 2, 450); c.scale(0.85 + 0.15 * pt, 0.85 + 0.15 * pt);
         E.txt(c, "That's classical cryptography.", 0, 0, { size: 96, w: 800, al: 'center', grad: [C.cyan, C.violet, C.pink, C.orange], a: clamp(pt), glow: 30, glowCol: rgba(C.violet, 0.7) });
         c.restore();
-        const recap = ['Caesar', 'substitution', 'frequency analysis', 'Vigenère', 'XOR', 'one-time pad', 'Enigma', 'Kerckhoffs'];
+        const recap = ['Caesar', 'substitution', 'frequency analysis', 'Vigenère + Kasiski', 'XOR', 'one-time pad', 'Enigma rotors', 'Kerckhoffs'];
         recap.forEach((r, i) => {
           const p = back(clamp((tt - 0.8 - i * 0.09) / 0.5));
           const row = i < 4 ? 0 : 1, k = i % 4;

@@ -97,58 +97,6 @@
     },
   };
 
-  // ================================================================ WHY LOOK INSIDE
-  SC.why = {
-    head: 'Why look {inside}?',
-    draw(c, S) {
-      const t = S.t;
-      const cols = [C.cyan, C.pink, C.violet];
-      const heads = ['Fixed pieces', 'A real attack', 'Other designs'];
-      const subs = ['any length in, 64 bytes at a time', 'a digest can be continued', 'built so it can\'t be continued'];
-      for (let k = 0; k < 3; k++) {
-        const p = ease.back(clamp((t - S.b(k) - 0.1) / 0.6));
-        if (p <= 0) continue;
-        const x = 110 + k * 580, y = 260, w = 540, h = 520, col = cols[k];
-        const a = clamp(p);
-        c.save(); c.translate(x + w / 2, y + h / 2); c.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p); c.translate(-(x + w / 2), -(y + h / 2));
-        E.panel(c, x, y, w, h, { a, tint: col, glow: col, glowA: 0.35, r: 22 });
-        E.txt(c, (k + 1) + '. ' + heads[k], x + 34, y + 52, { size: 32, w: 800, col, a });
-        E.txt(c, subs[k], x + 34, y + 96, { size: 22, w: 600, col: C.dim, a });
-        c.restore();
-        const q = clamp((t - S.b(k) - 0.6) / 1.6);
-        if (k === 0) {
-          // a long bar splits into 64-byte blocks
-          E.panel(c, x + 40, y + 200, w - 80, 70, { a: a * (1 - q), r: 10, tint: col, fill: rgba(col, 0.15) });
-          E.txt(c, 'your input: any length', x + w / 2, y + 235, { size: 22, w: 700, al: 'center', col: C.ink, a: a * (1 - q) });
-          for (let i = 0; i < 4; i++) {
-            const bw = (w - 80 - 30) / 4;
-            const bx = x + 40 + i * (bw + 10 * q);
-            E.panel(c, bx, y + 200 + 90 * q, bw, 70, { a: a * q, r: 8, tint: col, fill: rgba(col, 0.15) });
-            E.txt(c, '64 B', bx + bw / 2, y + 235 + 90 * q, { size: 22, w: 700, mono: true, al: 'center', col: C.ink, a: a * q });
-          }
-          E.txt(c, 'processed one block at a time', x + w / 2, y + 470, { size: 22, w: 600, al: 'center', col: C.dim, a: a * q });
-        } else if (k === 1) {
-          E.chip(c, x + 140, y + 250, 'digest', { col: C.mint, size: 24, a, w: 160 });
-          E.arrow(c, [[x + 222, y + 250], [x + 310, y + 250]], q, { col: C.red, lw: 3, a });
-          E.node(c, x + 316, y + 210, 90, 80, 'f', { col: C.red, size: 34, mono: true, a: a * clamp(q * 2 - 0.4) });
-          E.arrow(c, [[x + 360, y + 290], [x + 360, y + 370]], clamp(q * 2 - 1), { col: C.red, lw: 3, a });
-          E.chip(c, x + 360, y + 400, 'a new valid digest', { col: C.red, size: 22, a: a * clamp(q * 2 - 1), w: 240 });
-          E.txt(c, 'keep hashing from it', x + w / 2, y + 480, { size: 22, w: 600, al: 'center', col: C.dim, a: a * q });
-        } else {
-          const bw = w - 80, rw = bw * 1088 / 1600;
-          E.panel(c, x + 40, y + 220, rw, 70, { a, r: 8, tint: C.cyan, fill: rgba(C.cyan, 0.15) });
-          E.panel(c, x + 40 + rw, y + 220, bw - rw, 70, { a, r: 8, tint: C.faint, fill: rgba(C.ink, 0.06) });
-          E.txt(c, 'rate', x + 40 + rw / 2, y + 255, { size: 22, w: 700, al: 'center', col: C.ink, a });
-          E.txt(c, 'capacity', x + 40 + rw + (bw - rw) / 2, y + 255, { size: 20, w: 700, al: 'center', col: C.dim, a });
-          const ow = bw * 256 / 1600;
-          E.panel(c, x + 40, y + 220 + 120 * q, ow, 50, { a: a * clamp(q * 3), r: 8, tint: C.mint, fill: rgba(C.mint, 0.2) });
-          E.txt(c, 'out', x + 40 + ow / 2, y + 245 + 120 * q, { size: 20, w: 700, al: 'center', col: C.mint, a: a * clamp(q * 3) });
-          E.txt(c, 'only part of the state comes out', x + w / 2, y + 480, { size: 22, w: 600, al: 'center', col: C.dim, a: a * q });
-        }
-      }
-    },
-  };
-
   // ================================================================ PADDING AND BLOCKS
   SC.padding = {
     head: 'First, {pad} the message into 512-bit blocks',
@@ -158,7 +106,7 @@
       const a0 = S.at(0, 0.6) * (1 - S.p(1, 0.6));
       if (a0 > 0) {
         const x0 = 150, x1 = 1770, y = 420, h = 90;
-        const ps = S.pw(0, 'fixed blocks', 0.8);
+        const ps = S.pw(0, 'fixed 64-byte', 0.8);
         E.txt(c, 'your input: any length, a word or a whole movie', x0, 330, { size: 26, w: 700, col: C.dim, a: a0 });
         const n = 5, bw = (x1 - x0) / n;
         for (let i = 0; i < n; i++) {
@@ -168,7 +116,7 @@
           E.txt(c, i === n - 1 ? 'last block' : 'block ' + (i + 1), bx + (bw - gap) / 2, y + 32, { size: 24, w: 700, al: 'center', col: C.ink, a: a0 * ps });
           E.txt(c, '64 bytes = 512 bits', bx + (bw - gap) / 2, y + 64, { size: 19, w: 600, mono: true, al: 'center', col: C.dim, a: a0 * ps });
         }
-        E.chip(c, E.W / 2, 620, 'SHA-256 always works on fixed 512-bit blocks', { col: S.col, size: 26, a: a0 * S.pw(0, '64 bytes', 0.6) });
+        E.chip(c, E.W / 2, 620, 'SHA-256 always works on fixed 512-bit blocks', { col: S.col, size: 26, a: a0 * S.pw(0, '64-byte blocks', 0.6) });
       }
       // beats 1-2: the 64-byte grid for "abc"
       const ag = S.p(1, 0.6);
@@ -180,7 +128,7 @@
       const p80 = S.pw(1, 'byte 80', 0.5);
       const zStart = S.w(1, 'then zeros');
       const zSweep = clamp((t - zStart) / 1.6);
-      const pLen = S.pw(2, 'message length', 0.6);
+      const pLen = S.pw(2, 'the length in bits', 0.6);
       const vals = [];
       for (let i = 0; i < 64; i++) {
         let v = '', col = C.faint, p = 0;
@@ -216,7 +164,7 @@
       const rows = [
         ['"abc"', '3 bytes', '1 block', null],
         ['55 bytes', '55 + 1 (80) + 8 (length) = 64', '1 block', '55 bytes'],
-        ['56 bytes', '56 + 1 + 8 = 65: no longer fits in 64', '2 blocks', '56 bytes'],
+        ['56 bytes', '56 + 1 + 8 = 65: no longer fits in 64', '2 blocks', '56 need'],
         ['1 MB file', '1,048,576 bytes', '16,385 blocks', 'megabyte'],
       ];
       rows.forEach((r, i) => {
@@ -261,7 +209,7 @@
         const ix = 110, iy = 240;
         E.panel(c, ix, iy, 560, 200, { a: pIV, r: 14, tint: C.gold });
         E.txt(c, 'IV: the first state', ix + 24, iy + 34, { size: 24, w: 800, col: C.gold, a: pIV });
-        const pw = S.pw(1, 'eight 32-bit words', 0.8);
+        const pw = S.pw(1, 'eight words', 0.8);
         const hl0 = S.pw(2, 'first word', 0.5);
         IVW.forEach((w, i) => E.txt(c, w, ix + 24 + (i % 4) * 132, iy + 84 + Math.floor(i / 4) * 40, { size: 22, w: 700, mono: true, col: i === 0 ? mixc(C.ink, C.gold, hl0) : C.ink, a: pIV * clamp(pw * 8 - i) }));
         E.txt(c, 'from √2, √3, √5 … √19: the first 8 primes', ix + 24, iy + 172, { size: 19, w: 600, col: C.dim, a: pIV * S.pw(1, 'square roots', 0.6) });
@@ -276,7 +224,7 @@
             const w = E.txt(c, st[0], x, 488, { size: 24, w: 700, col: i === 2 ? C.gold : C.ink, a: p2 * p });
             x += w + 40;
           });
-          const pn = S.pw(2, 'nothing up my sleeve', 0.6, 0, ease.back);
+          const pn = S.pw(2, 'Nothing up my sleeve', 0.6, 0, ease.back);
           E.chip(c, 1560, 488, 'nothing up my sleeve', { col: C.gold, size: 24, a: clamp(pn) * p2, s: 0.7 + 0.3 * pn });
         }
       }
@@ -314,75 +262,196 @@
     },
   };
 
-  // ================================================================ INSIDE THE COMPRESSION FUNCTION
-  SC.compress = {
-    head: 'Inside {f}: 64 rounds of cheap mixing',
+  // ---------------------------------------------------------------- helpers for the "inside" chapter
+  const HEXW = n => n.toString(16).padStart(8, '0');
+  // a row of eight word boxes a..h; vals: 8 hex strings; o.hl: per-box highlight colour or null
+  function wordRow(c, x0, y, vals, o) {
+    const bw = 170, gp = 22, names = 'abcdefgh';
+    for (let i = 0; i < 8; i++) {
+      const x = x0 + i * (bw + gp);
+      const hl = o.hl ? o.hl[i] : null;
+      const col = hl || o.col || C.blue;
+      E.node(c, x, y, bw, 74, '', { col, a: o.a, hot: hl ? 0.6 : 0 });
+      E.txt(c, names[i], x + 18, y + 22, { size: 20, w: 800, mono: true, col, a: o.a });
+      if (vals) E.txt(c, vals[i], x + bw / 2, y + 48, { size: 24, w: 700, mono: true, al: 'center', col: hl ? C.ink : C.ink, a: o.a * (o.va == null ? 1 : o.va) });
+    }
+  }
+  const BX = i => 150 + i * 192;
+
+  // ================================================================ TWO DIFFERENT INPUTS
+  SC.twoinputs = {
+    head: 'The compression function has {two different inputs}',
     draw(c, S) {
       const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const x0 = 150, x1 = 1770, W = x1 - x0;
-      // beat 0: block -> 16 words -> 64-word schedule
-      const pSplit = S.pw(0, 'sixteen', 0.7);
-      E.txt(c, '512-bit block', x0, 232, { size: 22, w: 700, col: C.cyan, a: a0 });
-      const ww = W / 16;
-      for (let i = 0; i < 16; i++) {
-        const gap = 8 * pSplit;
-        E.panel(c, x0 + i * ww + gap / 2, 254, ww - gap, 48, { a: a0, r: 6, tint: C.cyan, fill: rgba(C.cyan, 0.12) });
-        E.txt(c, 'W' + i, x0 + i * ww + ww / 2, 278, { size: 18, w: 700, mono: true, al: 'center', col: C.ink, a: a0 * pSplit });
-      }
-      E.txt(c, '16 words × 32 bits', x1, 232, { size: 20, w: 600, al: 'right', col: C.dim, a: a0 * pSplit });
-      const pSch = S.pw(0, 'stretched', 0.6);
-      const sweep = clamp((t - S.w(0, 'stretched')) / 2.5);
-      const sw = W / 64;
-      const round = Math.floor(64 * clamp((t - S.b(1) - 0.8) / Math.max(4, S.e(2) - S.b(1) - 1.2)));
-      const inRounds = t > S.b(1) + 0.8;
-      for (let i = 0; i < 64; i++) {
-        const shown = i < 16 ? pSch : clamp(sweep * 48 - (i - 16));
-        if (shown <= 0) continue;
-        const col = i < 16 ? C.cyan : C.violet;
-        const hot = inRounds && i === Math.min(63, round);
-        E.panel(c, x0 + i * sw + 1.5, 340, sw - 3, 34, { a: a0 * shown, r: 3, tint: hot ? C.gold : col, fill: rgba(hot ? C.gold : col, hot ? 0.7 : 0.2) });
-      }
-      E.txt(c, 'message schedule: W0 … W63', x0, 398, { size: 20, w: 700, col: C.violet, a: a0 * pSch });
-      E.txt(c, 'W16 … W63: each made from 4 earlier words by rotating, shifting, XORing and adding', x1, 398, { size: 18, w: 600, al: 'right', col: C.dim, a: a0 * clamp(sweep * 2) });
-      // beat 1: eight working words, 64 rounds
-      const pR = S.p(1, 0.6);
-      if (pR > 0) {
-        const ry = 500, rx = 420, bw = 140, gp = 14;
-        E.txt(c, 'working words', 150, ry, { size: 22, w: 700, col: C.gold, a: pR });
-        E.txt(c, '(8 × 32 bits,', 150, ry + 30, { size: 18, w: 600, col: C.dim, a: pR });
-        E.txt(c, 'real values for "abc")', 150, ry + 54, { size: 18, w: 600, col: C.dim, a: pR });
-        const names = 'abcdefgh';
-                const regVal = (r, i) => ABC_ROUNDS[r][i];
-        const rr = inRounds ? Math.min(64, round + 1) : 0;
-        for (let i = 0; i < 8; i++) {
-          const x = rx + i * (bw + gp);
-          const v = regVal(rr, i);
-          const changed = rr > 0 && (i === 0 || i === 4);
-          E.node(c, x, ry - 34, bw, 68, '', { col: changed ? C.gold : S.col, a: pR, hot: changed ? 0.5 : 0 });
-          E.txt(c, names[i], x + 16, ry - 14, { size: 18, w: 800, mono: true, col: changed ? C.gold : S.col, a: pR });
-          E.txt(c, v, x + bw / 2, ry + 10, { size: 19, w: 700, mono: true, al: 'center', col: C.ink, a: pR });
-        }
-        const pRc = S.pw(1, 'Each of 64 rounds', 0.5);
-        E.txt(c, 'round ' + Math.max(1, rr) + ' / 64', 1770, ry + 80, { size: 26, w: 800, mono: true, al: 'right', col: C.gold, a: pR * pRc });
-        E.txt(c, '+ W' + Math.max(0, rr - 1) + '  + K' + Math.max(0, rr - 1), rx, ry + 80, { size: 22, w: 700, mono: true, col: C.ink, a: pR * pRc });
-        E.txt(c, 'Ki: a fixed constant from the cube root of a prime (K0 = 0x428a2f98, from the cube root of 2)', rx, ry + 116, { size: 19, w: 600, col: C.dim, a: pR * S.pw(1, 'cube root', 0.5) });
-      }
-      // beat 2: the operations
-      const ops = [['+  mod 2³²', 'addition', 'add, drop the carry'], ['rotate', 'rotation', 'bits move in a circle'], ['XOR', 'X OR', '1 where bits differ'], ['Ch: choose', 'choose', 'pick bits from f or g'], ['Maj: majority', 'majority', 'a bit-by-bit vote']];
-      ops.forEach((o, i) => {
-        const p = ease.back(clamp((t - S.w(2, o[1])) / 0.5));
-        if (p <= 0) return;
-        const col = [C.cyan, C.violet, C.pink, C.orange, C.mint][i];
-        E.chip(c, 330 + i * 315, 720, o[0], { col, size: 24, mono: i < 3, a: clamp(p), s: 0.6 + 0.4 * p, w: 270 });
-        E.txt(c, o[2], 330 + i * 315, 784, { size: 20, w: 600, al: 'center', col: C.dim, a: clamp(p) });
+      // input 1: the incoming state
+      const p1 = S.pw(0, 'the incoming state', 0.6);
+      const lx = 110, ly = 240, lw = 760, lh = 400;
+      E.panel(c, lx, ly, lw, lh, { a: p1, tint: C.gold, glow: C.gold, glowA: 0.3, r: 20 });
+      E.txt(c, 'INPUT 1: the incoming state', lx + 30, ly + 44, { size: 28, w: 800, col: C.gold, a: p1 });
+      E.txt(c, '256 bits = 8 words × 32 bits', lx + 30, ly + 84, { size: 22, w: 600, col: C.dim, a: p1 });
+      IVW.forEach((w, i) => {
+        const x = lx + 30 + (i % 4) * 178, y = ly + 120 + Math.floor(i / 4) * 80;
+        const q = clamp(p1 * 8 - i);
+        E.panel(c, x, y, 166, 60, { a: q, r: 8, tint: C.gold, fill: rgba(C.gold, 0.12) });
+        E.txt(c, w, x + 83, y + 30, { size: 22, w: 700, mono: true, al: 'center', col: C.ink, a: q });
       });
+      const pPrev = S.pw(0, "previous block's result", 0.6);
+      E.txt(c, 'the previous block\'s result', lx + 30, ly + 326, { size: 24, w: 700, col: C.ink, a: pPrev });
+      E.txt(c, '(for the first block: the IV, shown here)', lx + 30, ly + 362, { size: 22, w: 600, col: C.dim, a: S.pw(0, 'for the first block', 0.6) });
+      // input 2: the message block
+      const p2 = S.p(1, 0.6);
+      const rx = 1050;
+      E.panel(c, rx, ly, lw, lh, { a: p2, tint: C.cyan, glow: C.cyan, glowA: 0.3, r: 20 });
+      E.txt(c, 'INPUT 2: the message block', rx + 30, ly + 44, { size: 28, w: 800, col: C.cyan, a: p2 });
+      E.txt(c, '512 bits = 16 words × 32 bits', rx + 30, ly + 84, { size: 22, w: 600, col: C.dim, a: p2 });
+      for (let i = 0; i < 16; i++) {
+        const x = rx + 30 + (i % 4) * 178, y = ly + 116 + Math.floor(i / 4) * 52;
+        const q = clamp(p2 * 16 - i);
+        const v = i === 0 ? '61626380' : i === 15 ? '00000018' : '00000000';
+        E.panel(c, x, y, 166, 44, { a: q, r: 6, tint: C.cyan, fill: rgba(C.cyan, i === 0 || i === 15 ? 0.2 : 0.06) });
+        E.txt(c, v, x + 83, y + 22, { size: 20, w: 700, mono: true, al: 'center', col: i === 0 || i === 15 ? C.ink : C.dim, a: q });
+      }
+      E.txt(c, 'new message data: the padded "abc" block', rx + 30, ly + 362, { size: 22, w: 600, col: C.dim, a: S.pw(1, 'new message data', 0.6) });
+      // not the same thing
+      const pn = S.pw(1, 'It is not the state', 0.5, 0, ease.back);
+      E.txt(c, '≠', 960, ly + lh / 2, { size: 90, w: 800, al: 'center', col: C.red, a: clamp(pn) });
+      // both go into the compression function
+      const pf = S.at(0.3, 0.6);
+      E.node(c, 760, 730, 400, 96, 'compression function', { col: S.col, a: pf, size: 28 });
+      E.arrow(c, [[lx + lw / 2, ly + lh + 6], [lx + lw / 2, 778], [756, 778]], p1, { col: C.gold, lw: 3, a: pf });
+      E.arrow(c, [[rx + lw / 2, ly + lh + 6], [rx + lw / 2, 778], [1164, 778]], p2, { col: C.cyan, lw: 3, a: pf });
     },
   };
 
-  // ================================================================ CHOOSE AND MAJORITY
+  // ================================================================ THE MESSAGE SCHEDULE
+  SC.schedule = {
+    head: 'Step 1: the block becomes the {message schedule}',
+    draw(c, S) {
+      const t = S.t;
+      const x0 = 160, cw = 100, y0 = 270;
+      const a0 = S.at(0, 0.6);
+      const pCut = S.pw(0, 'cut it into sixteen words', 0.8);
+      const pVal = S.p(1, 0.6);
+      const p2 = S.p(2, 0.6);
+      const srcs = [15, 10, 2, 1];
+      E.txt(c, 'the 512-bit block, cut into 16 words of 32 bits', x0, y0 - 34, { size: 22, w: 700, col: C.cyan, a: a0 });
+      for (let i = 0; i < 16; i++) {
+        const gap = 8 * pCut;
+        const x = x0 + i * cw + gap / 2;
+        const isSrc = srcs.includes(i);
+        const hl = (i === 0 ? S.pw(1, 'W 0 holds', 0.5) : 0) + (i === 15 ? S.pw(1, 'W 15 holds', 0.5) : 0) + (isSrc ? p2 * (1 - S.p(3, 0.5)) : 0);
+        E.panel(c, x, y0, cw - gap, 70, { a: a0, r: 6, tint: hl > 0 ? C.gold : C.cyan, fill: rgba(hl > 0 ? C.gold : C.cyan, 0.08 + 0.2 * clamp(hl)) });
+        E.txt(c, 'W' + i, x + (cw - gap) / 2, y0 + 22, { size: 17, w: 800, mono: true, al: 'center', col: hl > 0 ? C.gold : C.cyan, a: a0 * pCut });
+        const v = i === 0 ? '61626380' : i === 15 ? '00000018' : '00000000';
+        E.txt(c, v, x + (cw - gap) / 2, y0 + 50, { size: 16, w: 700, mono: true, al: 'center', col: (i === 0 || i === 15) ? C.ink : C.faint, a: a0 * pVal });
+      }
+      E.txt(c, 'W0 = 61 62 63 80: the letters a, b, c and the 80 byte', x0, y0 + 110, { size: 22, w: 600, col: C.ink, a: S.pw(1, 'W 0 holds', 0.5) * (1 - S.p(2, 0.5)) });
+      E.txt(c, 'W15 = 00000018: the length, 24 bits', x0 + 1600, y0 + 110, { size: 22, w: 600, al: 'right', col: C.ink, a: S.pw(1, 'W 15 holds', 0.5) * (1 - S.p(2, 0.5)) });
+      // beat 2: the formula and W17
+      if (p2 > 0) {
+        const d3 = 1 - 0.6 * S.p(3, 0.5);
+        E.txt(c, 'W[t] = σ1(W[t−2]) + W[t−7] + σ0(W[t−15]) + W[t−16]', 960, 420, { size: 32, w: 700, al: 'center', col: C.ink, a: p2 * d3 });
+        E.txt(c, 'σ0, σ1: XOR of two rotations and a shift of the word  ·  + is addition mod 2³²', 960, 462, { size: 21, w: 600, al: 'center', col: C.dim, a: p2 * d3 });
+        const pe = S.pw(2, 'for example', 0.6);
+        E.txt(c, 'W17 = σ1(W15) + W10 + σ0(W2) + W1', 960, 530, { size: 28, w: 700, al: 'center', col: C.gold, a: pe * d3 });
+        E.txt(c, '= σ1(00000018) + 0 + 0 + 0 = 000f0000', 960, 574, { size: 28, w: 700, mono: true, al: 'center', col: C.ink, a: S.pw(2, 'comes out as', 0.6) * d3 });
+        E.txt(c, 'the four source words are highlighted above', 960, 618, { size: 20, w: 600, al: 'center', col: C.gold, a: pe * d3 });
+      }
+      // beat 3: all 64 words, read-only
+      const p3 = S.p(3, 0.6);
+      if (p3 > 0) {
+        const sy = 660, sw = 1600 / 64;
+        const sweep = clamp((t - S.b(3)) / 2.2);
+        for (let i = 0; i < 64; i++) {
+          const show = i < 16 ? 1 : clamp(sweep * 48 - (i - 16));
+          if (show <= 0) continue;
+          const col = i < 16 ? C.cyan : C.violet;
+          E.panel(c, x0 + i * sw + 1.5, sy, sw - 3, 44, { a: p3 * show, r: 3, tint: col, fill: rgba(col, 0.25) });
+        }
+        E.txt(c, 'W0 … W15: the block', x0, sy - 22, { size: 20, w: 700, col: C.cyan, a: p3 });
+        E.txt(c, 'W16 … W63: computed by the formula', x0 + 1600, sy - 22, { size: 20, w: 700, al: 'right', col: C.violet, a: p3 * clamp(sweep * 2) });
+        E.txt(c, 'the message schedule: 64 words, W0 … W63', 960, sy + 80, { size: 24, w: 700, al: 'center', col: C.ink, a: p3 });
+        const pl = S.pw(3, 'never change it', 0.5, 0, ease.back);
+        E.chip(c, 960, 850, 'READ-ONLY: the rounds read it, never change it', { col: C.gold, size: 26, a: clamp(pl), s: 0.7 + 0.3 * pl });
+      }
+    },
+  };
+
+  // ================================================================ 64 ROUNDS OVER a..h
+  SC.rounds = {
+    head: 'Step 2: 64 rounds change only {a … h}',
+    draw(c, S) {
+      const t = S.t;
+      const x0 = 160, sw = 1600 / 64, sy = 250;
+      const a0 = S.at(0, 0.6);
+      // the read-only schedule strip
+      for (let i = 0; i < 64; i++) {
+        const col = i < 16 ? C.cyan : C.violet;
+        E.panel(c, x0 + i * sw + 1.5, sy, sw - 3, 34, { a: a0 * 0.8, r: 3, tint: col, fill: rgba(col, 0.18) });
+      }
+      E.txt(c, 'message schedule W0 … W63 (read-only)', x0, sy - 20, { size: 20, w: 700, col: C.dim, a: a0 });
+      // beat 1: round t reads W[t] and K[t]; a..h update (first four rounds, slowly)
+      const e1 = S.b(2);
+      const inB1 = t >= S.w(1, 'Round t reads') && t < e1;
+      const rt = inB1 ? Math.min(3, Math.floor((t - S.w(1, 'Round t reads')) / 1.6)) : 0;
+      const shift = S.p(2, 0.5);
+      const fadeShift = 1 - S.p(3, 0.5);
+      // working words row
+      const wy = 420;
+      const vals = inB1 ? ABC_ROUNDS[rt + 1] : IVW;
+      const pS = S.p(2, 0.4);
+      const pA = S.pw(2, 'only a and e', 0.5);
+      const hl = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ((i === 0 || i === 4) && pA > 0 ? C.mint : null));
+      E.txt(c, pS > 0 ? 'before round 0' : inB1 ? 'a … h after round ' + rt : 'working words a … h = a copy of the incoming state', BX(0), wy - 22, { size: 20, w: 700, col: C.gold, a: a0 * fadeShift });
+      wordRow(c, BX(0), wy, pS > 0 ? IVW : vals, { a: a0 * fadeShift, col: C.gold, hl: pS > 0 ? hl : null });
+      const pOnly = S.pw(0, 'the only thing', 0.5);
+      E.chip(c, 960, wy + 120, 'the ONLY thing the rounds change', { col: C.gold, size: 24, a: pOnly * (1 - S.p(1, 0.4)) });
+      if (inB1) {
+        const px = x0 + rt * sw + sw / 2;
+        E.arrow(c, [[px, sy + 38], [px, sy + 90], [960, sy + 90], [960, wy - 44]], 1, { col: C.gold, lw: 2.5, a: 0.9 });
+        E.panel(c, x0 + rt * sw, sy - 2, sw, 38, { a: 1, r: 4, tint: C.gold, fill: rgba(C.gold, 0.7) });
+        E.chip(c, 960, wy + 120, 'round ' + rt + ':  reads W' + rt + ' and K' + rt, { col: C.gold, size: 26, mono: true });
+        E.txt(c, 'K' + rt + ' = 0x' + ['428a2f98', '71374491', 'b5c0fbcf', 'e9b5dba5'][rt] + '  (from the cube root of ' + [2, 3, 5, 7][rt] + ')', 960, wy + 176, { size: 21, w: 600, al: 'center', col: C.dim, a: 1 });
+      }
+      const p64 = S.pw(1, "that's why there are 64", 0.5, 0, ease.back);
+      E.chip(c, 960, wy + 236, '64 rounds ↔ 64 schedule words: one each', { col: C.violet, size: 24, a: clamp(p64) * (1 - S.p(2, 0.3)) });
+      // beat 2: the shift, round 0 before and after
+      if (pS > 0) {
+        const ay = 650;
+        E.txt(c, 'after round 0', BX(0), ay - 22, { size: 20, w: 700, col: C.mint, a: pS * fadeShift });
+        const after = ABC_ROUNDS[1];
+        const tSh = S.w(2, 'shift one place');
+        const hl2 = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ((i === 0 || i === 4) ? C.mint : null));
+        for (let i = 0; i < 8; i++) {
+          const isNew = i === 0 || i === 4;
+          const q = isNew ? pA : clamp((t - tSh - [0, 0, 0.5, 1.0, 0, 1.5, 2.0, 2.5][i]) / 0.5);
+          wordRowOne(c, i, ay, q > 0 ? after[i] : '', { a: pS * fadeShift, hl: isNew ? hl2[i] : null, va: q });
+          if (!isNew) E.arrow(c, [[BX(i - 1) + 85, wy + 78], [BX(i) + 85, ay - 6]], q, { col: C.dim, lw: 2.5, a: pS * fadeShift });
+        }
+        E.txt(c, 'new', BX(0) + 85, ay + 100, { size: 20, w: 800, al: 'center', col: C.mint, a: pA * fadeShift });
+        E.txt(c, 'new', BX(4) + 85, ay + 100, { size: 20, w: 800, al: 'center', col: C.mint, a: pA * fadeShift });
+        E.txt(c, 'b ← old a,  c ← old b,  d ← old c,  f ← old e,  g ← old f,  h ← old g', 960, ay + 150, { size: 22, w: 600, al: 'center', col: C.dim, a: clamp((t - tSh) / 0.6) * fadeShift });
+      }
+      // beat 3: why so much work
+      const p3 = S.p(3, 0.6);
+      if (p3 > 0) {
+        E.chip(c, 960, 520, 'the schedule spreads every bit of the block over many words', { col: C.cyan, size: 26, a: p3 });
+        const pm = S.pw(3, 'safety margin', 0.6, 0, ease.back);
+        E.chip(c, 960, 640, 'many rounds = a safety margin', { col: C.violet, size: 26, a: clamp(pm), s: 0.7 + 0.3 * pm });
+        E.txt(c, 'known attacks only break cut-down versions with fewer rounds', 960, 720, { size: 24, w: 600, al: 'center', col: C.dim, a: S.pw(3, 'cut-down versions', 0.6) });
+      }
+    },
+  };
+  function wordRowOne(c, i, y, val, o) {
+    const x = BX(i), bw = 170, col = o.hl || C.blue;
+    E.node(c, x, y, bw, 74, '', { col, a: o.a, hot: o.hl ? 0.6 * clamp(o.va) : 0 });
+    E.txt(c, 'abcdefgh'[i], x + 18, y + 22, { size: 20, w: 800, mono: true, col, a: o.a });
+    if (val) E.txt(c, val, x + bw / 2, y + 48, { size: 24, w: 700, mono: true, al: 'center', col: C.ink, a: o.a * clamp(o.va) });
+  }
+
+  // ================================================================ OPERATIONS, CHOOSE AND MAJORITY
   SC.chmaj = {
-    head: 'Two bit-picking functions: {choose} and {majority}',
+    head: 'Cheap operations, and two helpers: {choose} and {majority}',
     draw(c, S) {
       const t = S.t;
       const cw = 96, chh = 64;
@@ -392,208 +461,195 @@
           const hl = o.hl ? o.hl[i] : 0;
           const show = o.show ? o.show[i] : 1;
           if (show <= 0) continue;
-          const col = o.col || C.faint;
-          E.panel(c, x + i * cw + 4, y + 4, cw - 8, chh - 8, { a: o.a * show, r: 8, tint: hl > 0 ? (o.hcol || C.gold) : col, fill: rgba(hl > 0 ? (o.hcol || C.gold) : C.ink, hl > 0 ? 0.25 * hl : 0.04), glow: hl > 0 ? (o.hcol || C.gold) : null, glowA: 0.5 * hl });
+          const hc = o.hcol || C.gold;
+          E.panel(c, x + i * cw + 4, y + 4, cw - 8, chh - 8, { a: o.a * show, r: 8, tint: hl > 0 ? hc : C.faint, fill: rgba(hl > 0 ? hc : C.ink, hl > 0 ? 0.25 * hl : 0.04), glow: hl > 0 ? hc : null, glowA: 0.5 * hl });
           E.txt(c, bits[i], x + i * cw + cw / 2, y + chh / 2, { size: 32, w: 800, mono: true, al: 'center', col: hl > 0 ? C.ink : C.dim, a: o.a * show });
         }
       }
-      // ---- Choose (left)
-      const aC = S.at(0, 0.6) * (1 - 0.45 * S.p(2, 0.6));
-      const px = 110, py = 230, pw = 820, ph = 640;
-      E.panel(c, px, py, pw, ph, { a: aC, tint: C.orange, r: 22 });
+      // ---- beat 0: the cheap operations (4-bit examples)
+      const aOps = S.at(0, 0.6) * (1 - S.p(1, 0.5));
+      if (aOps > 0) {
+        const ops = [
+          ['addition mod 2³²', 'addition', C.cyan, ['  1101', '+ 0110', '= 1 0011', '→   0011'], 'drop the carry out of the top bit'],
+          ['rotation', 'rotation', C.violet, ['  1011', 'rotate right 1', '= 1101', ''], 'the bit pushed off the end comes back at the front'],
+          ['XOR', 'X OR', C.pink, ['  1100', 'XOR 1010', '= 0110', ''], '1 where the two bits differ'],
+        ];
+        ops.forEach((o, i) => {
+          const p = ease.back(clamp((t - S.w(0, o[1])) / 0.5));
+          if (p <= 0) return;
+          const x = 110 + i * 580, y = 240;
+          E.panel(c, x, y, 540, 470, { a: clamp(p) * aOps, tint: o[2], r: 20 });
+          E.txt(c, o[0], x + 30, y + 46, { size: 30, w: 800, col: o[2], a: clamp(p) * aOps });
+          o[3].forEach((ln, k) => E.txt(c, ln, x + 270, y + 130 + k * 56, { size: 32, w: 700, mono: true, al: 'center', col: k === 3 || (k === 2 && !o[3][3]) ? o[2] : C.ink, a: clamp(p) * aOps }));
+          E.txt(c, o[4], x + 270, y + 410, { size: 21, w: 600, al: 'center', col: C.dim, a: clamp(p) * aOps });
+        });
+        E.txt(c, '4-bit examples; SHA-256 does the same on 32-bit words', 960, 760, { size: 22, w: 600, al: 'center', col: C.dim, a: aOps * S.pw(0, 'X OR', 0.5) });
+        const ph = S.pw(0, 'bit-picking helpers', 0.5, 0, ease.back);
+        E.chip(c, 960, 840, 'plus two bit-picking helpers: choose and majority', { col: C.gold, size: 26, a: clamp(ph) * aOps, s: 0.7 + 0.3 * ph });
+      }
+      // ---- Choose (left), beats 1-3
+      const aC = S.p(1, 0.6) * (1 - 0.45 * S.p(4, 0.6));
+      if (aC <= 0) return;
+      const px = 110, py = 230, pw = 820, ph2 = 650;
+      E.panel(c, px, py, pw, ph2, { a: aC, tint: C.orange, r: 22 });
       E.txt(c, 'Ch(e, f, g): choose', px + 34, py + 46, { size: 30, w: 800, col: C.orange, a: aC });
-      E.txt(c, 'e = 1 → take f\'s bit · e = 0 → take g\'s bit', px + 34, py + 88, { size: 22, w: 600, col: C.dim, a: aC * S.pw(0, 'e has a one', 0.5) });
-      const bx = px + 300, by0 = py + 130;
-      const p1 = S.pw(0, 'e has a one', 0.5), p0 = S.pw(0, 'e has a zero', 0.5);
-      const pa = S.pw(1, 'first two bits', 0.5), pb = S.pw(1, 'last two from g', 0.5);
-      const eB = '1100', fB = '0101', gB = '0011', chB = '0111';
-      bitRow(bx, by0, 'e', eB, { a: aC, hl: [p1 * (1 - p0), p1 * (1 - p0), p0, p0], hcol: C.orange });
-      bitRow(bx, by0 + 90, 'f', fB, { a: aC, hl: [Math.max(p1 * (1 - p0), pa), Math.max(p1 * (1 - p0), pa), 0, 0], hcol: C.cyan });
-      bitRow(bx, by0 + 180, 'g', gB, { a: aC, hl: [0, 0, Math.max(p0, pb), Math.max(p0, pb)], hcol: C.violet });
-      c.save(); c.globalAlpha *= aC * clamp(pa * 2); c.fillStyle = rgba(C.ink, 0.2); c.fillRect(bx - 60, by0 + 268, cw * 4 + 70, 2); c.restore();
-      bitRow(bx, by0 + 290, 'Ch', chB, { a: aC, show: [pa, pa, pb, pb], hl: [pa, pa, pb, pb], hcol: C.orange, lcol: C.orange });
-      // arrows from the chosen bit to the output
+      E.txt(c, 'f here = the sixth working word (not the compression function)', px + 34, py + 86, { size: 21, w: 600, col: C.dim, a: aC * S.pw(1, 'Careful', 0.6) });
+      E.txt(c, 'e = 1 → take f\'s bit  ·  e = 0 → take g\'s bit', px + 34, py + 120, { size: 22, w: 700, col: C.ink, a: aC * S.p(2, 0.5) });
+      const bx = px + 300, by0 = py + 160;
+      const p1 = S.pw(2, 'where e is one', 0.5), p0 = S.pw(2, 'where e is zero', 0.5);
+      const tA = S.w(3, 'The first two columns'), tB = S.w(3, 'The last two');
+      const colP = [clamp((t - tA) / 0.4), clamp((t - tA - 0.8) / 0.4), clamp((t - tB) / 0.4), clamp((t - tB - 0.8) / 0.4)];
+      const inB3 = t >= S.b(3);
+      const eHL = inB3 ? [0, 0, 0, 0] : [p1 * (1 - p0), p1 * (1 - p0), p0, p0];
+      bitRow(bx, by0, 'e', '1100', { a: aC, hl: eHL, hcol: C.orange });
+      bitRow(bx, by0 + 90, 'f', '0101', { a: aC, hl: inB3 ? [colP[0], colP[1], 0, 0] : [p1 * (1 - p0), p1 * (1 - p0), 0, 0], hcol: C.cyan });
+      bitRow(bx, by0 + 180, 'g', '0011', { a: aC, hl: inB3 ? [0, 0, colP[2], colP[3]] : [0, 0, p0, p0], hcol: C.violet });
+      c.save(); c.globalAlpha *= aC * clamp(colP[0] * 2); c.fillStyle = rgba(C.ink, 0.2); c.fillRect(bx - 60, by0 + 268, cw * 4 + 70, 2); c.restore();
+      bitRow(bx, by0 + 290, 'Ch', '0111', { a: aC, show: colP, hl: colP, hcol: C.orange, lcol: C.orange });
       [0, 1, 2, 3].forEach(i => {
-        const p = i < 2 ? pa : pb;
+        const p = colP[i];
         if (p <= 0) return;
         const fromY = i < 2 ? by0 + 90 + chh : by0 + 180 + chh;
         E.arrow(c, [[bx + i * cw + cw / 2 + 30, fromY - 6], [bx + i * cw + cw / 2 + 30, by0 + 290 + 6]], p, { col: i < 2 ? C.cyan : C.violet, lw: 2.5, a: aC * 0.9 });
       });
-      E.txt(c, 'from f', bx + cw, by0 + 410, { size: 20, w: 700, al: 'center', col: C.cyan, a: aC * pa });
-      E.txt(c, 'from g', bx + 3 * cw, by0 + 410, { size: 20, w: 700, al: 'center', col: C.violet, a: aC * pb });
-      const pRes = S.pw(1, 'Choose gives', 0.5, 0, ease.back);
-      E.chip(c, px + pw / 2, py + ph - 50, 'Ch(1100, 0101, 0011) = 0111', { col: C.orange, size: 26, mono: true, a: clamp(pRes) * aC, s: 0.7 + 0.3 * pRes });
-      // ---- Majority (right)
-      const aM = S.p(2, 0.6);
+      E.txt(c, 'e = 1: from f', bx + cw, by0 + 404, { size: 20, w: 700, al: 'center', col: C.cyan, a: aC * colP[0] });
+      E.txt(c, 'e = 0: from g', bx + 3 * cw, by0 + 404, { size: 20, w: 700, al: 'center', col: C.violet, a: aC * colP[2] });
+      const pRes = S.pw(3, 'Choose gives', 0.5, 0, ease.back);
+      E.chip(c, px + pw / 2, py + ph2 - 46, 'Ch(1100, 0101, 0011) = 0111', { col: C.orange, size: 26, mono: true, a: clamp(pRes) * aC, s: 0.7 + 0.3 * pRes });
+      // ---- Majority (right), beat 4
+      const aM = S.p(4, 0.6);
       if (aM <= 0) return;
       const mx = 990, my = 230;
-      E.panel(c, mx, my, pw, ph, { a: aM, tint: C.mint, r: 22, glow: C.mint, glowA: 0.3 });
+      E.panel(c, mx, my, pw, ph2, { a: aM, tint: C.mint, r: 22, glow: C.mint, glowA: 0.3 });
       E.txt(c, 'Maj(a, b, c): majority', mx + 34, my + 46, { size: 30, w: 800, col: C.mint, a: aM });
-      E.txt(c, 'each bit: whatever at least two of the three have', mx + 34, my + 88, { size: 22, w: 600, col: C.dim, a: aM });
-      const mbx = mx + 300, mby = my + 130;
-      const tv = S.w(3, 'four columns vote');
-      const colP = i => clamp((t - tv - i * 0.45) / 0.4);
-      const cols = [0, 1, 2, 3].map(colP);
+      E.txt(c, 'each column: whatever at least two of the three have', mx + 34, my + 86, { size: 21, w: 600, col: C.dim, a: aM });
+      const mbx = mx + 300, mby = my + 160;
+      const tv = S.w(4, 'columns vote');
+      const cols = [0, 1, 2, 3].map(i => clamp((t - tv - i * 0.7) / 0.4));
       const aB = '1100', bB = '1010', cB = '0110', mB = '1110';
-      const ones = [0, 1, 2, 3].map(i => +aB[i] + +bB[i] + +cB[i]);
       const hlFor = s => [0, 1, 2, 3].map(i => (s[i] === mB[i] ? cols[i] : 0));
       bitRow(mbx, mby, 'a', aB, { a: aM, hl: hlFor(aB), hcol: C.mint });
       bitRow(mbx, mby + 90, 'b', bB, { a: aM, hl: hlFor(bB), hcol: C.mint });
       bitRow(mbx, mby + 180, 'c', cB, { a: aM, hl: hlFor(cB), hcol: C.mint });
       c.save(); c.globalAlpha *= aM * clamp(cols[0] * 2); c.fillStyle = rgba(C.ink, 0.2); c.fillRect(mbx - 60, mby + 268, cw * 4 + 70, 2); c.restore();
       bitRow(mbx, mby + 290, 'Maj', mB, { a: aM, show: cols, hl: cols, hcol: C.mint, lcol: C.mint });
-      [0, 1, 2, 3].forEach(i => E.txt(c, ones[i] + ' ones', mbx + i * cw + cw / 2, mby + 410, { size: 19, w: 700, al: 'center', col: C.dim, a: aM * cols[i] }));
-      const pM = S.pw(3, 'majority gives', 0.5, 0, ease.back);
-      E.chip(c, mx + pw / 2, my + ph - 50, 'Maj(1100, 1010, 0110) = 1110', { col: C.mint, size: 26, mono: true, a: clamp(pM) * aM, s: 0.7 + 0.3 * pM });
+      [0, 1, 2, 3].forEach(i => {
+        const ones = +aB[i] + +bB[i] + +cB[i];
+        E.txt(c, ones + ' of 3', mbx + i * cw + cw / 2, mby + 404, { size: 19, w: 700, al: 'center', col: C.dim, a: aM * cols[i] });
+      });
+      const pM = S.pw(4, 'majority gives', 0.5, 0, ease.back);
+      E.chip(c, mx + pw / 2, my + ph2 - 46, 'Maj(1100, 1010, 0110) = 1110', { col: C.mint, size: 26, mono: true, a: clamp(pM) * aM, s: 0.7 + 0.3 * pM });
     },
   };
 
-  // ================================================================ ONE ROUND, TRACED
+  // ================================================================ ROUND 0 FOR "abc"
   SC.round = {
-    head: 'One round, {traced} on "abc"',
+    head: 'Round 0 for "abc", with {real numbers}',
     draw(c, S) {
       const t = S.t;
-      const names = 'abcdefgh';
-      const NEW = ['5d6aebcd', IVW[0], IVW[1], IVW[2], 'fa2a4622', IVW[4], IVW[5], IVW[6]];
-      const bw = 170, gp = 22, x0 = 150;
-      const bxp = i => x0 + i * (bw + gp);
-      const yT = 250, yB = 760, bh = 74;
-      // the eight words before the round
+      const yT = 250, yB = 760;
       const aT = S.at(0, 0.6);
-      const pIV = S.pw(0, 'start as the I V', 0.6);
-      const use1 = S.pw(1, 'First, a sum', 0.5) * (1 - S.p(2, 0.4));
-      const use2 = S.p(2, 0.5) * (1 - S.p(3, 0.4));
-      const useD = S.pw(3, 'e becomes', 0.5) * (1 - S.p(4, 0.4));
-      E.txt(c, 'before', x0 - 20, yT - 20, { size: 20, w: 700, col: C.dim, a: aT });
-      for (let i = 0; i < 8; i++) {
-        const hot = (i >= 4 ? use1 : 0) + (i < 3 ? use2 : 0) + (i === 3 ? useD : 0);
-        E.node(c, bxp(i), yT, bw, bh, '', { col: hot > 0 ? C.gold : S.col, a: aT, hot: 0.7 * hot });
-        E.txt(c, names[i], bxp(i) + 18, yT + 22, { size: 20, w: 800, mono: true, col: hot > 0 ? C.gold : S.col, a: aT });
-        E.txt(c, IVW[i], bxp(i) + bw / 2, yT + 48, { size: 24, w: 700, mono: true, al: 'center', col: C.ink, a: aT * clamp(pIV * 8 - i) });
-      }
-      // beat 1: T1
-      const fade12 = 1 - 0.6 * S.p(4, 0.5);
-      const pT1 = S.p(1, 0.5) * fade12;
+      const use1 = S.pw(0, 'T 1 mixes', 0.5) * (1 - S.p(1, 0.4));
+      const use2 = S.p(1, 0.5) * (1 - S.p(2, 0.4));
+      const hlT = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ((i >= 4 && use1 > 0) || (i < 3 && use2 > 0) ? C.gold : null));
+      E.txt(c, 'before round 0: a … h = the IV', BX(0), yT - 20, { size: 20, w: 700, col: C.dim, a: aT });
+      wordRow(c, BX(0), yT, IVW, { a: aT, col: C.blue, hl: hlT });
+      const fadeTop = 1 - 0.55 * S.p(2, 0.5);
+      // T1
+      const pT1 = S.pw(0, 'two sums', 0.5) * fadeTop;
       if (pT1 > 0) {
-        const terms = [['h', '5be0cd19', 'h, plus'], ['Σ1(e)', '3587272b', 'sigma one'], ['Ch(e,f,g)', '1f85c98c', 'plus choose'], ['K0', '428a2f98', 'K zero'], ['W0', '61626380', 'first message word']];
         const y = 400;
+        const terms = [['h', '5be0cd19'], ['Σ1(e)', '3587272b'], ['Ch(e,f,g)', '1f85c98c'], ['K0', '428a2f98'], ['W0', '61626380']];
+        const t0 = S.w(0, 'T 1 mixes');
         E.txt(c, 'T1 =', 150, y + 22, { size: 30, w: 800, col: C.gold, a: pT1 });
         terms.forEach((tm, i) => {
-          const p = clamp((t - S.w(1, tm[2])) / 0.4);
+          const p = clamp((t - t0 - i * 0.5) / 0.4);
           const x = 330 + i * 250;
           if (i > 0) E.txt(c, '+', x - 36, y + 22, { size: 30, w: 800, al: 'center', col: C.dim, a: pT1 * p });
           E.txt(c, tm[0], x + 80, y, { size: 24, w: 700, al: 'center', col: C.ink, a: pT1 * p });
           E.txt(c, tm[1], x + 80, y + 40, { size: 24, w: 700, mono: true, al: 'center', col: C.dim, a: pT1 * p });
         });
-        const pSum = clamp((t - S.w(1, 'first message word') - 0.8) / 0.5);
+        const pSum = clamp((t - t0 - 3.0) / 0.5);
         E.txt(c, '= 54da50e8', 1580, y + 40, { size: 26, w: 800, mono: true, col: C.gold, a: pT1 * pSum });
-        E.txt(c, 'W0 = the first 4 bytes of the padded block: 61 62 63 80', 1330, y + 86, { size: 20, w: 600, al: 'center', col: C.dim, a: pT1 * S.pw(1, 'first message word', 0.5) });
-        E.txt(c, 'Σ1(e) = (e rotated right by 6) XOR (by 11) XOR (by 25)', 330, y + 86, { size: 20, w: 600, col: C.dim, a: pT1 * S.pw(1, 'three rotations', 0.5) });
+        E.txt(c, 'K0 from the cube root of 2  ·  W0 = the first schedule word (61 62 63 80)', 330, y + 86, { size: 20, w: 600, col: C.dim, a: pT1 * pSum });
       }
-      // beat 2: T2
-      const pT2 = S.p(2, 0.5) * fade12;
+      // T2
+      const pT2 = S.p(1, 0.5) * fadeTop;
       if (pT2 > 0) {
         const y = 560;
         E.txt(c, 'T2 =', 150, y + 22, { size: 30, w: 800, col: C.gold, a: pT2 });
-        const t2 = [['Σ0(a)', 'ce20b47e', 'sigma zero'], ['Maj(a,b,c)', '3a6fe667', 'plus majority']];
-        t2.forEach((tm, i) => {
-          const p = clamp((t - S.w(2, tm[2])) / 0.4);
+        [['Σ0(a)', 'ce20b47e'], ['Maj(a,b,c)', '3a6fe667']].forEach((tm, i) => {
+          const p = clamp((t - S.b(1) - 0.3 - i * 0.6) / 0.4);
           const x = 330 + i * 250;
           if (i > 0) E.txt(c, '+', x - 36, y + 22, { size: 30, w: 800, al: 'center', col: C.dim, a: pT2 * p });
           E.txt(c, tm[0], x + 80, y, { size: 24, w: 700, al: 'center', col: C.ink, a: pT2 * p });
           E.txt(c, tm[1], x + 80, y + 40, { size: 24, w: 700, mono: true, al: 'center', col: C.dim, a: pT2 * p });
         });
-        const pS2 = clamp((t - S.w(2, 'plus majority') - 0.9) / 0.5);
-        E.txt(c, '= 08909ae5', 830, y + 40, { size: 26, w: 800, mono: true, col: C.gold, a: pT2 * pS2 });
-        E.txt(c, 'Σ0(a): a rotated by 2, 13 and 22, XORed', 1130, y + 40, { size: 20, w: 600, col: C.dim, a: pT2 * pS2 });
+        E.txt(c, '= 08909ae5', 830, y + 40, { size: 26, w: 800, mono: true, col: C.gold, a: pT2 * clamp((t - S.b(1) - 1.6) / 0.5) });
+        const ps = S.pw(1, 'scrambled copy', 0.5);
+        E.txt(c, 'Σ0(a) = a rotated by 2, 13 and 22, XORed', 1130, y + 10, { size: 21, w: 600, col: C.ink, a: pT2 * ps });
+        E.txt(c, 'Σ1(e) = e rotated by 6, 11 and 25, XORed', 1130, y + 44, { size: 21, w: 600, col: C.ink, a: pT2 * ps });
       }
-      // beats 3-4: the eight words after the round
-      const pAfter = S.p(3, 0.5);
-      if (pAfter <= 0) return;
-      E.txt(c, 'after', x0 - 20, yB - 20, { size: 20, w: 700, col: C.dim, a: pAfter });
-      const pA = S.pw(3, 'a becomes', 0.5, 0, ease.back), pE = S.pw(3, 'e becomes', 0.5, 0, ease.back);
-      const tSh = S.w(4, 'shift one place');
+      // the result
+      const pR = S.p(2, 0.5);
+      if (pR <= 0) return;
+      E.txt(c, 'after round 0', BX(0), yB - 20, { size: 20, w: 700, col: C.mint, a: pR });
+      const pA = S.pw(2, 'The new a', 0.5, 0, ease.back), pE = S.pw(2, 'The new e', 0.5, 0, ease.back);
+      const tSh = S.w(2, 'other six shift');
+      const after = ABC_ROUNDS[1];
       for (let i = 0; i < 8; i++) {
         const isNew = i === 0 || i === 4;
-        const p = isNew ? (i === 0 ? pA : pE) : clamp((t - tSh - (i % 4) * 0.25) / 0.7);
-        E.node(c, bxp(i), yB, bw, bh, '', { col: isNew ? C.mint : S.col, a: pAfter * (0.35 + 0.65 * clamp(p)), hot: isNew ? 0.6 * clamp(p) : 0 });
-        E.txt(c, names[i], bxp(i) + 18, yB + 22, { size: 20, w: 800, mono: true, col: isNew ? C.mint : S.col, a: pAfter });
-        if (!isNew && p > 0 && p < 1) {
-          // the old value slides down from the word on its left
-          const x = lerp(bxp(i - 1) + bw / 2, bxp(i) + bw / 2, ease.inOut(p));
-          const y = lerp(yT + 48, yB + 48, ease.inOut(p));
-          E.txt(c, NEW[i], x, y, { size: 24, w: 700, mono: true, al: 'center', col: C.ink, a: pAfter });
-        } else if (p >= 1 || (isNew && p > 0)) {
-          E.txt(c, NEW[i], bxp(i) + bw / 2, yB + 48, { size: 24, w: 700, mono: true, al: 'center', col: isNew ? C.mint : C.ink, a: pAfter * clamp(p) });
-        }
+        const q = isNew ? (i === 0 ? pA : pE) : clamp((t - tSh - (i % 4) * 0.2) / 0.5);
+        wordRowOne(c, i, yB, after[i], { a: pR, hl: isNew ? C.mint : null, va: q });
       }
-      E.txt(c, 'a = T1 + T2', bxp(0) + bw / 2, yB + bh + 26, { size: 20, w: 700, al: 'center', col: C.mint, a: pAfter * clamp(pA) });
-      E.txt(c, 'e = d + T1', bxp(4) + bw / 2, yB + bh + 26, { size: 20, w: 700, al: 'center', col: C.mint, a: pAfter * clamp(pE) });
-      const pDone = S.pw(4, 'one round of 64', 0.5, 0, ease.back);
-      E.chip(c, 1500, 680, 'round 1 of 64 done', { col: S.col, size: 24, a: clamp(pDone), s: 0.7 + 0.3 * pDone });
-      E.txt(c, 'old d and h are used up', 700, 690, { size: 22, w: 600, al: 'center', col: C.dim, a: clamp((t - tSh - 1.2) / 0.5) });
+      E.txt(c, 'a = T1 + T2', BX(0) + 85, yB + 100, { size: 20, w: 700, al: 'center', col: C.mint, a: pR * clamp(pA) });
+      E.txt(c, 'e = d + T1', BX(4) + 85, yB + 100, { size: 20, w: 700, al: 'center', col: C.mint, a: pR * clamp(pE) });
+      E.txt(c, '(b, c, d, f, g, h: shifted copies)', BX(6), yB + 100, { size: 20, w: 600, al: 'center', col: C.dim, a: pR * clamp((t - tSh) / 0.5) });
     },
   };
 
   // ================================================================ THE FEED-FORWARD
   SC.feedfwd = {
-    head: 'The {feed-forward} makes f one-way',
+    head: 'The {feed-forward}: add the incoming state back',
     draw(c, S) {
       const t = S.t;
-      const out3 = 1 - S.p(3, 0.6);
-      const a0 = S.at(0, 0.6) * out3;
-      if (a0 > 0) {
-        const y = 330;
-        E.chip(c, 260, y, 'incoming state', { col: C.gold, size: 24, a: a0, w: 260 });
-        E.txt(c, 'a = 6a09e667', 260, y + 50, { size: 20, w: 700, mono: true, al: 'center', col: C.dim, a: a0 });
-        E.arrow(c, [[392, y], [520, y]], S.at(0.3, 0.6), { col: C.gold, lw: 3, a: a0 });
-        E.node(c, 524, y - 50, 300, 100, '64 rounds', { col: S.col, a: a0, size: 30 });
-        E.arrow(c, [[828, y], [950, y]], S.at(0.6, 0.6), { col: S.col, lw: 3, a: a0 });
-        E.chip(c, 1060, y, 'after rounds', { col: S.col, size: 24, a: a0, w: 210 });
-        E.txt(c, 'a = 506e3058', 1060, y + 50, { size: 20, w: 700, mono: true, al: 'center', col: C.dim, a: a0 });
-        const pF = S.pw(0, 'adds the incoming state', 0.6);
-        E.txt(c, '+', 1215, y, { size: 44, w: 800, al: 'center', col: C.ink, a: a0 * pF });
-        E.arrow(c, [[260, y - 30], [260, 236], [1215, 236], [1215, y - 34]], pF, { col: C.gold, lw: 2.5, a: a0, dash: [10, 7], dashOff: -t * 30 });
-        E.txt(c, 'feed-forward: add the incoming state back', 740, 222, { size: 20, w: 700, al: 'center', col: C.gold, a: a0 * pF });
-        E.txt(c, '=', 1290, y, { size: 44, w: 800, al: 'center', col: C.ink, a: a0 * pF });
-        E.chip(c, 1500, y, 'new state', { col: C.mint, size: 24, a: a0 * pF, w: 300 });
-        E.txt(c, 'a = ba7816bf', 1500, y + 50, { size: 20, w: 700, mono: true, al: 'center', col: C.mint, a: a0 * pF });
-        E.txt(c, 'word by word, mod 2³²: 6a09e667 + 506e3058 = ba7816bf, the first word of SHA-256("abc")', 960, 430, { size: 20, w: 600, al: 'center', col: C.dim, a: a0 * S.pw(0, 'word by word', 0.6) });
-      }
-      // beat 1: rounds run backwards
-      const p1 = S.p(1, 0.6) * out3;
+      const a0 = S.at(0, 0.6);
+      const FIN = ABC_ROUNDS[64];
+      const OUT = FIN.map((x, i) => HEXW((parseInt(x, 16) + parseInt(IVW[i], 16)) >>> 0));
+      const rows = [['the incoming state (here the IV)', IVW, C.gold, 250, 'add the incoming state'], ['a … h after round 63', FIN, C.blue, 390, 'the final a to h'], ['= the new state', OUT, C.mint, 560, 'Word by word']];
+      const p1 = S.p(1, 0.5);
+      rows.forEach((r, k) => {
+        const p = k === 2 ? S.pw(1, r[4], 0.6) : S.pw(0, r[4], 0.6);
+        if (p <= 0) return;
+        E.txt(c, r[0], BX(0), r[3] - 20, { size: 20, w: 700, col: r[2], a: p });
+        const hl = [0, 1, 2, 3, 4, 5, 6, 7].map(i => (i === 0 && p1 > 0 ? r[2] : null));
+        wordRow(c, BX(0), r[3], r[1], { a: p * (1 - 0.5 * S.p(2, 0.5)), col: r[2], hl });
+      });
+      const pPlus = S.pw(0, 'the final a to h', 0.5);
+      E.txt(c, '+', 100, 360, { size: 54, w: 800, al: 'center', col: C.ink, a: pPlus });
+      c.save(); c.globalAlpha *= S.pw(1, 'Word by word', 0.5); c.fillStyle = rgba(C.ink, 0.25); c.fillRect(BX(0), 520, 8 * 192 - 22, 2); c.restore();
+      const pNot = S.pw(0, 'Not the message block', 0.5, 0, ease.back);
+      E.chip(c, 960, 492, 'the 8-word incoming state, NOT the 16-word message block', { col: C.red, size: 22, a: clamp(pNot) * (1 - S.p(1, 0.4)) });
       if (p1 > 0) {
-        const y = 560;
-        const xs = [300, 620, 940, 1260, 1580];
-        const labs = ['state', 'round 1', 'round 2', '…', 'after 64'];
-        xs.forEach((x, i) => E.chip(c, x, y, labs[i], { col: i === 0 ? C.gold : S.col, size: 22, a: p1, w: 190 }));
-        const pb = S.pw(1, 'runs backwards', 1.6, 0, ease.inOut);
-        for (let i = 0; i < 4; i++) {
-          E.arrow(c, [[xs[i] + 100, y - 14], [xs[i + 1] - 100, y - 14]], 1, { col: C.dim, lw: 2, a: p1 * 0.6 });
-          const q = clamp(pb * 4 - (3 - i));
-          E.arrow(c, [[xs[i + 1] - 100, y + 16], [xs[i] + 100, y + 16]], q, { col: C.red, lw: 2.5, a: p1 });
-        }
-        E.txt(c, 'block known → every round can be undone', 960, y + 66, { size: 22, w: 700, al: 'center', col: C.red, a: p1 * pb });
-        E.txt(c, 'b, c, d, f, g, h give back the old a, b, c, e, f, g; subtraction gives T1, T2, the old d and h', 960, y + 104, { size: 19, w: 600, al: 'center', col: C.dim, a: p1 * S.pw(1, 'subtraction', 0.6) });
+        const pc = S.pw(1, 'the first words add up', 0.6);
+        E.txt(c, '6a09e667 + 506e3058 = ba7816bf  (mod 2³²)', 960, 690, { size: 30, w: 700, mono: true, al: 'center', col: C.ink, a: p1 * pc * (1 - S.p(2, 0.5)) });
+        E.txt(c, 'SHA-256("abc") = ba7816bf 8f01cfea 414140de 5dae2223 …', 960, 740, { size: 24, w: 700, mono: true, al: 'center', col: C.mint, a: p1 * S.pw(1, 'the first word of', 0.6) * (1 - S.p(2, 0.5)) });
       }
-      // beat 2: with and without
-      const p2 = S.p(2, 0.6) * out3;
+      // beat 2: why
+      const p2 = S.p(2, 0.6);
       if (p2 > 0) {
-        const y = 760;
-        E.panel(c, 150, y - 46, 780, 92, { a: p2, tint: C.red, r: 16 });
-        E.txt(c, 'without: output + block → the input state', 540, y, { size: 24, w: 700, al: 'center', col: C.red, a: p2 });
-        const pw = S.pw(2, 'With it', 0.6, 0, ease.back);
-        E.panel(c, 990, y - 46, 780, 92, { a: clamp(pw) * p2, tint: C.mint, glow: C.mint, glowA: 0.5, r: 16 });
-        E.txt(c, 'with: state + rounds(state), one-way', 1380, y, { size: 24, w: 700, al: 'center', col: C.mint, a: clamp(pw) * p2 });
-      }
-      // beat 3: SHA-512
-      const p3 = S.p(3, 0.6);
-      if (p3 > 0) {
-        const rows = [
-          ['Word size', '32 bits', '64 bits'], ['Block', '512 bits (16 words)', '1024 bits (16 words)'], ['State and digest', '256 bits (8 words)', '512 bits (8 words)'],
-          ['Length field in padding', '64 bits', '128 bits'], ['Rounds in f', '64', '80'],
-        ].map((r, i) => ({ cells: r, a: clamp((t - S.b(3) - 0.3 - i * 0.3) / 0.5), hl: i === 4 ? C.violet : null, hlA: 0.25 * S.pw(3, '80 rounds', 0.5) }));
-        E.table(c, 360, 300, [{ w: 440 }, { w: 400 }, { w: 400 }], rows, { header: ['', 'SHA-256', 'SHA-512'], rh: 76, size: 28, a: p3 });
+        const y = 720;
+        const xs = [300, 620, 940, 1260, 1580];
+        const labs = ['incoming state', 'round 0', 'round 1', '…', 'round 63'];
+        xs.forEach((x, i) => E.chip(c, x, y, labs[i], { col: i === 0 ? C.gold : C.blue, size: 22, a: p2, w: 200 }));
+        const pb = S.pw(2, 'run backwards', 1.6, 0, ease.inOut);
+        for (let i = 0; i < 4; i++) {
+          E.arrow(c, [[xs[i] + 104, y - 14], [xs[i + 1] - 104, y - 14]], 1, { col: C.dim, lw: 2, a: p2 * 0.6 });
+          E.arrow(c, [[xs[i + 1] - 104, y + 16], [xs[i] + 104, y + 16]], clamp(pb * 4 - (3 - i)), { col: C.red, lw: 2.5, a: p2 });
+        }
+        E.txt(c, 'knowing W0 … W63, every round can be undone', 960, y + 60, { size: 22, w: 700, al: 'center', col: C.red, a: p2 * pb });
+        const pw = S.pw(2, 'Adding the state back', 0.6, 0, ease.back);
+        E.chip(c, 960, 856, 'adding the incoming state back makes the compression function one-way', { col: C.mint, size: 24, a: clamp(pw), s: 0.7 + 0.3 * pw });
       }
     },
   };
@@ -794,7 +850,7 @@
         if (p <= 0) return;
         E.chip(c, x + 1200 + 200, y + rh * (i + 1) + rh / 2, r[2], { col: r[3], size: 22, a: clamp(p), s: 0.6 + 0.4 * p, w: 200 });
       });
-      const p3 = S.pw(3, 'gives no message', 0.6, 0, ease.back);
+      const p3 = S.pw(3, 'usefully extended', 0.6, 0, ease.back);
       E.chip(c, E.W / 2, 866, 'extending the outer hash gives SHA-256(inner || pad || extra): not a double hash of anything', { col: C.violet, size: 22, a: clamp(p3), s: 0.7 + 0.3 * p3 });
     },
   };
@@ -856,14 +912,14 @@
       c.restore();
       const recap = [
         ['pad: 80, zeros, 64-bit length', 'Blocks'], ['512-bit blocks', 'Blocks'], ['state(i) = f(state(i-1), block i)', 'a chain'], ['IV from roots of primes', 'a chain'],
-        ['64 rounds: add, rotate, XOR, Ch, Maj', 'cheap rounds'], ['feed-forward: one-way', 'a feed-forward'], ['digest = whole state: extendable', 'so it extends'], ['sponge, truncation, BLAKE: not', 'sponges hide'],
+        ['64 rounds: add, rotate, XOR, Ch, Maj', 'cheap rounds'], ['feed-forward: one-way', 'a feed-forward'], ['digest = whole state: extendable', 'whole state'], ['sponge, truncation, BLAKE: not', 'whole state'],
       ];
       recap.forEach((r, i) => {
         const p = ease.back(clamp((t - S.w(0, r[1]) - (i % 2) * 0.15) / 0.5));
         const row = i < 4 ? 0 : 1, k = i % 4;
         E.chip(c, E.W / 2 + (k - 1.5) * 430, 520 + row * 80, r[0], { col: PAL[i % 6], size: 21, a: clamp(p), s: 0.6 + 0.4 * p, hollow: true, w: 410 });
       });
-      E.txt(c, 'Cryptography for Programmers  ·  Lecture 4  ·  Inside SHA-256', E.W / 2, 760, { size: 24, w: 600, al: 'center', col: C.dim, a: clamp((t - S.w(0, 'sponges hide') - 0.6) / 0.8), ls: 2 });
+      E.txt(c, 'Cryptography for Programmers  ·  Lecture 4  ·  Inside SHA-256', E.W / 2, 760, { size: 24, w: 600, al: 'center', col: C.dim, a: clamp((t - S.w(0, 'whole state') - 0.6) / 0.8), ls: 2 });
     },
   };
 })();

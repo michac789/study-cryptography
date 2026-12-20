@@ -1,0 +1,51 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">One key press on Enigma: the path of the current</text>
+  <rect class="b" x="10" y="36" width="70" height="128" rx="6"/>
+  <rect class="b" x="115" y="36" width="60" height="128" rx="6"/>
+  <rect class="b" x="210" y="36" width="60" height="128" rx="6"/>
+  <rect class="a" x="305" y="36" width="60" height="128" rx="6"/>
+  <rect class="b" x="400" y="36" width="70" height="128" rx="6"/>
+  <rect class="b" x="505" y="36" width="125" height="52" rx="6"/>
+  <rect class="g" x="505" y="112" width="125" height="52" rx="6"/>
+  <g text-anchor="middle">
+    <text x="45" y="98" class="h">Reflector</text>
+    <text x="145" y="98" class="h">Rotor L</text>
+    <text x="240" y="98" class="h">Rotor M</text>
+    <text x="335" y="92" class="h">Rotor R</text>
+    <text x="335" y="110" class="s ac">steps</text>
+    <text x="435" y="98" class="h">Plugboard</text>
+    <text x="567" y="60" class="h">Key A pressed</text>
+    <text x="567" y="78" class="s">(R steps first)</text>
+    <text x="567" y="136" class="h">Lamp F lights</text>
+    <text x="567" y="154" class="s">never lamp A</text>
+  </g>
+  <g class="ln acc">
+    <path d="M 505 62 L 472 62" marker-end="url(#ara)"/>
+    <path d="M 400 62 L 367 62" marker-end="url(#ara)"/>
+    <path d="M 305 62 L 272 62" marker-end="url(#ara)"/>
+    <path d="M 210 62 L 177 62" marker-end="url(#ara)"/>
+    <path d="M 115 62 L 82 62" marker-end="url(#ara)"/>
+  </g>
+  <g class="ln gl">
+    <path d="M 80 138 L 113 138" marker-end="url(#ar)"/>
+    <path d="M 175 138 L 208 138" marker-end="url(#ar)"/>
+    <path d="M 270 138 L 303 138" marker-end="url(#ar)"/>
+    <path d="M 365 138 L 398 138" marker-end="url(#ar)"/>
+    <path d="M 470 138 L 503 138" marker-end="url(#ar)"/>
+  </g>
+  <text x="488" y="52" text-anchor="middle" class="s ac">in</text>
+  <text x="488" y="156" text-anchor="middle" class="s gd">out</text>
+  <g text-anchor="middle" class="s">
+    <text x="45" y="184">pairs letters,</text>
+    <text x="45" y="199">sends it back</text>
+    <text x="192" y="184">fixed wiring</text>
+    <text x="192" y="199">scrambles letters</text>
+    <text x="335" y="184" class="ac">1 step per</text>
+    <text x="335" y="199" class="ac">key press</text>
+    <text x="435" y="184">swaps pairs</text>
+    <text x="435" y="199">(usually 10)</text>
+    <text x="567" y="184">same settings:</text>
+    <text x="567" y="199">key F lights A</text>
+  </g>
+  <text x="10" y="232" class="s">The way back always uses a different wire from the way in, so a letter <tspan class="ac">never encrypts to itself</tspan>.</text>
+</svg>

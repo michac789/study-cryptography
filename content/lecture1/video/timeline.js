@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[1] = {
  "lecture": 1,
  "title": "Classical Ciphers",
- "duration": 328.694,
+ "duration": 435.136,
  "chapters": [
   {
    "id": "intro",
@@ -26,31 +26,31 @@
    "color": "#f0b349",
    "style": "fault",
    "start": 114.92,
-   "end": 157.144
+   "end": 173.168
   },
   {
    "id": "otp",
    "title": "The one-time pad",
    "color": "#a99bf5",
    "style": "flink",
-   "start": 158.044,
-   "end": 223.064
+   "start": 174.068,
+   "end": 239.088
   },
   {
    "id": "hist",
    "title": "Enigma & Kerckhoffs",
    "color": "#7aa7f5",
    "style": "spark",
-   "start": 223.964,
-   "end": 278.105
+   "start": 239.988,
+   "end": 375.825
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 279.005,
-   "end": 328.694
+   "start": 376.725,
+   "end": 435.136
   }
  ],
  "scenes": [
@@ -252,32 +252,44 @@
   {
    "id": "vigbreak",
    "chapter": "vig",
-   "title": "Why the repeating key leaks",
+   "title": "Finding the key length",
    "start": 132.527,
-   "end": 157.144,
+   "end": 173.168,
    "beats": [
     {
-     "text": "But the key repeats every five letters.",
-     "tts": "But the key repeats every five letters.",
+     "text": "But the key repeats, so the same word under the same key letters encrypts the same way.",
+     "tts": "But the key repeats, so the same word under the same key letters encrypts the same way.",
      "start": 133.527,
-     "dur": 2.432
+     "dur": 5.172
     },
     {
-     "text": "Take every fifth letter: that column was shifted by the same key letter. It's just a Caesar cipher.",
-     "tts": "Take every fifth letter: that column was shifted by the same key letter. It's just a Caesar cipher.",
-     "start": 136.559,
-     "dur": 5.966
+     "text": "Here, THE becomes ELQ three times: 15 and 25 letters apart.",
+     "tts": "Here, the word the becomes E L Q three times: fifteen and twenty-five letters apart.",
+     "start": 139.299,
+     "dur": 5.789
     },
     {
-     "text": "Find the key length, then break each column with frequency analysis. Codebreakers did exactly this in the eighteen hundreds.",
-     "tts": "Find the key length, then break each column with frequency analysis. Codebreakers did exactly this in the eighteen hundreds.",
-     "start": 143.125,
-     "dur": 7.901
+     "text": "So the key length divides both distances. Their common factor is 5: a five-letter key. This is the Kasiski method.",
+     "tts": "So the key length divides both distances. Their common factor is five: a five-letter key. This is the Kasiski method.",
+     "start": 145.687,
+     "dur": 8.099
+    },
+    {
+     "text": "Split the ciphertext into five columns. Each column was shifted by one key letter: it's just a Caesar cipher.",
+     "tts": "Split the ciphertext into five columns. Each column was shifted by one key letter: it's just a Caesar cipher.",
+     "start": 154.386,
+     "dur": 7.355
+    },
+    {
+     "text": "Break each column with frequency analysis, and the key LEMON appears.",
+     "tts": "Break each column with frequency analysis, and the key, lemon, appears.",
+     "start": 162.341,
+     "dur": 4.709
     },
     {
      "text": "Lesson three: a repeating key leaks. Never reuse key material.",
      "tts": "Lesson three: a repeating key leaks. Never reuse key material.",
-     "start": 151.626,
+     "start": 167.65,
      "dur": 4.418
     }
    ]
@@ -286,25 +298,25 @@
    "id": "xor",
    "chapter": "otp",
    "title": "XOR",
-   "start": 158.044,
-   "end": 178.554,
+   "start": 174.068,
+   "end": 194.578,
    "beats": [
     {
      "text": "Computers work with bits, and their favourite way to mix in a key is XOR: one if the bits differ, zero if they match.",
      "tts": "Computers work with bits, and their favourite way to mix in a key is ex-or: one if the bits differ, zero if they match.",
-     "start": 159.044,
+     "start": 175.068,
      "dur": 7.258
     },
     {
      "text": "XOR the letter H with the key byte K, and you get three.",
      "tts": "Ex-or the letter H with the key byte K, and you get three.",
-     "start": 166.902,
+     "start": 182.926,
      "dur": 3.525
     },
     {
      "text": "XOR with the same key again, and the H comes back. Encrypting and decrypting are the same operation.",
      "tts": "Ex-or with the same key again, and the H comes back. Encrypting and decrypting are the same operation.",
-     "start": 171.027,
+     "start": 187.051,
      "dur": 6.427
     }
    ]
@@ -313,31 +325,31 @@
    "id": "otp",
    "chapter": "otp",
    "title": "Perfect secrecy",
-   "start": 178.554,
-   "end": 206.128,
+   "start": 194.578,
+   "end": 222.151,
    "beats": [
     {
      "text": "The one-time pad XORs the message with a truly random key, as long as the message.",
      "tts": "The one-time pad ex-ors the message with a truly random key, as long as the message.",
-     "start": 179.554,
+     "start": 195.578,
      "dur": 4.976
     },
     {
      "text": "Claude Shannon proved it has perfect secrecy: the ciphertext reveals nothing about the message except its length.",
      "tts": "Claude Shannon proved it has perfect secrecy: the ciphertext reveals nothing about the message except its length.",
-     "start": 185.13,
+     "start": 201.154,
      "dur": 6.507
     },
     {
      "text": "Any message of that length is possible: with the right pad, the same ciphertext decrypts to anything.",
      "tts": "Any message of that length is possible: with the right pad, the same ciphertext decrypts to anything.",
-     "start": 192.237,
+     "start": 208.261,
      "dur": 6.055
     },
     {
      "text": "The catch: the key is as long as the message, must be shared in advance, and must never be used twice.",
      "tts": "The catch: the key is as long as the message, must be shared in advance, and must never be used twice.",
-     "start": 198.892,
+     "start": 214.916,
      "dur": 6.135
     }
    ]
@@ -346,58 +358,142 @@
    "id": "reuse",
    "chapter": "otp",
    "title": "Never reuse the pad",
-   "start": 206.128,
-   "end": 223.064,
+   "start": 222.151,
+   "end": 239.088,
    "beats": [
     {
      "text": "Reuse a pad, and the key cancels out: C one XOR C two equals P one XOR P two.",
      "tts": "Reuse a pad, and the key cancels out: C one ex-or C two equals P one ex-or P two.",
-     "start": 207.128,
+     "start": 223.151,
      "dur": 6.172
     },
     {
      "text": "Guess a word in one message, and the matching part of the other appears.",
      "tts": "Guess a word in one message, and the matching part of the other appears.",
-     "start": 213.899,
+     "start": 229.923,
      "dur": 3.627
     },
     {
      "text": "Reused Soviet pads were read this way, in the Venona project.",
      "tts": "Reused Soviet pads were read this way, in the Venona project.",
-     "start": 218.126,
+     "start": 234.15,
      "dur": 3.838
+    }
+   ]
+  },
+  {
+   "id": "enigmaPath",
+   "chapter": "hist",
+   "title": "Inside Enigma",
+   "start": 239.988,
+   "end": 274.554,
+   "beats": [
+    {
+     "text": "Enigma, the German cipher machine of the Second World War, is an electric circuit. Here's a simplified one, with eight letters instead of 26.",
+     "tts": "Enigma, the German cipher machine of the Second World War, is an electric circuit. Here's a simplified one, with eight letters instead of twenty-six.",
+     "start": 240.988,
+     "dur": 9.34
+    },
+    {
+     "text": "Press A. The current first passes the plugboard, which swaps pairs of letters: here, A and D.",
+     "tts": "Press A. The current first passes the plugboard, which swaps pairs of letters: here, A and D.",
+     "start": 250.927,
+     "dur": 6.196
+    },
+    {
+     "text": "Then it runs through three rotors: wheels whose fixed internal wiring scrambles the letters.",
+     "tts": "Then it runs through three rotors: wheels whose fixed internal wiring scrambles the letters.",
+     "start": 257.723,
+     "dur": 5.405
+    },
+    {
+     "text": "The reflector pairs letters and sends the current back through the rotors, by a different route.",
+     "tts": "The reflector pairs letters and sends the current back through the rotors, by a different route.",
+     "start": 263.728,
+     "dur": 4.998
+    },
+    {
+     "text": "Through the plugboard again, and a lamp lights: A is encrypted as F.",
+     "tts": "Through the plugboard again, and a lamp lights: A is encrypted as F.",
+     "start": 269.327,
+     "dur": 4.128
+    }
+   ]
+  },
+  {
+   "id": "enigmaStep",
+   "chapter": "hist",
+   "title": "Stepping rotors",
+   "start": 274.554,
+   "end": 315.57,
+   "beats": [
+    {
+     "text": "But every key press first turns the right rotor one step. Press A again: the wiring has moved, and now A becomes C.",
+     "tts": "But every key press first turns the right rotor one step. Press A again: the wiring has moved, and now A becomes C.",
+     "start": 275.554,
+     "dur": 7.455
+    },
+    {
+     "text": "The other rotors turn over like an odometer, so the pattern repeats only after about 17,000 letters.",
+     "tts": "The other rotors turn over like an odometer, so the pattern repeats only after about seventeen thousand letters.",
+     "start": 283.609,
+     "dur": 6.878
+    },
+    {
+     "text": "The key is the daily setting: rotor choice and order, start positions, plugboard pairs. About 1.6 \u00d7 10\u00b2\u2070 choices.",
+     "tts": "The key is the daily setting: rotor choice and order, start positions, plugboard pairs. About one point six times ten to the twenty choices.",
+     "start": 291.087,
+     "dur": 9.259
+    },
+    {
+     "text": "The reflector makes Enigma its own inverse: with the same settings, typing C lights A. Decrypting is just encrypting again.",
+     "tts": "The reflector makes Enigma its own inverse: with the same settings, typing C lights A. Decrypting is just encrypting again.",
+     "start": 300.946,
+     "dur": 7.234
+    },
+    {
+     "text": "And the current never comes back on the wire it went in on, so a letter can never encrypt to itself.",
+     "tts": "And the current never comes back on the wire it went in on, so a letter can never encrypt to itself.",
+     "start": 308.78,
+     "dur": 5.69
     }
    ]
   },
   {
    "id": "enigma",
    "chapter": "hist",
-   "title": "Enigma",
-   "start": 223.964,
-   "end": 256.598,
+   "title": "How Enigma was broken",
+   "start": 315.57,
+   "end": 354.318,
    "beats": [
     {
-     "text": "Enigma, the German rotor machine of the Second World War, changed its substitution with every key press.",
-     "tts": "Enigma, the German rotor machine of the Second World War, changed its substitution with every key press.",
-     "start": 224.964,
-     "dur": 6.391
+     "text": "Even so, Polish mathematicians led by Marian Rejewski broke Enigma in the 1930s.",
+     "tts": "Even so, Polish mathematicians led by Marian Ray-yev-ski broke Enigma in the nineteen thirties.",
+     "start": 316.57,
+     "dur": 6.286
     },
     {
-     "text": "It had an enormous number of settings, yet Polish mathematicians, then Alan Turing and the codebreakers at Bletchley Park, broke it.",
-     "tts": "It had an enormous number of settings, yet Polish mathematicians, then Alan Turing and the codebreakers at Bletchley Park, broke it.",
-     "start": 231.955,
-     "dur": 7.913
+     "text": "At Bletchley Park, Alan Turing then designed the bombe, a machine that raced through rotor settings.",
+     "tts": "At Bletchley Park, Alan Turing then designed the bombe, a machine that raced through rotor settings.",
+     "start": 323.457,
+     "dur": 5.95
     },
     {
-     "text": "They used guessed plaintext, called cribs, operator mistakes, and a design flaw: a letter never encrypted to itself.",
-     "tts": "They used guessed plaintext, called cribs, operator mistakes, and a design flaw: a letter never encrypted to itself.",
-     "start": 240.468,
-     "dur": 7.711
+     "text": "It needed a crib: a guessed word, like WETTER, German for weather. The flaw says where it can't sit: wherever a letter matches the ciphertext.",
+     "tts": "It needed a crib: a guessed word, like vetter, German for weather. The flaw says where it can't sit: wherever a letter matches the ciphertext.",
+     "start": 330.007,
+     "dur": 8.563
+    },
+    {
+     "text": "Here, eight of ten places are ruled out at once. The bombe then rejected every setting that contradicted the crib.",
+     "tts": "Here, eight of ten places are ruled out at once. The bombe then rejected every setting that contradicted the crib.",
+     "start": 339.17,
+     "dur": 6.729
     },
     {
      "text": "Lesson four: complexity is not security. Known plaintext and sloppy procedures break ciphers.",
      "tts": "Lesson four: complexity is not security. Known plaintext and sloppy procedures break ciphers.",
-     "start": 248.779,
+     "start": 346.499,
      "dur": 6.719
     }
    ]
@@ -406,25 +502,25 @@
    "id": "kerckhoffs",
    "chapter": "hist",
    "title": "Kerckhoffs's principle",
-   "start": 256.598,
-   "end": 278.105,
+   "start": 354.318,
+   "end": 375.825,
    "beats": [
     {
      "text": "In 1883, Auguste Kerckhoffs stated the rule that still governs cryptography.",
      "tts": "In eighteen eighty-three, Auguste Kerkoffs stated the rule that still governs cryptography.",
-     "start": 257.598,
+     "start": 355.318,
      "dur": 5.494
     },
     {
      "text": "A system must stay secure even if the enemy knows everything about it, except the key.",
      "tts": "A system must stay secure even if the enemy knows everything about it, except the key.",
-     "start": 263.692,
+     "start": 361.411,
      "dur": 5.16
     },
     {
      "text": "So use public, well-studied algorithms, and keep only the key secret. A secret algorithm just hides its flaws.",
      "tts": "So use public, well-studied algorithms, and keep only the key secret. A secret algorithm just hides its flaws.",
-     "start": 269.452,
+     "start": 367.172,
      "dur": 7.553
     }
    ]
@@ -433,31 +529,31 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 279.005,
-   "end": 305.012,
+   "start": 376.725,
+   "end": 402.731,
    "beats": [
     {
      "text": "Where will you meet this? In code that hides secrets with Base64 or XOR.",
      "tts": "Where will you meet this? In code that hides secrets with base sixty-four or ex-or.",
-     "start": 280.005,
+     "start": 377.725,
      "dur": 4.801
     },
     {
      "text": "Base64 is an encoding, not encryption: there's no key, and anyone can decode it.",
      "tts": "Base sixty-four is an encoding, not encryption: there's no key, and anyone can decode it.",
-     "start": 285.406,
+     "start": 383.126,
      "dur": 5.882
     },
     {
      "text": "XOR with a short fixed key is Vigen\u00e8re in bytes, and it breaks the same way.",
      "tts": "Ex-or with a short fixed key is Veezhenair in bytes, and it breaks the same way.",
-     "start": 291.888,
+     "start": 389.608,
      "dur": 5.022
     },
     {
      "text": "ROT13, home-made ciphers and keys hard-coded in the source are obfuscation, not security.",
      "tts": "Rot thirteen, home-made ciphers and keys hard-coded in the source are obfuscation, not security.",
-     "start": 297.51,
+     "start": 395.23,
      "dur": 6.401
     }
    ]
@@ -466,25 +562,31 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 305.012,
-   "end": 328.694,
+   "start": 402.731,
+   "end": 435.136,
    "beats": [
     {
      "text": "Four lessons from the classics: make the key space huge, hide the patterns, never reuse key material, and don't trust complexity.",
      "tts": "Four lessons from the classics: make the key space huge, hide the patterns, never reuse key material, and don't trust complexity.",
-     "start": 306.012,
+     "start": 403.731,
      "dur": 8.528
+    },
+    {
+     "text": "Repeats in the ciphertext give away a Vigen\u00e8re key's length. Enigma's rotors and reflector meant no letter ever encrypted to itself.",
+     "tts": "Repeats in the ciphertext give away a Veezhenair key's length. Enigma's rotors and reflector meant no letter ever encrypted to itself.",
+     "start": 412.859,
+     "dur": 8.122
     },
     {
      "text": "And Kerckhoffs: only the key is secret.",
      "tts": "And Kerckhoffs: only the key is secret.",
-     "start": 315.14,
+     "start": 421.581,
      "dur": 2.424
     },
     {
      "text": "That's classical cryptography.",
      "tts": "That's classical cryptography.",
-     "start": 318.164,
+     "start": 424.605,
      "dur": 1.93
     }
    ]

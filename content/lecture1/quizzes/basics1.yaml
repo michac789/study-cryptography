@@ -126,7 +126,7 @@ questions:
     options:
       - text: No letter was ever encrypted to itself
         correct: true
-        explanation: So a guessed word (a crib, such as a weather report) could not sit at any position where one of its letters matched the ciphertext letter below it. With cribs and operator mistakes, this flaw let them rule out most settings quickly.
+        explanation: The reflector always sent the current back on a different wire, so a guessed word (a crib, such as WETTER, weather) could not sit at any position where one of its letters matched the ciphertext letter below it. With cribs and operator mistakes, this flaw let them rule out most positions and settings quickly.
       - text: Enigma used the same Caesar shift for every letter of a message
         explanation: The rotors stepped on every key press, so the substitution changed with every letter.
       - text: Enigma had so few settings that every one could be tried by hand

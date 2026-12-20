@@ -105,18 +105,18 @@ questions:
       - text: False, because published ciphers always have larger key spaces than secret ones
         explanation: The statement fixes the key size, so that isn't the difference. The point is Kerckhoffs's principle.
 
-  - question: You are breaking a long Vigenère ciphertext and have found that the key length is 4. What is the most effective next step?
+  - question: In a long Vigenère ciphertext, the sequence `KZRV` appears three times, 12 letters and then 20 letters apart. What is the most effective next step?
     kind: Integrative
     options:
       - text: Try every 4-letter key and stop at the one that gives English
-        explanation: That works (26^4 ≈ 457,000 keys) but the column method finds each letter directly and also scales to long keys.
+        explanation: The repeats do point to length 4, and trying all 26^4 = 456,976 keys works, but the column method finds each key letter directly and also scales to long keys.
+      - text: Use a key length of 32 (12 + 20) and split it into 32 columns
+        explanation: Each distance is a multiple of the key length, so the key length divides both distances; adding them has no meaning.
       - text: Run frequency analysis on the whole ciphertext at once
-        explanation: The four shifts mix four different letter distributions, which is exactly what flattens the counts.
-      - text: Give up, because a polyalphabetic cipher hides the letter frequencies
-        explanation: It hides them only in the overall counts; within each column they are still there.
+        explanation: The different shifts mix different letter distributions, which is exactly what flattens the counts.
       - text: Split it into 4 columns and solve each as a Caesar cipher
         correct: true
-        explanation: Every 4th letter was shifted by the same key letter. In each column, the most common letter is probably E, which gives that key letter.
+        explanation: "Kasiski: 4 is the common factor of 12 = 3 × 4 and 20 = 5 × 4 (2 also divides both, but a 2-letter key would also repeat every 4). Every 4th letter was shifted by the same key letter, so in each column the most common letter is probably E, which gives that key letter."
 
   - question: A Caesar ciphertext is long, and its most common letter is `H`. Assuming the plaintext is English, what is the likely shift, and how does `WKLV LV ILQH` decrypt?
     kind: Calculation

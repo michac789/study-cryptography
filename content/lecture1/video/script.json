@@ -157,16 +157,25 @@
     {
       "id": "vigbreak",
       "chapter": "vig",
-      "title": "Why the repeating key leaks",
+      "title": "Finding the key length",
       "beats": [
         {
-          "text": "But the key repeats every five letters."
+          "text": "But the key repeats, so the same word under the same key letters encrypts the same way."
         },
         {
-          "text": "Take every fifth letter: that column was shifted by the same key letter. It's just a Caesar cipher."
+          "text": "Here, THE becomes ELQ three times: 15 and 25 letters apart.",
+          "tts": "Here, the word the becomes E L Q three times: fifteen and twenty-five letters apart."
         },
         {
-          "text": "Find the key length, then break each column with frequency analysis. Codebreakers did exactly this in the eighteen hundreds."
+          "text": "So the key length divides both distances. Their common factor is 5: a five-letter key. This is the Kasiski method.",
+          "tts": "So the key length divides both distances. Their common factor is five: a five-letter key. This is the Kasiski method."
+        },
+        {
+          "text": "Split the ciphertext into five columns. Each column was shifted by one key letter: it's just a Caesar cipher."
+        },
+        {
+          "text": "Break each column with frequency analysis, and the key LEMON appears.",
+          "tts": "Break each column with frequency analysis, and the key, lemon, appears."
         },
         {
           "text": "Lesson three: a repeating key leaks. Never reuse key material."
@@ -230,18 +239,70 @@
       ]
     },
     {
-      "id": "enigma",
+      "id": "enigmaPath",
       "chapter": "hist",
-      "title": "Enigma",
+      "title": "Inside Enigma",
       "beats": [
         {
-          "text": "Enigma, the German rotor machine of the Second World War, changed its substitution with every key press."
+          "text": "Enigma, the German cipher machine of the Second World War, is an electric circuit. Here's a simplified one, with eight letters instead of 26.",
+          "tts": "Enigma, the German cipher machine of the Second World War, is an electric circuit. Here's a simplified one, with eight letters instead of twenty-six."
         },
         {
-          "text": "It had an enormous number of settings, yet Polish mathematicians, then Alan Turing and the codebreakers at Bletchley Park, broke it."
+          "text": "Press A. The current first passes the plugboard, which swaps pairs of letters: here, A and D."
         },
         {
-          "text": "They used guessed plaintext, called cribs, operator mistakes, and a design flaw: a letter never encrypted to itself."
+          "text": "Then it runs through three rotors: wheels whose fixed internal wiring scrambles the letters."
+        },
+        {
+          "text": "The reflector pairs letters and sends the current back through the rotors, by a different route."
+        },
+        {
+          "text": "Through the plugboard again, and a lamp lights: A is encrypted as F."
+        }
+      ]
+    },
+    {
+      "id": "enigmaStep",
+      "chapter": "hist",
+      "title": "Stepping rotors",
+      "beats": [
+        {
+          "text": "But every key press first turns the right rotor one step. Press A again: the wiring has moved, and now A becomes C."
+        },
+        {
+          "text": "The other rotors turn over like an odometer, so the pattern repeats only after about 17,000 letters.",
+          "tts": "The other rotors turn over like an odometer, so the pattern repeats only after about seventeen thousand letters."
+        },
+        {
+          "text": "The key is the daily setting: rotor choice and order, start positions, plugboard pairs. About 1.6 × 10²⁰ choices.",
+          "tts": "The key is the daily setting: rotor choice and order, start positions, plugboard pairs. About one point six times ten to the twenty choices."
+        },
+        {
+          "text": "The reflector makes Enigma its own inverse: with the same settings, typing C lights A. Decrypting is just encrypting again."
+        },
+        {
+          "text": "And the current never comes back on the wire it went in on, so a letter can never encrypt to itself."
+        }
+      ]
+    },
+    {
+      "id": "enigma",
+      "chapter": "hist",
+      "title": "How Enigma was broken",
+      "beats": [
+        {
+          "text": "Even so, Polish mathematicians led by Marian Rejewski broke Enigma in the 1930s.",
+          "tts": "Even so, Polish mathematicians led by Marian Ray-yev-ski broke Enigma in the nineteen thirties."
+        },
+        {
+          "text": "At Bletchley Park, Alan Turing then designed the bombe, a machine that raced through rotor settings."
+        },
+        {
+          "text": "It needed a crib: a guessed word, like WETTER, German for weather. The flaw says where it can't sit: wherever a letter matches the ciphertext.",
+          "tts": "It needed a crib: a guessed word, like vetter, German for weather. The flaw says where it can't sit: wherever a letter matches the ciphertext."
+        },
+        {
+          "text": "Here, eight of ten places are ruled out at once. The bombe then rejected every setting that contradicted the crib."
         },
         {
           "text": "Lesson four: complexity is not security. Known plaintext and sloppy procedures break ciphers."
@@ -295,6 +356,10 @@
       "beats": [
         {
           "text": "Four lessons from the classics: make the key space huge, hide the patterns, never reuse key material, and don't trust complexity."
+        },
+        {
+          "text": "Repeats in the ciphertext give away a Vigenère key's length. Enigma's rotors and reflector meant no letter ever encrypted to itself.",
+          "tts": "Repeats in the ciphertext give away a Veezhenair key's length. Enigma's rotors and reflector meant no letter ever encrypted to itself."
         },
         {
           "text": "And Kerckhoffs: only the key is secret."

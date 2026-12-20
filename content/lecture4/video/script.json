@@ -49,24 +49,7 @@
         {
           "text": "Lecture 3 treated SHA-256 as a black box. Today we open it up.",
           "tts": "Lecture 3 treated S H A two fifty-six as a black box. Today we open it up.",
-          "hold": 1.0
-        }
-      ]
-    },
-    {
-      "id": "why",
-      "chapter": "intro",
-      "title": "Why look inside",
-      "beats": [
-        {
-          "text": "A hash takes any length of input, but inside, it only works on fixed 64-byte pieces."
-        },
-        {
-          "text": "How they're chained explains a real attack: anyone holding a digest can keep hashing from it."
-        },
-        {
-          "text": "And why other designs, like the SHA-3 sponge, are built differently.",
-          "tts": "And why other designs, like the S H A three sponge, are built differently."
+          "hold": 0.5
         }
       ]
     },
@@ -76,19 +59,19 @@
       "title": "Padding and blocks",
       "beats": [
         {
-          "text": "First, padding. SHA-256 works on fixed blocks: 64 bytes, 512 bits.",
-          "tts": "First, padding. S H A two fifty-six works on fixed blocks: 64 bytes, 512 bits."
+          "text": "First, padding. SHA-256 works on fixed 64-byte blocks.",
+          "tts": "First, padding. S H A two fifty-six works on fixed 64-byte blocks."
         },
         {
           "text": "Take abc: three bytes, 24 bits. Append a single 1 bit, the byte 80 in hex, then zeros.",
           "tts": "Take A B C: three bytes, 24 bits. Append a single one bit, the byte 80 in hex, then zeros."
         },
         {
-          "text": "The last 8 bytes hold the message length in bits: 24, which is 18 in hex. Now abc is exactly one block.",
-          "tts": "The last 8 bytes hold the message length in bits: 24, which is 18 in hex. Now A B C is exactly one block."
+          "text": "The last 8 bytes hold the length in bits: 24, or 18 in hex. Now abc is exactly one block.",
+          "tts": "The last 8 bytes hold the length in bits: 24, or 18 in hex. Now A B C is exactly one block."
         },
         {
-          "text": "55 bytes fit in one block; 56 bytes need two. A one-megabyte file needs 16,385."
+          "text": "55 bytes fit in one block, 56 need two, and a one-megabyte file needs 16,385."
         },
         {
           "text": "The length ties the blocks to one exact message, which the security proof needs."
@@ -101,88 +84,129 @@
       "title": "The Merkle–Damgård chain",
       "beats": [
         {
-          "text": "The engine is a compression function, f: a 256-bit state plus a 512-bit block in, a new state out."
+          "text": "The engine is a compression function, f: the incoming 256-bit state plus a 512-bit block in, a new state out."
         },
         {
-          "text": "The first state is a fixed IV, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes.",
-          "tts": "The first state is a fixed I V, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes."
+          "text": "The first state is a fixed IV, not a random one as in Lecture 2: eight words from the square roots of the first eight primes.",
+          "tts": "The first state is a fixed I V, not a random one as in Lecture 2: eight words from the square roots of the first eight primes."
         },
         {
-          "text": "Root 2 is 1.414 and so on, and its fraction gives the first word. Anyone can check: nothing up my sleeve."
+          "text": "Root 2 is 1.414 and so on; its fraction gives the first word. Nothing up my sleeve."
         },
         {
           "text": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle–Damgård chain.",
           "tts": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle Damgard chain."
         },
         {
-          "text": "Why this design? If one fixed-size f resists collisions, so does the whole hash, for any length."
+          "text": "Why this design? If the fixed-size f resists collisions, so does the whole hash."
         }
       ]
     },
     {
-      "id": "compress",
+      "id": "twoinputs",
       "chapter": "inside",
-      "title": "Inside f",
+      "title": "Two different inputs",
       "beats": [
         {
-          "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule."
+          "text": "The compression function has two different inputs. First, the incoming state: eight 32-bit words, 256 bits. It's the previous block's result, or the IV for the first block.",
+          "tts": "The compression function has two different inputs. First, the incoming state: eight 32-bit words, 256 bits. It's the previous block's result, or the I V for the first block."
         },
         {
-          "text": "Eight working words, a to h, start as the state. Each of 64 rounds stirs in one word, and one constant from a prime's cube root."
+          "text": "Second, the message block: sixteen words, 512 bits of new message data. It is not the state."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "chapter": "inside",
+      "title": "The message schedule",
+      "beats": [
+        {
+          "text": "Inside, the block becomes the message schedule, built before any round runs. First, cut it into sixteen words, W0 to W15.",
+          "tts": "Inside, the block becomes the message schedule, built before any round runs. First, cut it into sixteen words, W 0 to W 15."
         },
         {
-          "text": "The operations are cheap: addition that drops the carry, rotation, XOR, and two bit-picking functions, choose and majority.",
-          "tts": "The operations are cheap: addition that drops the carry, rotation, X OR, and two bit-picking functions, choose and majority."
+          "text": "For abc, W0 holds a, b, c and the 80 byte, and W15 holds the length, 18 in hex. The rest are zero.",
+          "tts": "For A B C, W 0 holds A, B, C and the 80 byte, and W 15 holds the length, 18 in hex. The rest are zero."
+        },
+        {
+          "text": "Each later word mixes four earlier ones, using the formula on screen. W17, for example, comes out as 000f0000.",
+          "tts": "Each later word mixes four earlier ones, using the formula on screen. W 17, for example, comes out as hex F, then four zeros.",
+          "hold": 0.4
+        },
+        {
+          "text": "This goes up to W63. Then the schedule is fixed: the rounds read it, but never change it.",
+          "tts": "This goes up to W 63. Then the schedule is fixed: the rounds read it, but never change it.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "rounds",
+      "chapter": "inside",
+      "title": "64 rounds over a to h",
+      "beats": [
+        {
+          "text": "The incoming state becomes eight working words, a to h. They are the only thing the rounds change."
+        },
+        {
+          "text": "There are 64 rounds, numbered 0 to 63. Round t reads one schedule word, W t, and one constant, K t. One word per round: that's why there are 64."
+        },
+        {
+          "text": "In each round, only a and e get new values. The other six shift one place: b takes the old a, c the old b, and so on.",
+          "hold": 0.6
+        },
+        {
+          "text": "Why so much work? Spreading each block bit over many words, and many rounds, leaves a safety margin: attacks only break cut-down versions."
         }
       ]
     },
     {
       "id": "chmaj",
       "chapter": "inside",
-      "title": "Choose and majority",
+      "title": "Cheap operations, choose and majority",
       "beats": [
         {
-          "text": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a 1, take f's bit; where e has a 0, take g's.",
-          "tts": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a one, take f's bit; where e has a zero, take g's."
+          "text": "Each round uses cheap operations: addition that drops the carry, rotation, which moves bits in a circle, and XOR. Plus two bit-picking helpers.",
+          "tts": "Each round uses cheap operations: addition that drops the carry, rotation, which moves bits in a circle, and X OR. Plus two bit-picking helpers."
         },
         {
-          "text": "Here e is 1100, so the first two bits come from f and the last two from g. Choose gives 0111.",
-          "tts": "Here e is one one zero zero, so the first two bits come from f, and the last two from g. Choose gives zero one one one.",
-          "hold": 0.5
+          "text": "Choose takes e, f and g. Careful: this f is the sixth working word, not the compression function."
         },
         {
-          "text": "Majority is a vote: each output bit is whatever at least two of a, b and c have."
+          "text": "Column by column: where e is 1, take f's bit; where e is 0, take g's bit.",
+          "tts": "Column by column: where e is one, take f's bit; where e is zero, take g's bit."
         },
         {
-          "text": "Here the four columns vote 1, 1, 1 and 0, so majority gives 1110.",
-          "tts": "Here the four columns vote one, one, one and zero, so majority gives one one one zero.",
-          "hold": 0.5
+          "text": "Here e is 1100. The first two columns take f: 0, 1. The last two take g: 1, 1. Choose gives 0111.",
+          "tts": "Here e is one one zero zero. The first two columns take f: zero, one. The last two take g: one, one. Choose gives zero one one one.",
+          "hold": 0.4
+        },
+        {
+          "text": "Majority takes a, b and c: each output bit is whatever at least two of them have. Here the columns vote 1, 1, 1 and 0, so majority gives 1110.",
+          "tts": "Majority takes a, b and c: each output bit is whatever at least two of them have. Here the columns vote one, one, one and zero, so majority gives one one one zero.",
+          "hold": 0.4
         }
       ]
     },
     {
       "id": "round",
       "chapter": "inside",
-      "title": "One round traced",
+      "title": "Round 0 for abc",
       "beats": [
         {
-          "text": "Now one round, with the real numbers for abc. The eight words start as the IV.",
-          "tts": "Now one round, with the real numbers for A B C. The eight words start as the I V."
+          "text": "Now round 0 for abc, starting from the IV. It builds two sums, shown on screen. T1 mixes h, e, f and g with this round's constant K0 and schedule word W0.",
+          "tts": "Now round 0 for A B C, starting from the I V. It builds two sums, shown on screen. T 1 mixes h, e, f and g with this round's constant K 0 and schedule word W 0.",
+          "hold": 0.4
         },
         {
-          "text": "First, a sum T1: h, plus sigma-1 of e, three rotations of e XORed, plus choose, plus K0, plus the first message word.",
-          "tts": "First, a sum T 1: h, plus sigma one of e, three rotations of e X ORed, plus choose, plus K zero, plus the first message word."
+          "text": "T2 mixes a, b and c. Each sigma on screen is a scrambled copy of a word: three rotations of it, XORed together.",
+          "tts": "T 2 mixes a, b and c. Each sigma on screen is a scrambled copy of a word: three rotations of it, X ORed together.",
+          "hold": 0.4
         },
         {
-          "text": "Then T2: sigma-0 of a, plus majority of a, b and c.",
-          "tts": "Then T 2: sigma zero of a, plus majority of a, b and c."
-        },
-        {
-          "text": "Only two words get new values: a becomes T1 plus T2, 5d6aebcd, and e becomes d plus T1, fa2a4622.",
-          "tts": "Only two words get new values: a becomes T 1 plus T 2, 5 d 6 a e b c d, and e becomes d plus T 1, f a 2 a 4 6 2 2."
-        },
-        {
-          "text": "The other six just shift one place: b takes the old a, c the old b, and so on. That's one round of 64.",
+          "text": "The new a is T1 plus T2: 5d6aebcd. The new e is d plus T1: fa2a4622. The other six shift.",
+          "tts": "The new a is T 1 plus T 2: 5 d 6 a e b c d. The new e is d plus T 1: f a 2 a 4 6 2 2. The other six shift.",
           "hold": 0.6
         }
       ]
@@ -193,17 +217,15 @@
       "title": "The feed-forward",
       "beats": [
         {
-          "text": "After 64 rounds, f adds the incoming state back in, word by word. That's the feed-forward."
+          "text": "After round 63 comes the feed-forward: add the incoming state, the eight words we started with, to the final a to h. Not the message block."
         },
         {
-          "text": "Why? If you know the block, each round runs backwards: the shifted words give back the old ones, and subtraction undoes the rest."
+          "text": "Word by word, mod 2 to the 32. For abc, the first words add up to ba7816bf: the first word of SHA-256 of abc.",
+          "tts": "Word by word, mod 2 to the 32. For A B C, the first words add up to exactly the first word of S H A two fifty-six of A B C.",
+          "hold": 0.6
         },
         {
-          "text": "So without it, the output and the block would give back the input. With it, f is one-way."
-        },
-        {
-          "text": "SHA-512 is the same design with 64-bit words, bigger blocks and 80 rounds.",
-          "tts": "S H A five twelve is the same design with 64-bit words, bigger blocks and 80 rounds."
+          "text": "Why? If you know the schedule, each round can be run backwards. Adding the state back is what makes the compression function one-way."
         }
       ]
     },
@@ -213,25 +235,22 @@
       "title": "Length extension",
       "beats": [
         {
-          "text": "Now the catch. An API attaches a tag to each request: SHA-256 of a secret plus the message. It sends the digest, which is the chain's whole final state.",
-          "tts": "Now the catch. An A P I attaches a tag to each request: S H A two fifty-six of a secret plus the message. It sends the digest, which is the chain's whole final state."
+          "text": "Now the catch. An API tags each request with SHA-256 of a secret plus the message. That tag is the chain's whole final state.",
+          "tts": "Now the catch. An A P I tags each request with S H A two fifty-six of a secret plus the message. That tag is the chain's whole final state."
         },
         {
-          "text": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C8 in hex.",
-          "tts": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C 8 in hex."
+          "text": "Our example: a 16-byte secret and the message amount equals 10: 25 bytes, 200 bits, C8 in hex.",
+          "tts": "Our example: a 16-byte secret and the message amount equals 10: 25 bytes, 200 bits, C 8 in hex."
         },
         {
           "text": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C8.",
           "tts": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C 8."
         },
         {
-          "text": "Step two. They load the tag as the state and hash their own block, amount equals a million, with new padding for 79 bytes."
+          "text": "Step two. They load the tag as the state and hash their own block, amount equals a million, with new padding for 79 bytes. Out comes a valid tag, with no secret."
         },
         {
-          "text": "Out comes a valid tag for the message, the old padding, and the new amount. No secret needed."
-        },
-        {
-          "text": "Step three. They send it, with the padding percent-encoded in the middle. The server's own hash agrees. That's length extension."
+          "text": "Step three. They send it, padding percent-encoded in the middle, and the server's own hash agrees."
         }
       ]
     },
@@ -241,19 +260,19 @@
       "title": "The SHA-3 sponge",
       "beats": [
         {
-          "text": "SHA-3 is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly.",
-          "tts": "S H A three is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly."
+          "text": "SHA-3 keeps one 1600-bit state in two parts: the rate, where data goes in and out, and the capacity, never touched directly.",
+          "tts": "S H A three keeps one 1600-bit state in two parts: the rate, where data goes in and out, and the capacity, never touched directly."
         },
         {
-          "text": "For SHA3-256, that's 1088 bits of rate and 512 of capacity, starting at zero.",
-          "tts": "For S H A three two fifty-six, that's 1088 bits of rate and 512 of capacity, starting at zero."
+          "text": "For SHA3-256: 1088 bits of rate, 512 of capacity, starting at zero.",
+          "tts": "For S H A three two fifty-six: 1088 bits of rate, 512 of capacity, starting at zero."
         },
         {
-          "text": "Absorb: XOR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation.",
-          "tts": "Absorb: X OR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation."
+          "text": "Absorb: XOR each 136-byte chunk into the rate, then let the permutation scramble all 1600 bits.",
+          "tts": "Absorb: X OR each 136-byte chunk into the rate, then let the permutation scramble all 1600 bits."
         },
         {
-          "text": "Squeeze: read 256 bits of output from the rate. The other 1344 bits never come out, so there's nothing to resume from."
+          "text": "Squeeze: read 256 bits from the rate. The other 1344 bits never come out: nothing to resume from."
         },
         {
           "text": "SHAKE128 and SHAKE256 just keep squeezing, for output of any length.",
@@ -270,16 +289,16 @@
           "text": "Length extension needs the whole final state. Hide part of it, or mark the last block, and it stops."
         },
         {
-          "text": "Truncated versions hide bits: SHA-384 hides 128, but SHA-224 only 32.",
-          "tts": "Truncated versions hide bits: S H A three eighty-four hides 128, but S H A two twenty-four only 32."
+          "text": "Truncated versions hide bits: SHA-384 hides 128, SHA-224 only 32.",
+          "tts": "Truncated versions hide bits: S H A three eighty-four hides 128, S H A two twenty-four only 32."
         },
         {
           "text": "BLAKE2 and BLAKE3 flag the last block, so a digest can't continue.",
           "tts": "Blake two and Blake three flag the last block, so a digest can't continue."
         },
         {
-          "text": "And Bitcoin's double hash, SHA-256 of SHA-256: extending it gives no message's double hash.",
-          "tts": "And Bitcoin's double hash, S H A two fifty-six of S H A two fifty-six: extending it gives no message's double hash."
+          "text": "And Bitcoin's double hash, SHA-256 of SHA-256, can't be usefully extended.",
+          "tts": "And Bitcoin's double hash, S H A two fifty-six of S H A two fifty-six, can't be usefully extended."
         }
       ]
     },
@@ -293,11 +312,11 @@
           "tts": "In 2009, Flickr tagged A P I calls with M D 5 of a secret plus the parameters. Researchers extended them to forge calls."
         },
         {
-          "text": "So code reviews flag any hash of a secret plus data used as a request tag."
+          "text": "Code reviews flag that pattern as a bug."
         },
         {
-          "text": "And many x86 and ARM processors have SHA-256 instructions, which the JVM uses.",
-          "tts": "And many x eighty-six and arm processors have S H A two fifty-six instructions, which the J V M uses."
+          "text": "And many CPUs have SHA-256 instructions, which the JVM uses.",
+          "tts": "And many C P Us have S H A two fifty-six instructions, which the J V M uses."
         }
       ]
     },
@@ -307,7 +326,7 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Blocks, a chain, cheap rounds, a feed-forward. The digest is the whole state, so it extends; sponges hide theirs."
+          "text": "Blocks, a chain, cheap rounds, a feed-forward, and a digest that is the whole state."
         }
       ]
     }

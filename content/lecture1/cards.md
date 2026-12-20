@@ -36,7 +36,7 @@
 - A **keyword** gives each position its own Caesar shift (A = 0, B = 1, …): key `LEMON` turns `ATTACKATDAWN` into `LXFOPVEFRNHR`
 - The four A's come out as L, O, E and N, so the letter counts look **flatter**
 - But the key **repeats** every L letters: every L-th letter forms a **column** shifted by one key letter, i.e. a Caesar cipher
-- Find L (repeated fragments sit a multiple of L apart: **Kasiski**, 1800s), then break each column with frequency analysis
+- Find L with the **Kasiski method** (1863): when the same word meets the same key letters, it encrypts the same way, so repeats in the ciphertext sit a **multiple of L** apart. With `LEMON`, a message with `THE` three times, 15 and 25 letters apart, shows `ELQ` three times: the common factor of 15 and 25 is **5**, so L = 5 (a letter-count statistic, the **index of coincidence**, also finds L). Then break each column with frequency analysis
 - **Lesson:** a repeating key leaks; never reuse key material
 ![The plaintext ATTACKATDAWN with the key LEMON repeated under it, the shift of each key letter (L is 11, E is 4, M is 12, O is 14, N is 13), and the ciphertext LXFOPVEFRNHR. Positions 1, 6 and 11 (A, K and W) all use key letter L, so they form one column encrypted with a single Caesar shift. The four A's become L, O, E and N](diagrams/vigenere-columns.svg)
 ## XOR and the One-Time Pad
@@ -52,10 +52,17 @@
 ![Encrypting: the message byte H, 0100 1000, XOR the pad byte 0100 1011 gives the ciphertext 0000 0011. Decrypting: the ciphertext XOR the same pad gives 0100 1000 again, which is H, because the pad cancels out. Below, a warning: reusing the pad on two messages gives C1 XOR C2 equals P1 XOR P2, with no key needed](diagrams/otp-xor.svg)
 
 # Lessons for Modern Crypto
-## Enigma in a Few Lines
-- German **rotor machine** of the Second World War: the rotors step on every key press, so the substitution **changes with every letter**
-- An enormous number of settings, yet broken: first by **Polish** mathematicians in the 1930s, then by **Alan Turing** and the codebreakers at **Bletchley Park**
-- They used **cribs** (guessed plaintext such as weather reports), **operator mistakes**, and a design flaw: a letter **never encrypted to itself**
+## How Enigma Works
+- German electric **rotor machine** of the Second World War. One key press sends a current along a path: keyboard → **plugboard** (swaps pairs of letters, usually 10 pairs) → three **rotors** → **reflector** → back through the rotors by a different route → plugboard → a **lamp** lights
+- A **rotor** is a wheel whose fixed internal wiring scrambles the alphabet; the army machine used 3 of its 5 rotors, in a chosen order. The **reflector** pairs letters and sends the current back
+- Each key press first turns the right rotor one step; the others turn over like an odometer. So the same key gives a different letter each time, and the pattern repeats only after about 17,000 letters (26 × 25 × 26 = **16,900**: a quirk of the mechanism makes the middle rotor jump an extra step)
+- The **key** is the daily setting (rotor choice and order, start positions, plugboard pairs): 60 × 26³ × 150,738,274,937,250 plugboard wirings = 158,962,555,217,826,360,000 ≈ **1.6 × 10²⁰** for the army machine with 10 pairs
+![The path of one key press on Enigma, drawn as the machine is laid out: reflector on the left, then rotors L, M and R, the plugboard, and on the right the key and the lamp. Pressing key A first turns rotor R one step. The current goes in, right to left, through the plugboard and rotors R, M and L to the reflector, which pairs letters and sends it back, left to right, through L, M, R and the plugboard on different wires, and lamp F lights. Notes: the plugboard swaps pairs (usually 10), the rotors have fixed scrambling wiring, rotor R steps once per key press, and with the same settings key F would light A. Because the way back always uses a different wire, a letter never encrypts to itself](diagrams/enigma-path.svg)
+## How Enigma Was Broken
+- The reflector makes Enigma its **own inverse**: with the same settings, if A lights F then F lights A, so typing the ciphertext gives back the plaintext
+- It also creates the **flaw**: the current never comes back on the wire it went in on, so a letter **never encrypts to itself**
+- **Polish** mathematicians led by **Marian Rejewski** broke Enigma in the 1930s; at **Bletchley Park**, **Alan Turing**'s **bombe**, an electromechanical machine, raced through rotor settings
+- It needed a **crib** (guessed plaintext such as `WETTER`, "weather"). A crib can't sit where any of its letters matches the ciphertext, which rules out most positions; the bombe then rejected every setting that contradicted the crib. **Operator mistakes** helped too
 - **Lesson:** complexity is not security; known plaintext and sloppy procedures break ciphers
 ## Kerckhoffs's Principle
 - **Auguste Kerckhoffs**, 1883: a system must stay secure even if the enemy knows **everything except the key** (Shannon: "the enemy knows the system")
@@ -65,8 +72,8 @@
 |---|---|---|
 | **Caesar** | Try all 25 shifts | Make the key space huge |
 | **Substitution** | Frequency analysis | Ciphertext must hide patterns |
-| **Vigenère**, reused pads | Repeating key, columns | Never reuse key material |
-| **Enigma** | Cribs, mistakes, a flaw | Complexity isn't security |
+| **Vigenère**, reused pads | Repeats give the key length (Kasiski), then columns | Never reuse key material |
+| **Enigma** | Cribs + the reflector's flaw (no letter → itself) | Complexity isn't security |
 | **Secret designs** | Reverse engineering | Only the key is secret (Kerckhoffs) |
 ## Where You'll Meet It
 - **Base64** in configs and tokens: an **encoding**, not encryption; no key, so `Base64.getDecoder().decode(...)` reverses it for anyone
