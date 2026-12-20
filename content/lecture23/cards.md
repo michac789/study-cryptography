@@ -22,7 +22,7 @@
 - The fix is the same as always: an **AEAD** binds every block to the whole message and its context (AAD, Lecture 9), so a spliced block fails the tag check
 
 ## Keystream & Nonce Reuse
-- A stream cipher or CTR/GCM with a **repeated (key, nonce)** reuses the keystream: c₁ ⊕ c₂ = p₁ ⊕ p₂, the **two-time pad** (Lectures 6, 9)
+- A stream cipher or CTR/GCM with a **repeated (key, nonce)** reuses the keystream: c₁ ⊕ c₂ = p₁ ⊕ p₂, the **two-time pad** (Lectures 8, 9)
 - The XOR of two plaintexts leaks structure; **crib-dragging** a guessed phrase in one message reveals the same bytes of the other, with **no key**
 - Our demo XORs two CTR ciphertexts made under one nonce: guessing `Hello Bob, the ` in the first message prints `Hi Alice! Meet ` from the second
 - **GCM is worse:** two messages under one nonce also leak the polynomial hash key H, so the attacker can **forge** valid tags (Lecture 9) — one repeat costs confidentiality *and* authenticity

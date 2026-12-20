@@ -244,7 +244,29 @@
         E.chip(c, 1620, y2, 'valid new tag', { col: C.red, size: 26, a: pv });
         E.txt(c, 'for msg ‖ padding ‖ &amount=1000000', 1080, y2 + 62, { size: 20, w: 600, al: 'center', col: C.dim, a: pv });
       }
-      lesson(c, 330, 810, 1260, 'LESSON', "don't build a MAC from a bare hash: use HMAC", C.orange, S.p(3, 0.7, 0, ease.out));
+      // beat 3: putting the key last fails too (an offline collision search)
+      const p3 = S.p(3, 0.6);
+      if (p3 > 0) {
+        c.save(); c.globalAlpha *= p3; c.fillStyle = C.bg0; E.rr(c, 90, 320, 1740, 470, 10); c.fill(); c.restore();
+        E.panel(c, 90, 320, 1740, 470, { a: p3, r: 18, tint: C.orange, fill: rgba(C.bg0, 0.97) });
+        E.rich(c, [['tag = SHA-256( ', C.ink, 700], ['msg', C.cyan, 800], [' ‖ ', C.dim, 600], ['key', C.gold, 800], [' )', C.ink, 700], ['   the key comes last', C.dim, 600]], E.W / 2, 385, { size: 30, al: 'center', a: p3 });
+        const pc = S.pw(3, 'colliding messages', 0.6);
+        [['message A', C.cyan, 490], ['message B', C.pink, 610]].forEach(([lab, col, y]) => {
+          E.chip(c, 430, y, lab, { col, size: 24, a: p3 * pc, w: 220 });
+          E.arrow(c, [[545, y], [700, y], [760, 550]], pc, { col, lw: 2.5, a: p3 });
+        });
+        const pst = S.pw(3, 'offline', 0.6);
+        E.node(c, 770, 505, 230, 90, 'same state', { col: C.orange, a: p3 * pst, size: 24, hot: 0.4 * pst });
+        E.txt(c, 'found offline: no key needed', 885, 620, { size: 20, w: 600, al: 'center', col: C.dim, a: p3 * pst });
+        const pt = S.pw(3, 'fits both', 0.6);
+        E.arrow(c, [[1004, 550], [1100, 550]], pt, { col: C.gold, lw: 3, a: p3 });
+        E.node(c, 1104, 510, 170, 80, '+ key', { col: C.gold, a: p3 * pt, size: 24, mono: true });
+        E.arrow(c, [[1278, 550], [1360, 550]], pt, { col: C.red, lw: 3, a: p3 });
+        E.chip(c, 1530, 550, 'same tag: 1 tag fits both', { col: C.red, size: 24, a: p3 * pt });
+        const pk = S.pw(4, 'puts the key first', 0.6, 0, back);
+        E.chip(c, E.W / 2, 710, 'HMAC puts the key first: nothing to search offline · even HMAC-MD5 holds', { col: C.mint, size: 24, a: clamp(pk), s: 0.7 + 0.3 * pk });
+      }
+      lesson(c, 330, 810, 1260, 'LESSON', "don't build a MAC from a bare hash: use HMAC", C.orange, S.p(4, 0.7, 0, ease.out));
     },
   };
 
@@ -376,7 +398,7 @@
       });
       // beats 1-2: the two zones
       const pOff = S.pw(1, 'Offline', 0.6), pOn = S.pw(2, 'Online', 0.6);
-      const dimOff = 1 - 0.35 * S.p(3, 0.5) * (1 - S.p(7, 0.5));
+      const dimOff = 1 - 0.35 * S.p(4, 0.5);
       if (pOff > 0) {
         E.panel(c, 110, 220, 820, 560, { tint: C.violet, a: pOff, r: 22 });
         E.gear(c, 170, 262, 22, t * 1.5, C.violet, pOff);
@@ -448,38 +470,16 @@
         E.txt(c, 'lockout after a few tries', x + 556, 490, { size: 20, w: 700, col: C.orange, a: a * clamp(pl) });
       }
       // beat 6: option 3, online
-      const p3 = S.pw(6, 'wait for two messages', 0.9);
+      const p3 = S.pw(6, 'wait for a collision', 0.9);
       if (p3 > 0) {
         const a = clamp(p3 * 2);
         const x = card(1020, 545, 760, 200, C.gold, p3, a);
         E.txt(c, '3  WAIT FOR AN INTERNAL COLLISION', x + 30, 577, { size: 22, w: 800, col: C.gold, ls: 2, a });
-        E.txt(c, 'two messages that collide inside HMAC', x + 30, 619, { size: 22, w: 600, a });
+        E.txt(c, 'two messages with the same state inside HMAC', x + 30, 619, { size: 22, w: 600, a });
         const pb = S.pw(6, 'birthday bound', 0.5);
         E.txt(c, '≈ 2^128 messages', x + 30, 670, { size: 30, w: 800, mono: true, col: C.mint, a: a * pb, glow: 8 });
         E.txt(c, 'birthday bound, Lecture 3', x + 380, 670, { size: 20, w: 600, col: C.dim, a: a * pb });
         E.txt(c, 'every one tagged by the server', x + 30, 716, { size: 21, w: 700, col: C.cyan, a: a * S.pw(6, 'all tagged', 0.5) });
-      }
-      // beat 7: SHA-256(msg || key) lets the search go offline
-      const p7 = S.pw(7, 'Compare', 0.9);
-      const d8 = 1 - 0.55 * S.p(8, 0.6);
-      if (p7 > 0) {
-        const a = clamp(p7 * 2) * d8;
-        const x = card(140, 495, 760, 190, C.red, p7, a);
-        E.rich(c, [['SHA-256( ', C.ink, 700], ['msg', C.cyan, 800], [' ‖ ', C.dim, 600], ['key', C.gold, 800], [' )', C.ink, 700], ['   the key comes last', C.dim, 600]], x + 30, 530, { size: 24, a });
-        const pc = S.pw(7, 'collision search', 0.5);
-        E.txt(c, 'find colliding A, B here, with no key', x + 30, 578, { size: 22, w: 600, col: C.red, a: a * pc });
-        for (let i = 0; i < 6; i++) E.dot(c, x + 560 + i * 26, 578, 6, i % 2 ? C.pink : C.cyan, a * clamp(pc * 6 - i) * (0.5 + 0.5 * Math.sin(t * 5 + i)));
-        const pt = S.pw(7, 'fits both', 0.5);
-        E.txt(c, '1 tag from the server fits both', x + 30, 626, { size: 22, w: 600, a: a * pt });
-        E.cross(c, x + 420, 626, 26, C.red, pt, a);
-        E.txt(c, 'forged', x + 450, 626, { size: 22, w: 800, col: C.red, a: a * pt });
-        E.txt(c, 'cost: one hash collision', x + 30, 666, { size: 19, w: 600, col: C.dim, a: a * pt });
-      }
-      // beat 8: HMAC leaves nothing to search offline
-      const p8 = S.pw(8, 'key first', 0.6, 0, back);
-      if (p8 > 0) {
-        E.chip(c, 520, 735, 'HMAC: K ⊕ ipad first → nothing to search here', { col: C.mint, size: 24, a: clamp(p8), s: 0.7 + 0.3 * p8 });
-        lesson(c, 330, 808, 1260, 'SO', 'even HMAC-MD5 has no practical forgery', C.mint, S.pw(8, 'Even H MAC', 0.6, 0, ease.out));
       }
     },
   };
@@ -666,45 +666,46 @@
     draw(c, S) {
       const t = S.t;
       const a0 = S.p(0, 0.6);
-      const dimA = 1 - 0.5 * S.p(5, 0.6);
-      const pEval = S.pw(2, 'secret point r', 0.6);
-      E.panel(c, 110, 220, 1700, 170, { tint: C.violet, a: a0 * dimA, glow: C.violet, glowA: 0.4 * pEval * (1 - S.p(3, 0.5)) });
+      const dimA = 1 - 0.5 * S.p(6, 0.6);
+      const pEval = S.pw(2, 'polynomial in r', 0.6);
+      E.panel(c, 110, 220, 1700, 170, { tint: C.violet, a: a0 * dimA, glow: C.violet, glowA: 0.4 * pEval * (1 - S.p(4, 0.5)) });
       E.txt(c, 'POLY1305  ·  RFC 8439', 140, 254, { size: 18, w: 800, col: C.violet, ls: 3, a: a0 * dimA });
-      E.rich(c, [['tag = ( ', C.ink, 700], ['c₁·r⁴ + c₂·r³ + c₃·r² + c₄·r', C.cyan, 700], ['  mod ', C.dim, 600], ['2¹³⁰ − 5', C.violet, 800], [' ) + ', C.ink, 700], ['s', C.gold, 800]], 140, 320, { size: 36, mono: true, a: S.pw(0, 'arithmetic', 0.6) * dimA });
-      E.txt(c, 'then keep the low 16 bytes: a 16-byte tag', 140, 368, { size: 20, w: 600, col: C.dim, a: S.pw(2, 'low 16 bytes', 0.6) * dimA });
+      E.rich(c, [['tag = ( ', C.ink, 700], ['c₁·r³ + c₂·r² + c₃·r', C.cyan, 700], ['  mod ', C.dim, 600], ['2¹³⁰ − 5', C.violet, 800], [' ) + ', C.ink, 700], ['s', C.gold, 800]], 140, 320, { size: 36, mono: true, a: S.pw(2, 'polynomial in r', 0.6) * dimA });
+      E.txt(c, 'no hash inside: just adding and multiplying numbers', 140, 320, { size: 32, w: 700, col: C.violet, a: S.pw(0, 'arithmetic', 0.6) * (1 - S.pw(2, 'polynomial in r', 0.4)) });
+      E.txt(c, 'then keep the low 16 bytes: a 16-byte tag', 140, 368, { size: 20, w: 600, col: C.dim, a: S.pw(3, 'low 16 bytes', 0.6) * dimA });
       E.chip(c, 1640, 254, 'very fast', { col: C.violet, size: 20, a: S.pw(0, 'very fast', 0.5) * dimA });
       // beats 1-2: where r, s and the c's come from
-      const pm = S.p(1, 0.6) * (1 - S.p(3, 0.5));
+      const pm = S.p(1, 0.6) * (1 - S.p(4, 0.5));
       if (pm > 0) {
         E.txt(c, '32-byte key', 110, 438, { size: 20, w: 700, col: C.dim, a: pm });
         E.panel(c, 110, 458, 340, 60, { a: pm, r: 8, tint: C.gold, fill: rgba(C.gold, 0.16) });
         E.txt(c, 'r  (16 B)', 280, 488, { size: 24, w: 800, mono: true, al: 'center', col: C.gold, a: pm });
         E.panel(c, 456, 458, 340, 60, { a: pm * S.pw(1, 'and s', 0.4), r: 8, tint: C.gold, fill: rgba(C.gold, 0.08) });
         E.txt(c, 's  (16 B)', 626, 488, { size: 24, w: 800, mono: true, al: 'center', col: C.gold, a: pm * S.pw(1, 'and s', 0.4) });
-        E.txt(c, 'r: the secret point (a few bits forced to 0)  ·  s: added at the end', 110, 548, { size: 18, w: 600, col: C.dim, a: pm * S.pw(1, 'and s', 0.4) });
+        E.txt(c, 'r: a secret number (a few bits forced to 0)  ·  s: added at the end', 110, 548, { size: 18, w: 600, col: C.dim, a: pm * S.pw(1, 'and s', 0.4) });
         const pc = S.pw(1, '16-byte chunk', 0.6);
         E.txt(c, 'message, cut into 16-byte chunks', 900, 438, { size: 20, w: 700, col: C.dim, a: pm * pc });
-        for (let i = 0; i < 4; i++) {
-          const pi = clamp(pc * 4 - i) * pm;
+        for (let i = 0; i < 3; i++) {
+          const pi = clamp(pc * 3 - i) * pm;
           E.panel(c, 900 + i * 230, 458, 220, 60, { a: pi, r: 8, tint: C.cyan, fill: rgba(C.cyan, 0.14) });
-          E.txt(c, 'c' + '₁₂₃₄'[i], 1010 + i * 230, 488, { size: 26, w: 800, mono: true, al: 'center', col: C.cyan, a: pi });
+          E.txt(c, 'c' + '₁₂₃'[i], 1010 + i * 230, 488, { size: 26, w: 800, mono: true, al: 'center', col: C.cyan, a: pi });
         }
-        E.txt(c, 'each chunk, read as a number (with a 1 byte added), is a coefficient', 900, 548, { size: 18, w: 600, col: C.dim, a: pm * S.pw(1, 'coefficient', 0.6) });
-        E.chip(c, E.W / 2, 620, 'evaluate the polynomial at r, add s', { col: C.violet, size: 24, a: pm * pEval });
+        E.txt(c, 'each chunk, read as a number (with a 1 byte added), is a coefficient', 900, 548, { size: 18, w: 600, col: C.dim, a: pm * S.pw(2, 'polynomial in r', 0.6) });
+        E.chip(c, E.W / 2, 620, 'a polynomial in r, then + s', { col: C.violet, size: 24, a: pm * pEval });
       }
       // beats 3-4: key reuse, with a toy example
-      const p3 = S.p(3, 0.6);
+      const p3 = S.p(4, 0.6);
       if (p3 > 0) {
         const a1 = p3 * dimA;
         E.panel(c, 110, 420, 1700, 270, { tint: C.red, glow: C.red, glowA: 0.3 * p3, a: a1 });
         E.emoji(c, '🔑', 170, 520, 50, a1);
         E.txt(c, 'same (r, s)', 170, 570, { size: 18, w: 700, al: 'center', col: C.gold, a: a1 });
         E.txt(c, 'message 1 → tag₁', 250, 490, { size: 26, w: 700, mono: true, a: a1 });
-        E.txt(c, 'message 2 → tag₂', 250, 550, { size: 26, w: 700, mono: true, a: clamp((t - S.w(3, 'Two tags')) / 0.5) * dimA });
-        const ps = S.pw(3, 'two equations', 0.6);
+        E.txt(c, 'message 2 → tag₂', 250, 550, { size: 26, w: 700, mono: true, a: clamp((t - S.w(4, 'Two tags')) / 0.5) * dimA });
+        const ps = S.pw(4, 'two equations', 0.6);
         E.txt(c, '→ two equations: solve for r, s', 250, 625, { size: 24, w: 700, col: C.red, a: ps * dimA });
         // the toy, mod 13
-        const p4 = S.p(4, 0.5);
+        const p4 = S.p(5, 0.5);
         if (p4 > 0) {
           const lines = [
             ['toy, mod 13:  tag = c·r + s', C.dim, 'toy version'],
@@ -713,25 +714,25 @@
             ['forge c = 4:  4·3 + 3 = 15 ≡ 2', C.red, 'tag anything'],
           ];
           lines.forEach(([s, col, cue], i) => {
-            const p = clamp((t - S.w(4, cue)) / 0.5) * dimA;
+            const p = clamp((t - S.w(5, cue)) / 0.5) * dimA;
             E.txt(c, s, 900, 470 + i * 56, { size: 25, w: 700, mono: true, col, a: p });
           });
         }
       }
       // beat 5: fresh key per message
-      const p2 = S.p(5, 0.6);
+      const p2 = S.p(6, 0.6);
       if (p2 > 0) {
         const y = 785;
         E.node(c, 110, y - 60, 280, 120, 'master key', { col: C.violet, icon: '🗝️', a: p2, hot: 0.4 });
         for (let i = 0; i < 3; i++) {
-          const pi = clamp((t - S.w(5, 'fresh') - i * 0.35) / 0.5);
+          const pi = clamp((t - S.w(6, 'fresh') - i * 0.35) / 0.5);
           const yy = y - 50 + i * 50;
           E.arrow(c, [[390, y], [440, y], [440, yy], [490, yy]], pi, { col: C.violet, lw: 2.5 });
           E.chip(c, 560, yy, 'key ' + (i + 1), { col: C.gold, size: 20, a: pi, mono: true });
           E.txt(c, '→ authenticates message ' + (i + 1) + ' only', 640, yy, { size: 22, w: 600, col: C.ink, a: pi });
         }
-        E.chip(c, 1300, y - 30, 'TLS does this', { col: C.mint, size: 22, a: S.pw(5, 'T L S', 0.5) });
-        E.txt(c, 'a long-term HMAC key, by contrast, is reused safely', 1150, y + 30, { size: 20, w: 600, col: C.dim, a: S.p(5, 0.6, 1.5) });
+        E.chip(c, 1300, y - 30, 'TLS does this', { col: C.mint, size: 22, a: S.pw(6, 'T L S', 0.5) });
+        E.txt(c, 'a long-term HMAC key, by contrast, is reused safely', 1150, y + 30, { size: 20, w: 600, col: C.dim, a: S.p(6, 0.6, 1.5) });
       }
     },
   };

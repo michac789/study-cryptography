@@ -7,7 +7,7 @@ questions:
     options:
       - text: A ciphertext as long as the input, which the key holder can decrypt
         explanation: A hash takes no key and has no decryption. Its output is a short fixed-size digest, whatever the input length.
-      - text: A fixed-size digest, computed without a key, that is always the same for the same input
+      - text: A fixed-size digest, with no key, always the same for the same input
         correct: true
         explanation: "SHA-256 always outputs 256 bits (64 hex characters). It's deterministic and public: anyone hashing the same bytes gets the same digest."
       - text: A fresh random value on every call, so equal inputs give different outputs
@@ -119,7 +119,7 @@ questions:
         explanation: A hash has no key. Anyone, including the attacker, can compute the digest of any file.
       - text: Only accidental corruption; the attacker can replace the file and its checksum together
         correct: true
-        explanation: A hash isn't a MAC. The checksum only proves integrity if the digest comes from somewhere the attacker can't change, for example a different, trusted server.
+        explanation: A hash isn't tamper-proof; anyone who changes the data can recompute the hash. The checksum only proves integrity if the digest comes from somewhere the attacker can't change, for example a different, trusted server.
 
   - question: In a room of 23 people, how many different **pairs** of people are there, each a chance for a shared birthday?
     kind: Calculation

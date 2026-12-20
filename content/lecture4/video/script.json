@@ -104,8 +104,8 @@
           "text": "The engine is a compression function, f: a 256-bit state plus a 512-bit block in, a new state out."
         },
         {
-          "text": "The first state is a fixed IV: eight 32-bit words, taken from the square roots of the first eight primes.",
-          "tts": "The first state is a fixed I V: eight 32-bit words, taken from the square roots of the first eight primes."
+          "text": "The first state is a fixed IV, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes.",
+          "tts": "The first state is a fixed I V, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes."
         },
         {
           "text": "Root 2 is 1.414 and so on, and its fraction gives the first word. Anyone can check: nothing up my sleeve."
@@ -142,8 +142,8 @@
       "title": "Choose and majority",
       "beats": [
         {
-          "text": "Choose works one bit at a time. Where e has a 1, take the bit from f. Where e has a 0, take it from g.",
-          "tts": "Choose works one bit at a time. Where e has a one, take the bit from f. Where e has a zero, take it from g."
+          "text": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a 1, take f's bit; where e has a 0, take g's.",
+          "tts": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a one, take f's bit; where e has a zero, take g's."
         },
         {
           "text": "Here e is 1100, so the first two bits come from f and the last two from g. Choose gives 0111.",
@@ -166,8 +166,8 @@
       "title": "One round traced",
       "beats": [
         {
-          "text": "Now one round, traced on abc. The eight words start as the IV.",
-          "tts": "Now one round, traced on A B C. The eight words start as the I V."
+          "text": "Now one round, with the real numbers for abc. The eight words start as the IV.",
+          "tts": "Now one round, with the real numbers for A B C. The eight words start as the I V."
         },
         {
           "text": "First, a sum T1: h, plus sigma-1 of e, three rotations of e XORed, plus choose, plus K0, plus the first message word.",
@@ -178,8 +178,8 @@
           "tts": "Then T 2: sigma zero of a, plus majority of a, b and c."
         },
         {
-          "text": "Only two words get new values. The new a is T1 plus T2, and the new e is d plus T1.",
-          "tts": "Only two words get new values. The new a is T 1 plus T 2, and the new e is d plus T 1."
+          "text": "Only two words get new values: a becomes T1 plus T2, 5d6aebcd, and e becomes d plus T1, fa2a4622.",
+          "tts": "Only two words get new values: a becomes T 1 plus T 2, 5 d 6 a e b c d, and e becomes d plus T 1, f a 2 a 4 6 2 2."
         },
         {
           "text": "The other six just shift one place: b takes the old a, c the old b, and so on. That's one round of 64.",
@@ -213,43 +213,25 @@
       "title": "Length extension",
       "beats": [
         {
-          "text": "Now the catch. An API signs requests as SHA-256 of a secret plus the message: the whole final state.",
-          "tts": "Now the catch. An A P I signs requests as S H A two fifty-six of a secret plus the message: the whole final state."
+          "text": "Now the catch. An API attaches a tag to each request: SHA-256 of a secret plus the message. It sends the digest, which is the chain's whole final state.",
+          "tts": "Now the catch. An A P I attaches a tag to each request: S H A two fifty-six of a secret plus the message. It sends the digest, which is the chain's whole final state."
         },
         {
-          "text": "Step one. The attacker guesses the secret's length. That's enough to write out the padding the server added."
+          "text": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C8 in hex.",
+          "tts": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C 8 in hex."
         },
         {
-          "text": "Step two. They load the signature as the state and keep going: f over their own block, with new padding for the new total length."
+          "text": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C8.",
+          "tts": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C 8."
         },
         {
-          "text": "Out comes a valid signature for the message, the old padding, and amount equals a million."
+          "text": "Step two. They load the tag as the state and hash their own block, amount equals a million, with new padding for 79 bytes."
         },
         {
-          "text": "Step three. They send it, and the server's own hash agrees. That's length extension."
-        }
-      ]
-    },
-    {
-      "id": "forged",
-      "chapter": "attack",
-      "title": "Counting the forged bytes",
-      "beats": [
-        {
-          "text": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C8 in hex.",
-          "tts": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C 8 in hex."
+          "text": "Out comes a valid tag for the message, the old padding, and the new amount. No secret needed."
         },
         {
-          "text": "So the padding is 80, then 30 zero bytes, then the length ending in C8. One block, exactly.",
-          "tts": "So the padding is 80, then 30 zero bytes, then the length ending in C 8. One block, exactly.",
-          "hold": 0.5
-        },
-        {
-          "text": "In the URL, those bytes are percent-encoded: percent 80, the zeros, percent C8, then the new amount.",
-          "tts": "In the U R L, those bytes are percent-encoded: percent 80, the zeros, percent C 8, then the new amount."
-        },
-        {
-          "text": "The new padding covers the new total: 79 bytes, or 632 bits."
+          "text": "Step three. They send it, with the padding percent-encoded in the middle. The server's own hash agrees. That's length extension."
         }
       ]
     },
@@ -307,11 +289,11 @@
       "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "In 2009, Flickr signed API calls as MD5 of a secret plus the parameters. Researchers extended them to forge calls.",
-          "tts": "In 2009, Flickr signed A P I calls as M D 5 of a secret plus the parameters. Researchers extended them to forge calls."
+          "text": "In 2009, Flickr tagged API calls with MD5 of a secret plus the parameters. Researchers extended them to forge calls.",
+          "tts": "In 2009, Flickr tagged A P I calls with M D 5 of a secret plus the parameters. Researchers extended them to forge calls."
         },
         {
-          "text": "So code reviews flag any hash of a secret plus data used as a signature."
+          "text": "So code reviews flag any hash of a secret plus data used as a request tag."
         },
         {
           "text": "And many x86 and ARM processors have SHA-256 instructions, which the JVM uses.",

@@ -117,7 +117,7 @@ questions:
         explanation: That's cheap and correct. The danger is what goes into `init`.
       - text: Bouncy Castle's Poly1305 is unsafe; the JDK's `Mac.getInstance("Poly1305")` should be used instead
         explanation: JDK 21 has no standalone Poly1305 `Mac`. Bouncy Castle's implementation is fine when used correctly.
-      - text: The same key tags every message, and two tags under one key let an attacker recover it and forge
+      - text: One key tags every message; two tags under one key reveal it, so an attacker can forge
         correct: true
         explanation: Poly1305 is a one-time MAC. Derive a fresh key per message, or use HMAC-SHA256 with a long-term key.
 
@@ -134,15 +134,15 @@ questions:
       - text: Switch from HMAC-SHA256 to HMAC-SHA512, whose longer tag is harder to reuse
         explanation: A longer tag is just as valid the second time.
 
-  - question: A developer writes `tag = SHA-256(key + message)` for a new API, and a colleague says it's "a MAC already, because it uses a secret key". Explain why it's not safe, and how HMAC fixes the problem.
+  - question: "A colleague asks: SHA-256 is open to length extension, so why can't an attacker extend an HMAC-SHA256 tag, and why don't hash collisions help them either? Explain both in terms of where the key enters and whether the attacker can work offline or only online."
     kind: Open-ended
-    answer: "SHA-256 is a Merkle–Damgård hash (Lecture 4): it processes the padded input block by block, and the digest is the final internal state. So from tag = SHA-256(key ‖ m) and the length of key ‖ m, an attacker can carry on hashing from that state and compute SHA-256(key ‖ m ‖ padding ‖ extra) for data of their choice, without the key (length extension). They can, for example, append &amount=1000000 and present a valid tag. HMAC (RFC 2104) hashes twice: inner = H((K ⊕ ipad) ‖ m), tag = H((K ⊕ opad) ‖ inner). Extending the inner hash only gives a new inner digest; turning it into a tag needs the outer hash keyed with K again, which the attacker can't do. In Java use Mac.getInstance(\"HmacSHA256\") with a random key of at least 32 bytes, and compare tags with MessageDigest.isEqual."
+    answer: "HMAC computes inner = SHA-256((K ⊕ ipad) ‖ m), then tag = SHA-256((K ⊕ opad) ‖ inner). The inner digest is never sent. Extending the published tag only gives SHA-256((K ⊕ opad) ‖ inner ‖ padding ‖ extra), which is not the HMAC of any message: a real outer hash always covers exactly 96 bytes (64 + 32), and a new inner digest for a longer message needs K ⊕ ipad, which needs the key. Collisions don't help because the key is hashed first: every internal state depends on K, so the attacker can't search for colliding messages on their own computers (offline), unlike SHA-256(message ‖ key), where a collision found offline plus one tag gives a forgery. Their only routes are online: guessing a tag (1 in 2^t per try, which the receiver can rate-limit) or getting the server to tag about 2^128 chosen messages to hope for an internal collision (birthday bound). Recovering the key offline from one message and tag costs 2^256 tries for a 32-byte key. That's why even HMAC-MD5 has no practical forgery."
     points:
-      - "SHA-256's digest is its internal state (Merkle–Damgård)"
-      - Length extension forges a tag for m ‖ padding ‖ extra without the key
-      - "HMAC: inner hash with K ⊕ ipad, outer hash with K ⊕ opad"
-      - The outer hash needs the key again, so extension fails
-      - Use `Mac.getInstance("HmacSHA256")`
+      - "The outer hash is keyed with K ⊕ opad and always covers exactly 96 bytes, so an extended tag is no valid HMAC"
+      - The inner digest is never sent; a new one needs the key
+      - Key first (K ⊕ ipad), so there is nothing to search offline for collisions
+      - "Contrast: SHA-256(message ‖ key) allows an offline collision search plus one tag"
+      - "What's left is online (tag guessing, about 2^128 server tags) or an infeasible 2^256 key search"
 
   - question: "You are writing the receiver for a webhook from a payment provider that sends `X-Signature: sha256=<hex HMAC>` and a timestamp header. List the steps your handler should take to accept only genuine, fresh deliveries, and explain the reason for each."
     kind: Open-ended

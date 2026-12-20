@@ -8,10 +8,10 @@
 ![A key and a nonce feed a generator that outputs keystream bytes; plaintext XOR keystream gives ciphertext](diagrams/stream-xor.svg)
 
 ## The Two-Time Pad
-- Same key + same nonce twice = the same keystream twice: **C₁ ⊕ C₂ = (P₁ ⊕ K) ⊕ (P₂ ⊕ K) = P₁ ⊕ P₂**, the key drops out
+- Lecture 1's reused pad, now as a **repeated nonce**: same key + same nonce = the same keystream, so **C₁ ⊕ C₂ = P₁ ⊕ P₂** and the key drops out
 - Worked bytes: "attack" and "defend" under keystream `3c a1 5e 92 17 d4` give C₁ = `5d d5 2a f3 74 bf`, C₂ = `58 c4 38 f7 79 b0`; first byte `5d ⊕ 58 = 05 = 'a' ⊕ 'd'`
-- Know or guess one message and one more XOR reveals the other; with no message known, **crib-dragging** slides a guessed word (like " the ") along P₁ ⊕ P₂ until readable text appears
-- So **a nonce must never repeat under one key**; and, as in Lecture 6, a stream cipher is **malleable**: XOR a ciphertext byte with `08` (= '1' ⊕ '9') and "pay 100" decrypts as "pay 900"
+- Know or guess one message and one more XOR reveals the other. With none known, **crib-dragging** slides a guessed word along P₁ ⊕ P₂: for "meet me at noon" and "send the money!", the crib " the " at position 4 gives " me a", readable text, so both messages start to leak
+- So **a nonce must never repeat under one key**; and the ciphertext stays malleable, as Lecture 6 showed
 ![Two messages encrypted with the same keystream; XORing the two ciphertexts gives the XOR of the plaintexts](diagrams/two-time-pad.svg)
 
 # RC4
@@ -24,7 +24,8 @@
 # Inside ChaCha20
 ## The ChaCha20 State
 - RFC 8439: each 64-byte keystream block starts from a **4×4 grid of 32-bit words**
-- Words 0–3: the constants **"expand 32-byte k"** as **little-endian** words: bytes `65 78 70 61` ("expa") → `0x61707865`
+- **Little-endian:** the first byte goes into the lowest 8 bits of the word, so bytes `65 78 70 61` ("expa") become `0x61707865`
+- Words 0–3 (the top row): the constants **"expand 32-byte k"**, read little-endian
 - Words 4–11: the **256-bit key**; word 12: the **32-bit block counter**; words 13–15: the **96-bit nonce** (all little-endian: key bytes `00 01 02 03` → `0x03020100`)
 ![The ChaCha20 state grid: constants, eight key words, the counter and three nonce words](diagrams/chacha-state.svg)
 
@@ -46,7 +47,7 @@
 ## Salsa20, XChaCha20 and AES-CTR
 - **Salsa20** is ChaCha's parent (same designer, same ARX idea, rotations 7, 9, 13, 18); ChaCha mixes more per round and replaced it in most uses
 - **XChaCha20:** a **192-bit nonce**; HChaCha20 turns the key + the first 16 nonce bytes into a subkey, then ordinary ChaCha20 runs with the last 8; a repeat needs ≈ 2⁹⁶ messages, so **random nonces are safe** (libsodium has it; the JDK doesn't)
-- **AES-CTR** (Lecture 6) is a stream cipher too: keystream block i = AES(K, nonce ‖ counter i), with the same rules (unique nonce, malleable, no integrity)
+- **AES-CTR** is a stream cipher too: keystream block i = AES(K, nonce ‖ counter i), with the rules of Lecture 6; the choice comes down to hardware
 | | AES-CTR | ChaCha20 | XChaCha20 |
 |---|---|---|---|
 | Keystream block | 16 B | 64 B | 64 B |
@@ -60,7 +61,7 @@
 - Since JDK 11: `Cipher.getInstance("ChaCha20")` with `new ChaCha20ParameterSpec(nonce, counter)`: a 12-byte nonce and the starting block counter
 - Key: `KeyGenerator.getInstance("ChaCha20").generateKey()` (32 bytes); nonce: 12 fresh bytes per message (`SecureRandom` or a counter), sent next to the ciphertext
 - A toy ChaCha20 (quarter-round, 10 double rounds, add-back, XOR) reproduces RFC 8439 §2.4.2 (`6e2e359a…`) byte for byte, identical to the JDK's `Cipher`; real code always uses `Cipher`
-- **Plain ChaCha20 has no integrity**: flipped bits decrypt silently, so pair it with a MAC, as in Lecture 5
+- **Plain ChaCha20 has no integrity**: flipped bits decrypt silently, so add a MAC (Lecture 5) and verify it before decrypting (as with Lecture 6's padding oracle)
 
 ## Where You'll Meet It
 - **Phones and small chips without AES hardware:** TLS and VPNs often pick ChaCha20 there; servers with AES instructions prefer AES

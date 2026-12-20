@@ -130,8 +130,8 @@
       const a0 = S.at(0, 0.6);
       const data = 'pay 100';
       const X0 = 420, CW = 92, Y0 = 260;
-      const flip = S.pw(1, 'flips one', 0.5);
-      const fp = S.pw(1, 'same plaintext bit', 0.5);
+      const flip = S.pw(0, 'flipped', 0.5);
+      const fp = S.pw(0, 'pass straight', 0.5);
       const rows = [
         ['plaintext', C.ink, Y0],
         ['keystream', C.orange, Y0 + 90],
@@ -149,13 +149,13 @@
         cell(c, X0 + i * CW, Y0 + 200, CW - 10, 56, hx(cv), hot && flip > 0 ? C.pink : C.cyan, a0 * clamp(q * 1.4 - 0.4), { size: 21, glow: hot ? flip : 0 });
       }
       // Mallory
-      const pm = S.p(1, 0.6);
+      const pm = S.pw(0, 'flipped', 0.6);
       const mx = X0 + 4 * CW + (CW - 10) / 2;
       E.emoji(c, '🦹', mx, Y0 + 340, 52, pm);
       E.txt(c, 'Mallory: ciphertext ⊕ 08 (one bit)', mx, Y0 + 400, { size: 21, w: 700, al: 'center', col: C.pink, a: pm });
       E.arrow(c, [[mx, Y0 + 305], [mx, Y0 + 262]], pm, { col: C.pink, lw: 3 });
       // Bob decrypts
-      const pb = S.pw(1, 'pay 100 becomes', 0.6);
+      const pb = S.pw(0, 'pass straight', 0.6);
       E.panel(c, 1240, 230, 560, 390, { tint: C.cyan, a: pb, r: 22 });
       E.emoji(c, '👨', 1320, 290, 44, pb);
       E.txt(c, 'BOB DECRYPTS', 1370, 290, { size: 20, w: 800, col: C.cyan, ls: 3, a: pb });
@@ -165,57 +165,11 @@
         cell(c, 1280 + i * 70, 360, 62, 64, out[i] === ' ' ? '␣' : out[i], hot ? C.pink : C.ink, pb, { size: 28, fillA: hot ? 0.3 : 0.08, glow: hot ? 1 : 0 });
       }
       E.txt(c, "'1' (0x31) → '9' (0x39)", 1520, 460, { size: 21, w: 600, mono: true, al: 'center', col: C.pink, a: pb * fp });
-      const p2 = S.pw(1, 'with no error', 0.6, 0, back);
+      const p2 = S.pw(0, 'undetected', 0.6, 0, back);
       E.check(c, 1320, 560, 34, C.mint, clamp(p2), pb);
       E.txt(c, 'no error, no warning', 1360, 560, { size: 26, w: 700, col: C.mint, a: clamp(p2) });
-      const p3 = S.pw(1, 'never proves', 0.6, 0, back);
+      const p3 = S.pw(0, 'pay 900', 0.6, 0.3, back);
       E.chip(c, 960, 800, 'encryption hides data; it does not prove integrity', { col: C.pink, size: 28, a: clamp(p3), s: 0.7 + 0.3 * p3 });
-      void t;
-    },
-  };
-
-  // ================================================================ ENCRYPT-THEN-MAC
-  SC.etm = {
-    head: 'The older recipe: {encrypt-then-MAC}',
-    draw(c, S) {
-      const t = S.t;
-      const aTop = 1;
-      // sender row
-      const Y = 300;
-      const p0 = S.p(0, 0.6);
-      E.txt(c, 'SENDER', 110, 245, { size: 19, w: 800, col: S.col, ls: 3, a: p0 * aTop });
-      cell(c, 110, Y - 30, 180, 60, 'plaintext', C.ink, p0 * aTop, { size: 21, fillA: 0.08, mono: false });
-      E.arrow(c, [[300, Y], [370, Y]], p0, { col: S.col, lw: 3, a: aTop });
-      E.node(c, 380, Y - 55, 230, 110, 'AES-CBC / CTR', { col: C.cyan, a: p0 * aTop, size: 22 });
-      E.txt(c, 'key K₁', 495, Y + 80, { size: 20, w: 700, col: C.gold, al: 'center', a: p0 * aTop });
-      E.arrow(c, [[620, Y], [690, Y]], S.p(0, 0.6, 0.5), { col: S.col, lw: 3, a: aTop });
-      const pc = S.p(0, 0.6, 0.8);
-      cell(c, 700, Y - 30, 110, 60, 'IV', C.violet, pc * aTop, { size: 21 });
-      cell(c, 815, Y - 30, 260, 60, 'ciphertext', C.cyan, pc * aTop, { size: 21 });
-      const p1 = S.pw(1, 'H mack', 0.6);
-      E.arrow(c, [[1085, Y], [1155, Y]], p1, { col: S.col, lw: 3, a: aTop });
-      E.node(c, 1165, Y - 55, 230, 110, 'HMAC-SHA256', { col: C.orange, a: p1 * aTop, size: 22 });
-      E.txt(c, 'key K₂', 1280, Y + 80, { size: 20, w: 700, col: C.gold, al: 'center', a: p1 * aTop });
-      E.arrow(c, [[1405, Y], [1475, Y]], S.pw(1, 'tag along', 0.5), { col: S.col, lw: 3, a: aTop });
-      const pt = S.pw(1, 'tag along', 0.6, 0, back);
-      cell(c, 1485, Y - 30, 300, 60, 'IV || ciphertext || tag', C.gold, clamp(pt) * aTop, { size: 20 });
-      // receiver row
-      const Y2 = 560;
-      const p2 = S.p(2, 0.6);
-      E.txt(c, 'RECEIVER', 110, 505, { size: 19, w: 800, col: S.col, ls: 3, a: p2 * aTop });
-      cell(c, 110, Y2 - 30, 300, 60, 'IV || ciphertext || tag', C.gold, p2 * aTop, { size: 20 });
-      E.arrow(c, [[420, Y2], [490, Y2]], p2, { col: S.col, lw: 3, a: aTop });
-      const pv = S.pw(2, 'tag first', 0.6);
-      E.node(c, 500, Y2 - 60, 380, 120, '1. check the tag', { col: C.orange, a: pv * aTop, size: 24 });
-      E.txt(c, 'constant time (MessageDigest.isEqual)', 690, Y2 - 82, { size: 18, w: 600, col: C.orange, al: 'center', a: pv * aTop });
-      const pok = S.pw(2, 'only decrypts', 0.6);
-      E.arrow(c, [[890, Y2], [960, Y2]], pok, { col: C.mint, lw: 3, a: aTop });
-      E.txt(c, 'match', 925, Y2 - 22, { size: 18, w: 700, col: C.mint, al: 'center', a: pok * aTop });
-      E.node(c, 970, Y2 - 60, 320, 120, '2. decrypt', { col: C.cyan, a: pok * aTop, size: 24 });
-      E.arrow(c, [[690, Y2 + 70], [690, Y2 + 130]], pok, { col: C.red, lw: 3, a: aTop });
-      E.txt(c, 'no match → reject, decrypt nothing', 690, Y2 + 160, { size: 21, w: 700, col: C.red, al: 'center', a: pok * aTop });
-      const pg = S.pw(2, 'only decrypts', 0.6, 0.4, back);
-      E.check(c, 1360, Y2, 40, C.mint, clamp(pg), aTop);
       void t;
     },
   };
@@ -255,8 +209,8 @@
         E.arrow(c, [[x + 490, 461], [x + 515, 461], [x + 515, 640], [x + 400, 640]], clamp(p1), { col: C.red, lw: 2.5, a: dimA });
         E.txt(c, 'bad padding ≠ bad MAC', x + 245, 640, { size: 22, w: 700, col: C.red, al: 'center', a: clamp(p1) * dimA });
         E.chip(c, x + 245, 700, 'a padding oracle (Lecture 6)', { col: C.red, size: 22, a: clamp(p1) * dimA, s: 0.7 + 0.3 * clamp(p1) });
-        const pl = S.pw(1, 'timing alone', 0.5);
-        E.txt(c, 'Lucky 13: read from timing alone', x + 245, 755, { size: 19, w: 600, col: C.dim, al: 'center', a: pl * dimA });
+        const pl = S.pw(1, 'Lucky thirteen', 0.5);
+        E.txt(c, 'Lucky 13: MAC time depends on padding removed', x + 245, 755, { size: 19, w: 600, col: C.dim, al: 'center', a: pl * dimA });
       }
       // column 2: same plaintext, same tag
       {
@@ -404,7 +358,7 @@
   SC.ghash = {
     head: '{GHASH}: a polynomial evaluated at a secret point H',
     draw(c, S) {
-      const k = cur(S, 6);
+      const k = cur(S, 5);
       // H = AES_K(0)
       const p0 = S.pw(0, 'hash key H', 0.6);
       cell(c, 120, 226, 300, 56, '00 00 … 00', C.faint, p0, { size: 21 });
@@ -433,16 +387,16 @@
       segs.forEach((s) => { E.txt(c, s[0], x, 490, { size, w: 800, col: s[1], a: s[3] }); x += E.measure(c, s[0], size, 800); });
       E.txt(c, 'Poly1305 (Lecture 5):  c₁·r⁴ + c₂·r³ + c₃·r² + c₄·r  mod 2¹³⁰ − 5, then + s', 960, 548, { size: 21, w: 600, col: C.dim, al: 'center', a: S.p(2, 0.6, 1.5) });
       // plus and times
-      const pX = S.pw(3, 'Plus is', 0.5, 0, back), pT = S.pw(3, 'times is', 0.5, 0, back);
+      const pX = S.pw(3, 'Plus is', 0.5, 0, back), pT = S.pw(3, 'times multiplies', 0.5, 0, back);
       E.chip(c, 520, 620, '⊕ "plus" = XOR', { col: C.gold, size: 24, a: clamp(pX), s: 0.7 + 0.3 * clamp(pX) });
       E.chip(c, 1250, 620, '· "times" = multiply 128-bit blocks: GF(2¹²⁸), like Lecture 7\'s GF(2⁸)', { col: C.gold, size: 22, a: clamp(pT), s: 0.7 + 0.3 * clamp(pT) });
       // the chain
-      const p4 = S.p(4, 0.6);
+      const p4 = S.pw(3, 'chain', 0.6);
       const CY = 780;
       if (p4 > 0) {
         cell(c, 110, CY - 28, 60, 56, '0', C.faint, p4, { size: 22 });
         const labs = ['AAD', 'C1', 'C2', 'len'];
-        const run = clamp((S.t - S.b(4) - 0.4) / Math.max(1, S.e(4) - S.b(4) - 0.2));
+        const run = clamp((S.t - S.w(3, 'chain') - 0.4) / Math.max(1, S.e(3) - S.w(3, 'chain') - 0.2));
         for (let i = 0; i < 4; i++) {
           const xo = 250 + i * 290;
           const on = run * 4 > i;
@@ -461,7 +415,7 @@
           E.dot(c, pt[0], pt[1], 9, C.gold, 1, true);
         }
         // mask
-        const p5 = S.p(5, 0.6);
+        const p5 = S.p(4, 0.6);
         E.arrow(c, [[1250, CY], [1408, CY]], Math.max(p5, 0), { col: C.dim, lw: 2.5 });
         if (p5 > 0) {
           E.ring(c, 1430, CY, 20, C.gold, 2.5, p5, 1);
@@ -469,7 +423,7 @@
           cell(c, 1385, CY - 102, 90, 44, 'M', C.gold, p5, { size: 20 });
           E.arrow(c, [[1430, CY - 56], [1430, CY - 22]], p5, { col: C.gold, lw: 2.5 });
           E.arrow(c, [[1452, CY], [1500, CY]], p5, { col: C.mint, lw: 3 });
-          const pt = S.pw(5, 'hides the value', 0.6, 0, back);
+          const pt = S.pw(4, 'hides the value', 0.6, 0, back);
           cell(c, 1506, CY - 30, 150, 60, 'tag', C.mint, p5, { size: 24, glow: pt });
           E.txt(c, 'M is like Poly1305\'s s: it hides the value (if the nonce is new)', 960, 868, { size: 22, w: 700, col: C.mint, al: 'center', a: clamp(pt) });
         }
@@ -482,55 +436,55 @@
   SC.chacha = {
     head: '{ChaCha20-Poly1305}: a fresh Poly1305 key per message',
     draw(c, S) {
-      const k = cur(S, 5);
+      const k = cur(S, 4);
       const p0 = S.p(0, 0.6, 0, back);
       E.chip(c, 640, 245, 'ChaCha20 (Lecture 8)', { col: C.orange, size: 24, a: clamp(p0) });
       E.txt(c, '+', 960, 246, { size: 34, w: 800, al: 'center', col: C.dim, a: clamp(p0) });
       E.chip(c, 1280, 245, 'Poly1305 (Lecture 5)', { col: C.mint, size: 24, a: clamp(p0) });
       // block 0
-      const p1 = S.pw(1, 'block counter zero', 0.6);
-      const d1 = k >= 2 ? 0.6 : 1;
+      const p1 = S.pw(0, 'block counter zero', 0.6);
+      const d1 = k >= 1 ? 0.6 : 1;
       E.node(c, 110, 310, 430, 70, 'ChaCha20(key, nonce, counter 0)', { col: C.orange, a: p1 * d1, size: 22 });
       E.arrow(c, [[548, 345], [600, 345]], p1, { col: C.dim, lw: 2.5, a: d1 });
-      const pk = S.pw(1, 'first 32 bytes', 0.6);
-      const pd = S.pw(1, 'thrown away', 0.6);
+      const pk = S.pw(0, 'first 32 bytes', 0.6);
+      const pd = S.pw(0, 'thrown away', 0.6);
       const segs = [['r: bytes 0–15', C.mint, pk], ['s: bytes 16–31', C.mint, pk], ['bytes 32–47', C.faint, 0], ['bytes 48–63', C.faint, 0]];
       segs.forEach((s, i) => {
         const x = 610 + i * 300;
         const discard = i >= 2;
         const a = p1 * d1 * (discard ? 1 - 0.75 * pd : 1);
-        cell(c, x, 315, 290, 60, s[0], s[1], a, { size: 20, glow: discard ? 0 : s[2] * (k === 1 ? 1 : 0.3), fillA: discard ? 0.06 : 0.18 });
+        cell(c, x, 315, 290, 60, s[0], s[1], a, { size: 20, glow: discard ? 0 : s[2] * (k === 0 ? 1 : 0.3), fillA: discard ? 0.06 : 0.18 });
         if (discard && pd > 0) E.cross(c, x + 145, 345, 18, C.red, pd, a);
       });
       E.txt(c, '64 bytes from block 0', 1210, 300 - 4, { size: 18, w: 600, col: C.dim, al: 'center', a: p1 * d1 * (1 - pk) });
       E.arrow(c, [[910, 380], [910, 418]], pk, { col: C.mint, lw: 3, a: d1 });
       E.txt(c, 'this message\'s one-time Poly1305 key (r, s)', 910, 444, { size: 22, w: 700, col: C.mint, al: 'center', a: pk * d1 });
       // data: counters 1, 2, 3
-      const p2 = S.p(2, 0.6);
-      const d2 = k >= 3 ? 0.6 : 1;
+      const p2 = S.p(1, 0.6);
+      const d2 = k >= 2 ? 0.6 : 1;
       for (let i = 0; i < 3; i++) {
-        const q = S.p(2, 0.5, i * 0.3);
+        const q = S.p(1, 0.5, i * 0.3);
         cell(c, 110 + i * 330, 500, 310, 52, 'counter ' + (i + 1) + ': 64 bytes', C.orange, q * d2, { size: 20, mono: false });
       }
       E.txt(c, '…  ⊕ plaintext', 1110, 527, { size: 22, w: 700, col: C.ink, a: p2 * d2 });
       E.arrow(c, [[600, 556], [600, 580]], p2, { col: C.dim, lw: 2.5, a: d2 });
       cell(c, 110, 584, 970, 48, 'ciphertext', C.cyan, p2 * d2, { size: 21 });
       // the MAC input
-      const p3 = S.p(3, 0.5);
+      const p3 = S.p(2, 0.5);
       const parts = [['AAD', C.blue, 180, 'the A A D'], ['pad', C.faint, 90, 'zero padding'], ['ciphertext', C.cyan, 400, 'the ciphertext'], ['pad', C.faint, 90, 'more padding'], ['len(AAD)', C.violet, 170, 'two lengths'], ['len(C)', C.violet, 170, 'two lengths']];
       let x = 110;
       E.txt(c, 'Poly1305(r, s) runs over:', 110, 676, { size: 20, w: 700, col: C.mint, a: p3 });
       parts.forEach((pt) => {
-        const q = S.pw(3, pt[3], 0.5);
+        const q = S.pw(2, pt[3], 0.5);
         cell(c, x, 700, pt[2] - 8, 56, pt[0], pt[1], q, { size: 20, fillA: pt[0] === 'pad' ? 0.06 : 0.18 });
         x += pt[2];
       });
-      const pg = S.pw(3, 'two lengths', 0.6, 0.4, back);
+      const pg = S.pw(2, 'two lengths', 0.6, 0.4, back);
       E.arrow(c, [[x + 4, 728], [x + 70, 728]], clamp(pg), { col: C.mint, lw: 3 });
       cell(c, x + 78, 700, 200, 56, '16-byte tag', C.mint, clamp(pg), { size: 21, glow: 0.5 });
       E.txt(c, 'pads: zeros to a 16-byte boundary; lengths: 8 bytes each', 110, 790, { size: 18, w: 600, col: C.dim, a: pg });
-      const p4 = S.p(4, 0.6, 0, back);
-      E.chip(c, 960, 860, 'both safe defaults: AES-GCM with AES hardware · ChaCha20 in plain software', { col: S.col, size: 24, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
+      const p4 = S.p(3, 0.6, 0, back);
+      E.chip(c, 960, 860, 'both safe defaults: AES-GCM with AES instructions · ChaCha20-Poly1305 in plain software', { col: S.col, size: 24, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
     },
   };
   // ================================================================ CBC-MAC and CMAC
@@ -546,7 +500,7 @@
       };
       const aes = (x, y, a, col, hot) => E.node(c, x - 60, y - 36, 120, 72, 'AES', { col: col || S.col, a, size: 26, mono: true, hot: hot || 0 });
       // beat 0: the generic chain, 3 blocks
-      const dimA = 1 - 0.55 * S.p(1, 0.6) * (1 - S.p(3, 0.5));
+      const dimA = 1 - 0.55 * S.p(1, 0.6) * (1 - S.p(2, 0.5));
       const ya = 400;
       E.txt(c, 'tag = the last block of AES-CBC with IV = 0', 140, 245, { size: 26, w: 700, col: C.ink, a: a0 * dimA });
       E.node(c, 120, ya - 32, 90, 64, '0', { col: C.faint, a: a0 * dimA, mono: true, size: 26 });
@@ -562,23 +516,23 @@
         aes(x + 120, ya, pb);
         if (last) {
           E.arrow(c, [[x + 182, ya], [x + 300, ya]], 1, { col: C.gold, lw: 2.5, a: pb });
-          const tagLab = S.p(3, 0.4) > 0 ? 'CMAC tag' : 'tag';
+          const tagLab = S.p(2, 0.4) > 0 ? 'CMAC tag' : 'tag';
           E.chip(c, x + 400, ya, tagLab, { col: C.gold, size: 26, a: pb, w: 190 });
         }
       });
       // beat 3: CMAC adds a subkey on the last block
-      const pk = S.p(3, 0.6);
+      const pk = S.p(2, 0.6);
       if (pk > 0) {
         E.chip(c, 1130, 520, 'K₁', { col: C.violet, size: 24, mono: true, a: pk, w: 80 });
         E.arrow(c, [[1130, 500], [1130, ya + 26]], pk, { col: C.violet, lw: 3, a: pk });
         E.txt(c, 'CMAC: a secret subkey (from AES_K(0)) goes into the last block', 1190, 520, { size: 20, w: 700, col: C.violet, a: pk });
       }
       // beats 1-2: the forgery from two tagged one-block messages
-      const pf = S.p(1, 0.6) * (1 - 0.6 * S.p(3, 0.5));
+      const pf = S.p(1, 0.6) * (1 - 0.6 * S.p(2, 0.5));
       if (pf > 0) {
         const yb = 700;
         E.txt(c, 'known:  tag(m1) = t1   tag(m2) = t2', 140, 566, { size: 24, w: 700, mono: true, col: C.dim, a: pf });
-        const p2 = S.p(2, 0.5) * pf;
+        const p2 = S.pw(1, 'send m1', 0.5) * pf;
         if (p2 > 0) {
           E.node(c, 120, yb - 32, 90, 64, '0', { col: C.faint, a: p2, mono: true, size: 26 });
           E.chip(c, 330, 630, 'm1', { col: C.cyan, size: 22, mono: true, a: p2, w: 80 });
@@ -587,18 +541,18 @@
           xorC(330, yb, p2);
           E.arrow(c, [[354, yb], [386, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
           aes(450, yb, p2);
-          const pt1 = S.pw(2, 'chain holds', 0.5) * pf;
+          const pt1 = S.pw(1, 'chain holds', 0.5) * pf;
           E.arrow(c, [[512, yb], [600, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
           E.chip(c, 660, yb, 't1', { col: C.gold, size: 24, mono: true, a: Math.max(0.3 * p2, pt1), w: 90 });
           E.arrow(c, [[706, yb], [804, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
           E.chip(c, 830, 630, 'm2 ⊕ t1', { col: C.red, size: 22, a: p2, w: 150 });
           E.arrow(c, [[830, 646], [830, yb - 26]], 1, { col: C.red, lw: 2.5, a: p2 });
           xorC(830, yb, p2, C.red);
-          const pc = S.pw(2, 'XOR cancels', 0.6) * pf;
+          const pc = S.pw(1, 'XOR cancels', 0.6) * pf;
           E.txt(c, 't1 ⊕ (m2 ⊕ t1) = m2', 830, yb + 62, { size: 24, w: 700, al: 'center', col: C.red, a: pc });
           E.arrow(c, [[854, yb], [886, yb]], 1, { col: C.gold, lw: 2.5, a: p2 });
           aes(950, yb, p2, C.red, pc * 0.5);
-          const pv = S.pw(2, 'out comes t2', 0.6) * pf;
+          const pv = S.pw(1, 'out comes t2', 0.6) * pf;
           E.arrow(c, [[1012, yb], [1120, yb]], pv, { col: C.red, lw: 3, a: pf });
           E.chip(c, 1210, yb, 't2', { col: C.red, size: 26, mono: true, a: pv, w: 100 });
           E.check(c, 1290, yb - 4, 30, C.red, pv, pv);
@@ -606,8 +560,8 @@
         }
       }
       // beat 4: CCM
-      const p4 = S.p(4, 0.6, 0, back);
-      E.chip(c, E.W / 2, 868, 'AES-CCM = CTR encryption + CBC-MAC over (lengths || data): Wi-Fi WPA2, Bluetooth LE', { col: C.mint, size: 22, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
+      const p4 = S.pw(2, 'C C M', 0.6, 0, back);
+      E.chip(c, E.W / 2, 868, 'AES-CCM = CTR + CBC-MAC over (lengths || data): Wi-Fi WPA2, Bluetooth LE', { col: C.mint, size: 22, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
     },
   };
 
@@ -616,8 +570,7 @@
     head: '{Associated data}: authenticated, not encrypted',
     draw(c, S) {
       const t = S.t;
-      const k0 = cur(S, 3);
-      const k = k0 < 2 ? k0 : (S.t >= S.w(2, 'With the row') ? 3 : 2);
+      const k = S.t < S.b(1) ? (S.t >= S.w(0, 'Say Mallory') ? 1 : 0) : (S.t >= S.w(1, 'With the row') ? 3 : 2);
       // beat 0: the label glued to the ciphertext
       const p0 = S.p(0, 0.6, 0, back);
       const a0 = clamp(p0) * (k === 0 ? 1 : 0.55);
@@ -628,7 +581,7 @@
       E.txt(c, 'secret', 1055, 312, { size: 18, w: 600, col: C.cyan, al: 'center', a: a0 });
       E.txt(c, 'covers both', 1250, 312, { size: 18, w: 600, col: C.mint, al: 'center', a: a0 });
       // the table
-      const p1 = S.p(1, 0.6);
+      const p1 = S.pw(0, 'Say Mallory', 0.6);
       const TX = 130, TY = 390;
       E.panel(c, TX, TY, 820, 330, { tint: C.cyan, a: p1, r: 20 });
       E.emoji(c, '🗄️', TX + 46, TY + 40, 34, p1);
@@ -637,32 +590,32 @@
       E.txt(c, 'name', TX + 140, TY + 100, { size: 19, w: 700, col: C.faint, a: p1 });
       E.txt(c, 'tax_id (encrypted)', TX + 360, TY + 100, { size: 19, w: 700, col: C.faint, a: p1 });
       const ctA = '7f3a91…c4e0', ctB = 'b20d5e…19af';
-      const mv = S.pw(1, 'copies', 1.4, 0, ease.inOut);
+      const mv = S.pw(0, 'copies', 1.4, 0, ease.inOut);
       [['42', 'Alice', ctA, C.ink], ['77', 'Mallory', mv > 0.98 ? ctA : ctB, C.pink]].forEach((r, i) => {
         const y = TY + 160 + i * 90;
         E.txt(c, r[0], TX + 40, y, { size: 26, w: 700, mono: true, col: r[3], a: p1 });
         E.txt(c, r[1], TX + 140, y, { size: 26, w: 700, col: r[3], a: p1 });
-        cell(c, TX + 360, y - 30, 400, 60, r[2], i === 1 && mv > 0.98 ? C.pink : C.cyan, p1, { size: 22, glow: i === 1 && mv > 0.98 ? 1 - S.p(2) : 0 });
+        cell(c, TX + 360, y - 30, 400, 60, r[2], i === 1 && mv > 0.98 ? C.pink : C.cyan, p1, { size: 22, glow: i === 1 && mv > 0.98 ? 1 - S.p(1) : 0 });
       });
       if (mv > 0 && mv < 0.98) {
         const y = lerp(TY + 160, TY + 250, mv);
         cell(c, TX + 360 + 30 * Math.sin(mv * Math.PI), y - 30, 400, 60, ctA, C.pink, 0.9, { size: 22, glow: 1 });
       }
-      E.emoji(c, '🦹', TX + 790, TY + 250, 40, S.pw(1, 'Mallory', 0.5));
+      E.emoji(c, '🦹', TX + 790, TY + 250, 40, S.pw(0, 'Mallory', 0.5));
       // right: two outcomes
-      const pa = S.pw(2, 'Without', 0.6);
+      const pa = S.pw(1, 'Without', 0.6);
       E.panel(c, 1010, 390, 380, 330, { tint: C.red, glow: k === 2 ? C.red : null, glowA: 0.5, a: pa * (k === 3 ? 0.55 : 1), r: 20 });
       E.txt(c, 'WITHOUT AAD', 1200, 430, { size: 20, w: 800, col: C.red, ls: 3, al: 'center', a: pa });
       E.txt(c, 'decrypt for user 77', 1200, 490, { size: 21, w: 600, col: C.dim, al: 'center', a: pa });
-      E.check(c, 1200, 550, 30, C.mint, S.pw(2, 'decrypts fine', 0.5, 0, back), pa);
-      E.txt(c, '123-45-6789', 1200, 615, { size: 30, w: 700, mono: true, col: C.red, al: 'center', a: S.pw(2, 'shows', 0.5) });
-      E.txt(c, "Alice's tax ID, shown to Mallory", 1200, 665, { size: 19, w: 600, col: C.red, al: 'center', a: S.pw(2, 'shows', 0.5) });
-      const pb = S.pw(2, 'With the row', 0.6);
+      E.check(c, 1200, 550, 30, C.mint, S.pw(1, 'decrypts fine', 0.5, 0, back), pa);
+      E.txt(c, '123-45-6789', 1200, 615, { size: 30, w: 700, mono: true, col: C.red, al: 'center', a: S.pw(1, 'shows', 0.5) });
+      E.txt(c, "Alice's tax ID, shown to Mallory", 1200, 665, { size: 19, w: 600, col: C.red, al: 'center', a: S.pw(1, 'shows', 0.5) });
+      const pb = S.pw(1, 'With the row', 0.6);
       E.panel(c, 1430, 390, 380, 330, { tint: C.mint, glow: k === 3 ? C.mint : null, glowA: 0.5, a: pb, r: 20 });
       E.txt(c, 'WITH AAD', 1620, 430, { size: 20, w: 800, col: C.mint, ls: 3, al: 'center', a: pb });
       E.txt(c, 'AAD = "users/77/tax_id"', 1620, 490, { size: 19, w: 600, mono: true, col: C.blue, al: 'center', a: pb });
       E.txt(c, 'but it was sealed with 42', 1620, 530, { size: 19, w: 600, col: C.dim, al: 'center', a: pb });
-      const pf = S.pw(2, 'the tag fails', 0.6, 0, back);
+      const pf = S.pw(1, 'the tag fails', 0.6, 0, back);
       E.cross(c, 1620, 600, 28, C.red, clamp(pf), pb);
       E.txt(c, 'tag mismatch: rejected', 1620, 665, { size: 22, w: 700, col: C.mint, al: 'center', a: clamp(pf) });
       E.chip(c, 960, 820, 'AAD binds a ciphertext to its context: row ID, column, version, tenant', { col: S.col, size: 24, a: clamp(pf), s: 0.7 + 0.3 * pf });
@@ -677,8 +630,8 @@
       const k = cur(S, 5);
       const p0 = S.p(0, 0.6, 0, back);
       E.chip(c, 960, 238, 'never the same (key, nonce) twice  ·  public is fine  ·  needn\'t be unpredictable', { col: S.col, size: 25, a: clamp(p0) * (k === 0 ? 1 : 0.7), s: 0.7 + 0.3 * p0 });
-      const pu = S.pw(0, 'only sees', 0.6) * (1 - S.p(1, 0.6));
-      E.para(c, 'AES only ever encrypts nonce ‖ counter, never your data. A CBC IV (Lecture 6) is XORed into the attacker\'s own block, so a predictable IV lets her test guesses; a predictable CTR nonce doesn\'t.', 200, 330, 1500, { size: 26, w: 600, col: C.ink, a: pu, lh: 1.4 });
+      const pu = S.pw(0, 'not unpredictable', 0.6) * (1 - S.p(1, 0.6));
+      E.para(c, 'Unique, not unpredictable (Lecture 6).', 560, 400, 1000, { size: 26, w: 600, col: C.ink, a: pu, lh: 1.4 });
       // left: the formula and the worked example
       const p1 = S.p(1, 0.6);
       E.panel(c, 110, 300, 800, 250, { tint: S.col, glow: k === 1 ? S.col : null, glowA: 0.4, a: p1 * (k === 1 ? 1 : 0.7), r: 20 });
@@ -715,17 +668,17 @@
       E.dot(c, xOf(48), yOf(1 - Math.exp(-0.5)), 9, C.pink, clamp(p48), 1);
       E.txt(c, '2^48: ≈ 39%', xOf(48) - 16, yOf(1 - Math.exp(-0.5)) - 28, { size: 20, w: 700, mono: true, col: C.pink, al: 'right', a: clamp(p48) });
       const pd = S.pw(3, 'in days', 0.5);
-      E.txt(c, '10,000 messages/s reach 2³² in ≈ 5 days', 1385, 300 + 525 - 22, { size: 20, w: 700, col: C.pink, al: 'center', a: pd * (1 - S.p(4, 0.5)) });
+      E.txt(c, '10,000 messages/s reach 2³² in ≈ 5 days', 1260, 500, { size: 22, w: 700, col: C.pink, al: 'center', a: pd });
       // options
       const opts = [['Counter nonce', 'survives restarts, not shared', C.gold, 'counter'], ['Rotate the key', 'before the limit', C.mint, 'rotate'], ['XChaCha20-Poly1305', '192-bit nonce (Lecture 8): random is safe', C.violet, 'X Cha Cha']];
       opts.forEach((o, i) => {
         const q = S.pw(4, o[3], 0.5, 0, back);
         if (q <= 0) return;
-        const x = 340 + i * 620;
+        const x = 380 + i * 580;
         c.save(); c.translate(x, 866); c.scale(0.8 + 0.2 * q, 0.8 + 0.2 * q);
-        E.panel(c, -290, -36, 580, 72, { tint: o[2], glow: o[2], glowA: 0.4, a: clamp(q), r: 16 });
-        E.txt(c, o[0], -265, -6, { size: 23, w: 800, col: o[2], a: clamp(q) });
-        E.txt(c, o[1], -265, 20, { size: 17, w: 600, col: C.dim, a: clamp(q) });
+        E.panel(c, -270, -36, 540, 72, { tint: o[2], glow: o[2], glowA: 0.4, a: clamp(q), r: 16 });
+        E.txt(c, o[0], -245, -6, { size: 23, w: 800, col: o[2], a: clamp(q) });
+        E.txt(c, o[1], -245, 20, { size: 17, w: 600, col: C.dim, a: clamp(q) });
         c.restore();
       });
     },
@@ -735,58 +688,58 @@
   SC.reuse = {
     head: 'What {nonce reuse} breaks',
     draw(c, S) {
-      const k = cur(S, 5);
+      const k = cur(S, 4);
       const p0 = S.p(0, 0.6, 0, back);
       E.chip(c, 960, 240, 'secrecy: same keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ (the two-time pad, Lecture 8)', { col: C.cyan, size: 24, a: clamp(p0) * (k === 0 ? 1 : 0.6), s: 0.7 + 0.3 * clamp(p0) });
       // GCM panel
-      const p1 = S.p(1, 0.6);
-      const dl = k >= 3 ? 0.55 : 1;
-      E.panel(c, 110, 295, 950, 480, { tint: C.gold, glow: k === 1 || k === 2 ? C.gold : null, glowA: 0.4, a: p1 * dl, r: 22 });
+      const p1 = S.pw(0, 'In G C M', 0.6);
+      const dl = k >= 2 ? 0.55 : 1;
+      E.panel(c, 110, 295, 950, 480, { tint: C.gold, glow: k <= 1 ? C.gold : null, glowA: 0.4, a: p1 * dl, r: 22 });
       E.txt(c, 'AES-GCM, ONE NONCE TWICE: THE SAME MASK M', 140, 333, { size: 18, w: 800, col: C.gold, ls: 2, a: p1 * dl });
       const sz = 36;
       const rows = [['tag₁  =  G₁(H)  ⊕  ', 'M'], ['tag₂  =  G₂(H)  ⊕  ', 'M']];
-      const px = S.pw(1, 'mask cancels', 0.6);
+      const px = S.pw(0, 'mask cancels', 0.6);
       rows.forEach((r, i) => {
         const y = 400 + i * 62;
-        const q = S.p(1, 0.5, 0.3 + i * 0.3) * dl;
+        const q = clamp(p1 * 1.6 - i * 0.3) * dl;
         E.txt(c, r[0], 160, y, { size: sz, w: 700, col: C.ink, a: q });
         const w0 = E.measure(c, r[0], sz, 700);
         E.txt(c, r[1], 160 + w0, y, { size: sz, w: 800, col: C.pink, a: q });
         const wm = E.measure(c, 'M', sz, 800);
         if (px > 0) { c.save(); c.globalAlpha *= px * dl; c.strokeStyle = C.pink; c.lineWidth = 4; c.beginPath(); c.moveTo(160 + w0 - 4, y + 14); c.lineTo(160 + w0 + wm * px + 4, y - 14); c.stroke(); c.restore(); }
       });
-      E.txt(c, 'G₁, G₂: the two GHASH polynomials', 700, 431, { size: 19, w: 600, col: C.dim, a: S.p(1, 0.5, 0.8) * dl });
+      E.txt(c, 'G₁, G₂: the two GHASH polynomials', 700, 431, { size: 19, w: 600, col: C.dim, a: S.pw(0, 'mask repeats', 0.5) * dl });
       E.txt(c, 'tag₁ ⊕ tag₂  =  G₁(H) ⊕ G₂(H)', 160, 560, { size: sz, w: 800, col: C.gold, a: px * dl, glow: 12, glowCol: rgba(C.gold, 0.5) });
-      const p2 = S.p(2, 0.5);
+      const p2 = S.p(1, 0.5);
       E.txt(c, 'coefficients: the AADs and ciphertexts, all public; unknown: H', 160, 620, { size: 21, w: 600, col: C.dim, a: p2 * dl });
       const steps = [['solve for H', 'Solve it'], ['M = tag₁ ⊕ G₁(H)', 'Solve it'], ['forge any tag', 'forge any tag']];
       steps.forEach((s, i) => {
-        const q = S.pw(2, s[1], 0.5, i * 0.5, back);
+        const q = S.pw(1, s[1], 0.5, i * 0.5, back);
         const x = 260 + i * 310;
         E.chip(c, x, 700, s[0], { col: i === 2 ? C.red : C.gold, size: 23, a: clamp(q) * dl, s: 0.7 + 0.3 * clamp(q) });
         if (i < 2) E.arrow(c, [[x + 120, 700], [x + 170, 700]], clamp(q), { col: C.dim, lw: 2.5, a: dl });
       });
       // the toy
-      const p3 = S.p(3, 0.6);
-      E.panel(c, 1100, 295, 720, 480, { tint: C.mint, glow: k === 3 ? C.mint : null, glowA: 0.4, a: p3, r: 22 });
+      const p3 = S.p(2, 0.6);
+      E.panel(c, 1100, 295, 720, 480, { tint: C.mint, glow: k === 2 ? C.mint : null, glowA: 0.4, a: p3, r: 22 });
       E.txt(c, 'THE MOD-13 TOY (LECTURE 5)', 1130, 333, { size: 18, w: 800, col: C.mint, ls: 2, a: p3 });
-      const ps = S.pw(3, 'cancelled s', 0.6);
+      const ps = S.pw(2, 'cancelled s', 0.6);
       [['9  =  2r  +  ', 's'], ['5  =  5r  +  ', 's']].forEach((r, i) => {
         const y = 400 + i * 62;
-        const q = S.p(3, 0.5, 0.2 + i * 0.3);
+        const q = S.p(2, 0.5, 0.2 + i * 0.3);
         E.txt(c, r[0], 1160, y, { size: sz, w: 700, col: C.ink, a: q });
         const w0 = E.measure(c, r[0], sz, 700);
         E.txt(c, r[1], 1160 + w0, y, { size: sz, w: 800, col: C.pink, a: q });
         const wm = E.measure(c, 's', sz, 800);
         if (ps > 0) { c.save(); c.globalAlpha *= ps; c.strokeStyle = C.pink; c.lineWidth = 4; c.beginPath(); c.moveTo(1160 + w0 - 4, y + 14); c.lineTo(1160 + w0 + wm * ps + 4, y - 14); c.stroke(); c.restore(); }
       });
-      E.txt(c, 'subtract:  3r = 9  (mod 13)', 1160, 560, { size: sz, w: 800, col: C.mint, a: S.pw(3, '3 r', 0.5) });
-      E.txt(c, 'r = 3, then s = 3', 1160, 620, { size: 28, w: 700, col: C.ink, a: S.pw(3, 'r equals 3', 0.5) });
-      E.txt(c, 'GCM: H plays r, the mask M plays s', 1160, 700, { size: 23, w: 700, col: C.gold, a: S.pw(3, 'r equals 3', 0.5, 0.6) });
+      E.txt(c, 'subtract:  3r = 9  (mod 13)', 1160, 560, { size: sz, w: 800, col: C.mint, a: S.pw(2, '3 r', 0.5) });
+      E.txt(c, 'r = 3, then s = 3', 1160, 620, { size: 28, w: 700, col: C.ink, a: S.pw(2, 'r equals 3', 0.5) });
+      E.txt(c, 'GCM: H plays r, the mask M plays s', 1160, 700, { size: 23, w: 700, col: C.gold, a: S.pw(2, 'r equals 3', 0.5, 0.6) });
       // ChaCha20-Poly1305 and the verdict
-      const p4 = S.pw(4, 'same r and s', 0.6, 0, back);
+      const p4 = S.pw(3, 'same r and s', 0.6, 0, back);
       E.chip(c, 960, 815, 'ChaCha20-Poly1305: same nonce → same block 0 → same r, s → the Lecture 5 forgery', { col: C.orange, size: 23, a: clamp(p4), s: 0.7 + 0.3 * clamp(p4) });
-      const pb = S.pw(4, 'both promises', 0.6, 0, back);
+      const pb = S.pw(3, 'both promises', 0.6, 0, back);
       E.chip(c, 960, 875, 'one repeat: secrecy ✗  integrity ✗', { col: C.pink, size: 25, a: clamp(pb), s: 0.7 + 0.3 * clamp(pb) });
     },
   };
@@ -816,25 +769,25 @@
     draw(c, S) {
       const t = S.t;
       const a0 = S.at(0, 0.6);
-      const k = cur(S, 4);
+      const k = cur(S, 2);
       const hl = {};
-      const ranges = [[2, 4], [5, 7], [8, 8], [13, 16]];
+      const ranges = [[2, 8], [13, 16]];
       for (let i = ranges[k][0]; i <= ranges[k][1]; i++) hl[i] = S.col;
       const lens = CODE.map((l) => l.length + 1);
       const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
-      const target = [upto(5), upto(8), upto(11), upto(18)];
+      const target = [upto(11), upto(18)];
       const prev = k === 0 ? 0 : target[k - 1];
-      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.4)));
+      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / (k === 0 ? 5 : 1.6))));
       E.codeCard(c, CODE, 90, 220, 1160, { size: 20, title: 'Gcm.java', hl, hlW: 1120, col: S.col, glow: true, a: a0, reveal });
       const RX = 1555;
       const notes = [
-        [0, '12-byte nonce', 'fresh from SecureRandom', 'nonce', C.violet],
-        [1, 'GCMParameterSpec(128, …)', 'a 128-bit tag; AAD before doFinal', 'G C M Parameter', C.gold],
-        [2, 'nonce || ciphertext || tag', 'the nonce is public; store it', 'Store the nonce', C.cyan],
-        [3, 'AEADBadTagException', 'treat it as an attack, not a retry', 'Bad Tag', C.red],
+        [0, '12-byte nonce', 'fresh from SecureRandom', '12-byte nonce', C.violet],
+        [0, 'GCMParameterSpec(128, …)', 'a 128-bit tag; AAD before doFinal', 'G C M Parameter', C.gold],
+        [0, 'nonce || ciphertext || tag', 'the nonce is public; store it', 'Store the nonce', C.cyan],
+        [1, 'AEADBadTagException', 'treat it as an attack, not a retry', 'Bad Tag', C.red],
       ];
-      const pch = S.pw(3, 'works the same way', 0.5, 0, back);
-      E.chip(c, 670, 872, 'ChaCha20-Poly1305: same calls, with an IvParameterSpec (12 bytes), JDK 11+', { col: S.col, size: 21, a: clamp(pch), s: 0.7 + 0.3 * clamp(pch) });
+      const pch = S.pw(1, 'works the same way', 0.5, 0, back);
+      E.chip(c, 670, 888, 'ChaCha20-Poly1305: same calls, with an IvParameterSpec (12 bytes), JDK 11+', { col: S.col, size: 21, a: clamp(pch), s: 0.7 + 0.3 * clamp(pch) });
       notes.forEach((n, i) => {
         const p = S.pw(n[0], n[3], 0.5, 0, back);
         if (p <= 0) return;

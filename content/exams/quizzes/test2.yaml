@@ -1,20 +1,20 @@
 title: "Test 2: Symmetric Crypto"
 level: exam
-description: "Lectures 6–10 in one sitting (about 45 minutes): block and stream ciphers and their modes, inside AES and ChaCha20, authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 6–10 in one sitting (about 45 minutes): block ciphers and their modes, inside AES, stream ciphers (RC4, ChaCha20 and AES-CTR), authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
-  - question: An attacker uses SQL injection to dump the `users` table, with each user's salt and Argon2id hash. Before hashing, each password was run through `HMAC(pepper, password)`, and the pepper lives in a secrets manager that the attacker did not reach. What can the attacker do offline with the dump?
+  - question: A service runs one HKDF-SHA256 Expand step (one PRK, one info label) and asks it for 10,000 bytes of key material, to cut into many subkeys. What happens?
     lecture: 10
-    kind: Application
+    kind: Calculation
     options:
-      - text: Crack weak passwords at Argon2id speed, since the salts are in the dump
-        explanation: That would be true without a pepper. Here every guess must first go through HMAC with a key the attacker doesn't have, so a guess can't even be computed.
-      - text: Reverse the hashes, because a salt stored next to a hash reveals how it was made
-        explanation: Salts are public by design and don't make a hash reversible; they only make each user's hash different.
-      - text: Use a precomputed table of common passwords, because the pepper is the same for all users
-        explanation: A table would still need the pepper to compute, and the per-user salt defeats tables anyway.
-      - text: Very little, because without the pepper they can't test a single guess against the hashes
+      - text: "It works: Expand keeps making 32-byte blocks for as long as you ask"
+        explanation: "Each block is T(i) = HMAC(PRK, T(i−1) ‖ info ‖ i), and the block number i is a single byte from 1 to 255, so the blocks run out."
+      - text: It returns only 32 bytes, one HMAC output, and fills the rest with zeros
+        explanation: Expand chains several HMAC outputs, T(1) ‖ T(2) ‖ …, so one call can return much more than 32 bytes. A correct library never pads key material with zeros.
+      - text: It works, but the blocks after the 255th repeat the earlier ones, because the block number wraps around
+        explanation: A wrapped block number would indeed repeat inputs; that's why RFC 5869 forbids going past block 255 instead of wrapping.
+      - text: "It fails: one call gives at most 255 × 32 = 8,160 bytes"
         correct: true
-        explanation: "The pepper is a secret key kept outside the database, so a stolen database alone is useless for guessing (NIST SP 800-63B recommends such a secret). It's an extra layer: if the pepper leaks too, the salted Argon2id hashes are what's left."
+        explanation: "The block number i is one byte (1 to 255) and each block is one 32-byte HMAC-SHA256 output, so RFC 5869 caps the output at 8,160 bytes (Bouncy Castle's `HKDFBytesGenerator` throws for 8,161). Run one Expand per subkey with its own info label instead."
 
   - question: A 45-byte message is encrypted with `AES/CBC/PKCS5Padding`, and the 16-byte IV is stored in front of the ciphertext. How many bytes are stored in total?
     lecture: 6
@@ -86,19 +86,19 @@ questions:
       - text: "`1f`"
         explanation: That reduces 2·d4 correctly but forgets the 0x1b step inside 3·bf, where shifting bf left also overflows.
 
-  - question: "True or false: using each user's username as their password salt is as good as a random salt, because usernames are unique within the app."
+  - question: "To make cracking \"twice as hard\", a team changes its password hashing from `new PBEKeySpec(pw, salt, 600_000, 256)` to `new PBEKeySpec(pw, salt, 600_000, 512)` with `PBKDF2WithHmacSHA256`, and stores all 64 bytes. What does the change do?"
     lecture: 10
-    kind: True / False
+    kind: Application
     options:
-      - text: True, because uniqueness within the app is all a salt needs
-        explanation: "Uniqueness only within your app isn't enough: the same usernames exist on many other sites."
-      - text: True, because the salt is public anyway, so it doesn't matter where it comes from
-        explanation: "Being public is fine, but being predictable in advance is not: attackers can prepare for it."
-      - text: False, because names like `admin` repeat across apps, so attackers can precompute for them
+      - text: It doubles the server's cost per login, but not the attacker's cost per guess
         correct: true
-        explanation: A salt should be random and unique per password (16 bytes from `SecureRandom`). A username salt is known before any leak and stays the same when the user changes password, so precomputation still pays off.
-      - text: False, because a username salt makes each guess faster for the attacker to compute
-        explanation: A salt never changes the speed of a guess; the work factor does.
+        explanation: "Each 32-byte block is its own chain of 600,000 HMACs (T₂ starts again from salt ‖ INT(2)). An attacker computes only T₁ and compares it with the first 32 stored bytes; the first 32 bytes of the 512-bit output are exactly the 256-bit output. To slow attackers down, raise the iterations (or move to Argon2id)."
+      - text: It doubles the attacker's cost per guess, since every guess must produce all 64 bytes
+        explanation: A guess is confirmed by the first 32 bytes alone. Computing T₂ as well would only repeat the confirmation.
+      - text: Nothing at all, because output past 32 bytes just repeats the first block
+        explanation: PBKDF2 can make any length. Each extra block is a fresh chain that starts from the next block number, so it isn't a repeat, and the server does pay for it.
+      - text: It weakens the hash, because the second 32 bytes reveal how the first 32 were made
+        explanation: T₁ and T₂ come from separate chains and say nothing about each other. The problem isn't weakness but cost spent where it doesn't help.
 
   - question: |
       A service encrypts each 1 KB message with `AES/CTR/NoPadding` under one key. To avoid storing random IVs, it uses the message's sequence number (0, 1, 2, …) as the 16-byte starting counter block:
@@ -115,7 +115,7 @@ questions:
     options:
       - text: Nothing, because every message gets a different IV, which is all CTR needs
         explanation: CTR needs every counter *block* to be unique under the key, not just each message's starting value.
-      - text: "Message 0 uses counters 0–63 and message 1 uses 1–64: the keystream repeats"
+      - text: "Messages 0 and 1 use counters 0–63 and 1–64, so keystream repeats"
         correct: true
         explanation: "A 1 KB message takes 64 counter blocks, so consecutive messages share 63 of them: the same keystream XORs two plaintexts, a two-time pad. Use a fresh random 16-byte IV per message, or put the sequence number in the top 8 bytes so each message gets its own range of counters."
       - text: The IV is predictable, and CTR, like CBC, needs an unpredictable IV
@@ -124,7 +124,7 @@ questions:
         explanation: IVs and nonces are public by design; they're stored next to the ciphertext.
 
   - question: "True or false: AES-256 in CTR mode is a one-time pad whose pad is generated, so it has perfect secrecy as long as the nonce never repeats."
-    lecture: 6
+    lecture: 8
     kind: True / False
     options:
       - text: True, because the ciphertext is the plaintext XOR a keystream, exactly like a one-time pad
@@ -176,7 +176,7 @@ questions:
       - The key is logged in hex on failure; never log keys, log only the tenant and key version
 
   - question: A 1,000-byte message is encrypted with ChaCha20, starting at block counter 0. Comparing the 16-word input state of the first keystream block with that of the last block, what differs?
-    lecture: 7
+    lecture: 8
     kind: Application
     options:
       - text: Only word 12, the block counter, which goes from 0 to 15
@@ -189,19 +189,19 @@ questions:
       - text: All 16 words, because each block's output is fed into the next block's state
         explanation: ChaCha20 doesn't chain blocks. Each block is computed from a fresh state (constants, key, counter, nonce), which is also what gives random access.
 
-  - question: An app lets users export their notes as a file protected by a passphrase. Argon2id turns the passphrase into a 256-bit key, and that key seals the notes with AES-GCM. What should the file store next to the ciphertext and tag?
-    lecture: 10
-    kind: Application
+  - question: "A log archiver encrypts each day's archive as one stream with the JDK's `ChaCha20` cipher: a fresh 12-byte nonce per archive, block counter starting at 0. Some archives now reach 400 GB. What's the problem, and the fix?"
+    lecture: 8
+    kind: Calculation
     options:
-      - text: The salt and the nonce only, because the Argon2id settings are fixed in the code
-        explanation: Then you can never raise the settings without breaking old exports. Store the settings with each file, as a PHC string does for login hashes.
-      - text: The derived key, so that importing doesn't have to run the slow Argon2id again
-        explanation: Anyone holding the file would then have the key, and the passphrase would protect nothing.
-      - text: The random salt, the Argon2id settings and the 12-byte nonce
+      - text: "None: ChaCha20's block counter is 64 bits wide, so one nonce covers far more than any real file"
+        explanation: A 64-bit counter with a 64-bit nonce was the original ChaCha layout. RFC 8439, which the JDK implements, has a 32-bit counter and a 96-bit nonce.
+      - text: The 64 GB per-nonce limit is passed; switch to AES-GCM, which has no such limit
+        explanation: 64 GB is the limit of AES with a 4-byte counter (16-byte blocks), and one AES-GCM message is also capped at about 64 GB, so the switch makes things worse.
+      - text: The 32-bit counter allows only 256 GB per nonce; split archives into chunks with fresh nonces
         correct: true
-        explanation: That's everything needed to redo the derivation and the decryption, and none of it is secret. A wrong passphrase gives a wrong key, which shows up as `AEADBadTagException`, so no separate check value is needed.
-      - text: The salt, the settings, the nonce and a SHA-256 of the passphrase, to catch typos quickly
-        explanation: A fast hash of the passphrase lets an attacker test billions of guesses a second and skip Argon2id entirely. The GCM tag already rejects a wrong key.
+        explanation: "2³² blocks × 64 bytes = 2³⁸ bytes = 256 GB (binary gigabytes, about 275 × 10⁹ bytes). Going further would wrap the counter and reuse keystream, a two-time pad, so a correct library refuses. Chunks of, say, 1 GB, each with its own nonce, stay far below the limit."
+      - text: Security is fine, but each block gets slower as the counter grows, so large archives should be split for speed
+        explanation: Every block costs the same 20 rounds whatever its counter value. The issue is a hard limit on the number of blocks, not speed.
 
   - question: "True or false: AES's S-box is a fixed, public table, so a software AES that looks it up in memory is just as safe as one that uses AES-NI, only slower."
     lecture: 7
@@ -217,33 +217,33 @@ questions:
         correct: true
         explanation: Table-based AES reads entries at key-dependent addresses, and cached and uncached reads take different times. AES-NI does a whole round in one constant-time instruction on x86 (two on ARM); without it, prefer ChaCha20 or a constant-time AES.
 
-  - question: "True or false: encrypting a block with AES-256 takes about twice as long as with AES-128, because the key is twice as long."
-    lecture: 7
+  - question: "True or false: ChaCha20's last step, adding the input state back to the output of the 20 rounds, could be dropped safely, because the rounds already mix the key so well that nobody can run them backwards."
+    lecture: 8
     kind: True / False
     options:
-      - text: True, because each key bit adds the same amount of work to every block
-        explanation: The key length sets the number of rounds and round keys; work doesn't grow per key bit.
-      - text: "False: it runs 14 rounds instead of 10, so about 40 % more work per block"
+      - text: True, because 20 rounds of ARX are a one-way function on their own
+        explanation: "Each ARX step can be undone: subtract instead of add, rotate right instead of left, XOR again. Without the add-back nothing is one-way."
+      - text: True, because the key no longer sits in the state after the first double round
+        explanation: The key is in words 4–11 of the input state; the rounds scramble it, but running them backwards brings it back.
+      - text: "False: one keystream block could be run backwards to the input state, key included"
         correct: true
-        explanation: Per block, the cost is the rounds, and 14 / 10 = 1.4. The key schedule (15 round keys instead of 11) runs once per key, not per block. With AES instructions both are fast, which is why AES-256 is a common default.
-      - text: True, because AES-256 works on 32-byte blocks instead of 16
-        explanation: Every AES variant uses 16-byte blocks; only the key size changes.
-      - text: "False: both take the same time, because AES-NI handles any key size in one instruction"
-        explanation: AES-NI does one round per instruction on x86, so 14 rounds still cost more than 10.
+        explanation: "Every round step is invertible and the input state holds the key, so without the add-back one keystream block (say, from a known plaintext) gives the key. With it, undoing the rounds needs the input, which is the secret: the same idea as SHA-256's feed-forward (Lecture 4). A toy ChaCha20 confirms it: invert the 20 rounds of an RFC 8439 block without the add-back and the key comes out."
+      - text: False, because the add-back is what makes each block's keystream depend on the block counter
+        explanation: The counter already changes the input state (word 12), so blocks differ with or without the add-back; the add-back protects the key.
 
-  - question: A video service encrypts files with AES-CTR. When a viewer seeks to byte offset 3,200,000, what does the player need to decrypt from there?
-    lecture: 6
+  - question: "For AES-192 (Nk = 6), how many 4-byte words does the key schedule produce, and which is the first word computed with SubWord(RotWord(w[i−1])) ⊕ Rcon?"
+    lecture: 7
     kind: Calculation
     options:
-      - text: All 200,000 earlier blocks first, because each block depends on the one before
-        explanation: That's how CBC encryption chains. In CTR, each block's keystream depends only on its own counter value.
-      - text: The block with counter start + 3,200,000, because the counter counts bytes
-        explanation: The counter counts 16-byte blocks, not bytes.
-      - text: Just the block with counter start + 200,000 (3,200,000 / 16), with no earlier blocks
+      - text: 44 words; w[4]
+        explanation: That's AES-128 (Nk = 4, 11 round keys). In AES-192, w[0] to w[5] are the key itself, so w[4] is a key word.
+      - text: 48 words; w[6]
+        explanation: That counts one round key per round (12 × 4) and forgets round key 0, used by the AddRoundKey before round 1.
+      - text: 60 words; w[8]
+        explanation: That's AES-256 (Nk = 8, 15 round keys of 4 words).
+      - text: 52 words; w[6]
         correct: true
-        explanation: CTR encrypts start, start + 1, start + 2, … to make the keystream, so block 200,000 can be decrypted directly. That random access is why CTR-based modes suit seekable media.
-      - text: The whole file, because a stream cipher has no random access
-        explanation: "Counter mode is exactly what gives random access: any block's keystream can be computed on its own."
+        explanation: "12 rounds need 13 round keys, and 13 × 4 = 52 words. The first Nk = 6 words are the key; the special rule applies when i mod 6 = 0, so w[6], w[12], w[18], …. \"Every 4th word\" is the AES-128 pattern only."
 
   - question: |
       A login service stores and checks passwords like this. `db.passwordHash(user)` returns the stored hex string, or `null` for an unknown user.
@@ -279,19 +279,19 @@ questions:
       - 10,000 iterations is far below the 600,000 minimum, and no settings are stored, so they can't be raised; store algorithm, iterations and salt with the hash and rehash at login
       - String.equals leaks timing (use MessageDigest.isEqual on bytes), and the instant reply for unknown users reveals which usernames exist; hash a dummy anyway
 
-  - question: A leaked `users` table holds 1 million users, each with a random salt and a PBKDF2 hash. The attacker tries the 10,000 most common passwords against every user. How many PBKDF2 computations is that, and how many if all users had shared one app-wide salt?
-    lecture: 10
+  - question: "A padding-oracle attacker targets ciphertext block C₂. She sends a fake block C′ followed by C₂ and tries all 256 values for the last byte of C′. The server reports valid padding at `0x9c`. The real previous block C₁ ends in `0xe8`. What is the last byte of the plaintext block P₂?"
+    lecture: 6
     kind: Calculation
     options:
-      - text: 10^10 with per-user salts; 10^4 with one shared salt
+      - text: "`0x9c`"
+        explanation: That's her guess g, the byte that made D(K, C₂)'s last byte decrypt to 0x01. It isn't the plaintext.
+      - text: "`0x74` (`t`)"
+        explanation: "That's 0x9c ⊕ 0xe8, which skips the 0x01: valid padding means g ⊕ (last byte of D(K, C₂)) = 0x01, so that byte is 0x9c ⊕ 0x01 = 0x9d."
+      - text: "`0x75` (`u`)"
         correct: true
-        explanation: Each guess must be hashed again with each user's salt, 10^4 × 10^6 = 10^10. With one salt, each of the 10,000 guesses is hashed once and compared with every row at once. The work factor then sets how long each computation takes.
-      - text: 10^4 either way, because a salt doesn't slow down a single guess
-        explanation: A salt doesn't slow down one guess, but it stops one computed guess from being checked against every user at once.
-      - text: 10^6 with per-user salts; 10^4 with one shared salt
-        explanation: That's one guess per user. Each user has to be tried with all 10,000 candidates.
-      - text: 10^10 either way, because every row still has to be checked
-        explanation: Comparing one computed hash with a million stored values is a fast lookup, not a million new hashes. Only per-user salts force a new hash for every user.
+        explanation: "Valid padding means the byte decrypted to 0x01, so the last byte of D(K, C₂) = 0x9c ⊕ 0x01 = 0x9d. CBC decryption is P₂ = D(K, C₂) ⊕ C₁, so the plaintext byte is 0x9d ⊕ 0xe8 = 0x75, the letter `u`. Next she sets C′'s last byte to 0x9d ⊕ 0x02 = 0x9f and hunts for the ending `02 02`."
+      - text: "`0x9d`"
+        explanation: That's the last byte of D(K, C₂), before CBC's final XOR with the real C₁ byte (Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁).
 
   - question: |
       A payment app sends `{"to":"ACME","cents":"000500"}` to its server, encrypted with `AES/CTR/NoPadding` under a shared key, with a fresh random 16-byte IV sent in front of the ciphertext. There is no MAC. Mallory, on the network, knows the message format and that this payment is $5.00, but she doesn't have the key.
@@ -352,7 +352,7 @@ questions:
 
       - question: |
           (c) Receptionists can't search the encrypted column from (b) for a phone number. Why not? A colleague suggests storing `SHA-256(phone)` next to it as a search index. What's wrong with that, and what would you store instead?
-        lecture: 9
+        lecture: 10
         kind: Integrative
         answer: |
           **Why search fails:** each write uses a random nonce, so the same phone number encrypts differently every time (by design, so equal values don't show). There's nothing to compare, short of decrypting every row.

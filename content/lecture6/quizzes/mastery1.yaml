@@ -1,6 +1,6 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about modes, IVs and nonces, padding oracles, malleability and old ciphers, with Java code reviews, plus 2 open-ended questions.
+description: Reasoning about modes, IVs and nonces, CBC bit flips, the padding oracle byte by byte, old ciphers and Java code reviews, plus 2 open-ended questions.
 questions:
   - question: |
       A service encrypts customer records (JSON) before storing them. `key` is a random 256-bit AES key from `KeyGenerator`. What is the most serious problem?
@@ -16,9 +16,9 @@ questions:
     options:
       - text: The key is too short; AES needs a 512-bit key for customer data that is stored long-term
         explanation: AES keys are 128, 192 or 256 bits, and 256 is the largest. The key is fine.
-      - text: "`doFinal` should be called in a loop, once per 16-byte block"
+      - text: "`doFinal` should be called in a loop, once per 16-byte block of the JSON input"
         explanation: "`doFinal` handles the whole input and the padding in one call."
-      - text: "`\"AES\"` defaults to ECB, so equal 16-byte blocks encrypt the same and leak patterns"
+      - text: "`\"AES\"` defaults to ECB, so equal 16-byte blocks leak as equal blocks"
         correct: true
         explanation: In the JDK, `"AES"` alone is `AES/ECB/PKCS5Padding`. Records share field names and values, so repeats show up. Always spell out the mode, e.g. `"AES/CBC/PKCS5Padding"` with a fresh random IV.
       - text: JSON must be Base64-encoded before it can be encrypted
@@ -38,15 +38,82 @@ questions:
       ```
     kind: Code review
     options:
-      - text: The IV never changes, so equal notes (or equal first blocks) give equal ciphertext
+      - text: The constant IV makes equal notes encrypt to equal ciphertext
         correct: true
         explanation: The CBC IV must be fresh and unpredictable per message. Fill 16 bytes from `SecureRandom` each time and store them in front of the ciphertext.
       - text: The IV is public, so it should be encrypted with the key before being used
         explanation: The IV isn't meant to be secret. The problem is that it never changes.
-      - text: CBC can't encrypt UTF-8 text with accented characters
+      - text: CBC can't encrypt UTF-8 text that contains accented or non-Latin characters
         explanation: CBC encrypts bytes; the character set doesn't matter.
-      - text: "`PKCS5Padding` only works for 8-byte blocks, so AES rejects it"
+      - text: "`PKCS5Padding` only works for 8-byte blocks, so AES rejects it at runtime"
         explanation: "In the JDK, `PKCS5Padding` with AES means PKCS #7 padding to 16 bytes. It works."
+
+  - question: An attacker has an AES-CBC ciphertext IV ‖ C₁ ‖ C₂ and knows that byte 9 of plaintext block P₂ is the character `1` (0x31). She wants it to decrypt as `9` (0x39), with no key. What should she change?
+    kind: Calculation
+    options:
+      - text: XOR byte 9 of C₂ itself with 0x08
+        explanation: Changing C₂ changes the input to D(K, C₂), which scrambles all of P₂ unpredictably.
+      - text: Replace byte 9 of C₂ with 0x39
+        explanation: Ciphertext bytes aren't plaintext bytes; this just garbles P₂.
+      - text: Nothing works, because CBC garbles a whole block whenever any ciphertext changes
+        explanation: Only the block whose own Cᵢ changed is garbled. The next block changes in a controlled way.
+      - text: XOR byte 9 of the previous block, C₁, with 0x08
+        correct: true
+        explanation: P₂ = D(K, C₂) ⊕ C₁, so XORing a byte of C₁ with 0x31 ⊕ 0x39 = 0x08 flips the same bits in P₂. The price is that P₁ = D(K, C₁) ⊕ IV turns into garbage.
+
+  - question: In a padding-oracle attack on block Cᵢ, the attacker tries values g for the last byte of her fake previous block. The server reports valid padding at g = 0x5e. The real Cᵢ₋₁ ends in 0x3a. What is the last plaintext byte of Pᵢ?
+    kind: Calculation
+    options:
+      - text: 0x64 (`d`), from 0x5e ⊕ 0x3a
+        explanation: That skips a step. Valid padding means the server saw 0x01, so D(K, Cᵢ)'s last byte is g ⊕ 0x01 first.
+      - text: 0x65 (`e`), from (0x5e ⊕ 0x01) ⊕ 0x3a
+        correct: true
+        explanation: "Valid padding means D(K, Cᵢ)[15] ⊕ g = 0x01, so D(K, Cᵢ)[15] = 0x5e ⊕ 0x01 = 0x5f. The real plaintext is that XOR the real previous byte: 0x5f ⊕ 0x3a = 0x65."
+      - text: 0x5f, the last byte of D(K, Cᵢ)
+        explanation: 0x5f is D(K, Cᵢ)'s last byte, the value before CBC's XOR. It still has to be XORed with the real Cᵢ₋₁ byte.
+      - text: 0x01, since that's what valid padding means
+        explanation: 0x01 is what the server saw for her fake block, not the real plaintext.
+
+  - question: A legacy VPN still uses 3DES-CBC and keeps one key for long sessions. By the birthday bound (Lecture 3), after roughly how much data under one key do repeated ciphertext blocks become likely, and why does AES avoid the problem?
+    kind: Calculation
+    options:
+      - text: After about 2^56 bytes, because 3DES is built from 56-bit DES keys
+        explanation: The repeat depends on the block size, not the key size.
+      - text: After about 2^112 blocks, because 3DES gives 112 bits of security
+        explanation: 112 bits is the key search cost. Block repeats come from the 64-bit block.
+      - text: Never, because CBC with a random IV can't produce repeated blocks
+        explanation: CBC hides equal plaintext blocks, but with only 2^64 possible blocks, random-looking blocks still collide by the birthday bound.
+      - text: After about 2^64 blocks of 8 bytes, around 128 EB; AES's longer keys make no difference to that
+        explanation: The birthday bound for an n-bit block is about 2^(n/2) blocks, so 2^32 for 64-bit blocks, not 2^64.
+      - text: After about 2^32 blocks (≈ 32 GB); AES's 128-bit blocks push it to 2^64
+        correct: true
+        explanation: With n-bit blocks, collisions appear after about 2^(n/2) blocks. 2^32 × 8 bytes = 32 GB is reachable in a long session, and an equal pair Cᵢ = Cⱼ leaks Pᵢ ⊕ Pⱼ = Cᵢ₋₁ ⊕ Cⱼ₋₁ (Sweet32).
+
+  - question: Continuing a padding-oracle attack, the attacker has learned that the last byte of D(K, Cᵢ) is 0x5f. What does she do next to learn the second-to-last byte?
+    kind: Application
+    options:
+      - text: Set her last byte to 0x5d (it decrypts to 0x02), then try the byte before it
+        correct: true
+        explanation: With 0x5d the last byte decrypts to 0x02, so the padding is valid exactly when the second-to-last byte also decrypts to 0x02. Then D's byte = g ⊕ 0x02, and XORing the real Cᵢ₋₁ byte gives the plaintext.
+      - text: Keep the last byte at 0x5e and try the byte before it until the padding is valid
+        explanation: That last byte decrypts to 0x01, which is valid on its own, so every guess for the earlier byte passes and reveals nothing.
+      - text: Start over with a new target block, since the oracle only reveals the last byte
+        explanation: The oracle works for every byte, right to left, using the endings 02 02, 03 03 03 and so on.
+      - text: Ask the server to decrypt with the key 0x5f, since that byte is part of the key
+        explanation: D(K, Cᵢ)'s bytes aren't key bytes. The attack never learns the key.
+
+  - question: A team uses a per-message counter (0, 1, 2, …) as the 16-byte IV for AES-CBC, and the same counter as the nonce for AES-CTR, never reusing a value under a key. Which statement is right?
+    kind: Why not?
+    options:
+      - text: Both are fine, since the values never repeat
+        explanation: Uniqueness is all CTR needs, but CBC also needs unpredictability.
+      - text: Both are broken, since an IV or nonce must always be secret
+        explanation: Neither is secret; both travel with the ciphertext.
+      - text: CBC is at risk, CTR is fine; a known next IV lets an attacker test guesses in CBC
+        correct: true
+        explanation: Knowing the next IV, she submits G ⊕ Cⱼ₋₁ ⊕ IV_next and checks whether the output equals Cⱼ (the BEAST idea). In CTR her data never enters E, so a predictable but unique nonce gives her nothing to test.
+      - text: CTR is at risk, CBC is fine; a counter nonce lets an attacker predict the keystream
+        explanation: The keystream E(K, nonce ‖ counter) can't be computed without the key, even when the nonce is known.
 
   - question: |
       A chat service encrypts every message with AES-CTR like this, using one key for the whole service. What is the most serious problem?
@@ -64,105 +131,24 @@ questions:
     kind: Code review
     options:
       - text: CTR needs padding, so with `NoPadding` any message that isn't a multiple of 16 bytes fails
-        explanation: CTR is a stream mode. It encrypts any length, and the ciphertext is as long as the plaintext.
+        explanation: CTR encrypts any length, and the ciphertext is as long as the plaintext.
+      - text: Every message uses the same counter blocks, so the same keystream
+        correct: true
+        explanation: E(K, nonce ‖ counter) is identical for every message, so the XOR of two ciphertexts is the XOR of two plaintexts (the reused pad of Lecture 1). Each message needs a nonce never used before under this key, stored with the ciphertext.
       - text: The hex string reveals the key to anyone who reads the code
         explanation: It is the starting counter block, not the key. It isn't secret, but it must never repeat.
-      - text: Eight bytes of zeros leave too few counter values for long messages
+      - text: Eight bytes of zeros leave too few counter values for long chat messages
         explanation: A 64-bit counter covers 2^64 blocks per message, far more than any chat message.
-      - text: Every message reuses one keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ and one known message reveals all
-        correct: true
-        explanation: This is the two-time pad. Each message needs a nonce never used before under this key, e.g. random bytes from `SecureRandom`, stored with the ciphertext.
 
   - question: |
-      An API decrypts AES-CBC request bodies (IV first) like this. Why is this dangerous even though the key never leaves the server?
-
-      ```java
-      Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-      cipher.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
-      try {
-          byte[] plain = cipher.doFinal(ct);
-          process(plain);
-          return 200;
-      } catch (BadPaddingException e) {
-          return 400;                      // "invalid padding"
-      } catch (IllegalArgumentException e) {
-          return 422;                      // "invalid request data"
-      }
-      ```
-    kind: Code review
-    options:
-      - text: Catching exceptions leaks the stack trace, which contains the key
-        explanation: Neither the status code nor a `BadPaddingException` contains the key.
-      - text: "Two distinct errors form a padding oracle; tweaking and resubmitting decrypts without the key"
-        correct: true
-        explanation: At most 256 requests per byte reveal the plaintext. Return one identical error, and more importantly detect tampered ciphertext with an integrity check before decrypting.
-      - text: CBC decryption is too slow for an API, so it allows denial of service
-        explanation: AES decryption is fast. The leak is in what the responses reveal.
-      - text: "`DECRYPT_MODE` should be `ENCRYPT_MODE`, because CBC decryption runs the block cipher forwards"
-        explanation: CBC decryption uses the block cipher's decryption function. `DECRYPT_MODE` is right.
-
-  - question: A legacy VPN still uses 3DES-CBC and keeps one key for long sessions. By the birthday bound (Lecture 3), after roughly how much data under one key do repeated ciphertext blocks become likely, and why does AES avoid the problem?
-    kind: Calculation
-    options:
-      - text: After about 2^56 bytes, because 3DES is built from 56-bit DES keys
-        explanation: The repeat depends on the block size, not the key size.
-      - text: After about 2^112 blocks, because 3DES gives 112 bits of security
-        explanation: 112 bits is the key search cost. Block repeats come from the 64-bit block.
-      - text: Never, because CBC with a random IV can't produce repeated blocks
-        explanation: CBC hides equal plaintext blocks, but with only 2^64 possible blocks, random-looking blocks still collide by the birthday bound.
-      - text: After about 2^64 blocks of 8 bytes, around 128 EB; AES's keys are longer, so it's the same
-        explanation: The birthday bound for an n-bit block is about 2^(n/2) blocks, so 2^32 for 64-bit blocks, not 2^64.
-      - text: After about 2^32 blocks of 8 bytes, around 32 GB; AES's 128-bit blocks push that to about 2^64 blocks
-        correct: true
-        explanation: With n-bit blocks, collisions appear after about 2^(n/2) blocks. 2^32 × 8 bytes = 32 GB is reachable in a long VPN session, which is one reason 3DES is retired.
-
-  - question: A web app stores `user=alice;admin=0` in a cookie, encrypted with AES-CTR under a fresh random nonce. An attacker flips one bit of the last ciphertext byte, and the app now reads `admin=1`. What is the right fix?
-    kind: Application
-    options:
-      - text: Verify an integrity tag (e.g. HMAC, Lecture 5, own key) over nonce and ciphertext first
-        correct: true
-        explanation: Encryption hides the cookie but doesn't prove it unchanged. A keyed integrity check detects any edit, and checking it first means tampered data is never decrypted.
-      - text: Switch to AES-256, so the keystream can't be guessed
-        explanation: The attacker never guessed the keystream. Flipping a ciphertext bit flips the plaintext bit with any key size.
-      - text: Switch to CBC with a random IV, because CBC ciphertext can't be edited in a controlled way
-        explanation: CBC is malleable too. Flipping a bit of the IV or of block i−1 flips the same bit of the next plaintext block.
-      - text: Keep the cookie format secret so attackers can't know where `admin` is
-        explanation: That is security by obscurity (Kerckhoffs, Lecture 1); the format is easy to guess or learn.
-
-  - question: "True or false: for data that might be tampered with, CBC with a random IV is safer than CTR, because changing one ciphertext byte garbles a whole plaintext block."
-    kind: True / False
-    options:
-      - text: True, because the garbled block always makes decryption fail
-        explanation: CBC decryption doesn't fail on a garbled block. Only the padding of the last block is checked.
-      - text: True, because the attacker can't control which plaintext bits will change in the next block
-        explanation: They can. A bit flipped in ciphertext block i−1 flips exactly that bit in plaintext block i.
-      - text: False, because a flip in block i−1 (or the IV) flips the same bit in plaintext block i
-        correct: true
-        explanation: Both modes are malleable, and CBC's padding check can even become an oracle. Editing the IV changes the first plaintext block with nothing garbled at all. Neither mode proves integrity.
-      - text: False, because CTR detects changes and CBC doesn't
-        explanation: Neither detects changes; that isn't what a mode of encryption does.
-
-  - question: A video platform must encrypt 4 GB files using all CPU cores at once, with ciphertext exactly as long as the plaintext so byte offsets still line up. Which choice fits?
-    kind: Integrative
-    options:
-      - text: AES-ECB, because each block is independent and it parallelises perfectly
-        explanation: It parallelises, but equal blocks leak, and it pads, so lengths change.
-      - text: AES-CTR with a unique nonce per file
-        correct: true
-        explanation: Every counter block is independent, so all cores can work at once, there is no padding, and any offset can be decrypted on its own. The nonce must never repeat under the key.
-      - text: AES-CBC with a random IV
-        explanation: CBC encryption is sequential (each block needs the previous ciphertext block), and padding makes the output longer.
-      - text: RC4, because stream ciphers have no padding
-        explanation: No padding, but RC4's keystream is biased and it is banned in TLS. Use ChaCha20 or AES-CTR.
-
-  - question: An intern encrypts an image with `Cipher.getInstance("AES")` and is surprised that the picture's outline is still visible. Explain what is happening, why the key size doesn't matter, and what the code should do instead.
+      An API decrypts AES-CBC request bodies and answers 400 "invalid padding" when `doFinal` throws `BadPaddingException`, but 422 "invalid request data" when the decrypted JSON doesn't parse. Explain step by step how an attacker can decrypt a captured ciphertext block without the key, and how the API should be fixed.
     kind: Open-ended
-    answer: "In the JDK, \"AES\" on its own means AES/ECB/PKCS5Padding. ECB splits the data into 16-byte blocks and encrypts each one independently with the same key, so equal plaintext blocks always give equal ciphertext blocks. Large areas of one colour produce the same blocks over and over, so the outline (the ECB penguin) stays visible; repeats and structure leak, and blocks can be cut, swapped or replayed. A bigger key doesn't help, because the leak comes from the mode, not from AES. Instead, always name algorithm, mode and padding, e.g. AES/CBC/PKCS5Padding with a fresh random 16-byte IV from SecureRandom (or AES/CTR/NoPadding with a nonce never reused under the key), store the IV with the ciphertext, and remember that encryption alone doesn't prove integrity."
+    answer: "The two different answers form a padding oracle: they tell the attacker whether the decrypted padding was valid. CBC decrypts each block as Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁. To read block Cᵢ, the attacker sends a fake previous block C′ followed by Cᵢ; the server computes D(K, Cᵢ) ⊕ C′ and checks the padding. She tries all 256 values for the last byte of C′. When the server says the padding is valid (422 instead of 400), the last decrypted byte was 0x01, so the last byte of D(K, Cᵢ) = g ⊕ 0x01, and the real plaintext byte = that ⊕ the real last byte of Cᵢ₋₁. Next she sets the last byte of C′ so it decrypts to 0x02 and tries the second-to-last byte until the ending is 02 02, and so on: at most 256 requests per byte, never the key. Returning one identical error (and timing) for all failures helps, but the real fix is to detect tampering before decrypting: add a MAC (e.g. HMAC with its own key, Lecture 5) over the IV and ciphertext, verify it first in constant time, and reject the request without decrypting if it fails."
     points:
-      - "`\"AES\"` alone defaults to ECB"
-      - ECB encrypts blocks independently, so equal blocks give equal ciphertext
-      - The leak comes from the mode, so a longer key doesn't help
-      - Name the mode (CBC with a random IV, or CTR with a unique nonce) and store the IV
+      - Different errors for bad padding vs bad data reveal whether the padding was valid (an oracle)
+      - Uses Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁ and a fake previous block, trying 256 values of its last byte until the padding is valid (0x01)
+      - Recovers the byte as (g ⊕ 0x01) ⊕ the real Cᵢ₋₁ byte, then continues with 02 02, 03 03 03, at most 256 tries per byte
+      - Fix by verifying a MAC over IV and ciphertext before decrypting (equal errors alone aren't enough)
 
   - question: |
       You are reviewing this helper from an old backup tool. List every problem you can find, explain why each one matters, and say how you'd fix it.
@@ -177,9 +163,9 @@ questions:
       }
       ```
     kind: Open-ended
-    answer: "(1) The key is a string's bytes hard-coded in the source: anyone with the code or the binary has it, every installation shares it, and a human-chosen string has far less entropy than 128 random bits. Generate a random key with KeyGenerator.getInstance(\"AES\") and init(256) (or SecureRandom), and keep it outside the code, e.g. in a key store or secret manager. (2) The IV is 16 zero bytes for every backup: CBC needs a fresh, unpredictable IV per message, otherwise equal backups, or backups that start the same, produce equal ciphertext. Fill the IV from SecureRandom each time and store it in front of the ciphertext. (3) There is no integrity check: CBC is malleable (flipping a bit in block i−1 flips the same bit in block i), and a restore that reports padding errors can become a padding oracle. Add an integrity check over the IV and ciphertext with a separate key, such as an HMAC from Lecture 5, and verify it before decrypting. The mode itself (CBC with PKCS5Padding) is acceptable for legacy data once these are fixed."
+    answer: "(1) The key is a string's bytes hard-coded in the source: anyone with the code or the binary has it, every installation shares it, and a human-chosen string has far less entropy than 128 random bits. Generate a random key with KeyGenerator.getInstance(\"AES\") and init(256) (or SecureRandom), and keep it outside the code, e.g. in a key store or secret manager. (2) The IV is 16 zero bytes for every backup: CBC needs a fresh, unpredictable IV per message, otherwise equal backups, or backups that start the same, produce equal ciphertext. Fill the IV from SecureRandom each time and store it in front of the ciphertext. (3) There is no integrity check: CBC is malleable (flipping a bit in Cᵢ₋₁ flips the same bit in Pᵢ, because Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁), and a restore that reports padding errors can become a padding oracle. Add an integrity check over the IV and ciphertext with a separate key, such as an HMAC from Lecture 5, and verify it before decrypting. The mode itself (CBC with PKCS5Padding) is acceptable for legacy data once these are fixed."
     points:
       - Key from a hard-coded string, so it is shared, guessable and low-entropy; use a random key from `KeyGenerator`, stored outside the code
       - Fixed all-zero IV, so equal backups or equal starts show up; use a fresh `SecureRandom` IV, stored with the ciphertext
-      - No integrity check, so ciphertext is malleable and padding errors can become an oracle
+      - No integrity check, so ciphertext is malleable (bit flips in Cᵢ₋₁) and padding errors can become an oracle
       - Verify an integrity check (e.g. an HMAC with its own key) before decrypting

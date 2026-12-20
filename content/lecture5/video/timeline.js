@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[5] = {
  "lecture": 5,
  "title": "MACs",
- "duration": 472.526,
+ "duration": 470.241,
  "chapters": [
   {
    "id": "intro",
@@ -18,39 +18,39 @@
    "color": "#f08a4b",
    "style": "spark",
    "start": 32.746,
-   "end": 87.956
+   "end": 100.47
   },
   {
    "id": "hmac",
    "title": "HMAC",
    "color": "#f0b349",
    "style": "time",
-   "start": 88.856,
-   "end": 281.89
+   "start": 101.37,
+   "end": 272.106
   },
   {
    "id": "timing",
    "title": "Checking tags safely",
    "color": "#ee86b4",
    "style": "fault",
-   "start": 282.79,
-   "end": 328.502
+   "start": 273.006,
+   "end": 318.718
   },
   {
    "id": "beyond",
    "title": "Poly1305 & signatures",
    "color": "#a99bf5",
    "style": "spark",
-   "start": 329.402,
-   "end": 404.686
+   "start": 319.618,
+   "end": 402.401
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 405.586,
-   "end": 472.526
+   "start": 403.301,
+   "end": 470.241
   }
  ],
  "scenes": [
@@ -146,7 +146,7 @@
    "chapter": "mac",
    "title": "Why hash(key \u2016 msg) fails",
    "start": 60.513,
-   "end": 87.956,
+   "end": 100.47,
    "beats": [
     {
      "text": "Why not just hash the key and the message together: SHA-256 of key, then message?",
@@ -161,16 +161,22 @@
      "dur": 5.876
     },
     {
-     "text": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key.",
-     "tts": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key.",
+     "text": "Mallory keeps hashing from that state, appends her own data, and gets a valid tag without the key.",
+     "tts": "Mallory keeps hashing from that state, appends her own data, and gets a valid tag without the key.",
      "start": 74.899,
-     "dur": 7.393
+     "dur": 5.838
     },
     {
-     "text": "Lesson: don't build a MAC from a bare hash. Use HMAC.",
-     "tts": "Lesson: don't build a mack from a bare hash. Use H MAC.",
-     "start": 82.893,
-     "dur": 3.963
+     "text": "Putting the key last stops that, but then Mallory can find two colliding messages offline, with no key, and one tag fits both.",
+     "tts": "Putting the key last stops that, but then Mallory can find two colliding messages offline, with no key, and one tag fits both.",
+     "start": 81.337,
+     "dur": 8.164
+    },
+    {
+     "text": "Lesson: don't build a MAC from a bare hash. Use HMAC, which puts the key first: even HMAC-MD5 has no practical forgery.",
+     "tts": "Lesson: don't build a mack from a bare hash. Use H MAC, which puts the key first: even H MAC M D 5 has no practical forgery.",
+     "start": 90.101,
+     "dur": 9.269
     }
    ]
   },
@@ -178,31 +184,31 @@
    "id": "hmackey",
    "chapter": "hmac",
    "title": "Fit the key to one block",
-   "start": 88.856,
-   "end": 126.471,
+   "start": 101.37,
+   "end": 138.986,
    "beats": [
     {
      "text": "HMAC, from RFC 2104, hashes twice, with the key in front each time. First it fits the key to one SHA-256 block: 64 bytes.",
      "tts": "H MAC, from R F C 2104, hashes twice, with the key in front each time. First it fits the key to one S H A two fifty-six block: 64 bytes.",
-     "start": 89.856,
+     "start": 102.37,
      "dur": 12.197
     },
     {
      "text": "A shorter key, like this 8-byte one, is padded with zero bytes. A key longer than 64 bytes is hashed first, then padded.",
      "tts": "A shorter key, like this 8-byte one, is padded with zero bytes. A key longer than 64 bytes is hashed first, then padded.",
-     "start": 102.653,
+     "start": 115.167,
      "dur": 8.575
     },
     {
      "text": "Then one key becomes two: XOR every byte with 36 hex for the inner key, and with 5c hex for the outer key.",
      "tts": "Then one key becomes two: X OR every byte with three-six hex for the inner key, and with five-C hex for the outer key.",
-     "start": 111.828,
+     "start": 124.342,
      "dur": 7.692
     },
     {
      "text": "The two pads differ in half their bits, so the inner and outer keys look nothing alike.",
      "tts": "The two pads differ in half their bits, so the inner and outer keys look nothing alike.",
-     "start": 120.419,
+     "start": 132.934,
      "dur": 4.952
     }
    ]
@@ -211,37 +217,37 @@
    "id": "hmac",
    "chapter": "hmac",
    "title": "Two nested hashes",
-   "start": 126.471,
-   "end": 169.812,
+   "start": 138.986,
+   "end": 182.326,
    "beats": [
     {
      "text": "Now the two hashes, one inside the other. Here's the whole formula.",
      "tts": "Now the two hashes, one inside the other. Here's the whole formula.",
-     "start": 127.471,
+     "start": 139.986,
      "dur": 4.151
     },
     {
      "text": "The inner hash runs over the key XOR ipad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent.",
      "tts": "The inner hash runs over the key X OR i-pad, one full block, then the message. Out comes a 32-byte inner digest, which is never sent.",
-     "start": 132.222,
+     "start": 144.736,
      "dur": 8.969
     },
     {
      "text": "The outer hash runs over the key XOR opad, then that inner digest: 96 bytes in all. Its output is the tag.",
      "tts": "The outer hash runs over the key X OR o-pad, then that inner digest: 96 bytes in all. Its output is the tag.",
-     "start": 141.791,
+     "start": 154.305,
      "dur": 7.631
     },
     {
      "text": "Can Mallory extend the tag? She'd only get SHA-256 of the outer block, the inner digest, padding and her data.",
      "tts": "Can Mallory extend the tag? She'd only get S H A two fifty-six of the outer block, the inner digest, padding and her data.",
-     "start": 150.022,
+     "start": 162.537,
      "dur": 7.912
     },
     {
      "text": "That's not the HMAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
      "tts": "That's not the H MAC of any message: a real outer hash covers exactly 96 bytes, and a new inner digest needs the key. Length extension fails.",
-     "start": 158.534,
+     "start": 171.048,
      "dur": 9.978
     }
    ]
@@ -250,62 +256,50 @@
    "id": "forger",
    "chapter": "hmac",
    "title": "What can a forger do?",
-   "start": 169.812,
-   "end": 250.51,
+   "start": 182.326,
+   "end": 240.726,
    "beats": [
     {
      "text": "So what can a forger without the key actually do? Just three things.",
      "tts": "So what can a forger without the key actually do? Just three things.",
-     "start": 170.812,
+     "start": 183.326,
      "dur": 4.592
     },
     {
      "text": "First, where she works. Offline means on her own computers: unseen, and limited only by her budget.",
      "tts": "First, where she works. Offline means on her own computers: unseen, and limited only by her budget.",
-     "start": 176.004,
+     "start": 188.518,
      "dur": 6.908
     },
     {
      "text": "Online means every try goes through the receiver, who can see it and lock her out.",
      "tts": "Online means every try goes through the receiver, who can see it and lock her out.",
-     "start": 183.512,
+     "start": 196.027,
      "dur": 4.393
     },
     {
      "text": "Option one: recover the key. One real message and its tag let her test key guesses offline, but a 32-byte key needs 2 to the 256 tries.",
      "tts": "Option one: recover the key. One real message and its tag let her test key guesses offline, but a 32-byte key needs two to the two fifty-six tries.",
-     "start": 188.506,
+     "start": 201.02,
      "dur": 10.191
     },
     {
      "text": "Option two: guess a tag. Every guess must be sent, so it's online: 1 in 2 to the 128 per try, even for a tag cut to 16 bytes.",
      "tts": "Option two: guess a tag. Every guess must be sent, so it's online: one in two to the one twenty-eight per try, even for a tag cut to 16 bytes.",
-     "start": 199.297,
+     "start": 211.811,
      "dur": 10.37
     },
     {
      "text": "A six-digit code is only 1 in a million, so servers lock you out after a few tries.",
      "tts": "A six-digit code is only one in a million, so servers lock you out after a few tries.",
-     "start": 210.266,
+     "start": 222.781,
      "dur": 5.475
     },
     {
-     "text": "Option three: wait for two messages that collide inside HMAC. By the birthday bound from Lecture 3, that's about 2 to the 128 messages, all tagged by the server.",
-     "tts": "Option three: wait for two messages that collide inside H MAC. By the birthday bound from Lecture 3, that's about two to the one twenty-eight messages, all tagged by the server.",
-     "start": 216.342,
-     "dur": 10.969
-    },
-    {
-     "text": "Compare SHA-256 of message, then key. The key comes last, so the collision search happens offline, and one tag from the server fits both messages.",
-     "tts": "Compare S H A two fifty-six of message, then key. The key comes last, so the collision search happens offline, and one tag from the server fits both messages.",
-     "start": 227.911,
-     "dur": 10.67
-    },
-    {
-     "text": "HMAC puts the key first, so there's nothing to search offline. Even HMAC-MD5 has no practical forgery, though MD5 collisions are cheap.",
-     "tts": "H MAC puts the key first, so there's nothing to search offline. Even H MAC M D 5 has no practical forgery, though M D 5 collisions are cheap.",
-     "start": 239.181,
-     "dur": 9.829
+     "text": "Option three: wait for a collision inside HMAC. By the birthday bound from Lecture 3, that takes about 2 to the 128 messages, all tagged by the server.",
+     "tts": "Option three: wait for a collision inside H MAC. By the birthday bound from Lecture 3, that takes about two to the one twenty-eight messages, all tagged by the server.",
+     "start": 228.856,
+     "dur": 10.271
     }
    ]
   },
@@ -313,37 +307,37 @@
    "id": "hmacjava",
    "chapter": "hmac",
    "title": "HMAC in Java",
-   "start": 250.51,
-   "end": 281.89,
+   "start": 240.726,
+   "end": 272.106,
    "beats": [
     {
      "text": "In Java, ask for Mac.getInstance HmacSHA256.",
      "tts": "In Java, ask for mack dot get instance, H MAC S H A two fifty-six.",
-     "start": 251.51,
+     "start": 241.726,
      "dur": 5.568
     },
     {
      "text": "Initialise it with a key: 32 random bytes from SecureRandom, or a KeyGenerator.",
      "tts": "Initialise it with a key: 32 random bytes from secure random, or a key generator.",
-     "start": 257.678,
+     "start": 247.895,
      "dur": 5.869
     },
     {
      "text": "Then doFinal on the message bytes returns a 32-byte tag.",
      "tts": "Then do final, on the message bytes, returns a 32-byte tag.",
-     "start": 264.147,
+     "start": 254.363,
      "dur": 4.429
     },
     {
      "text": "Change 10 to 90, and the tag is completely different.",
      "tts": "Change 10 to 90, and the tag is completely different.",
-     "start": 269.176,
+     "start": 259.393,
      "dur": 3.507
     },
     {
      "text": "Two rules: a Mac isn't thread-safe, and you MAC the exact bytes you received, not a re-serialised copy.",
      "tts": "Two rules: a mack object isn't thread-safe, and you mack the exact bytes you received, not a re-serialised copy.",
-     "start": 273.284,
+     "start": 263.5,
      "dur": 7.506
     }
    ]
@@ -352,25 +346,25 @@
    "id": "timing",
    "chapter": "timing",
    "title": "An early exit leaks",
-   "start": 282.79,
-   "end": 302.099,
+   "start": 273.006,
+   "end": 292.315,
    "beats": [
     {
      "text": "Now the check. The obvious one, Arrays.equals, stops at the first byte that differs.",
      "tts": "Now the check. The obvious one, arrays dot equals, stops at the first byte that differs.",
-     "start": 283.79,
+     "start": 274.006,
      "dur": 6.043
     },
     {
      "text": "So a forged tag with the right first byte takes a tiny bit longer to reject.",
      "tts": "So a forged tag with the right first byte takes a tiny bit longer to reject.",
-     "start": 290.433,
+     "start": 280.649,
      "dur": 4.383
     },
     {
      "text": "Mallory times every guess for the first byte, keeps the slowest, and moves on to the second.",
      "tts": "Mallory times every guess for the first byte, keeps the slowest, and moves on to the second.",
-     "start": 295.416,
+     "start": 285.633,
      "dur": 5.582
     }
    ]
@@ -379,25 +373,25 @@
    "id": "timingfix",
    "chapter": "timing",
    "title": "Constant-time comparison",
-   "start": 302.099,
-   "end": 328.502,
+   "start": 292.315,
+   "end": 318.718,
    "beats": [
     {
      "text": "That's at most 256 guesses per byte: about 8,000 for a 32-byte tag, instead of 2 to the 256.",
      "tts": "That's at most 256 guesses per byte: about eight thousand for a 32-byte tag, instead of two to the two fifty-six.",
-     "start": 303.099,
+     "start": 293.315,
      "dur": 8.329
     },
     {
      "text": "Real attacks repeat each guess many times to average out the noise, and they have worked across networks.",
      "tts": "Real attacks repeat each guess many times to average out the noise, and they have worked across networks.",
-     "start": 312.027,
+     "start": 302.244,
      "dur": 6.067
     },
     {
      "text": "The fix: MessageDigest.isEqual, which takes the same time wherever the bytes differ. Never compare tags with String.equals.",
      "tts": "The fix: message digest dot is equal, which takes the same time wherever the bytes differ. Never compare tags with string dot equals.",
-     "start": 318.694,
+     "start": 308.911,
      "dur": 8.707
     }
    ]
@@ -406,43 +400,49 @@
    "id": "poly",
    "chapter": "beyond",
    "title": "Poly1305",
-   "start": 329.402,
-   "end": 383.046,
+   "start": 319.618,
+   "end": 380.761,
    "beats": [
     {
-     "text": "HMAC isn't the only MAC. Poly1305 uses no hash at all: just very fast arithmetic modulo 2 to the 130, minus 5.",
-     "tts": "H MAC isn't the only mack. Poly thirteen oh five uses no hash at all: just very fast arithmetic modulo two to the one thirty, minus five.",
-     "start": 330.402,
-     "dur": 10.131
+     "text": "HMAC isn't the only MAC. Poly1305 is a very fast one, built from plain arithmetic with no hash at all.",
+     "tts": "H MAC isn't the only mack. Poly thirteen oh five is a very fast one, built from plain arithmetic with no hash at all.",
+     "start": 320.618,
+     "dur": 8.412
     },
     {
-     "text": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient.",
-     "tts": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient.",
-     "start": 341.132,
-     "dur": 7.925
+     "text": "Its 32-byte key splits into two halves, r and s. The message is cut into 16-byte chunks, and each chunk becomes a number.",
+     "tts": "Its 32-byte key splits into two halves, r and s. The message is cut into 16-byte chunks, and each chunk becomes a number.",
+     "start": 329.631,
+     "dur": 8.076
     },
     {
-     "text": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes.",
-     "tts": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes.",
-     "start": 349.657,
-     "dur": 6.728
+     "text": "The numbers become a polynomial in r: c1\u00b7r\u00b3 + c2\u00b7r\u00b2 + c3\u00b7r, worked modulo 2 to the 130, minus 5.",
+     "tts": "The numbers become a polynomial in r: c one r cubed, plus c two r squared, plus c three r, worked modulo two to the one thirty, minus five.",
+     "start": 338.306,
+     "dur": 11.159
+    },
+    {
+     "text": "Then it adds s and keeps the low 16 bytes. That's the tag.",
+     "tts": "Then it adds s and keeps the low 16 bytes. That's the tag.",
+     "start": 350.065,
+     "dur": 4.035
     },
     {
      "text": "Its catch: each key may authenticate only one message. Two tags under the same key give two equations, and an attacker solves them.",
      "tts": "Its catch: each key may authenticate only one message. Two tags under the same key give two equations, and an attacker solves them.",
-     "start": 356.985,
+     "start": 354.7,
      "dur": 7.971
     },
     {
      "text": "In a toy version mod 13, tags 9 and 5 for messages 2 and 5 give r equals 3 and s equals 3. Now she can tag anything.",
      "tts": "In a toy version mod 13, tags 9 and 5 for messages 2 and 5 give r equals 3 and s equals 3. Now she can tag anything.",
-     "start": 365.556,
+     "start": 363.271,
      "dur": 9.281
     },
     {
      "text": "So protocols like TLS derive a fresh Poly1305 key for every single message.",
      "tts": "So protocols like T L S derive a fresh Poly thirteen oh five key for every single message.",
-     "start": 375.937,
+     "start": 373.652,
      "dur": 6.009
     }
    ]
@@ -451,25 +451,25 @@
    "id": "vssig",
    "chapter": "beyond",
    "title": "A MAC's limit",
-   "start": 383.046,
-   "end": 404.686,
+   "start": 380.761,
+   "end": 402.401,
    "beats": [
     {
      "text": "A MAC has one built-in limit: both sides hold the same key.",
      "tts": "A mack has one built-in limit: both sides hold the same key.",
-     "start": 384.046,
+     "start": 381.761,
      "dur": 3.838
     },
     {
      "text": "So the receiver could have made any tag itself. A MAC can't prove to a judge who sent the message.",
      "tts": "So the receiver could have made any tag itself. A mack can't prove to a judge who sent the message.",
-     "start": 388.484,
+     "start": 386.2,
      "dur": 5.754
     },
     {
      "text": "And every verifier holds the secret, so each one can forge. The next step: sign with a private key, verify with a public one.",
      "tts": "And every verifier holds the secret, so each one can forge. The next step: sign with a private key, verify with a public one.",
-     "start": 394.838,
+     "start": 392.553,
      "dur": 8.748
     }
    ]
@@ -478,25 +478,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 405.586,
-   "end": 432.03,
+   "start": 403.301,
+   "end": 429.745,
    "beats": [
     {
      "text": "Where will you meet MACs? In webhooks: GitHub sends an HMAC-SHA256 of the raw body in a header.",
      "tts": "Where will you meet macks? In webhooks: GitHub sends an H MAC S H A two fifty-six of the raw body in a header.",
-     "start": 406.586,
+     "start": 404.301,
      "dur": 7.771
     },
     {
      "text": "Stripe MACs a timestamp together with the body, so old deliveries can be rejected as replays.",
      "tts": "Stripe macks a timestamp together with the body, so old deliveries can be rejected as replays.",
-     "start": 414.957,
+     "start": 412.672,
      "dur": 6.02
     },
     {
      "text": "Signed cookies carry a tag, so users can read the value but not change it. And AWS signs every API request with a chain of HMACs.",
      "tts": "Signed cookies carry a tag, so users can read the value but not change it. And A W S signs every A P I request with a chain of H MACs.",
-     "start": 421.577,
+     "start": 419.292,
      "dur": 9.353
     }
    ]
@@ -505,19 +505,19 @@
    "id": "webhook",
    "chapter": "wrap",
    "title": "Verifying a webhook",
-   "start": 432.03,
-   "end": 445.423,
+   "start": 429.745,
+   "end": 443.138,
    "beats": [
     {
      "text": "Here's a complete webhook check. Recompute the tag over the raw body, with the shared secret.",
      "tts": "Here's a complete webhook check. Recompute the tag over the raw body, with the shared secret.",
-     "start": 433.03,
+     "start": 430.745,
      "dur": 5.798
     },
     {
      "text": "Decode the hex from the header, and compare the bytes with MessageDigest.isEqual.",
      "tts": "Decode the hex from the header, and compare the bytes with message digest dot is equal.",
-     "start": 439.428,
+     "start": 437.143,
      "dur": 4.894
     }
    ]
@@ -526,25 +526,25 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 445.423,
-   "end": 472.526,
+   "start": 443.138,
+   "end": 470.241,
    "beats": [
     {
      "text": "A MAC is a keyed checksum: integrity and authenticity, between parties who share a key.",
      "tts": "A mack is a keyed checksum: integrity and authenticity, between parties who share a key.",
-     "start": 446.423,
+     "start": 444.138,
      "dur": 5.394
     },
     {
      "text": "Use HMAC-SHA256, never a bare hash with a key. Compare tags in constant time. And never reuse a Poly1305 key.",
      "tts": "Use H MAC S H A two fifty-six, never a bare hash with a key. Compare tags in constant time. And never reuse a poly thirteen oh five key.",
-     "start": 452.416,
+     "start": 450.132,
      "dur": 10.188
     },
     {
      "text": "That's message authentication.",
      "tts": "That's message authentication.",
-     "start": 463.204,
+     "start": 460.92,
      "dur": 1.721
     }
    ]

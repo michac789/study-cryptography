@@ -12,7 +12,7 @@
 - **DES** (1970s): 64-bit blocks, a **56-bit key**; 2⁵⁶ keys at 10¹² keys a second take about **20 hours**, and by the late 1990s purpose-built hardware found DES keys in days
 - **Double DES** (encrypt with K₁, then with K₂) gains almost nothing, because of **meet-in-the-middle**: take one known pair (P, C), encrypt P under all 2⁵⁶ keys K₁ and store the middle values, then decrypt C under all 2⁵⁶ keys K₂ and look each result up. A match gives both keys after about 2 × 2⁵⁶ = 2⁵⁷ steps, not 2¹¹²
 - **3DES** runs DES three times (encrypt, decrypt, encrypt) with three keys (168 key bits); meet-in-the-middle still cuts that to about **112 bits** of security. It's slow and keeps **64-bit blocks**
-- **64-bit blocks wear out:** by the birthday bound (Lecture 3), two equal ciphertext blocks become likely after about 2³² blocks = 2³² × 8 bytes = **32 GB** under one key, and in CBC an equal pair leaks plaintext (Sweet32)
+- **64-bit blocks wear out:** by the birthday bound (Lecture 3), two equal ciphertext blocks become likely after about 2³² blocks = 2³² × 8 bytes = **32 GB** under one key
 - **AES** (FIPS 197, 2001): **128-bit blocks**, 128/192/256-bit keys, hardware instructions in modern CPUs: **the default block cipher**
 | Cipher | Block | Key | Security | Status |
 |---|---|---|---|---|
@@ -28,20 +28,13 @@
 - **Never use ECB** for data; in the JDK, `Cipher.getInstance("AES")` means `AES/ECB/PKCS5Padding`
 ![Four plaintext blocks YES NO YES YES: ECB gives three equal ciphertext blocks, CBC gives four different ones](diagrams/ecb-vs-cbc.svg)
 
-## CBC: Chaining Blocks
-- **Encrypt:** XOR each plaintext block with the **previous ciphertext block**, then encrypt: **Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁)**; the first block uses the IV as C₀
-- **Decrypt:** undo the block cipher, then undo the XOR: **Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁**
-- Encryption is **sequential** (each block needs the one before); decryption can run **in parallel**, because every Cᵢ is already known
+## CBC: Chaining Blocks, and the IV
+- **Encrypt:** XOR each plaintext block with the previous ciphertext block, then encrypt: **Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁)**, with the IV as C₀. **Decrypt:** undo E, then the XOR: **Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁**. Encryption is sequential; decryption can run in parallel
 - **Bit flips:** by the decryption formula, flipping a bit of Cᵢ₋₁ flips **the same bit of Pᵢ** (and turns Pᵢ₋₁ into garbage); flipping a bit of the IV changes P₁ with nothing garbled
 - **Sweet32, the 64-bit problem:** if Cᵢ = Cⱼ, then Pᵢ ⊕ Cᵢ₋₁ = Pⱼ ⊕ Cⱼ₋₁ (E gives equal outputs only for equal inputs), so **Pᵢ ⊕ Pⱼ = Cᵢ₋₁ ⊕ Cⱼ₋₁**, which anyone can compute
+- **Why an IV:** without one, the same message always gives the same ciphertext, so repeats show. The IV is **16 bytes, not secret**, stored in front of the ciphertext, **fresh from a CSPRNG for every message** (Lecture 2)
+- **Unpredictable, not just unique:** if an attacker knows the next IV and can get her own block encrypted, she submits G ⊕ Cⱼ₋₁ ⊕ IV_next; CBC encrypts E(K, G ⊕ Cⱼ₋₁), which equals Cⱼ exactly when her guess G = Pⱼ. That's **BEAST** (TLS 1.0 used the previous record's last ciphertext block as the next IV). So no counters or timestamps
 ![CBC encryption: each P is XORed with the previous C (the IV first) and then encrypted. CBC decryption: each C is decrypted with D and then XORed with the previous C](diagrams/cbc-enc-dec.svg)
-
-## The CBC IV: Random and Unpredictable
-- **Why an IV at all:** without one, the same message under the same key always gives the same ciphertext, so an eavesdropper sees repeated messages (and messages that start the same)
-- The IV is **16 bytes, not secret**, stored in front of the ciphertext, and **fresh from a CSPRNG for every message** (Lecture 2)
-- It must also be **unpredictable.** If an attacker knows the next IV and can get her own block encrypted, she can **test a guess** G for an earlier secret block Pⱼ: she submits G ⊕ Cⱼ₋₁ ⊕ IV_next, CBC encrypts E(K, G ⊕ Cⱼ₋₁), and the result equals Cⱼ exactly when G = Pⱼ
-- That's the idea of **BEAST** (2011): TLS 1.0 used the last ciphertext block of the previous record as the next IV, so it was known in advance
-- A counter or a timestamp is unique but predictable: **not good enough for a CBC IV**
 
 ## Padding: PKCS #7
 - CBC handles only whole 16-byte blocks, so the last block is **padded**: add n bytes, each with the value n (Java calls it `PKCS5Padding`)
@@ -61,7 +54,7 @@
 - **Toy run** (AES-128 in Java; secret block `session=8f3k2q7z`, IV `00 01 … 0f`, so C′ takes the IV's place):
 | Step | Valid g | D(K, C₁) byte | ⊕ real IV byte | Plaintext |
 |---|---|---|---|---|
-| Last byte gives `01` | `0x74` (try 117) | 0x74 ⊕ 0x01 = `0x75` | ⊕ `0x0f` | `0x7a` = `z` |
+| Last byte gives `01` | `0x74` (her 117th try) | 0x74 ⊕ 0x01 = `0x75` | ⊕ `0x0f` | `0x7a` = `z` |
 | Last byte set to 0x75 ⊕ 0x02 = `0x77`; next gives `02 02` | `0x3b` | 0x3b ⊕ 0x02 = `0x39` | ⊕ `0x0e` | `0x37` = `7` |
 ![Padding oracle in two steps with the toy values: step 1 finds g = 0x74 giving 0x01, so the plaintext byte is z; step 2 fixes the last byte to 0x77 and finds g = 0x3b giving 02 02, so the next byte is 7](diagrams/padding-oracle.svg)
 

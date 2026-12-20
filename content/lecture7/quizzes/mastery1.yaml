@@ -36,7 +36,7 @@ questions:
         explanation: That's the first output byte (row 2 3 1 1).
       - text: "`a1`"
         explanation: That's the third output byte (row 1 1 2 3).
-      - text: "`5b`"
+      - text: "`5b`, from adding db, 26, f5 and 45 with ordinary addition and keeping the low byte"
         explanation: That adds the four values with ordinary addition and keeps the low byte. GF(2⁸) adds with XOR.
       - text: "`4d`"
         correct: true
@@ -52,7 +52,7 @@ questions:
         explanation: MixColumns maps 4 bytes to 4 bytes. It never changes the length.
       - text: The key schedule runs out of round keys before the last MixColumns
         explanation: MixColumns uses no key at all, so round keys aren't the reason.
-      - text: MixColumns is the non-linear step, and the last round must be linear
+      - text: MixColumns is the non-linear step of AES, and the last round has to stay linear so that decryption can undo it with a matrix, which only works if every single step is linear
         explanation: MixColumns is linear; SubBytes is the non-linear step, and it runs in the last round too.
 
   - question: "In the AES-256 key schedule (Nk = 8), which rule makes word w[12]?"
@@ -97,7 +97,7 @@ questions:
     options:
       - text: True, because decryption always runs the inverse cipher
         explanation: That holds for modes like CBC, where each block goes through D(K, ·). CTR is different.
-      - text: True, because CTR decrypts each block with D(K, ·) and then XORs the counter
+      - text: True, because CTR decrypts each ciphertext block with the inverse cipher D(K, ·) and then XORs the result with the counter block to get the plaintext back
         explanation: CTR never applies D. It encrypts the counter blocks and XORs the keystream.
       - text: False, because CTR mode doesn't need a key on the decrypting side
         explanation: Both sides need the same key to make the same keystream.

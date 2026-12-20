@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[6] = {
  "lecture": 6,
  "title": "Block Ciphers & Modes",
- "duration": 452.564,
+ "duration": 371.686,
  "chapters": [
   {
    "id": "kinds",
@@ -10,47 +10,47 @@
    "color": "#5cc8e0",
    "style": "intro",
    "start": 0.0,
-   "end": 56.629
+   "end": 36.98
   },
   {
    "id": "ciphers",
    "title": "DES to AES",
    "color": "#f08a4b",
    "style": "spark",
-   "start": 57.529,
-   "end": 135.804
+   "start": 37.88,
+   "end": 96.681
   },
   {
    "id": "modes",
    "title": "ECB and CBC",
    "color": "#f0b349",
    "style": "fault",
-   "start": 136.704,
-   "end": 247.865
+   "start": 97.581,
+   "end": 197.556
   },
   {
    "id": "attacks",
    "title": "Padding and the oracle",
    "color": "#ee86b4",
    "style": "flink",
-   "start": 248.765,
-   "end": 330.56
+   "start": 198.456,
+   "end": 272.493
   },
   {
    "id": "ctr",
    "title": "Counter mode",
    "color": "#a99bf5",
    "style": "spark",
-   "start": 331.46,
-   "end": 389.376
+   "start": 273.393,
+   "end": 321.991
   },
   {
    "id": "wrap",
    "title": "Java & where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 390.276,
-   "end": 452.564
+   "start": 322.891,
+   "end": 371.686
   }
  ],
  "scenes": [
@@ -59,34 +59,13 @@
    "chapter": "kinds",
    "title": "Title",
    "start": 0.0,
-   "end": 8.778,
+   "end": 8.153,
    "beats": [
     {
-     "text": "Today: block ciphers, the modes that use them, and an attack that reads data byte by byte.",
-     "tts": "Today: block ciphers, the modes that use them, and an attack that reads data byte by byte.",
+     "text": "Block ciphers, the modes that use them, and an attack that reads data byte by byte.",
+     "tts": "Block ciphers, the modes that use them, and an attack that reads data byte by byte.",
      "start": 2.0,
-     "dur": 5.678
-    }
-   ]
-  },
-  {
-   "id": "symmetric",
-   "chapter": "kinds",
-   "title": "Symmetric encryption",
-   "start": 8.778,
-   "end": 20.86,
-   "beats": [
-    {
-     "text": "Symmetric encryption means the same secret key encrypts and decrypts.",
-     "tts": "Symmetric encryption means the same secret key encrypts and decrypts.",
-     "start": 9.778,
-     "dur": 4.186
-    },
-    {
-     "text": "Alice encrypts, Bob decrypts with the same key, and Eve sees only ciphertext.",
-     "tts": "Alice encrypts, Bob decrypts with the same key, and Eve sees only ciphertext.",
-     "start": 14.565,
-     "dur": 5.196
+     "dur": 5.053
     }
    ]
   },
@@ -94,32 +73,32 @@
    "id": "blockcipher",
    "chapter": "kinds",
    "title": "What a block cipher is",
-   "start": 20.86,
-   "end": 56.629,
+   "start": 8.153,
+   "end": 36.98,
    "beats": [
     {
-     "text": "A block cipher scrambles one fixed-size block. For AES, 16 bytes in, 16 bytes out. Change one input bit, and the whole output changes.",
-     "tts": "A block cipher scrambles one fixed-size block. For A E S, sixteen bytes in, sixteen bytes out. Change one input bit, and the whole output changes.",
-     "start": 21.86,
-     "dur": 10.699
+     "text": "Symmetric encryption uses one key both ways. Its workhorse, the block cipher, scrambles 16 bytes at a time. Flip one input bit, and every output byte changes.",
+     "tts": "Symmetric encryption uses one key both ways. Its workhorse, the block cipher, scrambles sixteen bytes at a time. Flip one input bit, and every output byte changes.",
+     "start": 9.153,
+     "dur": 11.129
     },
     {
-     "text": "For each key, it's a fixed scrambling table. In this toy with 2-bit blocks, every input has its own output.",
-     "tts": "For each key, it's a fixed scrambling table. In this toy with two-bit blocks, every input has its own output.",
-     "start": 33.16,
-     "dur": 7.168
+     "text": "For each key, it's a fixed scrambling table: every input has its own output.",
+     "tts": "For each key, it's a fixed scrambling table: every input has its own output.",
+     "start": 20.882,
+     "dur": 5.009
     },
     {
-     "text": "So the table can be read backwards. That's decryption, D: it undoes E.",
-     "tts": "So the table can be read backwards. That's decryption, D: it undoes E.",
-     "start": 40.928,
-     "dur": 4.952
+     "text": "So the table can be read backwards. That's decryption, D.",
+     "tts": "So the table can be read backwards. That's decryption, D.",
+     "start": 26.491,
+     "dur": 3.931
     },
     {
-     "text": "AES's table is far too big to store, so it's computed. A stream cipher, by contrast, XORs the data with a keystream.",
-     "tts": "A E S's table is far too big to store, so it's computed. A stream cipher, by contrast, ex-ors the data with a keystream.",
-     "start": 46.48,
-     "dur": 9.049
+     "text": "A stream cipher, which XORs a keystream instead, is a different design.",
+     "tts": "A stream cipher, which ex-ors a keystream instead, is a different design.",
+     "start": 31.022,
+     "dur": 4.858
     }
    ]
   },
@@ -127,38 +106,26 @@
    "id": "des",
    "chapter": "ciphers",
    "title": "DES to AES",
-   "start": 57.529,
-   "end": 102.795,
+   "start": 37.88,
+   "end": 70.742,
    "beats": [
     {
-     "text": "The first standard block cipher was DES, from the 1970s, with a 56-bit key.",
-     "tts": "The first standard block cipher was D E S, from the nineteen seventies, with a fifty-six bit key.",
-     "start": 58.529,
-     "dur": 6.251
+     "text": "DES, from the 1970s, had a 56-bit key: 2\u2075\u2076 guesses take about 20 hours at a trillion a second.",
+     "tts": "D E S, from the nineteen seventies, had a fifty-six bit key: two to the fifty-six guesses take about twenty hours at a trillion a second.",
+     "start": 38.88,
+     "dur": 8.841
     },
     {
-     "text": "2\u2075\u2076 keys at a trillion a second: about 20 hours. Special hardware did it in the late 1990s.",
-     "tts": "Two to the fifty-six keys at a trillion a second: about twenty hours. Special hardware did it in the late nineteen nineties.",
-     "start": 65.38,
-     "dur": 7.462
+     "text": "Triple DES runs DES three times. It's slow, and by the birthday bound (Lecture 3) its 64-bit blocks repeat after about 32 gigabytes.",
+     "tts": "Triple D E S runs D E S three times. It's slow, and by the birthday bound of Lecture 3, its sixty-four bit blocks repeat after about thirty-two gigabytes.",
+     "start": 48.321,
+     "dur": 10.87
     },
     {
-     "text": "Triple DES runs DES three times: about 112 bits of security, but slow, and its blocks are still 64 bits.",
-     "tts": "Triple D E S runs D E S three times: about a hundred and twelve bits of security, but slow, and its blocks are still sixty-four bits.",
-     "start": 73.442,
-     "dur": 8.966
-    },
-    {
-     "text": "By Lecture 3's birthday bound, 64-bit blocks repeat after about 2\u00b3\u00b2 blocks: just 32 gigabytes.",
-     "tts": "By Lecture 3's birthday bound, sixty-four bit blocks repeat after about two to the thirty-two blocks: just thirty-two gigabytes.",
-     "start": 83.009,
-     "dur": 8.561
-    },
-    {
-     "text": "AES replaced it: 128-bit blocks, and keys of 128, 192 or 256 bits. It's today's default.",
-     "tts": "A E S replaced it: one twenty-eight bit blocks, and keys of one twenty-eight, one ninety-two or two fifty-six bits. It's today's default.",
-     "start": 92.17,
-     "dur": 9.525
+     "text": "AES replaced both: 128-bit blocks, and keys of 128, 192 or 256 bits. It's today's default.",
+     "tts": "A E S replaced both: one twenty-eight bit blocks, and keys of one twenty-eight, one ninety-two or two fifty-six bits. It's today's default.",
+     "start": 59.791,
+     "dur": 9.85
     }
    ]
   },
@@ -166,31 +133,25 @@
    "id": "mitm",
    "chapter": "ciphers",
    "title": "Meet in the middle",
-   "start": 102.795,
-   "end": 135.804,
+   "start": 70.742,
+   "end": 96.681,
    "beats": [
     {
-     "text": "Why not just encrypt twice, with two DES keys? That's 112 key bits.",
-     "tts": "Why not just encrypt twice, with two D E S keys? That's a hundred and twelve key bits.",
-     "start": 103.795,
-     "dur": 5.927
-    },
-    {
-     "text": "Take one known plaintext and ciphertext. Encrypt the plaintext under all 2\u2075\u2076 first keys, and store the middle values.",
-     "tts": "Take one known plaintext and ciphertext. Encrypt the plaintext under all two to the fifty-six first keys, and store the middle values.",
-     "start": 110.322,
-     "dur": 8.641
+     "text": "Why not encrypt twice, with two DES keys? Encrypt a known plaintext under every first key, and store the middle values.",
+     "tts": "Why not encrypt twice, with two D E S keys? Encrypt a known plaintext under every first key, and store the middle values.",
+     "start": 71.742,
+     "dur": 8.099
     },
     {
      "text": "Then decrypt the ciphertext under every second key, and look each result up. Where they meet, you have both keys.",
      "tts": "Then decrypt the ciphertext under every second key, and look each result up. Where they meet, you have both keys.",
-     "start": 119.563,
+     "start": 80.44,
      "dur": 6.918
     },
     {
      "text": "About 2\u2075\u2077 steps, not 2\u00b9\u00b9\u00b2. The same trick leaves triple DES at 112 bits.",
      "tts": "About two to the fifty-seven steps, not two to the one twelve. The same trick leaves triple D E S at a hundred and twelve bits.",
-     "start": 127.081,
+     "start": 87.958,
      "dur": 7.623
     }
    ]
@@ -199,32 +160,26 @@
    "id": "ecb",
    "chapter": "modes",
    "title": "ECB",
-   "start": 136.704,
-   "end": 163.064,
+   "start": 97.581,
+   "end": 120.701,
    "beats": [
     {
-     "text": "AES handles 16 bytes. A mode of operation says how to encrypt more.",
-     "tts": "A E S handles sixteen bytes. A mode of operation says how to encrypt more.",
-     "start": 137.704,
-     "dur": 5.427
-    },
-    {
-     "text": "The naive mode, ECB, encrypts each block on its own.",
-     "tts": "The naive mode, E C B, encrypts each block on its own.",
-     "start": 143.73,
-     "dur": 4.221
-    },
-    {
-     "text": "Then equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin.",
-     "tts": "Then equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin.",
-     "start": 148.551,
+     "text": "AES handles 16 bytes. The naive mode for longer data, ECB, encrypts each block on its own.",
+     "tts": "A E S handles sixteen bytes. The naive mode for longer data, E C B, encrypts each block on its own.",
+     "start": 98.581,
      "dur": 7.644
     },
     {
-     "text": "Never use ECB. And in Java, asking for plain AES gives you ECB.",
-     "tts": "Never use E C B. And in Java, asking for plain A E S gives you E C B.",
-     "start": 156.795,
-     "dur": 5.169
+     "text": "So equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin.",
+     "tts": "So equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin.",
+     "start": 106.825,
+     "dur": 7.658
+    },
+    {
+     "text": "Never use ECB. In Java, plain AES gives you ECB.",
+     "tts": "Never use E C B. In Java, plain A E S gives you E C B.",
+     "start": 115.083,
+     "dur": 4.518
     }
    ]
   },
@@ -232,25 +187,25 @@
    "id": "cbc",
    "chapter": "modes",
    "title": "CBC",
-   "start": 163.064,
-   "end": 185.343,
+   "start": 120.701,
+   "end": 142.006,
    "beats": [
     {
      "text": "CBC chains the blocks. Each plaintext block is XORed with the previous ciphertext block, then encrypted.",
      "tts": "C B C chains the blocks. Each plaintext block is ex-ord with the previous ciphertext block, then encrypted.",
-     "start": 164.064,
+     "start": 121.701,
      "dur": 7.319
     },
     {
-     "text": "The first block uses an IV instead: 16 random bytes, new for every message, stored in front of the ciphertext.",
-     "tts": "The first block uses an I V instead: sixteen random bytes, new for every message, stored in front of the ciphertext.",
-     "start": 171.983,
-     "dur": 7.927
+     "text": "The first block uses an IV instead: 16 random bytes, new per message, sent with the ciphertext.",
+     "tts": "The first block uses an I V instead: sixteen random bytes, new per message, sent with the ciphertext.",
+     "start": 129.621,
+     "dur": 6.952
     },
     {
      "text": "Now the penguin is gone: equal blocks no longer look equal.",
      "tts": "Now the penguin is gone: equal blocks no longer look equal.",
-     "start": 180.51,
+     "start": 137.173,
      "dur": 3.733
     }
    ]
@@ -259,26 +214,20 @@
    "id": "cbcdec",
    "chapter": "modes",
    "title": "CBC decryption",
-   "start": 185.343,
-   "end": 214.815,
+   "start": 142.006,
+   "end": 162.109,
    "beats": [
     {
      "text": "To decrypt, run it backwards: P\u1d62 = D(K, C\u1d62) \u2295 C\u1d62\u208b\u2081. Undo the block cipher, then the XOR.",
      "tts": "To decrypt, run it backwards: P i equals D of C i, ex-or C i minus one. Undo the block cipher, then the ex-or.",
-     "start": 186.343,
+     "start": 143.006,
      "dur": 8.783
     },
     {
-     "text": "Now flip bits in C\u2081. The same bits flip in P\u2082: pay bob $100 becomes $900, and P\u2081 turns to garbage.",
-     "tts": "Now flip bits in C one. The same bits flip in P two: pay bob a hundred dollars becomes nine hundred, and P one turns to garbage.",
-     "start": 195.726,
-     "dur": 8.609
-    },
-    {
-     "text": "And two equal ciphertext blocks leak the XOR of two plaintext blocks. With 64-bit blocks, that's the Sweet32 attack.",
-     "tts": "And two equal ciphertext blocks leak the ex-or of two plaintext blocks. With sixty-four bit blocks, that's the sweet thirty-two attack.",
-     "start": 204.935,
-     "dur": 8.78
+     "text": "Now flip bits in C\u2081. The same bits flip in P\u2082: pay bob $100 becomes $700, and P\u2081 turns to garbage.",
+     "tts": "Now flip bits in C one. The same bits flip in P two: pay bob a hundred dollars becomes seven hundred, and P one turns to garbage.",
+     "start": 152.388,
+     "dur": 8.621
     }
    ]
   },
@@ -286,32 +235,32 @@
    "id": "iv",
    "chapter": "modes",
    "title": "The CBC IV",
-   "start": 214.815,
-   "end": 247.865,
+   "start": 162.109,
+   "end": 197.556,
    "beats": [
     {
-     "text": "Why an IV at all? Without one, the same message always encrypts the same way, so repeats show.",
-     "tts": "Why an I V at all? Without one, the same message always encrypts the same way, so repeats show.",
-     "start": 215.815,
-     "dur": 6.508
+     "text": "Without an IV, the same message always encrypts the same way. A CBC IV must also be unpredictable.",
+     "tts": "Without an I V, the same message always encrypts the same way. A C B C I V must also be unpredictable.",
+     "start": 163.109,
+     "dur": 7.471
     },
     {
-     "text": "It must also be unpredictable. Say an attacker knows the next IV, and can get her own block encrypted.",
-     "tts": "It must also be unpredictable. Say an attacker knows the next I V, and can get her own block encrypted.",
-     "start": 222.924,
-     "dur": 6.81
+     "text": "Say Mallory knows the next IV, and wants to guess the secret block P\u2085. The block before it is C\u2084.",
+     "tts": "Say Mallory knows the next I V, and wants to guess the secret block P five. The block before it is C four.",
+     "start": 171.18,
+     "dur": 6.845
     },
     {
-     "text": "To test a guess G, she sends G XOR the earlier block XOR the next IV. The IV cancels, and if G is right, the output matches.",
-     "tts": "To test a guess G, she sends G ex-or the earlier block ex-or the next I V. The I V cancels, and if G is right, the output matches.",
-     "start": 230.333,
-     "dur": 8.813
+     "text": "She sends her guess XOR C\u2084 XOR that next IV. CBC's XOR cancels the IV, so if her guess is right, the output equals C\u2085.",
+     "tts": "She sends her guess, ex-or C four, ex-or that next I V. C B C's ex-or cancels the I V, so if her guess is right, the output equals C five.",
+     "start": 178.625,
+     "dur": 10.177
     },
     {
-     "text": "That was BEAST, against TLS 1.0. So no counters or timestamps: use SecureRandom.",
-     "tts": "That was beast, against T L S one point oh. So no counters or timestamps: use Secure Random.",
-     "start": 239.746,
-     "dur": 7.019
+     "text": "That was BEAST, against TLS 1.0. So use fresh SecureRandom bytes, never a counter.",
+     "tts": "That was beast, against T L S one point oh. So use fresh Secure Random bytes, never a counter.",
+     "start": 189.401,
+     "dur": 7.054
     }
    ]
   },
@@ -319,26 +268,26 @@
    "id": "padding",
    "chapter": "attacks",
    "title": "Padding",
-   "start": 248.765,
-   "end": 275.631,
+   "start": 198.456,
+   "end": 223.835,
    "beats": [
     {
-     "text": "CBC needs whole blocks, so it pads. PKCS 7 adds n bytes, each of value n.",
-     "tts": "C B C needs whole blocks, so it pads. P K C S seven adds n bytes, each of value n.",
-     "start": 249.765,
-     "dur": 7.169
+     "text": "CBC needs whole blocks, so it pads: PKCS 7 adds n bytes, each of value n.",
+     "tts": "C B C needs whole blocks, so it pads: P K C S seven adds n bytes, each of value n.",
+     "start": 199.456,
+     "dur": 6.972
     },
     {
      "text": "13 bytes get 03 03 03. 20 bytes get twelve 0c bytes. Exactly 16 bytes get a whole block of 0x10.",
      "tts": "Thirteen bytes get three bytes of three. Twenty bytes get twelve bytes of twelve. Exactly sixteen bytes get a whole block of sixteens.",
-     "start": 257.535,
+     "start": 207.028,
      "dur": 8.785
     },
     {
-     "text": "After decrypting, the receiver checks it. 01, 02 02, 03 03 03 are valid. Anything else is bad padding.",
-     "tts": "After decrypting, the receiver checks it. One, two twos, three threes are valid. Anything else is bad padding.",
-     "start": 266.92,
-     "dur": 7.611
+     "text": "The receiver checks it: 01, 02 02, 03 03 03 are valid; anything else is bad padding.",
+     "tts": "The receiver checks it: one, two twos, three threes are valid; anything else is bad padding.",
+     "start": 216.413,
+     "dur": 6.322
     }
    ]
   },
@@ -346,50 +295,44 @@
    "id": "oracle",
    "chapter": "attacks",
    "title": "Padding oracle",
-   "start": 275.631,
-   "end": 330.56,
+   "start": 223.835,
+   "end": 272.493,
    "beats": [
     {
-     "text": "Now a server decrypts CBC data, and answers either bad padding or bad data.",
-     "tts": "Now a server decrypts C B C data, and answers either bad padding or bad data.",
-     "start": 276.631,
-     "dur": 5.103
+     "text": "A server that answers bad padding differently from bad data is an oracle.",
+     "tts": "A server that answers bad padding differently from bad data is an oracle.",
+     "start": 224.835,
+     "dur": 4.023
     },
     {
-     "text": "That difference is an oracle. She sends the target block after a fake previous block, and tries every last byte.",
-     "tts": "That difference is an oracle. She sends the target block after a fake previous block, and tries every last byte.",
-     "start": 282.334,
-     "dur": 7.017
+     "text": "She sends the target block after a fake previous block, and tries every value of its last byte.",
+     "tts": "She sends the target block after a fake block, and tries every value of its last byte.",
+     "start": 229.457,
+     "dur": 5.324
     },
     {
-     "text": "On try 117, value 0x74 gives valid padding. So the server's last byte was 01.",
-     "tts": "On try a hundred and seventeen, value hex seven four gives valid padding. So the server's last byte was one.",
-     "start": 289.951,
-     "dur": 7.75
+     "text": "Her 117th try, g = 0x74, gives valid padding, so the server saw 01. D's last byte is 0x74 XOR 01: 0x75.",
+     "tts": "Her hundred and seventeenth try, g equals seven four, gives valid padding, so the server saw one. D's last byte is seven four ex-or one: seven five.",
+     "start": 235.381,
+     "dur": 10.897
     },
     {
-     "text": "So D's last byte is 0x74 XOR 01: 0x75. XOR the real IV byte, 0x0f, and out comes 0x7a: the letter z.",
-     "tts": "So D's last byte is seven four ex-or one: seven five. Ex-or the real I V byte, zero F, and out comes seven A: the letter z.",
-     "start": 298.301,
-     "dur": 9.689
+     "text": "XOR the real IV byte, 0x0f, and out comes 0x7a: the letter z.",
+     "tts": "Ex-or the real I V byte, zero F, and out comes seven A: the letter z.",
+     "start": 246.878,
+     "dur": 5.29
     },
     {
-     "text": "Next she makes the last byte decrypt to 02, and tries the byte before it until the end reads 02 02. That reveals a 7.",
-     "tts": "Next she makes the last byte decrypt to two, and tries the byte before it until the end reads two two. That reveals a seven.",
-     "start": 308.591,
-     "dur": 7.901
+     "text": "Then she makes the last byte decrypt to 02, and searches the byte before it until the end reads 02 02. That's a 7.",
+     "tts": "Then she makes the last byte decrypt to two, and searches the byte before it until the end reads two two. That's a seven.",
+     "start": 252.767,
+     "dur": 7.361
     },
     {
-     "text": "At most 256 tries per byte, and no key. This broke SSL 3.0 in the POODLE attack.",
-     "tts": "At most two hundred and fifty-six tries per byte, and no key. This broke S S L three in the poodle attack.",
-     "start": 317.092,
-     "dur": 6.856
-    },
-    {
-     "text": "The fix: reject tampered data before decrypting, with a MAC from Lecture 5.",
-     "tts": "The fix: reject tampered data before decrypting, with a mack from Lecture 5.",
-     "start": 324.548,
-     "dur": 4.912
+     "text": "At most 256 tries per byte, no key. POODLE used this against SSL 3.0. The fix: reject tampered data before decrypting, with a MAC.",
+     "tts": "At most two hundred and fifty-six tries per byte, no key. Poodle used this against S S L three. The fix: reject tampered data before decrypting, with a mack.",
+     "start": 260.728,
+     "dur": 10.664
     }
    ]
   },
@@ -397,32 +340,32 @@
    "id": "ctr",
    "chapter": "ctr",
    "title": "CTR",
-   "start": 331.46,
-   "end": 364.711,
+   "start": 273.393,
+   "end": 302.932,
    "beats": [
     {
-     "text": "Counter mode never runs the block cipher on the data. It encrypts a 16-byte counter block: here, a 12-byte nonce and a 4-byte counter.",
-     "tts": "Counter mode never runs the block cipher on the data. It encrypts a sixteen-byte counter block: here, a twelve-byte nonce and a four-byte counter.",
-     "start": 332.46,
-     "dur": 9.017
+     "text": "Counter mode encrypts a counter block, not the data: here, a 12-byte nonce and a 4-byte counter.",
+     "tts": "Counter mode encrypts a counter block, not the data: here, a twelve-byte nonce and a four-byte counter.",
+     "start": 274.393,
+     "dur": 6.579
     },
     {
-     "text": "That gives keystream. XOR it with the data, and you're done. Decrypting is the same XOR, so CTR never needs D.",
-     "tts": "That gives keystream. Ex-or it with the data, and you're done. Decrypting is the same ex-or, so C T R never needs D.",
-     "start": 342.077,
-     "dur": 8.204
+     "text": "That makes keystream: XOR it with the data. Decrypting is the same XOR, so CTR never needs D.",
+     "tts": "That makes keystream: ex-or it with the data. Decrypting is the same ex-or, so C T R never needs D.",
+     "start": 281.571,
+     "dur": 7.005
     },
     {
      "text": "No padding, every block in parallel, and block 5000 decrypts on its own.",
      "tts": "No padding, every block in parallel, and block five thousand decrypts on its own.",
-     "start": 350.881,
+     "start": 289.177,
      "dur": 5.518
     },
     {
-     "text": "A nonce must never repeat under one key. But it may be predictable: her data never enters the block cipher.",
-     "tts": "A nonce must never repeat under one key. But it may be predictable: her data never enters the block cipher.",
-     "start": 356.999,
-     "dur": 6.613
+     "text": "The nonce must never repeat under one key, but it may be predictable: her data never enters the block cipher.",
+     "tts": "The nonce must never repeat under one key, but it may be predictable: her data never enters the block cipher.",
+     "start": 295.295,
+     "dur": 6.537
     }
    ]
   },
@@ -430,32 +373,26 @@
    "id": "malleable",
    "chapter": "ctr",
    "title": "Malleability",
-   "start": 364.711,
-   "end": 389.376,
+   "start": 302.932,
+   "end": 321.991,
    "beats": [
     {
-     "text": "CTR is malleable too. Here's pay 100, encrypted.",
-     "tts": "C T R is malleable too. Here's pay 100, encrypted.",
-     "start": 365.711,
-     "dur": 4.546
+     "text": "CTR is malleable. Mallory XORs one byte of pay 100 with the difference between 1 and 9: 0x08.",
+     "tts": "C T R is malleable. Mallory ex-ors one byte of pay 100 with the difference between one and nine: hex zero eight.",
+     "start": 303.932,
+     "dur": 7.761
     },
     {
-     "text": "Mallory XORs one ciphertext byte with the difference between 1 and 9: 0x08.",
-     "tts": "Mallory ex-ors one ciphertext byte with the difference between one and nine: hex zero eight.",
-     "start": 370.857,
-     "dur": 5.698
+     "text": "Bob decrypts pay 900, without any error.",
+     "tts": "Bob decrypts pay 900, without any error.",
+     "start": 312.293,
+     "dur": 3.234
     },
     {
-     "text": "Bob decrypts it without any error, and reads pay 900.",
-     "tts": "Bob decrypts it without any error, and reads pay 900.",
-     "start": 377.155,
-     "dur": 3.675
-    },
-    {
-     "text": "Encryption doesn't prove data wasn't changed. That needs an integrity check, like the MACs of Lecture 5.",
-     "tts": "Encryption doesn't prove data wasn't changed. That needs an integrity check, like the macs of Lecture 5.",
-     "start": 381.431,
-     "dur": 6.845
+     "text": "Encryption doesn't prove integrity. That needs a MAC, as in Lecture 5.",
+     "tts": "Encryption doesn't prove integrity. That needs a mack, as in Lecture 5.",
+     "start": 316.127,
+     "dur": 4.764
     }
    ]
   },
@@ -463,25 +400,19 @@
    "id": "java",
    "chapter": "wrap",
    "title": "Java",
-   "start": 390.276,
-   "end": 414.533,
+   "start": 322.891,
+   "end": 339.591,
    "beats": [
     {
-     "text": "In Java, KeyGenerator makes a random 256-bit AES key, and SecureRandom a fresh 16-byte IV.",
-     "tts": "In Java, KeyGenerator makes a random two fifty-six bit A E S key, and Secure Random a fresh sixteen byte I V.",
-     "start": 391.276,
-     "dur": 7.995
-    },
-    {
-     "text": "Always name algorithm, mode and padding: plain AES means ECB. Store the IV with the result.",
-     "tts": "Always name algorithm, mode and padding: plain A E S means E C B. Store the I V with the result.",
-     "start": 399.87,
-     "dur": 6.782
+     "text": "In Java: a random key, a fresh SecureRandom IV, and always name the mode: plain AES means ECB.",
+     "tts": "In Java: a random key, a fresh Secure Random I V, and always name the mode: plain A E S means E C B.",
+     "start": 323.891,
+     "dur": 7.82
     },
     {
      "text": "For CTR, the IV is the first counter block: a unique nonce, then a zero counter.",
      "tts": "For C T R, the I V is the first counter block: a unique nonce, then a zero counter.",
-     "start": 407.252,
+     "start": 332.311,
      "dur": 6.18
     }
    ]
@@ -490,14 +421,14 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 414.533,
-   "end": 426.962,
+   "start": 339.591,
+   "end": 350.291,
    "beats": [
     {
-     "text": "You'll meet this in disk, database and backup encryption, and in legacy CBC code: look for plain AES, a fixed IV, and no integrity check.",
-     "tts": "You'll meet this in disk, database and backup encryption, and in legacy C B C code: look for plain A E S, a fixed I V, and no integrity check.",
-     "start": 415.533,
-     "dur": 10.33
+     "text": "You'll meet this in disk and backup encryption, and in legacy CBC code: plain AES, a fixed IV, no integrity check.",
+     "tts": "You'll meet this in disk and backup encryption, and in legacy C B C code: plain A E S, a fixed I V, no integrity check.",
+     "start": 340.591,
+     "dur": 8.6
     }
    ]
   },
@@ -505,25 +436,19 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 426.962,
-   "end": 452.564,
+   "start": 350.291,
+   "end": 371.686,
    "beats": [
     {
-     "text": "Recap. A block cipher is a keyed table with an inverse. Use AES, not DES or triple DES.",
-     "tts": "Recap. A block cipher is a keyed table with an inverse. Use A E S, not D E S or triple D E S.",
-     "start": 427.962,
-     "dur": 7.1
-    },
-    {
-     "text": "Never ECB. CBC needs padding and an unpredictable IV. CTR needs a nonce that never repeats.",
-     "tts": "Never E C B. C B C needs padding and an unpredictable I V. C T R needs a nonce that never repeats.",
-     "start": 435.662,
-     "dur": 6.671
+     "text": "Recap: a block cipher is a keyed table with an inverse. Never ECB; CBC needs an unpredictable IV; CTR, a unique nonce.",
+     "tts": "Recap: a block cipher is a keyed table with an inverse. Never E C B; C B C needs an unpredictable I V; C T R, a unique nonce.",
+     "start": 351.291,
+     "dur": 10.164
     },
     {
      "text": "That's block ciphers and modes.",
      "tts": "That's block ciphers and modes.",
-     "start": 442.933,
+     "start": 362.056,
      "dur": 1.93
     }
    ]

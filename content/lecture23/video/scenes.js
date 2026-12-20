@@ -301,7 +301,7 @@
     draw(c, S) {
       const a0 = S.p(0, 0.6);
       E.rich(c, [['c₁ ⊕ c₂', C.orange, 700], ['  =  ', C.dim, 400], ['p₁ ⊕ p₂', C.mint, 700]], 960, 290, { size: 40, al: 'center', a: a0 });
-      E.txt(c, 'same key + same nonce → same keystream, which cancels (Lectures 6, 9)', 960, 345, { size: 21, w: 600, al: 'center', col: C.dim, a: a0 });
+      E.txt(c, 'same key + same nonce → same keystream, which cancels (Lectures 8, 9)', 960, 345, { size: 21, w: 600, al: 'center', col: C.dim, a: a0 });
       // crib drag demo
       const p1 = S.p(1, 0.6);
       const lines = [

@@ -25,7 +25,7 @@
     },
     {
       "id": "dec",
-      "title": "Decryption & side channels",
+      "title": "Decryption",
       "color": "#a99bf5"
     },
     {
@@ -74,15 +74,19 @@
       "title": "Rounds and the last round",
       "beats": [
         {
-          "text": "AES-128 runs 10 rounds, 192 runs 12, and 256 runs 14. A longer key promises more, so it gets extra rounds as a safety margin.",
-          "tts": "A E S one twenty-eight runs ten rounds, one ninety-two twelve, and two fifty-six fourteen. A longer key promises more, so it gets extra rounds as a safety margin."
+          "text": "AES-128 runs 10 rounds, 192 runs 12, and 256 runs 14: a longer key promises more, so it gets extra rounds as a safety margin.",
+          "tts": "A E S one twenty-eight runs ten rounds, one ninety-two twelve, and two fifty-six fourteen: a longer key promises more, so it gets extra rounds as a safety margin."
         },
         {
-          "text": "The last round skips MixColumns. Right before the final key XOR, a linear step with no key adds no security.",
-          "tts": "The last round skips Mix Columns. Right before the final key X OR, a linear step with no key adds no security."
+          "text": "The last round skips MixColumns. MixColumns is linear: it respects XOR, so f of a XOR b equals f of a XOR f of b.",
+          "tts": "The last round skips Mix Columns. Mix Columns is linear: it respects X OR, so f of A X OR B equals f of A, X OR f of B."
         },
         {
-          "text": "Leaving it out also lets decryption mirror encryption, step for step.",
+          "text": "A linear step with no key, right before the final key XOR, can simply be undone, so it adds no security.",
+          "tts": "A linear step with no key, right before the final key X OR, can simply be undone, so it adds no security."
+        },
+        {
+          "text": "Dropping it also lets decryption mirror encryption, step for step.",
           "hold": 0.5
         }
       ]
@@ -93,13 +97,14 @@
       "title": "Confusion and diffusion",
       "beats": [
         {
-          "text": "Two ideas from Claude Shannon guide the design. Confusion: key and ciphertext are linked in a tangled, non-linear way."
+          "text": "Two ideas from Claude Shannon explain this design. Confusion: key and ciphertext are linked in a tangled, non-linear way. In AES, that's SubBytes."
         },
         {
-          "text": "Diffusion: flip one input bit, and about half the output bits flip, like the avalanche from Lecture 3."
+          "text": "Diffusion: every input bit affects many output bits; ShiftRows and MixColumns do the spreading. Together with confusion, that gives Lecture 3's avalanche.",
+          "tts": "Diffusion: every input bit affects many output bits; Shift Rows and Mix Columns do the spreading. Together with confusion, that gives Lecture 3's avalanche."
         },
         {
-          "text": "Ten rounds, each with a fresh round key, make the output look random."
+          "text": "One round does little. Ten rounds, each with a fresh round key, make the output look random."
         }
       ]
     },
@@ -109,16 +114,15 @@
       "title": "A byte is a polynomial",
       "beats": [
         {
-          "text": "The steps need byte arithmetic. AES treats a byte's eight bits as the coefficients of a polynomial.",
-          "tts": "The steps need byte arithmetic. A E S treats a byte's eight bits as the coefficients of a polynomial."
+          "text": "AES treats a byte's eight bits as the coefficients of a polynomial. Hex 57 has bits 6, 4, 2, 1 and 0 set: x to the 6, plus x to the 4, plus x squared, plus x, plus 1.",
+          "tts": "A E S treats a byte's eight bits as the coefficients of a polynomial. Hex five seven has bits six, four, two, one and zero set: x to the six, plus x to the four, plus x squared, plus x, plus one."
         },
         {
-          "text": "Hex 57 has bits 6, 4, 2, 1 and 0 set: x to the 6, plus x to the 4, plus x squared, plus x, plus 1.",
-          "tts": "Hex five seven has bits six, four, two, one and zero set: x to the six, plus x to the four, plus x squared, plus x, plus one."
+          "text": "Adding adds coefficients mod 2, so one plus one is zero: that's just XOR. With a matching multiply, the 256 bytes form a field, GF of 2 to the 8.",
+          "tts": "Adding adds coefficients mod two, so one plus one is zero: that's just X OR. With a matching multiply, the two hundred fifty-six bytes form a field, G F of two to the eight."
         },
         {
-          "text": "Adding adds coefficients mod 2, so one plus one is zero. That's just XOR. This byte field is called GF of 2 to the 8.",
-          "tts": "Adding adds coefficients mod two, so one plus one is zero. That's just X OR. This byte field is called G F of two to the eight."
+          "text": "A field means you can add, multiply and divide: every non-zero byte has an inverse. The S-box will need that."
         }
       ]
     },
@@ -128,16 +132,16 @@
       "title": "xtime",
       "beats": [
         {
-          "text": "Multiplying by 2 is called xtime: shift every bit left by one. Hex 57 becomes ae, and nothing fell off.",
-          "tts": "Multiplying by two is called x-time: shift every bit left by one. Hex five seven becomes A E, and nothing fell off."
+          "text": "Multiplying by 2 is called xtime. 2 is the polynomial x, so times 2 shifts every power up by one: every bit moves left. Hex 57 becomes ae.",
+          "tts": "Multiplying by two is called x-time. Two is the polynomial x, so times two shifts every power up by one: every bit moves left. Hex five seven becomes A E."
         },
         {
-          "text": "Now ae. Bit 7 is one, so the shift makes a ninth bit that doesn't fit.",
-          "tts": "Now A E. Bit seven is one, so the shift makes a ninth bit that doesn't fit."
+          "text": "Now ae: bit 7 is one, so the shift makes a ninth bit.",
+          "tts": "Now A E: bit seven is one, so the shift makes a ninth bit."
         },
         {
-          "text": "AES reduces it with the polynomial hex 11b. In practice: drop that bit, and XOR 1b.",
-          "tts": "A E S reduces it with the polynomial hex one one B. In practice: drop that bit, and X OR one B."
+          "text": "Reduce with the polynomial hex 11b: drop that bit, and XOR 1b.",
+          "tts": "Reduce with the polynomial hex one one B: drop that bit, and X OR one B."
         },
         {
           "text": "5c XOR 1b is 47. So xtime of ae is 47.",
@@ -152,12 +156,8 @@
       "title": "Multiplying by any constant",
       "beats": [
         {
-          "text": "Any other multiply is a sum of xtimes. Keep doubling 57: ae, 47, 8e, then 07.",
-          "tts": "Any other multiply is a sum of x-times. Keep doubling five seven: A E, four seven, eight E, then zero seven."
-        },
-        {
-          "text": "Split hex 13 into 10, plus 02, plus 01. So 57 times 13 is 07, XOR ae, XOR 57, which is fe: the example in FIPS 197.",
-          "tts": "Split hex one three into one zero, plus zero two, plus zero one. So five seven times one three is zero seven, X OR A E, X OR five seven, which is F E: the example in fips one ninety-seven.",
+          "text": "Other multiplies are XORs of xtimes. 13 is 10 plus 02 plus 01, so 57 times 13 is 07 XOR ae XOR 57: fe, FIPS 197's example.",
+          "tts": "Other multiplies are X ORs of x-times. One three is one zero plus zero two plus zero one, so five seven times one three is zero seven X OR A E X OR five seven: F E, fips one ninety-seven's example.",
           "hold": 0.5
         }
       ]
@@ -180,12 +180,12 @@
           "tts": "Then a fixed affine map: mix in four rotated copies, and X OR six three. So S of five three is E D."
         },
         {
-          "text": "Zero has no inverse, so it stays zero, and S of zero is 63.",
-          "tts": "Zero has no inverse, so it stays zero, and S of zero is six three."
+          "text": "Zero has no inverse, so S of zero is 63.",
+          "tts": "Zero has no inverse, so S of zero is six three."
         },
         {
-          "text": "SubBytes is the only non-linear step. Without it, AES would be linear equations, solvable from a few known blocks.",
-          "tts": "Sub Bytes is the only non-linear step. Without it, A E S would be linear equations, solvable from a few known blocks."
+          "text": "It's the only non-linear step; without it, AES would be linear equations, solvable from a few known blocks.",
+          "tts": "It's the only non-linear step; without it, A E S would be linear equations, solvable from a few known blocks."
         }
       ]
     },
@@ -226,8 +226,8 @@
           "tts": "X OR the four together: eight E. The other rows finish the column."
         },
         {
-          "text": "Only times 1, 2 and 3, so it's cheap. Yet change one input byte, and all four outputs change.",
-          "tts": "Only times one, two and three, so it's cheap. Yet change one input byte, and all four outputs change."
+          "text": "Only times 1, 2 and 3, so it's cheap, yet one changed input byte changes all four outputs.",
+          "tts": "Only times one, two and three, so it's cheap, yet one changed input byte changes all four outputs."
         }
       ]
     },
@@ -237,12 +237,8 @@
       "title": "The key schedule",
       "beats": [
         {
-          "text": "Step four, AddRoundKey, XORs in a 16-byte round key. The key schedule makes them, as 4-byte words.",
-          "tts": "Step four, Add Round Key, X ORs in a sixteen-byte round key. The key schedule makes them, as four-byte words."
-        },
-        {
-          "text": "Four words per round key, and one more key than rounds: 44 words for AES-128, up to 60 for AES-256.",
-          "tts": "Four words per round key, and one more key than rounds: forty-four words for A E S one twenty-eight, up to sixty for two fifty-six."
+          "text": "Step four, AddRoundKey, XORs in a 16-byte round key. The key schedule makes them as 4-byte words: 10 rounds need 11 round keys, times 4 words, so 44 for AES-128, up to 60 for AES-256.",
+          "tts": "Step four, Add Round Key, X ORs in a sixteen-byte round key. The key schedule makes them as four-byte words: ten rounds need eleven round keys, times four words, so forty-four for A E S one twenty-eight, up to sixty for two fifty-six."
         },
         {
           "text": "The first Nk words are the key itself, with Nk 4, 6 or 8. Each new word is the word Nk back, XOR a word called temp.",
@@ -268,8 +264,8 @@
           "tts": "Sub Word runs each byte through the S-box: D seven, A B, seven six, F E."
         },
         {
-          "text": "XOR the round constant, 01, into the first byte. The constants double by xtime: 1, 2, 4, up to 80, then 1b.",
-          "tts": "X OR the round constant, zero one, into the first byte. The constants double by x-time: one, two, four, up to eight zero, then one B."
+          "text": "XOR the round constant 01 into the first byte. The constants double by xtime, up to 80, then 1b.",
+          "tts": "X OR the round constant zero one into the first byte. The constants double by x-time, up to eight zero, then one B."
         },
         {
           "text": "Finally XOR word zero. Word 4 is d6aa74fd, as in the standard.",
@@ -284,31 +280,12 @@
       "title": "Decryption",
       "beats": [
         {
-          "text": "To decrypt, undo each step in reverse order, with the round keys from last to first."
+          "text": "To decrypt, undo each step in reverse, with the round keys from last to first: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.",
+          "tts": "To decrypt, undo each step in reverse, with the round keys from last to first: inverse Shift Rows, inverse Sub Bytes, Add Round Key, inverse Mix Columns."
         },
         {
-          "text": "XOR the last round key, then each round runs InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.",
-          "tts": "X OR the last round key, then each round runs inverse Shift Rows, inverse Sub Bytes, Add Round Key, inverse Mix Columns."
-        },
-        {
-          "text": "The inverse S-box maps ed back to 53. CTR mode from Lecture 6 only runs AES forwards, so it never needs any of this.",
-          "tts": "The inverse S-box maps E D back to five three. C T R mode from Lecture 6 only runs A E S forwards, so it never needs any of this.",
-          "hold": 0.5
-        }
-      ]
-    },
-    {
-      "id": "hardware",
-      "chapter": "dec",
-      "title": "Cache timing and AES-NI",
-      "beats": [
-        {
-          "text": "Fast software AES uses lookup tables indexed by key-dependent bytes. Cache hits are fast, misses slow, and the timings can leak key bytes.",
-          "tts": "Fast software A E S uses lookup tables indexed by key-dependent bytes. Cache hits are fast, misses slow, and the timings can leak key bytes."
-        },
-        {
-          "text": "AES-NI on x86, and crypto extensions on ARM, run AES rounds in hardware: fast and constant-time. The JDK uses them automatically.",
-          "tts": "A E S N I on x86, and crypto extensions on ARM, run A E S rounds in hardware: fast and constant-time. The J D K uses them automatically.",
+          "text": "InvMixColumns uses the constants 0e, 0b, 0d and 09, which cost more than 1, 2 and 3. CTR mode from Lecture 6 never needs any of this.",
+          "tts": "Inverse Mix Columns uses the constants E, B, D and nine, which cost more than one, two and three. C T R mode from Lecture 6 never needs any of this.",
           "hold": 0.5
         }
       ]
@@ -319,12 +296,12 @@
       "title": "Checking a toy AES",
       "beats": [
         {
-          "text": "A toy AES in plain Java, built from these steps, is checked against the JDK, using ECB only for one raw test block.",
-          "tts": "A toy A E S in plain Java, built from these steps, is checked against the J D K, using E C B only for one raw test block."
+          "text": "A toy AES in plain Java is checked against the JDK, using ECB only for one raw test block.",
+          "tts": "A toy A E S in plain Java is checked against the J D K, using E C B only for one raw test block."
         },
         {
-          "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning; real code always calls Cipher.",
-          "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning; real code always calls Cipher."
+          "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning only.",
+          "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning only."
         }
       ]
     },
@@ -333,6 +310,10 @@
       "chapter": "wrap",
       "title": "Where you'll meet it",
       "beats": [
+        {
+          "text": "One warning: fast software AES reads tables at key-dependent positions, so cache timing can leak key bytes. AES-NI runs rounds in hardware, fast and constant-time, and the JDK uses it.",
+          "tts": "One warning: fast software A E S reads tables at key-dependent positions, so cache timing can leak key bytes. A E S N I runs rounds in hardware, fast and constant-time, and the J D K uses it."
+        },
         {
           "text": "You'll meet this in CPU specs, in known-answer tests against FIPS 197, and in code review, where hand-written AES is a red flag.",
           "tts": "You'll meet this in C P U specs, in known-answer tests against fips one ninety-seven, and in code review, where hand-written A E S is a red flag."
@@ -345,13 +326,13 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "AES: 10, 12 or 14 rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, built from xtime and XOR.",
-          "tts": "A E S: ten, twelve or fourteen rounds of Sub Bytes, Shift Rows, Mix Columns and Add Round Key, built from x-time and X OR."
+          "text": "AES: 10, 12 or 14 rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, built from xtime and XOR. In real code, it's always Cipher.",
+          "tts": "A E S: ten, twelve or fourteen rounds of Sub Bytes, Shift Rows, Mix Columns and Add Round Key, built from x-time and X OR. In real code, it's always Cipher."
         },
         {
           "text": "That's AES, from the inside.",
           "tts": "That's A E S, from the inside.",
-          "hold": 2.8
+          "hold": 2.5
         }
       ]
     }

@@ -1,34 +1,32 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about password storage and key derivation in real code, with Java code reviews of salts, hashes and KDFs, a work-factor calculation, a migration plan, choosing HKDF, plus 2 open-ended questions.
+description: Reasoning about password storage and key derivation in real code, with Java code reviews of PBKDF2's output length, salts and KDFs, a scrypt memory calculation, a migration plan, HKDF's limits and labels, plus 2 open-ended questions.
 questions:
   - question: |
-      A sign-up service stores passwords like this. `checkPassword` is used at login. What is the most serious problem?
+      "For extra security", a developer asks PBKDF2 for 64 bytes and stores all of them. What is the effect?
 
       ```java
-      static String storePassword(String password) throws GeneralSecurityException {
-          MessageDigest md = MessageDigest.getInstance("SHA-256");
-          byte[] h = md.digest(password.getBytes(StandardCharsets.UTF_8));
-          return HexFormat.of().formatHex(h);        // saved in users.password_hash
-      }
-
-      static boolean checkPassword(String attempt, String storedHex) throws GeneralSecurityException {
-          byte[] expected = HexFormat.of().parseHex(storedHex);
-          byte[] actual = HexFormat.of().parseHex(storePassword(attempt));
-          return MessageDigest.isEqual(expected, actual);
+      static byte[] hash(char[] password, byte[] salt) throws GeneralSecurityException {
+          PBEKeySpec spec = new PBEKeySpec(password, salt, 600_000, 512);   // 64 bytes
+          try {
+              return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                      .generateSecret(spec).getEncoded();
+          } finally {
+              spec.clearPassword();
+          }
       }
       ```
     kind: Code review
     options:
-      - text: Hex encoding is reversible, so the stored value reveals the password
-        explanation: Hex just spells out the digest's bytes. Decoding it gives the digest, not the password.
-      - text: "`MessageDigest.isEqual` leaks timing; `Arrays.equals` would be safer"
-        explanation: It's the other way round. `MessageDigest.isEqual` is the constant-time comparison (Lecture 5).
-      - text: The hash is fast and unsalted, so a leaked table falls to offline guessing
+      - text: The attacker's work per guess doubles too, so the change is a free security gain
+        explanation: The attacker only needs the first block, T1, to test a guess; the second block is never computed.
+      - text: Logins cost two full chains, yet an attacker still checks only T1 against the first 32 stored bytes
         correct: true
-        explanation: Equal passwords also share a hash. A GPU tests billions of SHA-256 guesses a second, and precomputed tables match common passwords instantly. Use Argon2id (or PBKDF2) with a random salt per user, and store the salt and settings with the hash.
-      - text: SHA-256 should be replaced with SHA-512, the recommended hash for passwords
-        explanation: SHA-512 is just as fast. Swapping one fast hash for another changes nothing.
+        explanation: Each 32-byte block is a separate chain (T2 starts from salt ‖ INT(2)). The server's cost doubles with no gain against guessing; ask for 256 bits, or raise the iteration count instead.
+      - text: The call throws an exception, because PBKDF2 can never produce more output than its hash function's 32-byte size
+        explanation: PBKDF2 can produce longer output by computing more blocks; that is exactly what makes this costly.
+      - text: A 512-bit output makes collisions between users' hashes likely
+        explanation: Longer output makes collisions less likely, not more (Lecture 3). The problem is cost, not collisions.
 
   - question: |
       A team "fixed" their password storage with PBKDF2. What weakness remains?
@@ -117,18 +115,18 @@ questions:
       - text: The output must be 64 bytes, because HKDF output shorter than its input is insecure
         explanation: 32 bytes of output is normal; the length doesn't fix the speed problem.
 
-  - question: An attacker's GPU computes 10^10 SHA-256 hashes per second. You switch to a password hash that costs the attacker about 10^6 times as much per guess. About how long does trying every 8-letter lowercase password (26^8 ≈ 2.1 × 10^11) now take for one hash?
+  - question: An app stores passwords with scrypt at OWASP's setting N = 2^17, r = 8, p = 1. About how much memory does one guess need, and how much would an attacker need to run 1,000 guesses at the same time?
     kind: Calculation
     options:
-      - text: About 8 months
+      - text: About 128 KiB per guess, so about 128 MiB for 1,000 guesses
+        explanation: "That's 1,024 times too small: 128 × 131,072 × 8 = 2^27 bytes is 128 MiB, not 128 KiB."
+      - text: About 16 MiB per guess, so about 16 GiB for 1,000 guesses
+        explanation: That drops the factor 8 for r.
+      - text: About 128 MiB per guess, so about 128 GiB for 1,000 guesses
         correct: true
-        explanation: The attacker now manages 10^10 ÷ 10^6 = 10^4 guesses per second, and 2.1 × 10^11 ÷ 10^4 = 2.1 × 10^7 s ≈ 243 days. With a random salt per user, that is per user, not for the whole table.
-      - text: About 21 seconds
-        explanation: That is the time with plain SHA-256.
-      - text: About 24 days
-        explanation: That's the cost at 10^5 times, not 10^6.
-      - text: About 2,000 years
-        explanation: That would need another factor of about 3,000.
+        explanation: 128 · N · r = 128 × 131,072 × 8 = 2^27 bytes = 128 MiB. A thousand parallel guesses need about 128 GiB of fast memory, which is why memory-hardness limits a GPU.
+      - text: About 1 GiB per guess, so about 1 TiB for 1,000 guesses
+        explanation: That is 8 times too much; check the powers of two.
 
   - question: "True or false: with bcrypt, letting users choose a 100-character passphrase gives more protection than its first 72 bytes alone."
     kind: True / False
@@ -143,18 +141,20 @@ questions:
         correct: true
         explanation: Two passphrases that share their first 72 bytes verify as the same password (some libraries now reject longer input instead). Argon2id has no such limit. In UTF-8, 72 bytes can be fewer than 72 characters.
 
-  - question: Your service already has a random 256-bit master key in a secrets manager. You want an AES key for encryption and a separate HMAC key for encrypt-then-MAC (Lecture 9), without storing two more secrets. What fits best?
+  - question: Your service derives keys from a random 256-bit master key with HKDF-SHA256. Which statement is right?
     kind: Application
     options:
-      - text: Hash the master key with Argon2id twice, once for each key
-        explanation: A slow password hash adds nothing to a random 256-bit key; it only costs time.
-      - text: HKDF over the master key with two different info labels, such as "app v1 enc" and "app v1 mac"
+      - text: The info label must be secret, otherwise the derived keys can be computed by anyone
+        explanation: The info label is a public, descriptive context string; the secrecy comes from the master key.
+      - text: One HKDF-SHA256 call can return output of any length you like, because its one-byte block counter simply wraps around after 255
+        explanation: The counter may not wrap; HKDF stops at 255 blocks, and libraries throw for longer output.
+      - text: "Labels like \"app v1 enc\" and \"app v1 mac\" give unrelated keys; one call returns at most 255 × 32 = 8,160 bytes"
         correct: true
-        explanation: The input is already high-entropy, so a fast KDF is right. Different labels give independent keys, and versioned labels make rotation easy.
-      - text: Use the master key directly for both AES and HMAC
-        explanation: Reusing one key for two algorithms is poor practice; encrypt-then-MAC calls for two independent keys.
-      - text: Split the 32-byte master key into two 16-byte halves
-        explanation: That halves the strength of each key and doesn't scale to a third key.
+        explanation: Expand's counter i is a single byte from 1 to 255, and each T(i) is 32 bytes. Separate labels separate purposes, so the encryption key and the MAC key are independent.
+      - text: The input should first go through Argon2id, because HKDF is too fast for a master key
+        explanation: A random 256-bit key can't be guessed, so a slow hash adds only cost; slowness matters for passwords.
+      - text: The salt must be secret and stored next to the master key
+        explanation: HKDF's salt needn't be secret; it may be public or even absent (then 32 zero bytes are used).
 
   - question: You are building the login system for a new web app. Describe how you would store and check passwords. Say which algorithm and settings you'd use, how you'd handle salt and pepper, what you store in the database, how you check a login, how you'd raise the settings later, and why you wouldn't encrypt the passwords.
     kind: Open-ended

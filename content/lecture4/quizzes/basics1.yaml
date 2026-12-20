@@ -80,7 +80,7 @@ questions:
       - text: a and b, while the words c to h stay unchanged until the next block starts
         explanation: The words shift every round, so c to h change each round too, by copying.
 
-  - question: "An API signs requests as `H(secret ‖ msg)`. With which H is this signature open to a **length-extension** forgery?"
+  - question: "An API tags each request with `H(secret ‖ msg)`. With which H can an attacker forge a tag by **length extension**?"
     kind: Application
     options:
       - text: SHA3-256

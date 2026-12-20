@@ -3,10 +3,10 @@ level: mastery
 description: Length-extension code review and byte counting, the feed-forward, Ch and Maj, the sponge, and resistant variants, plus 2 open-ended questions.
 questions:
   - question: |
-      An API signs each request like this and the server checks that the `sig` parameter matches. An attacker sees one signed request, `amount=10&sig=…`. What can they do without knowing `SECRET`?
+      An API tags each request like this and the server checks that the `tag` parameter matches. An attacker sees one tagged request, `amount=10&tag=…`. What can they do without knowing `SECRET`?
 
       ```java
-      static String sign(String query) throws Exception {
+      static String tag(String query) throws Exception {
           MessageDigest md = MessageDigest.getInstance("SHA-256");
           byte[] d = md.digest((SECRET + query).getBytes(StandardCharsets.UTF_8));
           return HexFormat.of().formatHex(d);
@@ -14,18 +14,18 @@ questions:
       ```
     kind: Code review
     options:
-      - text: Recover `SECRET` by running SHA-256 backwards from the signature
+      - text: Recover `SECRET` by running SHA-256 backwards from the tag
         explanation: Preimage resistance prevents that; the attacker doesn't need the secret anyway.
-      - text: Append data after the padding and compute a valid signature for the longer query
+      - text: Append data after the padding and compute a valid tag for the longer query
         correct: true
-        explanation: SHA-256 is Merkle–Damgård, so the signature is the hash's final state. Continuing from it gives SHA-256(SECRET ‖ query ‖ padding ‖ extra), a length-extension attack. A plain hash of a secret plus the message isn't a safe signature.
-      - text: Nothing, because every new signature needs the secret
-        explanation: Length extension produces new valid signatures without the secret.
-      - text: Only replay the same request unchanged, since any edit to the query breaks the signature
+        explanation: SHA-256 is Merkle–Damgård, so the tag is the hash's final state. Continuing from it gives SHA-256(SECRET ‖ query ‖ padding ‖ extra), a length-extension attack. A plain hash of a secret plus the message isn't a safe tag.
+      - text: Nothing, because every new tag needs the secret
+        explanation: Length extension produces new valid tags without the secret.
+      - text: Only replay the same request unchanged, since any edit to the query breaks the tag
         explanation: Replay is possible, but length extension also lets them add parameters such as `&amount=1000000`.
 
   - question: |
-      An API signs requests with `sig = SHA-256(secret ‖ query)`. The secret is 16 bytes. An attacker sees `query = "amount=10"` (9 bytes) with its `sig`, and uses length extension to append `&amount=1000000`. Exactly which bytes does the forged signature cover?
+      An API tags requests with `tag = SHA-256(secret ‖ query)`. The secret is 16 bytes. An attacker sees `query = "amount=10"` (9 bytes) with its `tag`, and uses length extension to append `&amount=1000000`. Exactly which bytes does the forged tag cover?
     kind: Calculation
     options:
       - text: "secret ‖ `amount=10&amount=1000000`"
@@ -34,7 +34,7 @@ questions:
         explanation: "72 bits is the length of the query alone. SHA-256 encodes the length of everything it hashed: 25 bytes = 200 bits."
       - text: "secret ‖ `amount=10` ‖ `0x80` ‖ 30 zero bytes ‖ the 8-byte length 200 (`0xC8`) ‖ `&amount=1000000`"
         correct: true
-        explanation: "That's the server's own padded block: 25 + 1 + 30 + 8 = 64 bytes. The attacker writes it out from the length alone. Then they hash `&amount=1000000` from `sig` as the state, with new padding for the total of 64 + 15 = 79 bytes. If they don't know the secret's length, they just try each likely one."
+        explanation: "That's the server's own padded block: 25 + 1 + 30 + 8 = 64 bytes. The attacker writes it out from the length alone. Then they hash `&amount=1000000` from the tag as the state, with new padding for the total of 64 + 15 = 79 bytes. If they don't know the secret's length, they just try each likely one."
       - text: "`amount=10` ‖ `&amount=1000000`, because the secret drops out of an extended hash"
         explanation: The secret is still the first thing hashed. The attacker never learns it; they just don't need it to continue the chain.
 
@@ -54,8 +54,8 @@ questions:
   - question: "Compute Maj(a, b, c), SHA-256's \"majority\" function, for a = `0011`, b = `0101`, c = `1001`."
     kind: Calculation
     options:
-      - text: "`0111`, the OR of the three words"
-        explanation: OR gives a 1 wherever any word has one. Majority needs at least two of the three.
+      - text: "`0011`, the same as a"
+        explanation: Maj isn't a copy of one input; each bit is decided by a vote of all three words.
       - text: "`1110`"
         explanation: That's the bitwise opposite of the answer. Count the ones in each column again.
       - text: "`1111`, because every column contains a 1"
@@ -64,7 +64,7 @@ questions:
         correct: true
         explanation: "Column by column: (0, 0, 1) → 0; (0, 1, 0) → 0; (1, 0, 0) → 0; (1, 1, 1) → 1. Only the last column has at least two ones."
 
-  - question: "A legacy API must keep signing as `H(secret ‖ msg)` for a few months, but you may choose H. Which choice stops length extension with a comfortable margin?"
+  - question: "A legacy API must keep tagging requests with `H(secret ‖ msg)` for a few months, but you may choose H. Which choice stops length extension with a comfortable margin?"
     kind: Application
     options:
       - text: SHA-512, because its larger state is harder to extend
@@ -118,17 +118,17 @@ questions:
       - text: Nothing at all, because SHA-256 can never be extended
         explanation: A single SHA-256 can be extended. Here it just doesn't produce anything useful.
 
-  - question: "A colleague says: \"`sig = SHA-256(secret ‖ msg)` is safe: nobody can forge `sig` without the secret.\" Explain step by step how an attacker who sees one `(msg, sig)` pair can produce a valid signature for a longer message, and what they need to know."
+  - question: "A colleague says: \"`tag = SHA-256(secret ‖ msg)` is safe: nobody can forge a tag without the secret.\" Explain step by step how an attacker who sees one `(msg, tag)` pair can produce a valid tag for a longer message, and what they need to know."
     kind: Open-ended
     answer: |
-      SHA-256 is a Merkle–Damgård chain: the message is padded (0x80, zeros, a 64-bit bit length) into 512-bit blocks, and the compression function f updates a 256-bit state once per block, starting from the fixed IV. The digest is simply the final state. So sig is the full internal state after hashing secret ‖ msg ‖ P, where P is the padding the server added.
+      SHA-256 is a Merkle–Damgård chain: the message is padded (0x80, zeros, a 64-bit bit length) into 512-bit blocks, and the compression function f updates a 256-bit state once per block, starting from the fixed IV. The digest is simply the final state. So the tag is the full internal state after hashing secret ‖ msg ‖ P, where P is the padding the server added.
       Step 1: the attacker needs the length of secret ‖ msg. They know msg and guess the secret's length (trying a few values if needed). From that length alone they write out P. For a 16-byte secret and msg = "amount=10", that's 25 bytes = 200 bits, so P = 0x80, 30 zero bytes, and the 8-byte length ending in 0xC8.
-      Step 2: they load sig as the starting state and run f over their extra data, for example "&amount=1000000", with new padding for the new total length (64 + 15 = 79 bytes = 632 bits). The result is exactly SHA-256(secret ‖ msg ‖ P ‖ extra).
-      Step 3: they send msg ‖ P ‖ extra (P URL-encoded, e.g. amount=10%80%00…%00%C8&amount=1000000) with the new sig. The server prepends its secret, hashes, gets a match and accepts. They never learn the secret. It works because the digest exposes the whole state; a design that hides part of the state (SHA-512/256, SHA-3) or flags the last block (BLAKE2/3) prevents it.
+      Step 2: they load the tag as the starting state and run f over their extra data, for example "&amount=1000000", with new padding for the new total length (64 + 15 = 79 bytes = 632 bits). The result is exactly SHA-256(secret ‖ msg ‖ P ‖ extra).
+      Step 3: they send msg ‖ P ‖ extra (P URL-encoded, e.g. amount=10%80%00…%00%C8&amount=1000000) with the new tag. The server prepends its secret, hashes, gets a match and accepts. They never learn the secret. It works because the digest exposes the whole state; a design that hides part of the state (SHA-512/256, SHA-3) or flags the last block (BLAKE2/3) prevents it.
     points:
       - The digest is the chain's whole final state (Merkle–Damgård)
       - The attacker only needs the length of secret ‖ msg to rebuild the server's padding P
-      - Load sig as the state, hash the extra data with new padding for the new total length
+      - Load the tag as the state, hash the extra data with new padding for the new total length
       - The forged message is msg ‖ P ‖ extra; the server's check passes without the secret
       - Hidden-state or last-block-flag designs prevent it
 

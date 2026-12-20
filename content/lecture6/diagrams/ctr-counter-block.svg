@@ -46,5 +46,5 @@
   <path class="ln" d="M 520 222 V 234" marker-end="url(#ar)"/>
   <rect class="g" x="440" y="236" width="160" height="24" rx="4"/><text x="520" y="252" text-anchor="middle" class="s">ciphertext block 2</text>
   <text x="10" y="282" class="s">Only E is used (decrypting is the same XOR). No padding; any block can be made on its own.</text>
-  <text x="10" y="300" class="s">Other layouts: 8 + 8 bytes. Java's AES/CTR adds 1 to the whole 16-byte block, so going past ff ff ff ff carries into the nonce.</text>
+  <text x="10" y="300" class="s">Also common: 8 + 8. Java's AES/CTR adds 1 to all 16 bytes, so past ff ff ff ff it carries into the nonce.</text>
 </svg>

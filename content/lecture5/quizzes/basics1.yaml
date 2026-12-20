@@ -44,10 +44,10 @@ questions:
   - question: Why is `tag = SHA-256(key ‖ message)` not a safe MAC?
     kind: Why not?
     options:
-      - text: "Length extension: from the tag alone, an attacker can tag message ‖ padding ‖ extra"
+      - text: "Length extension: from the tag and the length of key ‖ message, an attacker can tag message ‖ padding ‖ extra"
         correct: true
         explanation: The SHA-256 digest is its final internal state (Lecture 4), so hashing can be continued from it. HMAC was designed to prevent this.
-      - text: The key can be read back out of the digest by running SHA-256 in reverse
+      - text: The key can be read back out of the digest by running SHA-256 backwards, one 64-byte block at a time from the tag
         explanation: SHA-256 is one-way; the key isn't recovered. The tag is forged without knowing it.
       - text: Putting the key first makes the hash slower than HMAC, which matters for high-traffic APIs
         explanation: Speed isn't the problem, and HMAC actually does two hashes.

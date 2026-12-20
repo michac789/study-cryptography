@@ -252,7 +252,7 @@
         cell(c, X0 + i * cw, Y0 + 160, cw - 8, 48, hx(msg[i] ^ KSBYTES[i]), C.cyan, a0 * clamp(q * 1.4 - 0.4), { size: 19, glow: pd * (1 - S.p(2, 0.6, 2.5)) });
       }
       // beat 2: decrypt + the promise
-      const pp = S.pw(2, 'The promise', 0.6, 0, back);
+      const pp = S.pw(2, 'nobody can predict', 0.6, 0, back);
       E.chip(c, 1650, 784, 'decrypt: C ⊕ keystream = P', { col: C.cyan, size: 22, a: a0 * pd, w: 330 });
       E.chip(c, 960, 885, 'without the key, nobody can predict the next keystream byte', { col: C.mint, size: 25, a: clamp(pp), s: 0.75 + 0.25 * pp });
     },
@@ -366,40 +366,6 @@
     },
   };
 
-  // ================================================================ MALLEABLE (recap of Lecture 6)
-  SC.malleable = {
-    head: 'Recap: a stream cipher is {malleable}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const msg = codes('pay 100');
-      const ks = KSBYTES.slice(20, 27);
-      const cw = 130, X0 = 960 - (7 * cw) / 2 + 40, LX = X0 - 30;
-      const rows = { p: 250, ks: 330, c: 430, out: 690 };
-      const pf = S.pw(0, 'zero 8', 0.5);
-      const flipped = pf > 0.5;
-      label(c, 'plaintext', LX, rows.p + 28, C.ink, a0);
-      label(c, 'keystream', LX, rows.ks + 28, C.gold, a0);
-      label(c, 'ciphertext', LX, rows.c + 28, C.cyan, a0);
-      for (let i = 0; i < 7; i++) {
-        const x = X0 + i * cw;
-        cell(c, x, rows.p, cw - 12, 56, shown(msg[i]), C.ink, a0 * S.p(0, 0.4, i * 0.06), { size: 26, fillA: 0.08 });
-        cell(c, x, rows.ks, cw - 12, 56, hx(ks[i]), C.gold, a0 * S.p(0, 0.4, 0.4 + i * 0.06), { size: 22 });
-        const cv = (msg[i] ^ ks[i]) ^ (i === 4 && flipped ? 0x08 : 0);
-        cell(c, x, rows.c, cw - 12, 56, hx(cv), i === 4 && flipped ? C.red : C.cyan, a0 * S.p(0, 0.4, 0.8 + i * 0.06), { size: 22, glow: i === 4 ? pf : 0 });
-      }
-      const x4 = X0 + 4 * cw + (cw - 12) / 2;
-      E.emoji(c, '😈', x4 - 330, rows.c + 140, 46, pf);
-      E.txt(c, "⊕ 08   ('1' ⊕ '9' = 31 ⊕ 39 = 08)", x4 - 280, rows.c + 140, { size: 24, w: 700, col: C.red, a: pf });
-      E.arrow(c, [[x4, rows.c + 112], [x4, rows.c + 62]], pf, { col: C.red, lw: 3 });
-      const p2 = S.pw(0, 'pay 900', 0.6);
-      label(c, 'decrypts to', LX, rows.out + 28, C.mint, p2);
-      const out = codes('pay 900');
-      for (let i = 0; i < 7; i++) cell(c, X0 + i * cw, rows.out, cw - 12, 56, shown(out[i]), i === 4 ? C.red : C.mint, p2, { size: 26, glow: i === 4 ? 0.8 : 0 });
-      E.chip(c, 960, 860, 'no key, no error: encryption alone does not prove integrity', { col: C.pink, size: 25, a: S.pw(0, 'no error', 0.6) });
-    },
-  };
-
   // ================================================================ HOW RC4 WORKS (toy, 8 cells)
   SC.rc4how = {
     head: 'How {RC4} works: a shuffled list and two pointers',
@@ -453,8 +419,7 @@
         E.txt(c, `i = ${st.i},  j = j + S[i] = ${st.j},  swap,  output S[S[i] + S[j]] = S[${st.t}] = ${st.out}`, 960, 760, { size: 24, w: 700, mono: true, col: C.ink, al: 'center', a: clamp(ptr.f * 3) });
       }
       E.txt(c, 'keystream: ' + (outs.length ? outs.join('  ') : '…'), 960, 820, { size: 28, w: 800, mono: true, col: C.mint, al: 'center', a: a0 * S.pw(1, 'outputs', 0.5) });
-      const p2 = S.p(2, 0.5, 0, back);
-      ['Wi-Fi (WEP)', 'early TLS', 'file formats'].forEach((s, i) => E.chip(c, 640 + i * 320, 885, s, { col: C.orange, size: 22, a: clamp(p2) * S.p(2, 0.4, i * 0.3), w: 260 }));
+      ['Wi-Fi (WEP)', 'early TLS', 'file formats'].forEach((s, i) => E.chip(c, 640 + i * 320, 885, s, { col: C.orange, size: 22, a: S.pw(0, 'Wi-Fi', 0.4, i * 0.3), w: 260 }));
     },
   };
 
@@ -495,7 +460,7 @@
         E.txt(c, r[0], RX + 30, 480 + i * 85, { size: 23, w: 800, col: C.orange, a: a0 * p });
         E.txt(c, r[1], RX + 30, 512 + i * 85, { size: 18, w: 600, col: C.dim, a: a0 * p });
       });
-      const p2 = S.p(2, 0.5, 0, back);
+      const p2 = S.pw(1, 'banned', 0.5, 0, back);
       E.chip(c, RX + 315, 760, 'RFC 7465: RC4 is banned in TLS', { col: C.red, size: 28, a: clamp(p2), s: 0.6 + 0.4 * p2, rot: -0.04 });
       void k;
     },
@@ -537,7 +502,7 @@
         const x = lerp(x0, xt, ease.inOut(pl));
         cell(c, x, 455, 120, 50, bytes[i], C.gold, a0 * pl, { size: 26, glow: 0.4 });
       }
-      E.chip(c, RX + 330, 585, 'word 0 = 0x61707865', { col: C.gold, size: 26, mono: true, a: a0 * S.pw(1, 'make the word', 0.6), w: 420 });
+      E.chip(c, RX + 330, 585, 'word 0 = 0x61707865', { col: C.gold, size: 26, mono: true, a: a0 * S.pw(1, 'makes the word', 0.6), w: 420 });
       // legend for the rest
       const lg = [['8 key words: 256 bits', C.orange, p2], ['32-bit block counter', C.gold, pc], ['3 nonce words: 96 bits', C.violet, pn]];
       lg.forEach((l, i) => E.chip(c, RX + 330, 680 + i * 70, l[0], { col: l[1], size: 23, a: a0 * l[2], w: 420 }));
@@ -579,7 +544,7 @@
       else if (t > S.b(1) && t < S.b(2)) hl[Math.min(3, Math.floor(clamp((t - S.w(1, 'A plus equals B')) / (S.e(1) - S.w(1, 'A plus equals B'))) * 4))] = S.col;
       E.codeCard(c, QCODE, 760, 240, 1060, { size: 26, title: 'QR(a, b, c, d)  ·  RFC 8439', hl, hlW: 1020, col: S.col, glow: true, a: pc });
       // ARX chips
-      const ops = [['Add', 'add', C.cyan, 'carries: non-linear', 'Carries'], ['Rotate', 'rotate', C.orange, 'no tables needed', 'no tables'], ['XOR', 'X OR. A R X', C.violet, 'constant time', 'timing']];
+      const ops = [['Add', 'add', C.cyan, 'carries: non-linear', 'carries'], ['Rotate', 'rotate', C.orange, 'no tables needed', 'no tables'], ['XOR', 'X OR. A R X', C.violet, 'constant time', 'timing']];
       ops.forEach((o, i) => {
         const p = S.pw(0, o[1], 0.5, 0, back);
         const x = 960 + i * 300;
@@ -718,7 +683,7 @@
       E.txt(c, '32-bit counter: after block 2³² − 1 it would wrap to 0 and repeat the keystream', 975, 668, { size: 21, w: 600, col: C.dim, al: 'center', a: a0 * S.p(1, 0.6, 1.2) });
       // beat 2: the nonce rule
       const p2 = S.p(2, 0.6);
-      E.chip(c, 560, 790, 'nonce = message counter: 1, 2, 3, …  ✓ safest', { col: C.mint, size: 24, a: a0 * S.pw(2, 'A counter', 0.6), w: 680 });
+      E.chip(c, 560, 790, 'nonce = message counter: 1, 2, 3, …  ✓ safest', { col: C.mint, size: 24, a: a0 * S.pw(2, 'a counter is safest', 0.6), w: 680 });
       E.chip(c, 1380, 790, 'random 96-bit nonces: repeat likely near 2⁴⁸ messages', { col: C.orange, size: 24, a: a0 * S.pw(2, 'random 96-bit', 0.6), w: 760 });
       E.txt(c, 'birthday bound (Lecture 3): √(2⁹⁶) = 2⁴⁸', 1380, 850, { size: 20, w: 600, col: C.dim, al: 'center', a: a0 * S.pw(2, 'random 96-bit', 0.6, 0.8) });
       void p2;
@@ -762,7 +727,7 @@
         c.save(); c.globalAlpha *= a0 * p1; c.fillStyle = rgba(b[3], 0.55); E.rr(c, 520, y, 3.4 * b[1] * ease.out(p), 40, 8); c.fill(); c.restore();
         E.txt(c, 'repeat likely near ' + b[2] + ': ' + b[4], 540 + 3.4 * b[1], y + 20, { size: 21, w: 600, col: C.ink, a: a0 * p });
       });
-      E.chip(c, 1640, 870, 'libsodium: yes · JDK: no', { col: C.dim, size: 20, a: a0 * S.pw(1, 'lib sodium', 0.6), w: 320 });
+      E.chip(c, 1640, 870, 'libsodium: yes · JDK: no', { col: C.dim, size: 20, a: a0 * S.p(1, 0.6, 1.5), w: 320 });
       void t;
     },
   };
@@ -785,7 +750,7 @@
         cell(c, x, 480, 300, 50, '16 keystream bytes', C.gold, a0 * q, { size: 19, mono: false, w: 700 });
       }
       const rules = [['unique nonce', 'unique nonce'], ['malleable', 'malleable'], ['no integrity', 'no integrity']];
-      rules.forEach((r, i) => E.chip(c, 560 + i * 400, 590, r[0], { col: C.red, size: 23, hollow: true, glow: false, a: a0 * S.pw(0, r[1], 0.5), w: 300 }));
+      rules.forEach((r, i) => E.chip(c, 560 + i * 400, 590, r[0], { col: C.red, size: 23, hollow: true, glow: false, a: a0 * S.p(0, 0.5, 1.5 + i * 0.4), w: 300 }));
       // beat 1: speed (illustrative)
       const p1 = S.p(1, 0.6);
       const groups = [['with AES instructions', 'With A E S instructions', [['AES-CTR', 0.95, S.col], ['ChaCha20', 0.6, C.gold]]], ['without them', 'Without them', [['AES-CTR', 0.25, S.col], ['ChaCha20', 0.6, C.gold]]]];
@@ -874,7 +839,7 @@
       E.txt(c, 'true', 1350, 630, { size: 30, w: 800, mono: true, col: C.mint, a: p2 * pt });
       E.check(c, 1500, 630, 30, C.mint, pt, p2);
       E.txt(c, "RFC 8439 §2.4.2: \"Ladies and Gentlemen of the class of '99 …\"", 680, 810, { size: 20, w: 600, col: C.faint, al: 'center', a: a0 * p2 });
-      E.chip(c, 1575, 800, 'real code: always Cipher', { col: C.mint, size: 22, a: S.pw(1, 'call Cipher', 0.6), w: 360 });
+      E.chip(c, 1575, 800, 'real code: always Cipher', { col: C.mint, size: 22, a: S.pw(0, 'call Cipher', 0.6), w: 360 });
     },
   };
 
@@ -884,8 +849,8 @@
     draw(c, S) {
       const items = [
         ['📱', 'Phones & small chips', 'no AES hardware → TLS and VPNs pick ChaCha20', 0, 'phones'],
-        ['🎲', 'Random number generators', "the Linux kernel's runs on ChaCha20", 1, 'random number'],
-        ['🔍', 'Code review', 'RC4 anywhere · a fixed or reused nonce', 1, 'code review'],
+        ['🎲', 'Random number generators', "the Linux kernel's runs on ChaCha20", 0, 'random number'],
+        ['🔍', 'Code review', 'RC4 anywhere · a fixed or reused nonce', 0, 'code review'],
       ];
       items.forEach((it, i) => {
         const p = S.pw(it[3], it[4], 0.6, 0, back);

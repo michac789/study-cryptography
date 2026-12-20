@@ -2,7 +2,7 @@
 # Why Look Inside
 ## Why Look Inside
 - Lecture 3 treated a hash as a black box: any input in, a fixed-size digest out. But inside, SHA-256 never sees the whole input at once: it works on **fixed 64-byte pieces**, one after another
-- Knowing how those pieces are processed explains a **real attack**: anyone holding a digest can keep hashing from it (**length extension**), which breaks naive "hash a secret plus the data" signing
+- Knowing how those pieces are processed explains a **real attack**: anyone holding a digest can keep hashing from it (**length extension**), which breaks naive "hash a secret plus the data" tags
 - It also explains **why other designs are immune**: the SHA-3 sponge, truncated SHA-2 variants and BLAKE are built so that a digest can't be continued
 - The plan: pad the message, chain the blocks through a **compression function**, look inside that function, then attack it
 
@@ -12,19 +12,19 @@
 - **Padding:** append one **1 bit** (the byte `0x80` = `1000 0000`), then **zero bytes**, then the **message length in bits** as a **64-bit** number in the last 8 bytes
 - `abc` is 3 bytes = 24 bits, so it becomes `61 62 63` · `80` · 52 × `00` · `00 00 00 00 00 00 00 18` (`0x18` = 24): exactly one block
 - Padding is **always** added, at least 9 bytes: an L-byte message becomes **⌊(L + 8) / 64⌋ + 1** blocks. **55 bytes** still fit in one block (55 + 1 + 8 = 64); **56 bytes** need two; a 1 MB file (1,048,576 bytes) is **16,385** blocks
-- **Why the length?** It ties the blocks to one exact message, so messages of different lengths can't be lined up into a collision; the chain's security proof relies on it
+- **Why the length?** It ties the blocks to one exact message, so messages of different lengths can't be lined up into a collision
 ![The message abc padded into one 64-byte block: 61 62 63, the byte 80, 52 zero bytes and the 8-byte length 0x18; below, 55 bytes fit in one block, 56 bytes need two, and a 1 MB file needs 16,385 blocks](diagrams/padding.svg)
 ## The Compression Function and the Chain
 - The **compression function f** has fixed sizes: it takes a **256-bit state** plus **one 512-bit block** and returns a **new 256-bit state** (768 bits in, 256 out, hence "compression")
-- The first state is a fixed **IV** (initial value): eight 32-bit words, the **first 32 bits of the fractional parts of √2, √3, √5 … √19**, the square roots of the first 8 primes. √2 = 1.41421356…, and 0.41421356… × 2³² gives `0x6a09e667`. Anyone can recompute them: "**nothing up my sleeve**" numbers, with no room for a hidden choice
-- **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden
-- **Why this design:** designers only have to make one fixed-size f secure. If f is collision-resistant, so is the whole hash, for any input length (the **Merkle–Damgård theorem**; it needs the length in the padding)
+- The first state is a fixed **IV** (initial value; not the random IV from Lecture 2: this one is a fixed constant): eight 32-bit words, the **first 32 bits of the fractional parts of √2, √3, √5 … √19**, the square roots of the first 8 primes. √2 = 1.41421356…, and 0.41421356… × 2³² gives `0x6a09e667`. Anyone can recompute them: "**nothing up my sleeve**" numbers, with no room for a hidden choice
+- **The Merkle–Damgård chain:** state₀ = IV, stateᵢ = f(stateᵢ₋₁, blockᵢ); the **digest is the final state**, with nothing added or hidden. Same Ralph Merkle as the Merkle trees of Lecture 3, but a different construction: a chain, not a tree
+- **Why this design:** designers only have to make one fixed-size f secure. If f is collision-resistant, so is the whole hash, for any input length (the **Merkle–Damgård theorem**; its proof is why the padding includes the length)
 ![A 256-bit IV and each 512-bit block go into the compression function f, which outputs a new 256-bit state; the state after the last block is the 256-bit digest. The IV words come from the square roots of the first eight primes](diagrams/md-chain.svg)
 ## Inside the Compression Function
 - **Message schedule:** the 512-bit block is cut into **16 words of 32 bits** (W₀ … W₁₅), then stretched to **64 words** (W₁₆ … W₆₃), each made from four earlier words by rotating, shifting, XORing and adding
-- **64 rounds** run over eight **working words a … h**, which start as the incoming state. Round i mixes in one schedule word Wᵢ and one constant **Kᵢ**: the first 32 bits of the fractional part of the cube root of the i-th prime (K₀ = `0x428a2f98` from ∛2)
+- **64 rounds** run over eight **working words a … h**, which start as the incoming state. Round i mixes in one schedule word Wᵢ and one constant **Kᵢ**: the first 32 bits of the fractional parts of the cube roots of the first 64 primes, one per round (K₀ = `0x428a2f98`, from ∛2)
 - Only cheap 32-bit operations: **addition mod 2³²** (add, drop any carry out of the top bit), **rotation** (bits pushed off one end come back at the other), **XOR** (1 where two bits differ)
-- **Ch(e, f, g)**, "choose": for each bit position, where e has a 1 take f's bit, where e has a 0 take g's bit. With e = `1100`, f = `0101`, g = `0011`: the first two bits come from f (`01`), the last two from g (`11`), so Ch = `0111`
+- **Ch(e, f, g)**, "choose" (here f is the sixth working word, not the compression function): for each bit position, where e has a 1 take f's bit, where e has a 0 take g's bit. With e = `1100`, f = `0101`, g = `0011`: the first two bits come from f (`01`), the last two from g (`11`), so Ch = `0111`
 - **Maj(a, b, c)**, "majority": each output bit is whatever at least two of the three inputs have. With a = `1100`, b = `1010`, c = `0110`: the columns vote 1, 1, 1, 0, so Maj = `1110`
 ## One Round and the Feed-Forward
 - **One round in plain words:** compute two temporary sums, T1 = h + Σ1(e) + Ch(e, f, g) + Kᵢ + Wᵢ and T2 = Σ0(a) + Maj(a, b, c), where Σ1(e) XORs three rotations of e (by 6, 11, 25) and Σ0(a) three rotations of a (by 2, 13, 22)
@@ -42,12 +42,12 @@
 
 # Length Extension
 ## Length Extension, Step by Step
-- **The setup:** a server signs requests as `sig = SHA-256(secret ‖ msg)` and sends `sig` along. The digest **is the chain's whole final state**
+- **The setup:** an API attaches a **tag** `= SHA-256(secret ‖ msg)` to each request, so the server can check the request came from someone who knows the secret. The tag **is the chain's whole final state**
 - **Step 1:** the attacker doesn't know the 16-byte secret, but knows (or tries) its **length**: secret + `amount=10` = 25 bytes = **200 bits** = `0xC8`, so they can write out the server's **padding P**: `80`, 30 zero bytes, then the 8-byte length `00 … 00 C8` (25 + 1 + 30 + 8 = 64 bytes)
-- **Step 2:** they load `sig` as the state and run f over `&amount=1000000` plus **new padding** for the new total, 64 + 15 = **79 bytes** = 632 bits. The result is the correct SHA-256 of **secret ‖ `amount=10` ‖ P ‖ `&amount=1000000`**, made without the secret
-- **Step 3:** they send that query with the new sig. P's bytes ride in the middle, URL-encoded: `amount=10%80%00…%00%C8&amount=1000000`. The server prepends its secret, hashes, gets a match, and may read the last `amount`
+- **Step 2:** they load the tag as the state and run f over `&amount=1000000` plus **new padding** for the new total, 64 + 15 = **79 bytes** = 632 bits. The result is the correct SHA-256 of **secret ‖ `amount=10` ‖ P ‖ `&amount=1000000`**, made without the secret
+- **Step 3:** they send that query with the new tag. P's bytes ride in the middle, URL-encoded: `amount=10%80%00…%00%C8&amount=1000000`. The server prepends its secret, hashes, gets a match, and may read the last `amount`
 - A wrong guess of the secret's length just means trying the next one: lengths are small numbers
-![The server hashes secret, amount=10 and padding P in one block from the IV to get sig. The attacker loads sig as the state, runs f over &amount=1000000 with new padding for 632 bits, and gets a valid sig for secret, amount=10, P and &amount=1000000](diagrams/length-extension.svg)
+![The server hashes secret, amount=10 and padding P in one block from the IV to get the tag. The attacker loads the tag as the state, runs f over &amount=1000000 with new padding for 632 bits, and gets a valid tag for secret, amount=10, P and &amount=1000000](diagrams/length-extension.svg)
 
 # Other Designs
 ## A Different Design: the SHA-3 Sponge
@@ -79,8 +79,8 @@
 
 # In Practice
 ## Where You'll Meet It
-- **The Flickr API (2009):** requests were signed as **MD5(secret ‖ parameters)**. Researchers Thai Duong and Juliano Rizzo showed that length extension let them add parameters to a signed call and compute a valid signature without the secret
-- **Code review:** any `sha256(secret + data)` or `md5(key + message)` used as a signature is reported as a **bug**, because of length extension, even if nobody has exploited it yet; the fix is a construction designed for keys, not a hand-made one
+- **The Flickr API (2009):** requests carried a tag computed as **MD5(secret ‖ parameters)**. Researchers Thai Duong and Juliano Rizzo showed that length extension let them add parameters to a tagged call and compute a valid tag without the secret
+- **Code review:** any `sha256(secret + data)` or `md5(key + message)` used as a request tag is reported as a **bug**, because of length extension, even if nobody has exploited it yet; the fix is a construction designed for keys, not a hand-made one
 - **Hardware:** many x86 and ARM CPUs have **SHA-256 instructions** (for example Intel's SHA extensions, the ARMv8 cryptography extensions); the JVM uses them automatically where available, so SHA-256 is fast
 - **Choosing a hash:** SHA-256 is the default; if a design might expose a digest that someone could extend, SHA-512/256 or SHA3-256 remove the problem
 - **Debugging:** knowing the block math explains why hashing 55 vs 56 bytes takes one vs two calls to f, and why streaming APIs buffer input into 64-byte blocks

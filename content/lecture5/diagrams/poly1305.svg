@@ -1,11 +1,11 @@
-<svg viewBox="0 0 640 246">
+<svg viewBox="0 0 640 264">
   <text x="10" y="18" class="h">The message, cut into 16-byte chunks</text>
   <text x="400" y="18" class="h">The 32-byte one-time key</text>
   <g text-anchor="middle">
     <rect class="b" x="10" y="28" width="110" height="26" rx="4"/><text x="65" y="45" class="s">chunk 1</text>
     <rect class="b" x="125" y="28" width="110" height="26" rx="4"/><text x="180" y="45" class="s">chunk 2</text>
     <rect class="b" x="240" y="28" width="110" height="26" rx="4"/><text x="295" y="45" class="s">last chunk (≤ 16 B)</text>
-    <rect class="a" x="400" y="28" width="112" height="26" rx="4"/><text x="456" y="45" class="s">r: 16 B, secret point</text>
+    <rect class="a" x="400" y="28" width="112" height="26" rx="4"/><text x="456" y="45" class="s">r: 16 B, secret</text>
     <rect class="a" x="518" y="28" width="112" height="26" rx="4"/><text x="574" y="45" class="s">s: 16 B, added last</text>
   </g>
   <text x="10" y="74" class="s">each chunk + one 0x01 byte, read as a number: the coefficients c₁, c₂, c₃</text>
@@ -17,11 +17,12 @@
     <rect class="a" x="444" y="88" width="60" height="32" rx="5"/><text x="474" y="108" class="s">+ s</text>
     <rect class="g" x="530" y="88" width="100" height="32" rx="5"/><text x="580" y="108" class="s">tag: low 16 B</text>
     <text x="320" y="142" class="h">tag = (c₁·r³ + c₂·r² + c₃·r  mod 2^130 − 5) + s</text>
-    <text x="320" y="160" class="s">every step before + s works modulo the prime 2^130 − 5: a polynomial evaluated at the secret point r</text>
+    <text x="320" y="160" class="s">every step before + s works modulo the prime 2^130 − 5: a polynomial in the secret number r</text>
   </g>
   <path class="ln" d="M 70 104 H 94 M 186 104 H 210 M 302 104 H 326 M 418 104 H 442 M 504 104 H 528" marker-end="url(#ar)"/>
-  <rect class="za" x="10" y="172" width="620" height="50" rx="8"/>
-  <text x="22" y="192" class="s"><tspan class="ac">Toy, mod 13</tspan>, two chunks c₁ = 2, c₂ = 5, key r = 3, s = 3:</text>
-  <text x="22" y="211" class="s">h = (0 + 2)·3 = 6;  then (6 + 5)·3 = 33, and 33 mod 13 = 7;  then 7 + 3 = <tspan class="ac">10</tspan>: the tag</text>
-  <text x="320" y="240" text-anchor="middle" class="s">Two tags under the same r and s give equations an attacker can solve: use each key for one message only</text>
+  <rect class="za" x="10" y="172" width="620" height="68" rx="8"/>
+  <text x="22" y="192" class="s"><tspan class="ac">Toy, mod 13</tspan>, with the same key as the key-reuse example: r = 3, s = 3</text>
+  <text x="22" y="210" class="s">one chunk: c = 2 gives 2·3 + 3 = 9, and c = 5 gives 15 + 3 = 18, mod 13 = 5: the tags 9 and 5</text>
+  <text x="22" y="228" class="s">two chunks c₁ = 2, c₂ = 5: h = (0 + 2)·3 = 6, then (6 + 5)·3 = 33, mod 13 = 7, then 7 + 3 = <tspan class="ac">10</tspan></text>
+  <text x="320" y="258" text-anchor="middle" class="s">Two tags under the same r and s give equations an attacker can solve: use each key for one message only</text>
 </svg>

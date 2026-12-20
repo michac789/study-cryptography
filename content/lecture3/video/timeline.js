@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[3] = {
  "lecture": 3,
  "title": "Hash Functions",
- "duration": 419.068,
+ "duration": 419.962,
  "chapters": [
   {
    "id": "intro",
@@ -42,23 +42,23 @@
    "color": "#a99bf5",
    "style": "spark",
    "start": 253.647,
-   "end": 315.251
+   "end": 315.715
   },
   {
    "id": "merkle",
    "title": "Merkle trees",
    "color": "#7aa7f5",
    "style": "fault",
-   "start": 316.151,
-   "end": 378.682
+   "start": 316.615,
+   "end": 379.146
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 379.582,
-   "end": 419.068
+   "start": 380.046,
+   "end": 419.962
   }
  ],
  "scenes": [
@@ -328,7 +328,7 @@
    "chapter": "use",
    "title": "What a hash is not",
    "start": 253.647,
-   "end": 287.052,
+   "end": 287.516,
    "beats": [
     {
      "text": "Four things a hash is not. Not encryption: nothing decrypts, but a guessable input, like an email, is found by hashing guesses.",
@@ -337,27 +337,27 @@
      "dur": 8.621
     },
     {
-     "text": "Not a MAC: whoever changes the file can recompute its hash too.",
-     "tts": "Not a mack: whoever changes the file can recompute its hash too.",
+     "text": "Not tamper-proof: whoever changes the file can recompute its hash too.",
+     "tts": "Not tamper-proof: whoever changes the file can recompute its hash too.",
      "start": 263.867,
-     "dur": 4.035
+     "dur": 4.5
     },
     {
      "text": "A checksum only helps if the digest itself comes from somewhere you trust.",
      "tts": "A checksum only helps if the digest itself comes from somewhere you trust.",
-     "start": 268.503,
+     "start": 268.967,
      "dur": 4.337
     },
     {
      "text": "Not randomness: a hash of email plus time is only as unpredictable as those inputs.",
      "tts": "Not randomness: a hash of email plus time is only as unpredictable as those inputs.",
-     "start": 273.44,
+     "start": 273.905,
      "dur": 5.591
     },
     {
      "text": "And not password storage: with a fast hash, attackers try billions of guesses a second.",
      "tts": "And not password storage: with a fast hash, attackers try billions of guesses a second.",
-     "start": 279.631,
+     "start": 280.096,
      "dur": 6.021
     }
    ]
@@ -366,25 +366,25 @@
    "id": "java",
    "chapter": "use",
    "title": "MessageDigest",
-   "start": 287.052,
-   "end": 315.251,
+   "start": 287.516,
+   "end": 315.715,
    "beats": [
     {
      "text": "In Java, ask MessageDigest for SHA-256, turn your text into UTF-8 bytes, and call digest.",
      "tts": "In Java, ask Message Digest for S H A two fifty-six, turn your text into U T F eight bytes, and call digest.",
-     "start": 288.052,
+     "start": 288.516,
      "dur": 8.169
     },
     {
      "text": "HexFormat turns the 32 bytes into the familiar hex string. Don't call toString on the array: that prints an object ID.",
      "tts": "Hex Format turns the 32 bytes into the familiar hex string. Don't call to-string on the array: that prints an object I D.",
-     "start": 296.82,
+     "start": 297.285,
      "dur": 7.959
     },
     {
      "text": "For big files, wrap the stream in a DigestInputStream. And a MessageDigest isn't thread-safe, so get a fresh one each time.",
      "tts": "For big files, wrap the stream in a Digest Input Stream. And a Message Digest isn't thread-safe, so get a fresh one each time.",
-     "start": 305.379,
+     "start": 305.844,
      "dur": 8.772
     }
    ]
@@ -393,19 +393,19 @@
    "id": "merkle",
    "chapter": "merkle",
    "title": "Merkle trees",
-   "start": 316.151,
-   "end": 331.608,
+   "start": 316.615,
+   "end": 332.073,
    "beats": [
     {
      "text": "Hashes of hashes: a Merkle tree. Hash each block, then hash each pair of hashes, level by level, up to one root.",
      "tts": "Hashes of hashes: a Merkle tree. Hash each block, then hash each pair of hashes, level by level, up to one root.",
-     "start": 317.151,
+     "start": 317.615,
      "dur": 7.526
     },
     {
      "text": "The root commits to everything. Change block C, and every hash above it changes.",
      "tts": "The root commits to everything. Change block C, and every hash above it changes.",
-     "start": 325.277,
+     "start": 325.741,
      "dur": 4.732
     }
    ]
@@ -414,43 +414,43 @@
    "id": "proof",
    "chapter": "merkle",
    "title": "An inclusion proof",
-   "start": 331.608,
-   "end": 378.682,
+   "start": 332.073,
+   "end": 379.146,
    "beats": [
     {
      "text": "To prove block C is in the tree, you don't need the whole tree. You trust the root, and you're handed C.",
      "tts": "To prove block C is in the tree, you don't need the whole tree. You trust the root, and you're handed C.",
-     "start": 332.608,
+     "start": 333.073,
      "dur": 6.296
     },
     {
      "text": "Hash C yourself. The proof gives its sibling, H(D), on the right. Hash left then right: H_CD.",
      "tts": "Hash C yourself. The proof gives its sibling, H of D, on the right. Hash left then right: H C D.",
-     "start": 339.504,
+     "start": 339.969,
      "dur": 7.41
     },
     {
      "text": "Next level: the proof gives H_AB, on the left. Hash H_AB, then H_CD: a root.",
      "tts": "Next level: the proof gives H A B, on the left. Hash H A B, then H C D: a root.",
-     "start": 347.914,
+     "start": 348.379,
      "dur": 6.717
     },
     {
      "text": "If it equals the trusted root, C is in. Sides matter: swapped, you'd get a different hash.",
      "tts": "If it equals the trusted root, C is in. Sides matter: swapped, you'd get a different hash.",
-     "start": 355.631,
+     "start": 356.096,
      "dur": 6.205
     },
     {
      "text": "One hash per level: two here, log two of n in general, 20 for a million blocks.",
      "tts": "One hash per level: two here, log two of n in general, 20 for a million blocks.",
-     "start": 362.436,
+     "start": 362.9,
      "dur": 5.533
     },
     {
      "text": "RFC 6962 adds one detail: a 0 byte before leaves and a 1 byte before parents, so a parent can't pass for a leaf.",
      "tts": "R F C sixty-nine sixty-two adds one detail: a zero byte before leaves and a one byte before parents, so a parent can't pass for a leaf.",
-     "start": 368.569,
+     "start": 369.033,
      "dur": 9.013
     }
    ]
@@ -459,19 +459,19 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 379.582,
-   "end": 396.647,
+   "start": 380.046,
+   "end": 397.112,
    "beats": [
     {
      "text": "You'll meet hashes in download checksums, Git object IDs, and Docker image digests.",
      "tts": "You'll meet hashes in download checksums, Git object I Ds, and Docker image digests.",
-     "start": 380.582,
+     "start": 381.046,
      "dur": 5.616
     },
     {
      "text": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
      "tts": "And in content-addressed storage, cache keys and dedup: same digest, same content, as long as the hash is collision resistant.",
-     "start": 386.798,
+     "start": 387.263,
      "dur": 8.749
     }
    ]
@@ -480,14 +480,14 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 396.647,
-   "end": 419.068,
+   "start": 397.112,
+   "end": 419.962,
    "beats": [
     {
-     "text": "Fixed-size, one-way fingerprints with three promises. Collisions cost 2 to the n over 2. Use SHA-256, never MD5 or SHA-1. Not a MAC. Merkle trees prove membership.",
-     "tts": "Fixed-size, one-way fingerprints with three promises. Collisions cost two to the n over two. Use S H A two fifty-six, never M D 5 or S H A one. Not a mack. Merkle trees prove membership.",
-     "start": 397.647,
-     "dur": 14.321
+     "text": "Fixed-size, one-way fingerprints with three promises. Collisions cost 2 to the n over 2. Use SHA-256, never MD5 or SHA-1. Not tamper-proof. Merkle trees prove membership.",
+     "tts": "Fixed-size, one-way fingerprints with three promises. Collisions cost two to the n over two. Use S H A two fifty-six, never M D 5 or S H A one. Not tamper-proof. Merkle trees prove membership.",
+     "start": 398.112,
+     "dur": 14.751
     }
    ]
   }

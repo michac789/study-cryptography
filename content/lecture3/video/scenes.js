@@ -426,7 +426,7 @@
       if (pp > 0) {
         E.panel(c, X, Y, 830, 320, { a: pp, r: 22, tint: C.gold });
         E.txt(c, 'WHY THE SQUARE ROOT', X + 40, Y + 46, { size: 20, w: 800, col: C.gold, ls: 2, a: pp });
-        const steps = [['k digests  →  about k²/2 pairs', 'K digests'], ['each pair matches with chance 1 / 2^n', 'pairs'], ['one match expected when k²/2 ≈ 2^n', 'so a match'], ['so k ≈ √(2^n) = 2^(n/2)', 'two to the n over two']];
+        const steps = [['k digests  →  about k²/2 pairs', 'K digests'], ['each pair matches with chance 1 / 2^n', 'pairs'], ['at k = 2^(n/2): about half a match expected', 'so a match'], ['so collisions turn up near 2^(n/2)', 'two to the n over two']];
         steps.forEach((s, i) => {
           const p = S.pw(1, s[1], 0.5, i === 1 ? 0.6 : 0);
           E.txt(c, s[0], X + 40, Y + 110 + i * 54, { size: i === 3 ? 30 : 26, w: i === 3 ? 800 : 600, mono: i === 3, col: i === 3 ? C.gold : C.ink, a: pp * p });
@@ -483,7 +483,7 @@
           const p = S.pw(2, s[1], 0.5);
           E.txt(c, s[0], 160, 565 + i * 78, { size: i === 2 ? 44 : 32, w: 800, mono: true, col: i === 2 ? C.gold : C.ink, a: pr * p, glow: i === 2 ? 14 : 0 });
         });
-        E.txt(c, '1.18 ≈ √(2 ln 2): it turns "about one match" into exactly even odds', 160, 795, { size: 19, w: 600, col: C.faint, a: pr * S.pw(2, 'even odds', 0.5) });
+        E.txt(c, '1.18 ≈ √(2 ln 2): the factor for exactly even odds', 160, 795, { size: 19, w: 600, col: C.faint, a: pr * S.pw(2, 'even odds', 0.5) });
       }
       // counter (beats 2-3)
       const run = clamp((t - S.w(2, 'square root')) / Math.max(1, S.w(2, 'about 77 thousand') - S.w(2, 'square root') + 0.6));
@@ -656,12 +656,12 @@
         if (hit) E.check(c, X + 720, yy + 27, 28, C.mint, p, pL);
         else E.cross(c, X + 720, yy + 27, 18, C.faint, p, pL * 0.7);
       });
-      // right: not a MAC
+      // right: not tamper-proof
       const pR = S.p(1, 0.6) * back;
       const RX = 990, RY = 230;
       if (pR > 0) {
         E.panel(c, RX, RY, 820, 560, { a: pR, tint: C.pink, glow: C.pink, glowA: 0.4, r: 22 });
-        E.txt(c, 'NOT A MAC', RX + 36, RY + 44, { size: 24, w: 800, col: C.pink, ls: 3, a: pR });
+        E.txt(c, 'NOT TAMPER-PROOF', RX + 36, RY + 44, { size: 24, w: 800, col: C.pink, ls: 3, a: pR });
         E.node(c, RX + 40, RY + 100, 220, 110, 'server', { col: C.blue, a: pR, sub: 'file + its hash' });
         E.node(c, RX + 560, RY + 100, 220, 110, 'client', { col: C.blue, a: pR, sub: 'hash(file) = hash?' });
         E.emoji(c, '😈', RX + 410, RY + 150, 56, pR);
@@ -883,7 +883,7 @@
       c.restore();
       const recap = [
         ['fixed-size, one-way', 'one-way'], ['preimage · 2nd preimage · collision', 'three promises'], ['collisions ≈ 2^(n/2)', 'over two'], ['short IDs collide early', 'over two'],
-        ['use SHA-256 (or SHA-3, BLAKE)', 'Use'], ['never MD5 or SHA-1', 'never'], ['not encryption, not a MAC', 'Not a mack'], ['Merkle proofs: log₂(n) hashes', 'Merkle trees'],
+        ['use SHA-256 (or SHA-3, BLAKE)', 'Use'], ['never MD5 or SHA-1', 'never'], ['not encryption, not tamper-proof', 'Not tamper-proof'], ['Merkle proofs: log₂(n) hashes', 'Merkle trees'],
       ];
       recap.forEach((r, i) => {
         const p = ease.back(clamp((t - S.w(0, r[1]) - (i % 4) * 0.12) / 0.5));

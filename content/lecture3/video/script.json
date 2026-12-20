@@ -223,8 +223,8 @@
           "text": "Four things a hash is not. Not encryption: nothing decrypts, but a guessable input, like an email, is found by hashing guesses."
         },
         {
-          "text": "Not a MAC: whoever changes the file can recompute its hash too.",
-          "tts": "Not a mack: whoever changes the file can recompute its hash too."
+          "text": "Not tamper-proof: whoever changes the file can recompute its hash too.",
+          "tts": "Not tamper-proof: whoever changes the file can recompute its hash too."
         },
         {
           "text": "A checksum only helps if the digest itself comes from somewhere you trust."
@@ -321,8 +321,8 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Fixed-size, one-way fingerprints with three promises. Collisions cost 2 to the n over 2. Use SHA-256, never MD5 or SHA-1. Not a MAC. Merkle trees prove membership.",
-          "tts": "Fixed-size, one-way fingerprints with three promises. Collisions cost two to the n over two. Use S H A two fifty-six, never M D 5 or S H A one. Not a mack. Merkle trees prove membership.",
+          "text": "Fixed-size, one-way fingerprints with three promises. Collisions cost 2 to the n over 2. Use SHA-256, never MD5 or SHA-1. Not tamper-proof. Merkle trees prove membership.",
+          "tts": "Fixed-size, one-way fingerprints with three promises. Collisions cost two to the n over two. Use S H A two fifty-six, never M D 5 or S H A one. Not tamper-proof. Merkle trees prove membership.",
           "hold": 2.0
         }
       ]

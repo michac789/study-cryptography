@@ -102,11 +102,14 @@
           "text": "Because of length extension, from Lecture 4: the digest is the hash's final internal state."
         },
         {
-          "text": "Mallory keeps hashing from that state, appends amount equals one million, and gets a valid tag without ever seeing the key."
+          "text": "Mallory keeps hashing from that state, appends her own data, and gets a valid tag without the key."
         },
         {
-          "text": "Lesson: don't build a MAC from a bare hash. Use HMAC.",
-          "tts": "Lesson: don't build a mack from a bare hash. Use H MAC."
+          "text": "Putting the key last stops that, but then Mallory can find two colliding messages offline, with no key, and one tag fits both."
+        },
+        {
+          "text": "Lesson: don't build a MAC from a bare hash. Use HMAC, which puts the key first: even HMAC-MD5 has no practical forgery.",
+          "tts": "Lesson: don't build a mack from a bare hash. Use H MAC, which puts the key first: even H MAC M D 5 has no practical forgery."
         }
       ]
     },
@@ -186,17 +189,9 @@
           "tts": "A six-digit code is only one in a million, so servers lock you out after a few tries."
         },
         {
-          "text": "Option three: wait for two messages that collide inside HMAC. By the birthday bound from Lecture 3, that's about 2 to the 128 messages, all tagged by the server.",
-          "tts": "Option three: wait for two messages that collide inside H MAC. By the birthday bound from Lecture 3, that's about two to the one twenty-eight messages, all tagged by the server."
-        },
-        {
-          "text": "Compare SHA-256 of message, then key. The key comes last, so the collision search happens offline, and one tag from the server fits both messages.",
-          "tts": "Compare S H A two fifty-six of message, then key. The key comes last, so the collision search happens offline, and one tag from the server fits both messages."
-        },
-        {
-          "text": "HMAC puts the key first, so there's nothing to search offline. Even HMAC-MD5 has no practical forgery, though MD5 collisions are cheap.",
-          "tts": "H MAC puts the key first, so there's nothing to search offline. Even H MAC M D 5 has no practical forgery, though M D 5 collisions are cheap.",
-          "hold": 0.4
+          "text": "Option three: wait for a collision inside HMAC. By the birthday bound from Lecture 3, that takes about 2 to the 128 messages, all tagged by the server.",
+          "tts": "Option three: wait for a collision inside H MAC. By the birthday bound from Lecture 3, that takes about two to the one twenty-eight messages, all tagged by the server.",
+          "hold": 0.5
         }
       ]
     },
@@ -267,16 +262,18 @@
       "title": "Poly1305",
       "beats": [
         {
-          "text": "HMAC isn't the only MAC. Poly1305 uses no hash at all: just very fast arithmetic modulo 2 to the 130, minus 5.",
-          "tts": "H MAC isn't the only mack. Poly thirteen oh five uses no hash at all: just very fast arithmetic modulo two to the one thirty, minus five."
+          "text": "HMAC isn't the only MAC. Poly1305 is a very fast one, built from plain arithmetic with no hash at all.",
+          "tts": "H MAC isn't the only mack. Poly thirteen oh five is a very fast one, built from plain arithmetic with no hash at all."
         },
         {
-          "text": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient.",
-          "tts": "Its 32-byte key splits in two halves, r and s. Each 16-byte chunk of the message becomes a number: a coefficient."
+          "text": "Its 32-byte key splits into two halves, r and s. The message is cut into 16-byte chunks, and each chunk becomes a number."
         },
         {
-          "text": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes.",
-          "tts": "The tag evaluates that polynomial at the secret point r, adds s, and keeps the low 16 bytes."
+          "text": "The numbers become a polynomial in r: c1·r³ + c2·r² + c3·r, worked modulo 2 to the 130, minus 5.",
+          "tts": "The numbers become a polynomial in r: c one r cubed, plus c two r squared, plus c three r, worked modulo two to the one thirty, minus five."
+        },
+        {
+          "text": "Then it adds s and keeps the low 16 bytes. That's the tag."
         },
         {
           "text": "Its catch: each key may authenticate only one message. Two tags under the same key give two equations, and an attacker solves them."

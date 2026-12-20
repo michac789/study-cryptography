@@ -12,7 +12,7 @@ questions:
         explanation: Bytes 0–3 form column 0, bytes 4–7 column 1, and so on. That's why FIPS 197's plaintext 00 11 22 33 … appears down the first column.
       - text: Wherever the key says; the key decides the layout
         explanation: The layout is fixed and public. The key enters only through AddRoundKey.
-      - text: Along the diagonals, so that ShiftRows isn't needed
+      - text: Along the diagonals, starting at the top-left corner, so that ShiftRows isn't needed any more
         explanation: There's no diagonal filling. ShiftRows is still one of the four steps.
 
   - question: How many rounds does AES-256 run?
@@ -22,7 +22,7 @@ questions:
         explanation: That's AES-128.
       - text: "12"
         explanation: That's AES-192.
-      - text: "16"
+      - text: 16, two more than AES-192 because the key grows by 64 bits
         explanation: AES never runs 16 rounds. The counts are 10, 12 and 14.
       - text: "14"
         correct: true
@@ -46,7 +46,7 @@ questions:
     options:
       - text: "`0x2b`"
         explanation: That's a shift to the right. xtime shifts left.
-      - text: "`0x4c`"
+      - text: "`0x4c`, because the shifted byte is always XORed with `0x1b`"
         explanation: That XORs 0x1b although bit 7 of 0x57 is 0. Reduction only happens when a bit falls off the top.
       - text: "`0xae`"
         correct: true
@@ -62,7 +62,7 @@ questions:
       - text: XOR, because coefficients are added mod 2 and 1 + 1 = 0
         correct: true
         explanation: Each bit is a coefficient. Adding mod 2 per bit is exactly XOR, so 0x57 + 0x83 = 0x57 ⊕ 0x83 = 0xd4.
-      - text: OR, because a coefficient is set if either byte has it
+      - text: OR, because a coefficient of the sum is set whenever either of the two bytes has it set
         explanation: With OR, 1 + 1 would be 1. In GF(2⁸), 1 + 1 = 0.
       - text: Multiplying the two bytes and reducing by `0x11b`
         explanation: That's multiplication. The polynomial 0x11b is only needed to keep a product inside one byte.
@@ -77,7 +77,7 @@ questions:
         explanation: The S-box is the same fixed table in every round. It never uses the round number.
       - text: "`63` is the inverse of `00` in GF(2⁸)"
         explanation: 00 has no inverse at all (nothing times 0 gives 1). AES maps it to 00 before the affine step.
-      - text: The S-box XORs each byte with the first key byte
+      - text: The S-box first XORs each byte with the first byte of the current round key, and only then looks the result up in the fixed table
         explanation: The S-box uses no key. The key enters only in AddRoundKey.
 
   - question: What does ShiftRows do to row 2 of the state?
@@ -87,7 +87,7 @@ questions:
         explanation: Only row 0 stays put.
       - text: Rotates it left by one byte
         explanation: That's row 1.
-      - text: Swaps it with row 1
+      - text: Swaps it with row 1, so the bytes of the two middle rows change places
         explanation: Rows never swap. Each row rotates within itself.
       - text: Rotates it left by two bytes
         correct: true

@@ -27,8 +27,8 @@
 ## The Birthday Bound
 - **The puzzle:** in a room of **23 people**, the chance that two share a birthday is about **50%** (50.7%), although there are 365 days
 - **Why so few: count pairs, not people.** Person 1 can match any of the 22 others, person 2 any of 21 more, and so on: 22 + 21 + … + 1 = 23 × 22 / 2 = **253 pairs**, each a 1-in-365 chance. 253 chances at 1/365 each give about 0.69 expected matches, so a match is more likely than not
-- **For hashes:** k digests make about k²/2 pairs, and each pair matches with chance 1/2^n. That reaches about one match at k ≈ **√(2^n) = 2^(n/2)** (≈ 1.18 · 2^(n/2) for exactly 50%). So an n-bit hash gives at most **n/2 bits** of collision security: SHA-256 → **128 bits**
-- **Worked example (short IDs):** keep the first **8 hex characters** of a SHA-256 digest as an ID. That's 8 × 4 = **32 bits**, about 4.3 billion possible IDs. √(2^32) = 2^16 = **65,536**, × 1.18 ≈ **77,000**: after only 77,000 IDs, two of them share an ID with 50% probability
+- **For hashes:** k digests make about k²/2 pairs, and each pair matches with chance 1/2^n. By k ≈ **2^(n/2)** that gives about half an expected match, and a **50% chance** comes at ≈ 1.18 · 2^(n/2) (√(2 ln 2) ≈ 1.18, the factor for exactly 50%). So an n-bit hash gives at most **n/2 bits** of collision security: SHA-256 → **128 bits**
+- **Worked example (short IDs):** keep the first **8 hex characters** of a SHA-256 digest as an ID. That's 8 × 4 = **32 bits**, about 4.3 billion possible IDs. √(2^32) = 2^16 = **65,536**, × 1.18 (for exactly 50%) ≈ **77,000**: after only 77,000 IDs, two of them share an ID with 50% probability
 - **So what:** a truncated digest is fine for display (like Git's short commit IDs), never as a unique key; keep enough bits that 2^(n/2) is out of reach
 | Digest bits | 50% collision after about | Use |
 |---|---|---|
@@ -53,7 +53,7 @@
 # Using Hashes
 ## What a Hash Is Not
 - **Not encryption:** there's no key and nothing to decrypt. But a **guessable input** (an email, a phone number, a PIN) is found by hashing guesses: hash `alice@example.com`, compare, done. So hashing isn't anonymization
-- **Not a MAC:** anyone can recompute a hash, so an attacker who changes a file **recomputes its hash too**. A checksum only proves integrity if the digest itself arrives over a **trusted channel** (for example from a server you trust, not the mirror that served the file)
+- **Not tamper-proof:** anyone who changes the data can **recompute the hash** too, because there's no key. A checksum only proves integrity if the digest itself arrives over a **trusted channel** (for example from a server you trust, not the mirror that served the file)
 - **Not a source of randomness:** `sha256(email + time)` looks random but is only as unpredictable as its inputs; use `SecureRandom` (Lecture 2)
 - **Not password storage on its own:** a fast hash lets an attacker who steals the table try **billions of guesses per second**; passwords need a deliberately slow, salted password hash
 ## Hashing in Java

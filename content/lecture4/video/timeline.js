@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[4] = {
  "lecture": 4,
  "title": "Inside SHA-256",
- "duration": 436.749,
+ "duration": 432.901,
  "chapters": [
   {
    "id": "intro",
@@ -26,39 +26,39 @@
    "color": "#f0b349",
    "style": "fault",
    "start": 73.153,
-   "end": 115.453
+   "end": 117.624
   },
   {
    "id": "inside",
    "title": "Inside the compression function",
    "color": "#7aa7f5",
    "style": "fault",
-   "start": 116.353,
-   "end": 246.036
+   "start": 118.524,
+   "end": 256.864
   },
   {
    "id": "attack",
    "title": "Length extension",
    "color": "#ee86b4",
    "style": "spark",
-   "start": 246.936,
-   "end": 318.817
+   "start": 257.764,
+   "end": 314.923
   },
   {
    "id": "designs",
    "title": "Designs that resist it",
    "color": "#a99bf5",
    "style": "time",
-   "start": 319.717,
-   "end": 397.853
+   "start": 315.823,
+   "end": 393.959
   },
   {
    "id": "wrap",
    "title": "Where you'll meet it",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 398.753,
-   "end": 436.749
+   "start": 394.859,
+   "end": 432.901
   }
  ],
  "scenes": [
@@ -148,7 +148,7 @@
    "chapter": "chain",
    "title": "The Merkle\u2013Damg\u00e5rd chain",
    "start": 73.153,
-   "end": 115.453,
+   "end": 117.624,
    "beats": [
     {
      "text": "The engine is a compression function, f: a 256-bit state plus a 512-bit block in, a new state out.",
@@ -157,27 +157,27 @@
      "dur": 8.356
     },
     {
-     "text": "The first state is a fixed IV: eight 32-bit words, taken from the square roots of the first eight primes.",
-     "tts": "The first state is a fixed I V: eight 32-bit words, taken from the square roots of the first eight primes.",
+     "text": "The first state is a fixed IV, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes.",
+     "tts": "The first state is a fixed I V, not a random one like in Lecture 2: eight 32-bit words, from the square roots of the first eight primes.",
      "start": 83.11,
-     "dur": 6.727
+     "dur": 8.898
     },
     {
      "text": "Root 2 is 1.414 and so on, and its fraction gives the first word. Anyone can check: nothing up my sleeve.",
      "tts": "Root 2 is 1.414 and so on, and its fraction gives the first word. Anyone can check: nothing up my sleeve.",
-     "start": 90.436,
+     "start": 92.607,
      "dur": 8.238
     },
     {
      "text": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle\u2013Damg\u00e5rd chain.",
      "tts": "Then f runs once per block, each output feeding the next, and the last state is the digest. That's the Merkle Damgard chain.",
-     "start": 99.275,
+     "start": 101.446,
      "dur": 8.168
     },
     {
      "text": "Why this design? If one fixed-size f resists collisions, so does the whole hash, for any length.",
      "tts": "Why this design? If one fixed-size f resists collisions, so does the whole hash, for any length.",
-     "start": 108.043,
+     "start": 110.214,
      "dur": 6.311
     }
    ]
@@ -186,25 +186,25 @@
    "id": "compress",
    "chapter": "inside",
    "title": "Inside f",
-   "start": 116.353,
-   "end": 144.087,
+   "start": 118.524,
+   "end": 146.258,
    "beats": [
     {
      "text": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
      "tts": "Inside f, the block is cut into sixteen 32-bit words, then stretched to 64 words: the message schedule.",
-     "start": 117.353,
+     "start": 119.524,
      "dur": 7.263
     },
     {
      "text": "Eight working words, a to h, start as the state. Each of 64 rounds stirs in one word, and one constant from a prime's cube root.",
      "tts": "Eight working words, a to h, start as the state. Each of 64 rounds stirs in one word, and one constant from a prime's cube root.",
-     "start": 125.216,
+     "start": 127.387,
      "dur": 9.016
     },
     {
      "text": "The operations are cheap: addition that drops the carry, rotation, XOR, and two bit-picking functions, choose and majority.",
      "tts": "The operations are cheap: addition that drops the carry, rotation, X OR, and two bit-picking functions, choose and majority.",
-     "start": 134.832,
+     "start": 137.003,
      "dur": 8.155
     }
    ]
@@ -213,31 +213,31 @@
    "id": "chmaj",
    "chapter": "inside",
    "title": "Choose and majority",
-   "start": 144.087,
-   "end": 175.649,
+   "start": 146.258,
+   "end": 180.893,
    "beats": [
     {
-     "text": "Choose works one bit at a time. Where e has a 1, take the bit from f. Where e has a 0, take it from g.",
-     "tts": "Choose works one bit at a time. Where e has a one, take the bit from f. Where e has a zero, take it from g.",
-     "start": 145.087,
-     "dur": 6.918
+     "text": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a 1, take f's bit; where e has a 0, take g's.",
+     "tts": "Here f is the sixth working word, not the compression function. Choose works bit by bit: where e has a one, take f's bit; where e has a zero, take g's.",
+     "start": 147.258,
+     "dur": 9.991
     },
     {
      "text": "Here e is 1100, so the first two bits come from f and the last two from g. Choose gives 0111.",
      "tts": "Here e is one one zero zero, so the first two bits come from f, and the last two from g. Choose gives zero one one one.",
-     "start": 152.605,
+     "start": 157.849,
      "dur": 7.947
     },
     {
      "text": "Majority is a vote: each output bit is whatever at least two of a, b and c have.",
      "tts": "Majority is a vote: each output bit is whatever at least two of a, b and c have.",
-     "start": 161.652,
+     "start": 166.896,
      "dur": 5.193
     },
     {
      "text": "Here the four columns vote 1, 1, 1 and 0, so majority gives 1110.",
      "tts": "Here the four columns vote one, one, one and zero, so majority gives one one one zero.",
-     "start": 167.445,
+     "start": 172.689,
      "dur": 6.604
     }
    ]
@@ -246,37 +246,37 @@
    "id": "round",
    "chapter": "inside",
    "title": "One round traced",
-   "start": 175.649,
-   "end": 215.215,
+   "start": 180.893,
+   "end": 226.044,
    "beats": [
     {
-     "text": "Now one round, traced on abc. The eight words start as the IV.",
-     "tts": "Now one round, traced on A B C. The eight words start as the I V.",
-     "start": 176.649,
-     "dur": 4.221
+     "text": "Now one round, with the real numbers for abc. The eight words start as the IV.",
+     "tts": "Now one round, with the real numbers for A B C. The eight words start as the I V.",
+     "start": 181.893,
+     "dur": 4.895
     },
     {
      "text": "First, a sum T1: h, plus sigma-1 of e, three rotations of e XORed, plus choose, plus K0, plus the first message word.",
      "tts": "First, a sum T 1: h, plus sigma one of e, three rotations of e X ORed, plus choose, plus K zero, plus the first message word.",
-     "start": 181.471,
+     "start": 187.388,
      "dur": 10.873
     },
     {
      "text": "Then T2: sigma-0 of a, plus majority of a, b and c.",
      "tts": "Then T 2: sigma zero of a, plus majority of a, b and c.",
-     "start": 192.944,
+     "start": 198.861,
      "dur": 4.709
     },
     {
-     "text": "Only two words get new values. The new a is T1 plus T2, and the new e is d plus T1.",
-     "tts": "Only two words get new values. The new a is T 1 plus T 2, and the new e is d plus T 1.",
-     "start": 198.252,
-     "dur": 6.694
+     "text": "Only two words get new values: a becomes T1 plus T2, 5d6aebcd, and e becomes d plus T1, fa2a4622.",
+     "tts": "Only two words get new values: a becomes T 1 plus T 2, 5 d 6 a e b c d, and e becomes d plus T 1, f a 2 a 4 6 2 2.",
+     "start": 204.17,
+     "dur": 11.605
     },
     {
      "text": "The other six just shift one place: b takes the old a, c the old b, and so on. That's one round of 64.",
      "tts": "The other six just shift one place: b takes the old a, c the old b, and so on. That's one round of 64.",
-     "start": 205.546,
+     "start": 216.375,
      "dur": 7.969
     }
    ]
@@ -285,31 +285,31 @@
    "id": "feedfwd",
    "chapter": "inside",
    "title": "The feed-forward",
-   "start": 215.215,
-   "end": 246.036,
+   "start": 226.044,
+   "end": 256.864,
    "beats": [
     {
      "text": "After 64 rounds, f adds the incoming state back in, word by word. That's the feed-forward.",
      "tts": "After 64 rounds, f adds the incoming state back in, word by word. That's the feed-forward.",
-     "start": 216.215,
+     "start": 227.044,
      "dur": 6.636
     },
     {
      "text": "Why? If you know the block, each round runs backwards: the shifted words give back the old ones, and subtraction undoes the rest.",
      "tts": "Why? If you know the block, each round runs backwards: the shifted words give back the old ones, and subtraction undoes the rest.",
-     "start": 223.452,
+     "start": 234.28,
      "dur": 8.301
     },
     {
      "text": "So without it, the output and the block would give back the input. With it, f is one-way.",
      "tts": "So without it, the output and the block would give back the input. With it, f is one-way.",
-     "start": 232.353,
+     "start": 243.181,
      "dur": 5.544
     },
     {
      "text": "SHA-512 is the same design with 64-bit words, bigger blocks and 80 rounds.",
      "tts": "S H A five twelve is the same design with 64-bit words, bigger blocks and 80 rounds.",
-     "start": 238.497,
+     "start": 249.326,
      "dur": 6.439
     }
    ]
@@ -318,71 +318,44 @@
    "id": "lengthext",
    "chapter": "attack",
    "title": "Length extension",
-   "start": 246.936,
-   "end": 284.56,
+   "start": 257.764,
+   "end": 314.923,
    "beats": [
     {
-     "text": "Now the catch. An API signs requests as SHA-256 of a secret plus the message: the whole final state.",
-     "tts": "Now the catch. An A P I signs requests as S H A two fifty-six of a secret plus the message: the whole final state.",
-     "start": 247.936,
-     "dur": 8.338
+     "text": "Now the catch. An API attaches a tag to each request: SHA-256 of a secret plus the message. It sends the digest, which is the chain's whole final state.",
+     "tts": "Now the catch. An A P I attaches a tag to each request: S H A two fifty-six of a secret plus the message. It sends the digest, which is the chain's whole final state.",
+     "start": 258.764,
+     "dur": 11.43
     },
     {
-     "text": "Step one. The attacker guesses the secret's length. That's enough to write out the padding the server added.",
-     "tts": "Step one. The attacker guesses the secret's length. That's enough to write out the padding the server added.",
-     "start": 256.874,
-     "dur": 6.391
+     "text": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C8 in hex.",
+     "tts": "Our example: a 16-byte secret and the message amount equals 10. That's 25 bytes, or 200 bits: C 8 in hex.",
+     "start": 270.794,
+     "dur": 8.99
     },
     {
-     "text": "Step two. They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
-     "tts": "Step two. They load the signature as the state and keep going: f over their own block, with new padding for the new total length.",
-     "start": 263.865,
-     "dur": 7.507
+     "text": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C8.",
+     "tts": "Step one. The attacker knows only the secret's length. That's enough to write out the server's padding: 80, 30 zero bytes, and the length ending in C 8.",
+     "start": 280.384,
+     "dur": 10.189
     },
     {
-     "text": "Out comes a valid signature for the message, the old padding, and amount equals a million.",
-     "tts": "Out comes a valid signature for the message, the old padding, and amount equals a million.",
-     "start": 271.972,
-     "dur": 5.463
+     "text": "Step two. They load the tag as the state and hash their own block, amount equals a million, with new padding for 79 bytes.",
+     "tts": "Step two. They load the tag as the state and hash their own block, amount equals a million, with new padding for 79 bytes.",
+     "start": 291.174,
+     "dur": 7.925
     },
     {
-     "text": "Step three. They send it, and the server's own hash agrees. That's length extension.",
-     "tts": "Step three. They send it, and the server's own hash agrees. That's length extension.",
-     "start": 278.034,
-     "dur": 5.426
-    }
-   ]
-  },
-  {
-   "id": "forged",
-   "chapter": "attack",
-   "title": "Counting the forged bytes",
-   "start": 284.56,
-   "end": 318.817,
-   "beats": [
-    {
-     "text": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C8 in hex.",
-     "tts": "Let's count. A 16-byte secret plus amount equals 10, nine bytes, makes 25 bytes: 200 bits, C 8 in hex.",
-     "start": 285.56,
-     "dur": 9.619
+     "text": "Out comes a valid tag for the message, the old padding, and the new amount. No secret needed.",
+     "tts": "Out comes a valid tag for the message, the old padding, and the new amount. No secret needed.",
+     "start": 299.698,
+     "dur": 5.625
     },
     {
-     "text": "So the padding is 80, then 30 zero bytes, then the length ending in C8. One block, exactly.",
-     "tts": "So the padding is 80, then 30 zero bytes, then the length ending in C 8. One block, exactly.",
-     "start": 295.78,
-     "dur": 6.996
-    },
-    {
-     "text": "In the URL, those bytes are percent-encoded: percent 80, the zeros, percent C8, then the new amount.",
-     "tts": "In the U R L, those bytes are percent-encoded: percent 80, the zeros, percent C 8, then the new amount.",
-     "start": 303.876,
-     "dur": 7.645
-    },
-    {
-     "text": "The new padding covers the new total: 79 bytes, or 632 bits.",
-     "tts": "The new padding covers the new total: 79 bytes, or 632 bits.",
-     "start": 312.121,
-     "dur": 5.596
+     "text": "Step three. They send it, with the padding percent-encoded in the middle. The server's own hash agrees. That's length extension.",
+     "tts": "Step three. They send it, with the padding percent-encoded in the middle. The server's own hash agrees. That's length extension.",
+     "start": 305.924,
+     "dur": 7.899
     }
    ]
   },
@@ -390,37 +363,37 @@
    "id": "sponge",
    "chapter": "designs",
    "title": "The SHA-3 sponge",
-   "start": 319.717,
-   "end": 365.382,
+   "start": 315.823,
+   "end": 361.488,
    "beats": [
     {
      "text": "SHA-3 is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly.",
      "tts": "S H A three is different: one 1600-bit state, in two parts. Data goes in and out of the rate; the capacity is never touched directly.",
-     "start": 320.717,
+     "start": 316.823,
      "dur": 10.015
     },
     {
      "text": "For SHA3-256, that's 1088 bits of rate and 512 of capacity, starting at zero.",
      "tts": "For S H A three two fifty-six, that's 1088 bits of rate and 512 of capacity, starting at zero.",
-     "start": 331.332,
+     "start": 327.437,
      "dur": 8.329
     },
     {
      "text": "Absorb: XOR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation.",
      "tts": "Absorb: X OR each 136-byte chunk into the rate, then scramble all 1600 bits with the permutation.",
-     "start": 340.261,
+     "start": 336.366,
      "dur": 8.156
     },
     {
      "text": "Squeeze: read 256 bits of output from the rate. The other 1344 bits never come out, so there's nothing to resume from.",
      "tts": "Squeeze: read 256 bits of output from the rate. The other 1344 bits never come out, so there's nothing to resume from.",
-     "start": 349.017,
+     "start": 345.122,
      "dur": 9.132
     },
     {
      "text": "SHAKE128 and SHAKE256 just keep squeezing, for output of any length.",
      "tts": "Shake one twenty-eight and shake two fifty-six just keep squeezing, for output of any length.",
-     "start": 358.749,
+     "start": 354.855,
      "dur": 5.533
     }
    ]
@@ -429,31 +402,31 @@
    "id": "variants",
    "chapter": "designs",
    "title": "Variants that resist extension",
-   "start": 365.382,
-   "end": 397.853,
+   "start": 361.488,
+   "end": 393.959,
    "beats": [
     {
      "text": "Length extension needs the whole final state. Hide part of it, or mark the last block, and it stops.",
      "tts": "Length extension needs the whole final state. Hide part of it, or mark the last block, and it stops.",
-     "start": 366.382,
+     "start": 362.488,
      "dur": 6.352
     },
     {
      "text": "Truncated versions hide bits: SHA-384 hides 128, but SHA-224 only 32.",
      "tts": "Truncated versions hide bits: S H A three eighty-four hides 128, but S H A two twenty-four only 32.",
-     "start": 373.334,
+     "start": 369.44,
      "dur": 8.599
     },
     {
      "text": "BLAKE2 and BLAKE3 flag the last block, so a digest can't continue.",
      "tts": "Blake two and Blake three flag the last block, so a digest can't continue.",
-     "start": 382.533,
+     "start": 378.638,
      "dur": 4.941
     },
     {
      "text": "And Bitcoin's double hash, SHA-256 of SHA-256: extending it gives no message's double hash.",
      "tts": "And Bitcoin's double hash, S H A two fifty-six of S H A two fifty-six: extending it gives no message's double hash.",
-     "start": 388.074,
+     "start": 384.179,
      "dur": 8.679
     }
    ]
@@ -462,25 +435,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "Where you'll meet it",
-   "start": 398.753,
-   "end": 422.817,
+   "start": 394.859,
+   "end": 418.969,
    "beats": [
     {
-     "text": "In 2009, Flickr signed API calls as MD5 of a secret plus the parameters. Researchers extended them to forge calls.",
-     "tts": "In 2009, Flickr signed A P I calls as M D 5 of a secret plus the parameters. Researchers extended them to forge calls.",
-     "start": 399.753,
-     "dur": 9.188
+     "text": "In 2009, Flickr tagged API calls with MD5 of a secret plus the parameters. Researchers extended them to forge calls.",
+     "tts": "In 2009, Flickr tagged A P I calls with M D 5 of a secret plus the parameters. Researchers extended them to forge calls.",
+     "start": 395.859,
+     "dur": 9.072
     },
     {
-     "text": "So code reviews flag any hash of a secret plus data used as a signature.",
-     "tts": "So code reviews flag any hash of a secret plus data used as a signature.",
-     "start": 409.541,
-     "dur": 4.569
+     "text": "So code reviews flag any hash of a secret plus data used as a request tag.",
+     "tts": "So code reviews flag any hash of a secret plus data used as a request tag.",
+     "start": 405.531,
+     "dur": 4.732
     },
     {
      "text": "And many x86 and ARM processors have SHA-256 instructions, which the JVM uses.",
      "tts": "And many x eighty-six and arm processors have S H A two fifty-six instructions, which the J V M uses.",
-     "start": 414.711,
+     "start": 410.863,
      "dur": 7.006
     }
    ]
@@ -489,13 +462,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 422.817,
-   "end": 436.749,
+   "start": 418.969,
+   "end": 432.901,
    "beats": [
     {
      "text": "Blocks, a chain, cheap rounds, a feed-forward. The digest is the whole state, so it extends; sponges hide theirs.",
      "tts": "Blocks, a chain, cheap rounds, a feed-forward. The digest is the whole state, so it extends; sponges hide theirs.",
-     "start": 423.817,
+     "start": 419.969,
      "dur": 7.832
     }
    ]

@@ -19,7 +19,7 @@ questions:
     kind: Application
     options:
       - text: The plaintext with the same single bit flipped, as in CTR mode
-        explanation: That is what plain CTR does (Lecture 6). GCM's tag check catches the change first.
+        explanation: That is what plain CTR does (Lectures 6 and 8). GCM's tag check catches the change first.
       - text: The plaintext with one 16-byte block garbled and every other block intact
         explanation: That describes CBC tampering. GCM releases no plaintext at all when the tag fails.
       - text: The correct plaintext, because GCM corrects single-bit errors
@@ -70,7 +70,7 @@ questions:
   - question: Which Java setup encrypts with AES-GCM correctly?
     kind: Application
     options:
-      - text: '`Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)` and a fresh 12-byte nonce'
+      - text: '`Cipher.getInstance("AES/GCM/NoPadding")`, `GCMParameterSpec(128, nonce)`, fresh nonce'
         correct: true
         explanation: GCM is a stream-style mode, so no padding; the spec carries the tag length in bits and the nonce.
       - text: '`Cipher.getInstance("AES")` with `new IvParameterSpec(nonce)`'
@@ -80,18 +80,18 @@ questions:
       - text: '`Cipher.getInstance("AES/CBC/PKCS5Padding")` followed by `updateAAD(aad)`'
         explanation: CBC is not an AEAD mode, so it has no tag to authenticate AAD with.
 
-  - question: In JDK 21, what happens when AES-GCM or ChaCha20-Poly1305 decryption finds a wrong tag?
+  - question: In AES-GCM with a 96-bit nonce, which counter block is encrypted to make the keystream for the first 16 bytes of plaintext?
     kind: Definition
     options:
-      - text: "`doFinal` returns an empty array"
-        explanation: It doesn't return at all; it throws.
-      - text: "`doFinal` returns the plaintext and logs a warning"
-        explanation: No plaintext is released when the tag check fails.
-      - text: The Cipher retries with the previous nonce
-        explanation: There is no retry. The caller gets an exception.
-      - text: "`doFinal` throws `AEADBadTagException`"
+      - text: nonce ‖ 0
+        explanation: GCM never uses counter 0 with a 96-bit nonce; its counter blocks start at 1.
+      - text: nonce ‖ 1
+        explanation: Counter 1 is reserved. AES_K(nonce ‖ 1) is the one-time mask XORed onto the GHASH value to make the tag.
+      - text: The all-zero block 0¹²⁸
+        explanation: AES_K(0¹²⁸) is GHASH's hash key H, the same for every message under the key; it is never used as keystream.
+      - text: nonce ‖ 2
         correct: true
-        explanation: It is a subclass of `BadPaddingException`. Treat it as tampering, not as a glitch to retry.
+        explanation: Counter 1 goes to the tag's mask, so the data uses counters 2, 3, 4, …; that's why one message holds at most 2³² − 2 blocks of 16 bytes (about 64 GB).
 
   - question: In the older encrypt-then-MAC recipe, what does the receiver do first?
     kind: Definition
@@ -111,7 +111,7 @@ questions:
     options:
       - text: 2^32 messages, then a new key
         correct: true
-        explanation: That keeps the chance of a random nonce repeating below about one in 4 billion.
+        explanation: By the estimate n² / 2⁹⁷, 2³² random nonces repeat with chance 2⁶⁴ / 2⁹⁷ = 2⁻³³, about one in 8.6 billion.
       - text: 2^96 messages, one for every possible nonce
         explanation: Random nonces collide long before the space is used up, by the birthday bound.
       - text: 2^48 messages, the birthday bound itself
@@ -119,15 +119,15 @@ questions:
       - text: No limit, because random nonces never repeat
         explanation: Random values can repeat; the birthday bound (Lecture 3) says when that becomes likely.
 
-  - question: Where does almost every developer already rely on an AEAD, often without noticing?
-    kind: Application
+  - question: Where does ChaCha20-Poly1305 (RFC 8439) get the Poly1305 key for each message?
+    kind: Definition
     options:
-      - text: In Git object IDs
-        explanation: Git object IDs are hashes (Lecture 3). Nothing is encrypted.
-      - text: In TLS 1.3, which seals each record with AES-GCM or ChaCha20-Poly1305
+      - text: It uses the 256-bit ChaCha20 key directly as the Poly1305 key
+        explanation: Then every message would share the same r and s, and two tags would allow the forgery from Lecture 5.
+      - text: From the first 32 bytes of the ChaCha20 block with counter 0
         correct: true
-        explanation: RFC 8446 allows only AEAD cipher suites, so every HTTPS connection over TLS 1.3 uses one.
-      - text: In Base64-encoded configuration files that hold passwords and keys
-        explanation: Base64 is an encoding, not encryption (Lecture 1).
-      - text: In `UUID.randomUUID()`
-        explanation: That produces random identifiers (Lecture 2). It encrypts nothing.
+        explanation: That block depends on the key and the nonce, so each nonce gives a fresh one-time r (bytes 0–15) and s (bytes 16–31). The data is encrypted with counters 1, 2, 3, ….
+      - text: From SecureRandom, sent along with the ciphertext
+        explanation: A key sent in the clear would let anyone compute valid tags. The Poly1305 key is derived, never transmitted.
+      - text: From HMAC-SHA256 of the plaintext
+        explanation: No hash is involved. A key derived from the plaintext would also repeat whenever the plaintext repeats.

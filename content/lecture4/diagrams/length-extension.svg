@@ -1,5 +1,5 @@
 <svg viewBox="0 0 640 292">
-  <text x="10" y="18" class="h">The server: sig = SHA-256(secret ‖ "amount=10"), one block</text>
+  <text x="10" y="18" class="h">The API: tag = SHA-256(secret ‖ "amount=10"), one block</text>
   <g text-anchor="middle">
     <rect class="r" x="10" y="30" width="120" height="28" rx="4"/><text x="70" y="48" class="s">secret (16 bytes)</text>
     <rect class="g" x="132" y="30" width="100" height="28" rx="4"/><text x="182" y="48" class="s">amount=10 (9)</text>
@@ -13,7 +13,7 @@
   <rect class="a" x="238" y="94" width="50" height="38" rx="6"/><text x="263" y="118" text-anchor="middle" class="h">f</text>
   <path class="ln" d="M 288 112 H 418" marker-end="url(#ar)"/>
   <rect class="g" x="420" y="92" width="210" height="42" rx="8"/>
-  <text x="525" y="110" text-anchor="middle" class="h">sig (published)</text><text x="525" y="126" text-anchor="middle" class="s">= the whole final state</text>
+  <text x="525" y="110" text-anchor="middle" class="h">tag (sent along)</text><text x="525" y="126" text-anchor="middle" class="s">= the whole final state</text>
   <path class="ln rl dash" d="M 525 134 V 176 H 300 V 194" marker-end="url(#ar)"/>
   <text x="515" y="162" text-anchor="end" class="s bd">loaded as the starting state</text>
   <text x="10" y="166" class="h bd">The attacker</text>
@@ -26,7 +26,7 @@
   <rect class="r" x="300" y="191" width="50" height="38" rx="6"/><text x="325" y="215" text-anchor="middle" class="h">f</text>
   <path class="ln rl" d="M 350 210 H 370" marker-end="url(#ar)"/>
   <rect class="r" x="372" y="184" width="258" height="54" rx="8"/>
-  <text x="501" y="201" text-anchor="middle" class="h">a valid sig, no secret used, for</text><text x="501" y="216" text-anchor="middle" class="s">secret ‖ amount=10 ‖ P ‖</text><text x="501" y="231" text-anchor="middle" class="s">&amp;amount=1000000</text>
+  <text x="501" y="201" text-anchor="middle" class="h">a valid tag, no secret used, for</text><text x="501" y="216" text-anchor="middle" class="s">secret ‖ amount=10 ‖ P ‖</text><text x="501" y="231" text-anchor="middle" class="s">&amp;amount=1000000</text>
   <text x="10" y="262" class="s">The forged query the server receives (and hashes with its secret in front):</text>
   <text x="10" y="282" class="s fa">amount=10%80%00…%00%C8&amp;amount=1000000   (64 + 15 = 79 bytes = 632 bits in total)</text>
 </svg>

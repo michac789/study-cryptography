@@ -72,9 +72,9 @@ questions:
         explanation: That's preimage resistance. Dedup relies on collision resistance, which is what's broken in MD5.
       - text: There's no risk, because different files always get different MD5 digests
         explanation: Collisions exist for every hash, and for MD5 they're easy to find on purpose.
-      - text: Anyone can craft two different files with the same MD5, so one is served in place of the other
+      - text: Anyone can craft two files with one MD5, so one gets served in place of the other
         correct: true
-        explanation: "MD5 collisions take seconds to make. Whichever colliding file is uploaded first is served for both keys. Use SHA-256: dedup is only safe with a collision-resistant hash."
+        explanation: "MD5 collisions take seconds to make. Whichever colliding file is uploaded first is served for both files. Use SHA-256: dedup is only safe with a collision-resistant hash."
       - text: MD5 is too slow for large uploads, so the dedup check becomes a bottleneck
         explanation: MD5 is very fast; speed isn't the problem, collisions are.
 

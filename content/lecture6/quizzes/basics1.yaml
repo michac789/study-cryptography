@@ -1,135 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of block and stream ciphers, DES to AES, RC4 to ChaCha20, the ECB, CBC and CTR modes, padding and IVs.
+description: Definitions and one-step applications of block ciphers, DES to AES, meet-in-the-middle, ECB, CBC encryption and decryption, IVs, PKCS #7 padding and CTR's counter block.
 questions:
-  - question: What makes an encryption scheme "symmetric"?
+  - question: Which description of a block cipher such as AES is correct?
     kind: Definition
     options:
-      - text: The ciphertext is always exactly as long as the plaintext
-        explanation: That holds for stream ciphers and CTR, but CBC adds padding. Length has nothing to do with the name.
-      - text: The same secret key is used to encrypt and to decrypt
+      - text: A function that turns any amount of data into a fixed-size fingerprint that can't be reversed
+        explanation: That describes a hash function (Lecture 3). A block cipher can be reversed with the key.
+      - text: For each key, a fixed scrambling table on 16-byte blocks, with an inverse D(K, ·)
         correct: true
-        explanation: Both sides share one key. The algorithm itself is public, as Kerckhoffs's principle (Lecture 1) says it should be.
-      - text: Encrypting twice with the same key gives back the plaintext
-        explanation: That is true of a plain XOR with a fixed pad, but not of AES. It isn't what "symmetric" means.
-      - text: The algorithm is kept secret by both parties, so only they can decrypt
-        explanation: The algorithm is public (AES, ChaCha20). Only the key is secret.
-
-  - question: Which statement correctly contrasts a block cipher with a stream cipher?
-    kind: Definition
-    options:
-      - text: A block cipher encrypts any length in one go; a stream cipher needs padding to a fixed size
-        explanation: It's the other way round. A block cipher handles one fixed-size block, and some modes need padding.
-      - text: Block ciphers are symmetric and stream ciphers are not
-        explanation: "Both are symmetric: the same key encrypts and decrypts."
-      - text: A block cipher hides the data's length, and a stream cipher doesn't
-        explanation: Neither hides the length in general; CBC padding only rounds it up to whole blocks.
-      - text: A block cipher scrambles fixed-size blocks; a stream cipher XORs the data with a keystream
-        correct: true
-        explanation: AES works on 16-byte blocks and needs a mode for longer data. ChaCha20 generates a keystream and XORs it, like a generated one-time pad.
+        explanation: Every input block has its own output block (a permutation chosen by the key), so D(K, E(K, P)) = P. Without the key the table looks random.
+      - text: A generator that turns a key into an endless keystream to XOR with the data
+        explanation: That is a stream cipher, a different design. A block cipher scrambles whole fixed-size blocks.
+      - text: A keyed checksum that proves a message wasn't changed by anyone along the way
+        explanation: That is a MAC (Lecture 5). A block cipher hides data; it doesn't prove integrity.
 
   - question: What are AES's block size and key sizes?
     kind: Definition
     options:
-      - text: A 128-bit block, with 128-, 192- or 256-bit keys
-        correct: true
-        explanation: Per FIPS 197. The block is always 16 bytes; only the key length (and the number of rounds) changes.
       - text: A 64-bit block, with a 56-bit key
         explanation: That is DES, which AES replaced.
       - text: A 256-bit block, with a 128-bit key
         explanation: AES's block is 128 bits whatever the key size. "AES-256" refers to the key.
       - text: A 128-bit block, with any key length from 40 to 2048 bits
         explanation: "AES allows exactly three key sizes: 128, 192 and 256 bits."
+      - text: A 128-bit block, with 128-, 192- or 256-bit keys
+        correct: true
+        explanation: Per FIPS 197. The block is always 16 bytes; only the key length changes.
 
-  - question: Why is DES considered broken today?
+  - question: Double DES encrypts with key K₁ and then with key K₂, 112 key bits in total. Why does it give far less than 112 bits of security?
     kind: Why not?
     options:
-      - text: Its design was secret, and was leaked
-        explanation: DES was a published standard. Its weakness is the key size, not secrecy.
-      - text: It can only encrypt text, not binary data
-        explanation: DES encrypts 64-bit blocks of any bytes.
-      - text: Its 56-bit key is small enough to search; hardware did it in days in the late 1990s
+      - text: The second encryption undoes the first, so the result is just plain single DES again
+        explanation: With two different keys the second encryption doesn't undo the first.
+      - text: DES keys are stored next to the ciphertext, so the attacker reads K₂ directly
+        explanation: Keys are never stored with the ciphertext. The weakness is in the structure.
+      - text: Meet-in-the-middle matches E(K₁, P) against D(K₂, C) in about 2⁵⁷ steps
         correct: true
-        explanation: 2^56 keys at 10^12 a second takes under a day. Modern ciphers use at least 128-bit keys.
-      - text: It is a stream cipher, and its keystream starts repeating after a few megabytes of output
-        explanation: DES is a block cipher with 64-bit blocks.
-
-  - question: A team is replacing RC4 in an old protocol and the target devices have no AES hardware instructions. Which cipher fits best?
-    kind: Application
-    options:
-      - text: 3DES, because running DES three times is stronger than RC4 and needs no special hardware
-        explanation: 3DES is slow in software, has 64-bit blocks and is retired by NIST. It's for legacy data only.
-      - text: RC4 with a longer key
-        explanation: RC4's weakness is its biased keystream, which a longer key doesn't fix.
-      - text: DES, because it is fast on small devices
-        explanation: DES's 56-bit key can be brute-forced.
-      - text: Base64-encode the data before sending it
-        explanation: Base64 is an encoding, not encryption (Lecture 1). Anyone can decode it.
-      - text: ChaCha20, a modern stream cipher that is fast and constant-time in plain software
-        correct: true
-        explanation: ChaCha20 (RFC 8439) uses a 256-bit key and a 96-bit nonce, and only needs additions, rotations and XORs, so it is fast without AES hardware.
+        explanation: The attacker encrypts a known P under every K₁ and stores the middle values, then decrypts C under every K₂ and looks each up. That's 2⁵⁶ + 2⁵⁶ = 2⁵⁷ steps plus a large table, not 2¹¹². The same trick leaves 3DES with three keys at about 112 bits.
+      - text: DES has 64-bit blocks, and 64 + 64 = 128 bits is the most that two encryptions can ever reach
+        explanation: The block size limits how much data you can safely encrypt, not the key-search cost.
 
   - question: A bitmap image is encrypted with AES in ECB mode, and the outline of the picture is still visible in the ciphertext. Why?
     kind: Application
     options:
-      - text: AES-128 is too weak for images; AES-256 would hide the outline
-        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
       - text: In ECB, equal plaintext blocks always give equal ciphertext blocks
         correct: true
         explanation: Each block is encrypted on its own with the same key, so areas of one colour, and any other repeats, stay visible. This is the famous ECB penguin.
+      - text: AES-128 is too weak for images; AES-256 would hide the outline
+        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
       - text: The image header wasn't encrypted, and the header contains the picture
         explanation: The header holds sizes and formats, not the picture. The outline comes from the repeated blocks.
-      - text: ECB only encrypts every other block
+      - text: ECB only encrypts every other block of the file
         explanation: ECB encrypts every block, but each one independently.
+
+  - question: In CBC mode, how is plaintext block Pᵢ recovered from the ciphertext?
+    kind: Definition
+    options:
+      - text: Pᵢ = E(K, Cᵢ ⊕ Cᵢ₋₁)
+        explanation: Decryption needs the inverse D, and the XOR comes after it, not before.
+      - text: Pᵢ = D(K, Cᵢ ⊕ Cᵢ₋₁)
+        explanation: That XORs too early. Encryption XORs first and then encrypts, so decryption must undo E first and XOR second.
+      - text: Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁, with C₀ = IV
+        correct: true
+        explanation: Encryption was Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁). Undo E with D, then XOR the previous ciphertext block (the IV for the first block) back out.
+      - text: Pᵢ = D(K, Cᵢ), because the previous block isn't needed at all
+        explanation: That would be ECB. CBC mixed Cᵢ₋₁ in, so it must be XORed out again.
+
+  - question: "A 13-byte message is padded with PKCS #7 for a 16-byte block cipher. Which bytes are added?"
+    kind: Calculation
+    options:
+      - text: "`00 00 03`, zeros and then the count"
+        explanation: "PKCS #7 fills every padding byte with the count, so the receiver can check them all."
+      - text: "`01 02 03`, counting up"
+        explanation: Every padding byte has the same value n.
+      - text: Nothing, because 13 bytes already fit into one 16-byte block
+        explanation: CBC encrypts whole blocks only, so the block must be filled to 16 bytes.
+      - text: "`03 03 03`, three bytes of value 3"
+        correct: true
+        explanation: "16 − 13 = 3 bytes are missing, so PKCS #7 adds n = 3 bytes, each of value 3. The receiver reads the last byte (03) and strips three bytes."
 
   - question: A 32-byte message is encrypted with `AES/CBC/PKCS5Padding`. How long is the ciphertext (not counting the IV)?
     kind: Calculation
     options:
       - text: 32 bytes, because 32 is already a multiple of 16
         explanation: "PKCS #7 padding always adds at least one byte, so the receiver can always remove it."
+      - text: 48 bytes, because a full block of `0x10` bytes is added
+        correct: true
+        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block of sixteen 0x10 bytes. 32 + 16 = 48."
       - text: 33 bytes, one byte of padding
         explanation: CBC outputs whole 16-byte blocks; 33 isn't a multiple of 16.
-      - text: 64 bytes, because the IV is mixed into every block
-        explanation: The IV is stored separately and doesn't add to each block.
-      - text: 48 bytes, because a full block of sixteen `0x10` bytes is added
-        correct: true
-        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block. 32 + 16 = 48."
+      - text: 64 bytes, because the IV is mixed into every block and stored with each one
+        explanation: The IV is stored once, separately, and doesn't add to each block.
 
   - question: In AES-CBC code, what should the 16 bytes passed to `new IvParameterSpec(iv)` be?
     kind: Application
     options:
-      - text: Fresh random bytes from `SecureRandom` for each message, stored with the ciphertext
+      - text: Fresh random bytes from `SecureRandom` for each message
         correct: true
-        explanation: The CBC IV must be unpredictable and new each time. It isn't secret, so it is usually stored in front of the ciphertext.
-      - text: A secret value kept alongside the key, and never stored or sent next to the ciphertext
-        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
+        explanation: The CBC IV must be new and unpredictable each time. It isn't secret, so it is usually stored in front of the ciphertext.
+      - text: A message counter, so each IV is unique without needing random numbers
+        explanation: Unique isn't enough for CBC. A predictable IV lets an attacker test guesses about earlier blocks (the BEAST idea).
       - text: Sixteen zero bytes, so that both sides know it without storing it
         explanation: A fixed IV makes equal messages (and equal starts of messages) encrypt the same way.
-      - text: The first 16 bytes of the key
-        explanation: That ties the IV to the key, so it's the same for every message, and may leak key material.
+      - text: A secret value kept alongside the key, never stored or sent next to the ciphertext
+        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
 
-  - question: A 64 KB file (2^16 bytes) is encrypted with AES in CTR mode. How many counter values does it use?
+  - question: AES-CTR uses a 16-byte counter block made of a 12-byte nonce and a 4-byte block counter. At most how much data can one nonce encrypt before the counter runs out?
     kind: Calculation
     options:
-      - text: 65,536, one per byte
-        explanation: The counter goes up once per 16-byte block, not per byte.
-      - text: 1, because CTR uses a single counter for the whole file
-        explanation: "Each block gets its own counter value: nonce‖0, nonce‖1, and so on."
-      - text: 4,096, one per 16-byte block
+      - text: 4 GB, one byte of data per counter value
+        explanation: The counter goes up once per 16-byte block, not once per byte.
+      - text: 16 bytes, because each nonce makes exactly one keystream block
+        explanation: The counter makes a new keystream block for every 16 bytes of data.
+      - text: 2⁹⁶ blocks, one for each possible nonce value
+        explanation: The nonce stays fixed within a message; only the 4-byte counter counts.
+      - text: 64 GB, 2³² blocks of 16 bytes
         correct: true
-        explanation: 2^16 bytes ÷ 2^4 bytes per block = 2^12 = 4,096 blocks, each encrypting its own counter value to make keystream.
-      - text: 512, one per 128-bit key
-        explanation: The key is the same for every block. The counter counts blocks of 16 bytes.
+        explanation: A 4-byte counter has 2³² values, and each gives 16 bytes of keystream E(K, nonce ‖ counter), so 2³² × 16 bytes = 64 GB. (Java's AES/CTR adds 1 to the whole 16-byte block, so going further would carry into the nonce.)
 
   - question: "True or false: data encrypted with AES in CTR mode can't be changed by someone without the key."
     kind: True / False
     options:
       - text: True, because without the key an attacker can't predict the keystream, so can't edit it
         explanation: They don't need to. Flipping a ciphertext bit flips the same plaintext bit, whatever the keystream is.
-      - text: False, because flipping a ciphertext bit flips the same plaintext bit, with no error
-        correct: true
-        explanation: Encryption is malleable. "pay 100" can become "pay 900" without the key. Encryption alone doesn't prove integrity; that needs an integrity check like the MACs of Lecture 5.
       - text: True, because AES-CTR detects any change and throws an exception
         explanation: CTR has no integrity check; it decrypts changed data without complaint.
-      - text: False, because AES-CTR leaks the key after enough messages
+      - text: False, because a flipped ciphertext bit flips the same plaintext bit
+        correct: true
+        explanation: "XORing the byte under '1' with '1' ⊕ '9' = 0x31 ⊕ 0x39 = 0x08 turns \"pay 100\" into \"pay 900\", with no error. Encryption alone doesn't prove integrity; that needs a MAC (Lecture 5)."
+      - text: False, because AES-CTR leaks the key after enough messages have been sent
         explanation: CTR doesn't leak the key. The problem is that ciphertext can be edited in a controlled way.

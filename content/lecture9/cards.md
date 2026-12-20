@@ -3,7 +3,7 @@
 ## Encryption Needs Authentication
 - Encryption alone is **malleable** (Lectures 6 and 8): flip a CTR or ChaCha20 ciphertext bit and the same plaintext bit flips, with no error. A MAC (Lecture 5) detects changes but hides nothing; real systems need **both**, on every message
 - **Encrypt-then-MAC** (the older recipe): encrypt with key K₁, then HMAC the **IV ‖ ciphertext** with a separate key K₂; the receiver checks the tag (in constant time) **before** decrypting, so forged bytes never reach the decryptor
-- **MAC-then-encrypt** (old TLS CBC suites): the MAC sits *inside* the encryption, so the receiver must decrypt and **remove the padding before** it can even find the MAC. A padding error and a MAC error then differ (by message or by timing): that's Lecture 6's **padding oracle**. **Lucky 13** (2013) read it from timing alone, even with identical error messages
+- **MAC-then-encrypt** (old TLS CBC suites): the MAC sits *inside* the encryption, so the receiver must decrypt and **remove the padding before** it can even find the MAC. A padding error and a MAC error then differ (by message or by timing): that's Lecture 6's **padding oracle**. **Lucky 13** (2013) needed no error message at all: the MAC check takes slightly more or less time depending on how much padding was removed
 - **Encrypt-and-MAC:** the MAC of the **plaintext** travels in the clear. A MAC is deterministic, so the same plaintext always gets the same tag, and an eavesdropper sees **which messages are equal**
 - Two keys, two steps and the right order are easy to get wrong: that's why one primitive should do it all
 | Order | What the receiver does first | What leaks |
@@ -14,10 +14,11 @@
 ![Encrypt-then-MAC: the sender encrypts with K1, MACs IV and ciphertext with K2 and sends IV, ciphertext and tag; the receiver checks the tag first and decrypts only on a match](diagrams/etm.svg)
 
 ## AEAD: Authenticated Encryption with Associated Data
-- One primitive, one key: **confidentiality + integrity + authenticity** together
+- One primitive, one key: **confidentiality + integrity + authenticity** together; use it wherever you would have reached for plain CBC or CTR
 - **Encrypt:** (key, **nonce**, plaintext, **associated data**) → **ciphertext ‖ tag**: the ciphertext is as long as the plaintext, the tag is usually 16 bytes
 - **Decrypt:** (key, nonce, associated data, ciphertext ‖ tag) → the exact plaintext, **or an error**; a changed bit, wrong key, wrong nonce or wrong AAD all fail, and no plaintext is released
-- Use an AEAD wherever you would have reached for plain CBC or CTR
+- **Associated data (AAD)** is authenticated but **not encrypted** (it goes into the MAC, not the keystream): readable context the ciphertext is bound to, such as table + row ID + column, a tenant ID, a key version or a header. The reader must rebuild the **same bytes**
+- **Example:** user 42 (Alice)'s tax ID is sealed with AAD `"users/42/tax_id"`. Mallory copies the ciphertext into **her** row (user 77): without AAD it decrypts fine and shows her Alice's data; with AAD, decrypting as `"users/77/tax_id"` fails the tag check
 ![AEAD inputs and outputs: key, nonce, plaintext and associated data go in; ciphertext and a 16-byte tag come out; decryption returns the plaintext or an error](diagrams/aead.svg)
 
 # The Standard AEADs and Their MACs
@@ -69,15 +70,9 @@
 | Short keyed hash | SipHash | Hash tables, against flooding attacks |
 ![CBC-MAC forgery: m1 gives t1, m2 gives t2; the two-block message m1 then m2 XOR t1 feeds AES exactly m2 in its second step, so its tag is t2](diagrams/cbcmac.svg)
 
-## Associated Data (AAD)
-- **Authenticated but not encrypted**: readable context that the ciphertext is bound to (it goes into GHASH or Poly1305, not into the keystream)
-- Example: user 42's tax ID is encrypted; Mallory copies the ciphertext into **her** row (user 77)
-- **Without AAD** it decrypts fine and the app shows her Alice's data; **with** `"users/42/tax_id"` as AAD, decrypting in row 77 fails the tag check
-- Good AAD: table + row ID + column, a tenant ID, a schema or key version, a header; the reader must rebuild the **same bytes** to decrypt
-
 # The Nonce Rules
 ## A Nonce Is Unique per Key: the Numbers
-- **Never encrypt twice with the same (key, nonce)**. The nonce is public and stored next to the ciphertext. It must be **unique, not unpredictable**: AES or ChaCha20 only ever sees nonce ‖ counter, never the attacker's data, so knowing the next nonce lets her test nothing (unlike Lecture 6's CBC IV, which is XORed into her chosen block)
+- **Never encrypt twice with the same (key, nonce)**. The nonce is public and stored next to the ciphertext; it must be **unique, not unpredictable** (Lecture 6)
 - **Random 96-bit nonces:** by the birthday bound (Lecture 3), the chance that n random values contain a repeat is about **n² / (2 · 2⁹⁶) = n² / 2⁹⁷**
 - **Worked:** n = 2³² gives 2⁶⁴ / 2⁹⁷ = **2⁻³³**, about 1 in 8.6 billion: that's why NIST SP 800-38D caps random nonces at **2³² messages per key**. At n = 2⁴⁸ the formula gives 2⁻¹: a repeat is likely (about 39%)
 - **Borderline at scale:** 2³² is only 5 days at 10,000 messages a second. So use **counter nonces** (if the counter survives restarts and isn't shared between servers), rotate the key before the limit, or **XChaCha20-Poly1305**, whose 192-bit nonce (Lecture 8) makes random nonces safe

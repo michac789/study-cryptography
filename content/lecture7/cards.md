@@ -4,7 +4,7 @@
 - Lecture 6 used AES as a black box: a **keyed permutation** of one 16-byte block, with an inverse. Here we open it
 - The 16 bytes form the **state**, a 4×4 grid filled **column by column**: byte i goes to row i mod 4, column i / 4 (rounded down)
 - First XOR **round key 0**; then every round runs **SubBytes → ShiftRows → MixColumns → AddRoundKey**, and the **last round skips MixColumns**
-- Why skip it: MixColumns is linear and uses no key, so right before the final key XOR anyone could undo it (it adds no security there); leaving it out also lets decryption mirror encryption step for step
+- Why skip it: MixColumns is **linear** (it respects XOR: f(a ⊕ b) = f(a) ⊕ f(b)) and uses no key, so right before the final key XOR anyone could undo it (it adds no security there); leaving it out also lets decryption mirror encryption step for step
 - Why more rounds for longer keys: a 256-bit key promises 2²⁵⁶ work instead of 2¹²⁸, so the cipher needs a bigger **security margin**; the known shortcut attacks only break versions with fewer rounds
 | Key | Rounds | Round keys (16 bytes each) |
 |---|---|---|
@@ -28,7 +28,7 @@
 # Byte Arithmetic
 ## Bytes as Polynomials: GF(2⁸)
 - A byte's 8 bits are the **coefficients of a polynomial**: `0x57` = 0101 0111 = x⁶ + x⁴ + x² + x + 1 (bit k is the coefficient of xᵏ)
-- **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and multiply form the field **GF(2⁸)**
+- **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and a matching multiply form the **field GF(2⁸)**: you can add, multiply and divide, because every non-zero byte has an inverse (which the S-box needs)
 - **xtime** = multiply by x (by `02`): shift left one bit; if bit 7 was set, the x⁸ term is reduced with the AES polynomial x⁸ + x⁴ + x³ + x + 1 (`0x11b`): drop bit 8 and **XOR `0x1b`**. So `57` → `ae` (no overflow), and `ae` → `5c` ⊕ `1b` = `47` (overflow)
 - **Any constant** is a sum of powers of 2: `13` = `10` ⊕ `02` ⊕ `01`, so `57` · `13` = `07` ⊕ `ae` ⊕ `57` = **`fe`** (FIPS 197's own example)
 | ×01 | ×02 | ×04 | ×08 | ×10 |
@@ -71,12 +71,12 @@
 | AES-256 | 8 | **60** | 15 |
 ![The key-schedule rule: each word is the word four back XOR temp, with RotWord, SubWord and Rcon when i is a multiple of 4](diagrams/key-schedule.svg)
 
-# Decrypting and Running AES
-## Decryption: Undo Each Step in Reverse
-- Decryption undoes the steps **in reverse order**, using the round keys **last one first**
-- Order (FIPS 197): AddRoundKey with the last round key; then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns**; the final round has no InvMixColumns, mirroring the missing MixColumns
-- InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3
-- **CTR mode** (Lecture 6) only ever runs AES forwards, on both sides, so the inverse cipher isn't needed there at all
+# Decrypting and Checking AES
+## Decryption and a Toy AES Check
+- Decryption undoes the steps **in reverse order**, with the round keys **last one first**: AddRoundKey with the last key, then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns** (the final round has no InvMixColumns)
+- InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3; **CTR mode** (Lecture 6) only runs AES forwards, so it never needs any of this
+- A plain-Java toy AES built from these steps matches `Cipher.getInstance("AES/ECB/NoPadding")` on FIPS 197 C.1: key `000102…0f`, plaintext `00112233…ff` → `69c4e0d86a7b0430d8cdb78070b4c55a` (ECB only to test one raw block; Lecture 6)
+- Toy AES is for learning and test vectors; real code always calls `Cipher`
 | Encrypt step | Undone by |
 |---|---|
 | SubBytes | InvSubBytes (the inverse table) |
@@ -84,16 +84,10 @@
 | MixColumns | InvMixColumns (matrix row `0e 0b 0d 09`) |
 | AddRoundKey | AddRoundKey (the same XOR) |
 
-## A Toy AES and Side Channels
-- A plain-Java toy AES (xtime, the S-box from inverse + affine map, the key schedule, the four steps) matches `Cipher.getInstance("AES/ECB/NoPadding")` on FIPS 197 C.1: key `000102…0f`, plaintext `00112233…ff` → `69c4e0d86a7b0430d8cdb78070b4c55a` (ECB only to test one raw block, never for data; Lecture 6)
-- **Side channel:** fast software AES looks up tables at **secret-dependent** positions; whether an entry is in the CPU cache changes the timing, and many timings can reveal key bytes
-- **AES-NI** (x86) and the ARMv8 crypto extensions run AES rounds in hardware: fast and constant-time; the JDK uses them automatically
-- Rule: toy AES for learning and test vectors; real code always calls `Cipher`
-
 # In Practice
 ## Where You'll Meet It
 - **"Hardware-accelerated AES"** in CPU specs and benchmarks: AES-NI-style round instructions
 - **Known-answer tests:** checking a crypto provider, a hardware security module or a port against the FIPS 197 vectors (`69c4e0d8…`)
 - **Choosing AES-128 vs AES-256:** 10 vs 14 rounds, so AES-256 costs roughly 40% more per block; both are far beyond brute force
-- **Code review:** a hand-written or table-based AES in an app is a red flag; use the platform's `Cipher`
-- **Embedded and smart-card code:** where attackers can measure timing or power, a constant-time AES matters
+- **Code review:** a hand-written AES in an app is a red flag; use the platform's `Cipher`
+- **Side channels:** fast software AES looks up tables at secret-dependent positions, and cache timing can reveal key bytes; **AES-NI** (x86) and ARMv8 crypto instructions run rounds in hardware, fast and constant-time, and the JDK uses them automatically

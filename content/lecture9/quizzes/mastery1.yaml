@@ -52,31 +52,31 @@ questions:
       - text: Tax IDs are short, so GCM leaks them through the tag
         explanation: The tag reveals nothing useful about the plaintext. The problem is what the tag doesn't cover.
 
-  - question: An API gateway seals 10,000 messages per second under one AES-GCM key with random 96-bit nonces. Roughly when does it reach NIST's 2^32-message limit for that key?
+  - question: A service seals 2⁴⁰ messages (about a trillion) under one AES-GCM key, each with a random 96-bit nonce. Using the birthday estimate n² / 2⁹⁷, roughly what is the chance that some nonce repeats?
     kind: Calculation
     options:
-      - text: After about 5 hours
-        explanation: 5 hours is 18,000 s, which is only 1.8 × 10^8 messages.
-      - text: After about 13 years
-        explanation: That would be the time at 10 messages per second.
-      - text: Never, because 96-bit nonces have 2^96 values
-        explanation: The limit comes from the birthday bound on random values, not from the size of the space.
-      - text: After about 5 days
+      - text: About 2⁻³³, one in 8.6 billion
+        explanation: That is the value for n = 2³². Here n² = (2⁴⁰)² = 2⁸⁰, not 2⁶⁴.
+      - text: About 2⁻¹⁷, one in 131,072
         correct: true
-        explanation: 2^32 ≈ 4.3 × 10^9 messages ÷ 10^4 per second ≈ 4.3 × 10^5 s, about 5 days. Rotate the key well before then (or use counter nonces with persistent, unshared state).
+        explanation: "(2⁴⁰)² / 2⁹⁷ = 2⁸⁰ / 2⁹⁷ = 2⁻¹⁷ ≈ 1 in 131,072, a real risk. 2⁴⁰ messages is 256 times NIST's 2³² cap, so the key should have been rotated long before (or use counter nonces, or XChaCha20-Poly1305's 192-bit nonce)."
+      - text: About 2⁻⁵⁶
+        explanation: That divides 2⁴⁰ by 2⁹⁶. The estimate squares n first.
+      - text: About 50%, a coin flip
+        explanation: Even odds come near 2⁴⁸ messages, where n² / 2⁹⁷ reaches about 2⁻¹.
 
-  - question: Two servers behind a load balancer share one AES-GCM key. Each builds its nonce from an in-memory counter that starts at 0 when the process starts. What goes wrong?
-    kind: Application
+  - question: An old protocol computes an HMAC over the plaintext, appends it, pads, and encrypts everything with AES-CBC (MAC-then-encrypt). Why can this leak plaintext even though every record is authenticated?
+    kind: Why not?
     options:
-      - text: Nothing; counters never repeat, so the nonces are unique
-        explanation: Each counter is unique only within one process run.
-      - text: Restarts and the second server repeat nonces 0, 1, 2, … under the same key
+      - text: The receiver must decrypt and unpad before it can check the MAC, so padding errors leak
         correct: true
-        explanation: That is nonce reuse, which costs both secrecy and authenticity. Use random nonces, a per-server key, or a server ID in the nonce plus a counter that survives restarts.
-      - text: The load balancer sees the counter values in transit and can use them to decrypt the traffic
-        explanation: Seeing nonces doesn't help decrypt; they're public anyway. Repeating them is the problem.
-      - text: GCM rejects counter nonces; nonces must come from `SecureRandom`
-        explanation: GCM accepts any 96-bit nonce. Counters are a legitimate strategy if they never repeat.
+        explanation: "A forged ciphertext is decrypted and unpadded first. If bad padding and a bad MAC can be told apart, by the error or by timing (Lucky 13), the attacker gets Lecture 6's padding oracle. Encrypt-then-MAC, or an AEAD, rejects forgeries before decrypting."
+      - text: HMAC-SHA256 is too weak to protect a CBC ciphertext
+        explanation: HMAC-SHA256 is a sound MAC (Lecture 5). The problem is the order of the steps.
+      - text: The MAC travels outside the encryption, so equal plaintexts produce equal tags that anyone can compare
+        explanation: That describes encrypt-and-MAC. Here the MAC is inside the encryption.
+      - text: CBC requires a nonce that is never reused, and adding a MAC to each record quietly breaks that rule
+        explanation: There's no such interaction. CBC needs a random, unpredictable IV (Lecture 6); the MAC doesn't affect it.
 
   - question: A door controller accepts commands of one or two 16-byte blocks, authenticated with plain AES CBC-MAC (zero IV, last block as the tag). An attacker has recorded the one-block command A = "status" with tag t_A, and the one-block command B = "unlock" with tag t_B. What can they forge without the key?
     kind: Calculation
@@ -91,18 +91,18 @@ questions:
         correct: true
         explanation: "After A the chain holds t_A, and t_A ⊕ (B ⊕ t_A) = B, so the final AES call sees B alone and outputs t_B. The second block is garbage text, but the tag is valid. Fixes: CMAC, fixed-length messages, or HMAC."
 
-  - question: "True or false: because AES-GCM's tag catches any change, reusing a nonce only risks forged messages, not the secrecy of the ones already sent."
+  - question: "True or false: because GCM XORs its tag with the one-time mask AES_K(nonce ‖ 1), two tags made under a repeated nonce still reveal nothing about the hash key H."
     kind: True / False
     options:
-      - text: True, because the tag check stops attackers before they see any plaintext
-        explanation: The tag check stops tampering, but a passive attacker can still XOR two recorded ciphertexts.
-      - text: True, because GCM mixes the AAD into the keystream
-        explanation: The keystream comes from the key and nonce only. AAD only enters the tag.
-      - text: False, because a reused nonce repeats the counter-mode keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂
+      - text: True, because the mask is a full 128-bit AES output that only the holder of the key can ever compute
+        explanation: Nobody needs to compute it. With a repeated nonce the mask is the same in both tags, so it cancels.
+      - text: True, because H = AES_K(0¹²⁸) is never sent or stored
+        explanation: H is never sent, but the two tags together give an equation whose only unknown is H.
+      - text: False, because both tags carry the same mask, so XORing them leaves an equation in H
         correct: true
-        explanation: "Nonce reuse breaks both promises at once: the two-time pad leaks plaintext, and the repeated tags expose the hash key for forgeries."
-      - text: False, because a reused nonce reveals the AES key directly
-        explanation: The AES key stays hidden. What leaks is the keystream relation and GCM's hash key H.
+        explanation: "tag₁ ⊕ tag₂ = G₁(H) ⊕ G₂(H), where G₁ and G₂ have public coefficients (AADs, ciphertexts, lengths). Solving gives H, then M = tag₁ ⊕ G₁(H), and any tag can be forged: the same move as Lecture 5's mod-13 toy, with H for r and M for s."
+      - text: False, because a repeated nonce reveals the AES key K itself
+        explanation: K stays hidden. What leaks is H (and, from the repeated keystream, p₁ ⊕ p₂).
 
   - question: |
       A legacy service uses encrypt-then-MAC. Which change matters most?
@@ -132,28 +132,18 @@ questions:
       - text: Stop including the IV in the MAC, since the IV is public
         explanation: The IV must be covered; otherwise an attacker can change it and flip bits in the first plaintext block.
 
-  - question: |
-      Messages are stored as `nonce || ciphertext || tag`. This decrypt throws `AEADBadTagException` for every message, even untouched ones. Why?
-
-      ```java
-      static byte[] open(SecretKey key, byte[] box, byte[] aad) throws Exception {
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, box, 0, 12));
-          c.updateAAD(aad);
-          return c.doFinal(box);
-      }
-      ```
-    kind: Code review
+  - question: A backup tool seals each file as a single AES-GCM message with a 96-bit nonce. Roughly what is the largest file one message can hold, and why?
+    kind: Calculation
     options:
-      - text: "`GCMParameterSpec` can't read the nonce from inside a larger array"
-        explanation: The `(tLen, src, offset, len)` constructor does exactly that.
-      - text: AAD must be supplied after `doFinal`, not before
-        explanation: AAD goes in before the ciphertext; that part is right.
-      - text: Decryption needs a fresh random nonce, not the stored one
-        explanation: Decryption must use the same nonce the sender used.
-      - text: "`doFinal(box)` also feeds the 12 nonce bytes in as ciphertext, so the tag never matches"
+      - text: About 256 GB, because the counter has 32 bits and each block is 64 bytes
+        explanation: That is ChaCha20's figure (Lecture 8), with 64-byte blocks. GCM's AES blocks are 16 bytes.
+      - text: Unlimited, because the counter simply wraps around to 0
+        explanation: Wrapping would reuse counter blocks, and so keystream, inside one message. GCM forbids it.
+      - text: About 4 GB, because the counter can count 2³² bytes
+        explanation: The counter counts 16-byte blocks, not bytes.
+      - text: About 64 GB, (2³² − 2) blocks × 16 bytes; counter 1 masks the tag
         correct: true
-        explanation: "Pass only the ciphertext and tag: `c.doFinal(box, 12, box.length - 12)`."
+        explanation: "The data uses counters 2 to 2³² − 1, so (2³² − 2) × 16 = 68,719,476,704 bytes ≈ 64 GB. Bigger files must be split into chunks, each sealed as its own message with its own nonce."
 
   - question: Your team wants to keep session data in a cookie so the servers stay stateless. Design the protection. Say which primitive you'd use, how you'd handle the nonce, what you'd put in the associated data, what the server does when decryption fails, and why AEAD is better than encrypting with AES-CTR alone.
     kind: Open-ended

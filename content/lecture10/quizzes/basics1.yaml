@@ -1,18 +1,18 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of password hashing, salt and pepper, Argon2id, scrypt, bcrypt and PBKDF2, the Java API, and HKDF.
+description: Definitions and one-step applications of password hashing, salt and pepper, PBKDF2's chain, Argon2id settings, scrypt, bcrypt, the Java API, and HKDF.
 questions:
   - question: Why is a single SHA-256 a poor way to store passwords, even though nobody can run SHA-256 backwards?
     kind: Why not?
     options:
       - text: SHA-256 has known collisions, so two passwords can share a hash
         explanation: No SHA-256 collision has ever been found (Lecture 3), and collisions aren't the problem here.
-      - text: It is fast, so an attacker with the leaked hashes can test billions of guesses per second
+      - text: "It is fast: leaked hashes can be tested at billions of guesses per second"
         correct: true
         explanation: Human passwords are guessable. With a stolen table, the attacker hashes candidates offline, and a fast hash makes every candidate cheap.
-      - text: Its 256-bit output is too short for long passwords
+      - text: Its 256-bit output is too short to hold long passwords without losing information
         explanation: Any length of input maps to 256 bits; the output size is fine. Speed is the issue.
-      - text: SHA-256 is a form of encryption, so the key could leak
+      - text: SHA-256 is a form of encryption, so whoever steals the key can decrypt every hash
         explanation: A hash has no key and nothing to decrypt (Lecture 3).
 
   - question: What is the main job of a password salt?
@@ -28,18 +28,18 @@ questions:
         correct: true
         explanation: A random salt per password means Alice's and Carol's "sunshine" give unrelated hashes, and a table of common passwords built in advance is useless.
 
-  - question: "True or false: the salt must be kept secret, like a key."
-    kind: True / False
+  - question: "In PBKDF2-HMAC-SHA256 with c iterations, how is the first 32-byte output block T1 computed?"
+    kind: Definition
     options:
-      - text: True, because an attacker who knows the salt can reverse the hash
-        explanation: Knowing the salt doesn't reverse anything; the attacker still has to guess the password.
-      - text: True, because the salt is what makes the hash slow
-        explanation: The work factor makes the hash slow, not the salt.
-      - text: False, because the salt is stored next to the hash; it only has to be unique per password
+      - text: SHA-256 is applied c times to password ‖ salt, and the last digest is the output
+        explanation: That's a plain hash loop. PBKDF2 uses HMAC keyed with the password, and it keeps every step in the result.
+      - text: The password is encrypted c times with AES under the salt
+        explanation: PBKDF2 encrypts nothing; every step is an HMAC (Lecture 5).
+      - text: U1 = HMAC(P, salt ‖ INT(1)), each next U = HMAC(P, previous U), and T1 = U1 ⊕ U2 ⊕ … ⊕ Uc
         correct: true
-        explanation: The server needs the salt to verify a login, so it lives in the same row. Its value is uniqueness, not secrecy (Lecture 2 called it a public value).
-      - text: False, because salts are only used with encryption, not with hashing
-        explanation: Salts are exactly for password hashing.
+        explanation: The password is the HMAC key in every step, each step needs the one before, and XORing all c results keeps every step's work in the output block.
+      - text: c independent HMACs of the salt are computed in parallel and their outputs are concatenated
+        explanation: The steps are chained, not independent, so they can't run in parallel; and they are XORed, not concatenated.
 
   - question: What is a pepper in password storage?
     kind: Definition
@@ -83,28 +83,28 @@ questions:
   - question: Your service must use FIPS-approved algorithms only, on plain JDK 21 with no extra libraries. Which call computes the password hash?
     kind: Application
     options:
-      - text: "`SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA256\")` with a `PBEKeySpec(password, salt, iterations, 256)`"
+      - text: "`SecretKeyFactory` for `\"PBKDF2WithHmacSHA256\"` with a `PBEKeySpec`"
         correct: true
         explanation: PBKDF2 is the NIST-approved password KDF (SP 800-132) and is built into the JDK. OWASP suggests at least 600,000 iterations with HMAC-SHA256.
-      - text: "`MessageDigest.getInstance(\"SHA-256\")` called 600,000 times in a loop"
+      - text: "`MessageDigest.getInstance(\"SHA-256\")` called 600,000 times in a loop over the salted password"
         explanation: A hand-rolled loop isn't a standard KDF; use PBKDF2, which does the iteration properly with HMAC and the salt.
-      - text: "`Mac.getInstance(\"HmacSHA256\")` keyed with the password"
+      - text: "One `Mac.getInstance(\"HmacSHA256\")` call keyed with the password, over the salt"
         explanation: One HMAC is a single fast operation, so guessing stays cheap.
       - text: "`new Argon2BytesGenerator()` from the JDK"
         explanation: Argon2 isn't in JDK 21; it comes from Bouncy Castle, and it isn't the FIPS choice.
 
-  - question: Why should passwords never be stored encrypted (for example with AES-GCM) instead of hashed?
-    kind: Why not?
+  - question: "A users table stores `$argon2id$v=19$m=19456,t=2,p=1$pswhSTmiSevfxRSiwyxxmg$RNEN…64I`. What do `v=19` and `m=19456` mean?"
+    kind: Application
     options:
-      - text: AES-GCM can't encrypt short strings like passwords
-        explanation: AES-GCM encrypts any length (Lecture 9).
-      - text: Encrypted passwords take more disk space than hashes
-        explanation: Size isn't the concern.
-      - text: "Encryption is reversible: whoever gets the key reads every password"
+      - text: v=19 means 19 MiB of memory, and m=19456 is the number of iterations
+        explanation: A common misreading. v is the version, and the iteration (pass) count is t=2.
+      - text: v=19 is the salt length in bytes, and m=19456 is the hash length in bits
+        explanation: The salt and hash are the last two fields (22 and 43 Base64 characters for 16 and 32 bytes).
+      - text: v=19 is the user's password version, and m=19456 is a user ID
+        explanation: Every field describes the hash computation, not the user.
+      - text: v=19 is Argon2 version 0x13, and m=19456 is the memory in KiB, 19 MiB
         correct: true
-        explanation: Login never needs the plaintext. To log someone in you only need to check a guess. A one-way, slow, salted hash does that without keeping anything that can be turned back into passwords that users reuse elsewhere.
-      - text: Encryption is slower than hashing, which makes every login noticeably too slow for users
-        explanation: The opposite is true; a good password hash is deliberately slower than AES.
+        explanation: 19456 ÷ 1024 = 19 MiB. With t = 2 passes and p = 1 lane, these are OWASP's minimum Argon2id settings.
 
   - question: An attacker can compute 10^10 SHA-256 hashes per second. A site stores 6-digit PINs as unsalted SHA-256. About how long does it take to try every PIN for one account?
     kind: Calculation
@@ -113,7 +113,7 @@ questions:
         explanation: That would be 10^4 guesses per second.
       - text: About a ten-thousandth of a second
         correct: true
-        explanation: 10^6 PINs ÷ 10^10 per second = 10^-4 s. Small spaces can't be saved by any hash; even 100,000 times the cost per guess only brings it to about 10 s, which is why PINs rely on attempt limits.
+        explanation: "10^6 PINs ÷ 10^10 per second = 10^-4 s. Small spaces can't be saved by any hash: even PBKDF2 at 600,000 iterations (about 10^4 guesses a second) only brings it to about 100 s, which is why PINs rely on attempt limits."
       - text: About a day
         explanation: That would be about 12 guesses per second.
       - text: It's impossible, because SHA-256 can't be reversed

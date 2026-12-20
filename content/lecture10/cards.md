@@ -4,7 +4,8 @@
 - Password tables **leak** (backups, SQL injection, stray dumps); the attacker then tests guesses **offline**: no login page, no rate limit, no lockout
 - A hash can't be reversed, but a **guessable input** is found by hashing guesses and comparing (Lecture 3); what matters is **guesses per second**
 - One GPU computes around **10 billion SHA-256 hashes a second**, and human passwords have little entropy (Lecture 2)
-- A password hash makes **each guess** expensive: PBKDF2-HMAC-SHA256 at OWASP's **600,000 iterations** is 600,000 HMACs, about 1.2 million SHA-256 runs (an HMAC is two hashes, Lecture 5), so roughly **10⁶ times** the work: about 10⁴ guesses a second
+- **Time to crack ≈ number of candidates ÷ guesses per second**; each guess costs one hash
+- A slow password hash makes **each guess** expensive. For example PBKDF2-HMAC-SHA256 (below) at OWASP's **600,000 iterations** is 600,000 HMACs, about 1.2 million SHA-256 runs (an HMAC is two hashes, Lecture 5), so roughly **10⁶ times** the work: about 10⁴ guesses a second
 ![A fast hash costs 1 unit per guess, about 10^10 guesses per second, so every 8-letter lowercase password falls in 21 seconds; PBKDF2 with 600,000 iterations costs about a million times more, 10^4 guesses per second, about 8 months](diagrams/cost.svg)
 | Password space | Candidates | SHA-256 (10¹⁰ guesses/s) | PBKDF2, 600,000 iterations (≈ 10⁴ guesses/s) |
 |---|---|---|---|
@@ -19,18 +20,13 @@
 - Never keep a password in a reversible store "for support" or for reminder emails; offer a reset link instead
 
 # Salt and Pepper
-## Salt
-- A **salt** is a random value, unique **per password** (16 bytes from `SecureRandom`, Lecture 2), stored in the clear **next to the hash**
-- Equal passwords get **different hashes**, so the attacker can't spot shared passwords or test one guess against every user at once
-- It defeats **precomputed tables** (common passwords and their hashes, computed once in advance). **Rainbow tables** are a compact form: precomputed chains of guesses that store only each chain's two ends, trading lookup time for storage. A random salt makes both useless
+## Salt and Pepper
+- A **salt** is a random value, unique **per password** (16 bytes from `SecureRandom`, Lecture 2), stored in the clear **next to the hash**: equal passwords get **different hashes**, and each user must be attacked separately
+- It defeats **precomputed tables** (common passwords hashed once in advance). **Rainbow tables** are a compact form: precomputed chains that store only each chain's two ends, trading lookup time for storage. A random salt makes both useless
 - A salt is **not secret** and does **not** slow down a single guess; the work factor does that. A fixed app-wide "salt" or the username repeats, so tables still pay off
+- A **pepper** is a **secret key** kept **outside the database** (secrets manager, HSM), the same for all users: e.g. `HMAC(pepper, …)` as an extra keyed step next to the salted slow hash (NIST SP 800-63B suggests an extra keyed KDF iteration with a secret salt known only to the verifier, stored separately from the hashes). A stolen database alone can't even be tested
+- The pepper is **an extra layer, not a replacement**: if it leaks too, you're back to salted hashes, and rotating it means waiting for each user's next login
 ![Without a salt, alice and carol both store a941a4c4fd0c01cd for sunshine and a precomputed table finds them; with a random salt per user, the same password gives unrelated hashes](diagrams/salt.svg)
-
-## Pepper
-- A **pepper** is a **secret key** kept **outside the database** (a secrets manager, an HSM or the app's config), the same for all users
-- Typical use: `HMAC(pepper, password)` first, then the salted slow hash; NIST SP 800-63B recommends such a secret, stored separately
-- A stolen database **alone** can't even be tested against guesses; it helps against SQL injection and leaked backups
-- It's **an extra layer, not a replacement**: if the pepper leaks with the data, you're back to salted hashes. Rotating it is hard: a hash can only be redone when its user next logs in
 
 # Slow, Memory-Hard Hashes
 ## PBKDF2: HMAC in a Chain
@@ -41,7 +37,7 @@
 ![PBKDF2 chain: salt and block number 1 go into HMAC keyed with the password, giving U1; U1 goes into HMAC giving U2, and so on to Uc; T1 is the XOR of all U values; a 64-byte output needs a second full chain T2 that the attacker never computes](diagrams/pbkdf2.svg)
 
 ## Memory-Hardness: Argon2id and scrypt
-- PBKDF2 and bcrypt need almost no memory, so a GPU runs thousands of guesses side by side. A **memory-hard** hash needs a **big block of memory per guess**
+- PBKDF2 needs almost no memory, so a GPU runs thousands of guesses side by side. A **memory-hard** hash needs a **big block of memory per guess**
 - **How:** fill a large array where each block is computed from earlier ones, then read it back at **positions that depend on the data** (so on the password). Keep the whole array, or recompute missing blocks along their chain whenever one is read: either way, memory × time per guess stays high
 - **Argon2id** (RFC 9106; winner of the Password Hashing Competition): **m** = memory in KiB (it fills 1 KiB blocks), **t** = passes over that memory, **p** = lanes (parallel threads). "**id**" is a hybrid: like **Argon2i** (positions independent of the password, so access patterns leak nothing) for the first half of the first pass, then like **Argon2d** (data-dependent positions, hardest for GPUs)
 - **scrypt:** N = number of blocks (a power of 2), r = block size (each block is 128·r bytes), p = independent parallel copies. Memory per copy ≈ **128 · N · r bytes**: N = 2¹⁷, r = 8 gives 128 × 131,072 × 8 = 2²⁷ bytes = **128 MiB**
@@ -89,5 +85,5 @@
 ## Where You'll Meet It
 - **Login systems:** `users.password_hash` holding `$argon2id$…` or `$2b$12$…` strings; frameworks such as Spring Security's `DelegatingPasswordEncoder` prefix the algorithm so old hashes can be upgraded at login
 - **"Encrypt with a password":** password managers, encrypted archives and backups, Java keystores (PKCS #12 files use a password-based KDF). The recipe: Argon2id or PBKDF2 with a random salt → 256-bit AES key → AES-GCM (Lecture 9); store `salt || settings || nonce || ciphertext || tag`
-- **Deriving keys:** separate encryption and MAC keys, or per-tenant keys, from one master key with HKDF and distinct info labels
+- **Deriving keys:** separate encryption and MAC keys, or per-tenant keys, from one master key with HKDF and distinct info labels; TLS 1.3 derives all its traffic keys with HKDF (RFC 8446)
 - **Code review:** look for `MessageDigest` on passwords, a missing or fixed salt, low iteration counts, `PBEKeySpec` asking for more than 256 bits, `String.equals` on hashes, passwords stored with `Cipher`, and a password's bytes used directly as an AES key

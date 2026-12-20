@@ -87,14 +87,14 @@
         {
           "text": "With no message known, Eve slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
           "tts": "With no message known, Eve slides a guessed word, a crib like the, along P one X OR P two.",
-          "hold": 1.0
+          "hold": 0.6
         },
         {
           "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
           "tts": "Most positions give junk. At position 4, me a appears: both messages leak."
         },
         {
-          "text": "So never repeat a nonce under one key. And as Lecture 6 showed, flipped ciphertext bits flip the same plaintext bits."
+          "text": "So never repeat a nonce. And, as in Lecture 6, flipped ciphertext bits pass straight through."
         }
       ]
     },
@@ -104,16 +104,12 @@
       "title": "How RC4 works",
       "beats": [
         {
-          "text": "RC4's state is a shuffled list of 0 to 255, set up by key-driven swaps.",
-          "tts": "R C 4's state is a shuffled list of 0 to 255, set up by key-driven swaps."
+          "text": "RC4, tiny and fast, was once in Wi-Fi and early TLS. Its state is a shuffled list of 0 to 255, set up by key-driven swaps.",
+          "tts": "R C 4, tiny and fast, was once in Wi-Fi and early T L S. Its state is a shuffled list of 0 to 255, set up by key-driven swaps."
         },
         {
           "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at the sum of the two. Here with 8 cells.",
           "hold": 1.2
-        },
-        {
-          "text": "Tiny and fast, it was everywhere: Wi-Fi and early TLS.",
-          "tts": "Tiny and fast, it was everywhere: Wi-Fi and early T L S."
         }
       ]
     },
@@ -168,10 +164,11 @@
         {
           "text": "On RFC 8439's test input, twelve steps give ea2a92f4 and three more words, as printed.",
           "tts": "On R F C eighty-four thirty-nine's test input, twelve steps give e a 2 a 9 2 f 4, and three more words, as printed.",
-          "hold": 1.8
+          "hold": 1.2
         },
         {
-          "text": "Carries make it non-linear, and no tables means no timing leaks."
+          "text": "Why ARX? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data.",
+          "tts": "Why A R X? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data."
         }
       ]
     },
@@ -182,7 +179,7 @@
       "beats": [
         {
           "text": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
-          "hold": 1.4
+          "hold": 1.0
         },
         {
           "text": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other."
@@ -217,8 +214,7 @@
         },
         {
           "text": "A 32-bit counter: 2³² blocks × 64 bytes = 256 gigabytes per nonce.",
-          "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce.",
-          "hold": 0.3
+          "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce."
         },
         {
           "text": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2⁴⁸ messages.",
@@ -236,8 +232,8 @@
           "tts": "Salsa twenty is ChaCha's parent. X ChaCha twenty stretches the nonce to 192 bits, via a subkey from the key and part of the nonce."
         },
         {
-          "text": "Then random nonces are safe: a repeat needs around 2⁹⁶ messages. It's in libsodium, not the JDK.",
-          "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages. It's in lib sodium, not the J D K."
+          "text": "Then random nonces are safe: a repeat needs around 2⁹⁶ messages.",
+          "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages."
         }
       ]
     },
@@ -247,8 +243,8 @@
       "title": "AES-CTR is a stream cipher too",
       "beats": [
         {
-          "text": "AES-CTR, from Lecture 6, is the other everyday stream cipher, with the same rules: unique nonce, malleable, no integrity.",
-          "tts": "A E S C T R, from Lecture 6, is the other everyday stream cipher, with the same rules: unique nonce, malleable, no integrity."
+          "text": "AES-CTR, from Lecture 6, is the other everyday stream cipher, with the same rules.",
+          "tts": "A E S C T R, from Lecture 6, is the other everyday stream cipher, with the same rules."
         },
         {
           "text": "With AES instructions, AES-CTR is faster. Without them, ChaCha20 wins.",
@@ -266,8 +262,8 @@
       "title": "ChaCha20 in Java",
       "beats": [
         {
-          "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec, holding a fresh 12-byte nonce and the starting counter.",
-          "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec, holding a fresh 12-byte nonce and the starting counter."
+          "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec: a fresh 12-byte nonce and the starting counter.",
+          "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec: a fresh 12-byte nonce and the starting counter."
         },
         {
           "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5.",
@@ -283,7 +279,7 @@
         {
           "text": "Our 25-line toy and the JDK both encrypt the RFC's sample sentence to 6e2e359a and onwards: identical. In real code, call Cipher.",
           "tts": "Our 25-line toy and the J D K both encrypt the R F C's sample sentence to 6 e 2 e 3 5 9 a, and onwards: identical. In real code, call Cipher.",
-          "hold": 0.6
+          "hold": 0.3
         }
       ]
     },
