@@ -30,7 +30,7 @@
   },
   {
    "id": "attacks",
-   "title": "Padding and the oracle",
+   "title": "Padding oracle",
    "color": "#ee86b4",
    "style": "flink",
    "start": 198.456,
@@ -38,18 +38,18 @@
   },
   {
    "id": "ctr",
-   "title": "Counter mode",
+   "title": "CTR mode",
    "color": "#a99bf5",
    "style": "spark",
    "start": 273.393,
-   "end": 321.991
+   "end": 338.691
   },
   {
    "id": "wrap",
-   "title": "Java & where you'll meet it",
+   "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 322.891,
+   "start": 339.591,
    "end": 371.686
   }
  ],
@@ -398,21 +398,21 @@
   },
   {
    "id": "java",
-   "chapter": "wrap",
+   "chapter": "ctr",
    "title": "Java",
-   "start": 322.891,
-   "end": 339.591,
+   "start": 321.991,
+   "end": 338.691,
    "beats": [
     {
      "text": "In Java: a random key, a fresh SecureRandom IV, and always name the mode: plain AES means ECB.",
      "tts": "In Java: a random key, a fresh Secure Random I V, and always name the mode: plain A E S means E C B.",
-     "start": 323.891,
+     "start": 322.991,
      "dur": 7.82
     },
     {
      "text": "For CTR, the IV is the first counter block: a unique nonce, then a zero counter.",
      "tts": "For C T R, the I V is the first counter block: a unique nonce, then a zero counter.",
-     "start": 332.311,
+     "start": 331.411,
      "dur": 6.18
     }
    ]

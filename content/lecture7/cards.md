@@ -25,7 +25,7 @@
 | **MixColumns** | Yes | No | Mixes the 4 bytes of a column |
 | **AddRoundKey** | Yes (XOR) | **Yes** | Brings in the key |
 
-# Byte Arithmetic
+# Inside a Round
 ## Bytes as Polynomials: GF(2⁸)
 - A byte's 8 bits are the **coefficients of a polynomial**: `0x57` = 0101 0111 = x⁶ + x⁴ + x² + x + 1 (bit k is the coefficient of xᵏ)
 - **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and a matching multiply form the **field GF(2⁸)**: you can add, multiply and divide, because every non-zero byte has an inverse (which the S-box needs)
@@ -35,7 +35,6 @@
 |---|---|---|---|---|
 | `57` | `ae` | `47` | `8e` | `07` |
 
-# The Four Steps
 ## SubBytes: The S-Box
 - Every byte b is replaced by **S-box[b]**, a fixed 256-entry table, the same for all 16 bytes and all rounds
 - How the table is built: (1) take the **inverse** of b in GF(2⁸), the byte c with b · c = `01` (`00` has none and maps to `00`); (2) apply a fixed **affine map**: XOR the result with its rotations by 1, 2, 3 and 4 bits, then XOR `0x63`
@@ -71,7 +70,7 @@
 | AES-256 | 8 | **60** | 15 |
 ![The key-schedule rule: each word is the word four back XOR temp, with RotWord, SubWord and Rcon when i is a multiple of 4](diagrams/key-schedule.svg)
 
-# Decrypting and Checking AES
+# Decryption
 ## Decryption and a Toy AES Check
 - Decryption undoes the steps **in reverse order**, with the round keys **last one first**: AddRoundKey with the last key, then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns** (the final round has no InvMixColumns)
 - InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3; **CTR mode** (Lecture 6) only runs AES forwards, so it never needs any of this

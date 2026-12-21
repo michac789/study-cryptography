@@ -19,17 +19,17 @@
     },
     {
       "id": "attacks",
-      "title": "Padding and the oracle",
+      "title": "Padding oracle",
       "color": "#ee86b4"
     },
     {
       "id": "ctr",
-      "title": "Counter mode",
+      "title": "CTR mode",
       "color": "#a99bf5"
     },
     {
       "id": "wrap",
-      "title": "Java & where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a"
     }
   ],
@@ -268,7 +268,7 @@
     },
     {
       "id": "java",
-      "chapter": "wrap",
+      "chapter": "ctr",
       "title": "Java",
       "beats": [
         {

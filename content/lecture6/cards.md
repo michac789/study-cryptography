@@ -20,7 +20,7 @@
 | 3DES | 64 bits | 168 bits | ≈ 112 bits (meet-in-the-middle) | Retired, legacy only |
 | **AES** | **128 bits** | **128 / 192 / 256 bits** | 2¹²⁸: ≈ 10¹⁹ years at 10¹² keys/s | **Use it** |
 
-# Modes of Operation
+# ECB and CBC
 ## Why a Mode? ECB and the Penguin
 - AES encrypts exactly 16 bytes; a **mode of operation** says how to encrypt a longer message with it
 - **ECB** (Electronic Codebook), the naive mode: cut the message into 16-byte blocks and encrypt each one **on its own**
@@ -58,6 +58,7 @@
 | Last byte set to 0x75 ⊕ 0x02 = `0x77`; next gives `02 02` | `0x3b` | 0x3b ⊕ 0x02 = `0x39` | ⊕ `0x0e` | `0x37` = `7` |
 ![Padding oracle in two steps with the toy values: step 1 finds g = 0x74 giving 0x01, so the plaintext byte is z; step 2 fixes the last byte to 0x77 and finds g = 0x3b giving 02 02, so the next byte is 7](diagrams/padding-oracle.svg)
 
+# CTR Mode
 ## CTR: A Keystream from a Block Cipher
 - **Counter mode** encrypts a **counter block** for each 16-byte chunk: keystream block i = **E(K, nonce ‖ counter i)**, XORed with the data. Decrypting is the same XOR, so CTR **only uses E**, never D
 - **The counter block layout:** a common split is a **12-byte nonce + a 4-byte counter** (2³² blocks × 16 bytes = 64 GB per nonce), or 8 + 8. Java's `AES/CTR/NoPadding` takes the whole first block as the IV and adds 1 to **all 128 bits**
@@ -66,7 +67,6 @@
 - **Malleable:** flipping a ciphertext bit flips the same plaintext bit. XOR the byte under `1` in `pay 100` with '1' ⊕ '9' = 0x31 ⊕ 0x39 = **0x08**, and it decrypts to `pay 900`, with no error
 ![The 16-byte counter block, 12 nonce bytes then 4 counter bytes; nonce with counter 0, 1, 2 each go through E(K) to make keystream blocks, which are XORed with 16 data bytes each](diagrams/ctr-counter-block.svg)
 
-# In Practice
 ## Modes Compared, in Java
 - **Key:** `KeyGenerator.getInstance("AES")` + `init(256)` gives a random `SecretKey` (never a password or a string's bytes)
 - **CBC:** `Cipher.getInstance("AES/CBC/PKCS5Padding")` with `new IvParameterSpec(iv)`, where `iv` is 16 fresh bytes from `SecureRandom`; store the IV in front of the ciphertext
@@ -78,6 +78,7 @@
 | CBC | No | Yes | Decryption only | Yes | **Random and unpredictable** per message |
 | CTR | No | No | Yes | No | **Unique** per message under the key |
 
+# In Practice
 ## In Practice
 - **Disk and file encryption:** full-disk encryption uses AES in a disk mode (often XTS) so any sector can be read on its own
 - **Databases and backups:** encrypted columns, data files and archives (AES with a random IV per file)

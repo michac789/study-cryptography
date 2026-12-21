@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[8] = {
  "lecture": 8,
  "title": "Stream Ciphers",
- "duration": 374.103,
+ "duration": 375.003,
  "chapters": [
   {
    "id": "pad",
@@ -14,7 +14,7 @@
   },
   {
    "id": "rc4",
-   "title": "RC4: rise and fall",
+   "title": "RC4",
    "color": "#f08a4b",
    "style": "spark",
    "start": 90.485,
@@ -30,19 +30,27 @@
   },
   {
    "id": "variants",
-   "title": "Variants & AES-CTR",
+   "title": "Variants",
    "color": "#ee86b4",
    "style": "flink",
    "start": 271.588,
    "end": 306.408
   },
   {
+   "id": "java",
+   "title": "ChaCha20 in Java",
+   "color": "#a99bf5",
+   "style": "spark",
+   "start": 307.308,
+   "end": 341.414
+  },
+  {
    "id": "wrap",
-   "title": "Java & where you'll meet it",
+   "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 307.308,
-   "end": 374.103
+   "start": 342.314,
+   "end": 375.003
   }
  ],
  "scenes": [
@@ -369,7 +377,7 @@
   },
   {
    "id": "java",
-   "chapter": "wrap",
+   "chapter": "java",
    "title": "ChaCha20 in Java",
    "start": 307.308,
    "end": 327.038,
@@ -390,7 +398,7 @@
   },
   {
    "id": "toy",
-   "chapter": "wrap",
+   "chapter": "java",
    "title": "A toy ChaCha20, checked",
    "start": 327.038,
    "end": 341.414,
@@ -407,13 +415,13 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 341.414,
-   "end": 354.142,
+   "start": 342.314,
+   "end": 355.042,
    "beats": [
     {
      "text": "You'll meet it on phones without AES hardware, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",
      "tts": "You'll meet it on phones without A E S hardware, in the Linux kernel's random number generator, and in code review: R C 4, or a reused nonce.",
-     "start": 342.414,
+     "start": 343.314,
      "dur": 10.028
     }
    ]
@@ -422,13 +430,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 354.142,
-   "end": 374.103,
+   "start": 355.042,
+   "end": 375.003,
    "beats": [
     {
      "text": "Recap. Keystream XOR data; never reuse a nonce. RC4 is banned. ChaCha20 is ARX rounds plus an add-back; AES-CTR shines with AES hardware.",
      "tts": "Recap. Keystream X OR data; never reuse a nonce. R C 4 is banned. ChaCha twenty is A R X rounds plus an add-back. A E S C T R shines with A E S hardware.",
-     "start": 355.142,
+     "start": 356.042,
      "dur": 12.661
     }
    ]

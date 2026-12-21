@@ -2,69 +2,53 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[9] = {
  "lecture": 9,
  "title": "Authenticated Encryption",
- "duration": 404.536,
+ "duration": 402.736,
  "chapters": [
   {
-   "id": "intro",
-   "title": "Encryption isn't enough",
-   "color": "#5cc8e0",
+   "id": "aead",
+   "title": "AEAD basics",
+   "color": "#f08a4b",
    "style": "intro",
    "start": 0.0,
-   "end": 21.869
-  },
-  {
-   "id": "aead",
-   "title": "One primitive: AEAD",
-   "color": "#f08a4b",
-   "style": "spark",
-   "start": 22.769,
-   "end": 102.045
+   "end": 101.145
   },
   {
    "id": "ciphers",
-   "title": "Inside AES-GCM & ChaCha20-Poly1305",
+   "title": "GCM and ChaCha20-Poly1305",
    "color": "#f0b349",
-   "style": "time",
-   "start": 102.945,
-   "end": 225.368
+   "style": "spark",
+   "start": 102.045,
+   "end": 224.468
   },
   {
    "id": "nonce",
-   "title": "The nonce rules",
+   "title": "Nonces and Java",
    "color": "#ee86b4",
    "style": "fault",
-   "start": 226.268,
-   "end": 309.124
+   "start": 225.368,
+   "end": 337.698
   },
   {
    "id": "macs",
-   "title": "One more MAC family",
+   "title": "CBC-MAC and CMAC",
    "color": "#7aa7f5",
-   "style": "spark",
-   "start": 310.024,
-   "end": 346.524
-  },
-  {
-   "id": "java",
-   "title": "AEAD in Java",
-   "color": "#a99bf5",
-   "style": "time",
-   "start": 347.424,
-   "end": 376.898
+   "style": "flink",
+   "start": 338.598,
+   "end": 375.098
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 377.798,
-   "end": 404.536
+   "start": 375.998,
+   "end": 402.736
   }
  ],
  "scenes": [
   {
    "id": "title",
-   "chapter": "intro",
+   "chapter": "aead",
    "title": "Title",
    "start": 0.0,
    "end": 9.829,
@@ -79,7 +63,7 @@
   },
   {
    "id": "malleable",
-   "chapter": "intro",
+   "chapter": "aead",
    "title": "Encryption alone is malleable",
    "start": 9.829,
    "end": 21.869,
@@ -96,31 +80,31 @@
    "id": "orders",
    "chapter": "aead",
    "title": "Why the order matters",
-   "start": 22.769,
-   "end": 61.118,
+   "start": 21.869,
+   "end": 60.218,
    "beats": [
     {
      "text": "MAC-then-encrypt hides the MAC inside the encryption, so the receiver must decrypt and unpad before it can check the MAC.",
      "tts": "Mack then encrypt hides the mack inside the encryption, so the receiver must decrypt and unpad before it can check the mack.",
-     "start": 23.769,
+     "start": 22.869,
      "dur": 7.054
     },
     {
      "text": "Padding errors then leak: Lecture 6's padding oracle. Lucky 13 even used timing: the MAC check takes slightly more or less time depending on how much padding was removed.",
      "tts": "Padding errors then leak: Lecture 6's padding oracle. Lucky thirteen even used timing: the mack check takes slightly more or less time depending on how much padding was removed.",
-     "start": 31.423,
+     "start": 30.523,
      "dur": 10.674
     },
     {
      "text": "Encrypt-and-MAC sends a MAC of the plaintext in the clear. Same plaintext, same tag: an eavesdropper sees which messages repeat.",
      "tts": "Encrypt and mack sends a mack of the plaintext in the clear. Same plaintext, same tag: an eavesdropper sees which messages repeat.",
-     "start": 42.698,
+     "start": 41.798,
      "dur": 8.227
     },
     {
      "text": "Encrypt-then-MAC checks an HMAC of IV and ciphertext first, so forgeries are rejected unread. Safe, but easy to get wrong.",
      "tts": "Encrypt then mack checks an H mack of I V and ciphertext first, so forgeries are rejected unread. Safe, but easy to get wrong.",
-     "start": 51.524,
+     "start": 50.624,
      "dur": 8.493
     }
    ]
@@ -129,25 +113,25 @@
    "id": "aead",
    "chapter": "aead",
    "title": "Authenticated encryption",
-   "start": 61.118,
-   "end": 82.313,
+   "start": 60.218,
+   "end": 81.413,
    "beats": [
     {
      "text": "AEAD does both in one primitive: authenticated encryption with associated data.",
      "tts": "A E A D does both in one primitive: authenticated encryption with associated data.",
-     "start": 62.118,
+     "start": 61.218,
      "dur": 5.438
     },
     {
      "text": "In go a key, a nonce, the plaintext and associated data. Out comes the ciphertext plus a 16-byte tag.",
      "tts": "In go a key, a nonce, the plaintext and associated data. Out comes the ciphertext plus a 16-byte tag.",
-     "start": 68.156,
+     "start": 67.256,
      "dur": 7.693
     },
     {
      "text": "Decryption gives back the plaintext, or it fails. Nothing in between.",
      "tts": "Decryption gives back the plaintext, or it fails. Nothing in between.",
-     "start": 76.449,
+     "start": 75.549,
      "dur": 4.465
     }
    ]
@@ -156,19 +140,19 @@
    "id": "aad",
    "chapter": "aead",
    "title": "Associated data",
-   "start": 82.313,
-   "end": 102.045,
+   "start": 81.413,
+   "end": 101.145,
    "beats": [
     {
      "text": "Associated data is authenticated but not encrypted. Say Mallory copies user 42's encrypted tax ID into her own row, user 77.",
      "tts": "Associated data is authenticated but not encrypted. Say Mallory copies user 42's encrypted tax I D into her own row, user 77.",
-     "start": 83.313,
+     "start": 82.413,
      "dur": 9.948
     },
     {
      "text": "Without AAD, it decrypts fine and shows her that data. With the row ID as AAD, the tag fails.",
      "tts": "Without A A D, it decrypts fine and shows her that data. With the row I D as A A D, the tag fails.",
-     "start": 93.862,
+     "start": 92.962,
      "dur": 7.084
     }
    ]
@@ -177,31 +161,31 @@
    "id": "gcm",
    "chapter": "ciphers",
    "title": "AES-GCM",
-   "start": 102.945,
-   "end": 135.613,
+   "start": 102.045,
+   "end": 134.713,
    "beats": [
     {
      "text": "AES-GCM is counter mode plus a tag. Each counter block is the 96-bit nonce, then a 32-bit counter.",
      "tts": "A E S G C M is counter mode plus a tag. Each counter block is the 96-bit nonce, then a 32-bit counter.",
-     "start": 103.945,
+     "start": 103.045,
      "dur": 8.213
     },
     {
      "text": "Counter 1 is set aside for the tag. The data uses counters 2, 3, 4, and onward.",
      "tts": "Counter 1 is set aside for the tag. The data uses counters 2, 3, 4, and onward.",
-     "start": 112.759,
+     "start": 111.859,
      "dur": 6.579
     },
     {
      "text": "That's 2 to the 32, minus 2, blocks: about 64 gigabytes per message.",
      "tts": "That's two to the 32, minus 2, blocks: about 64 gigabytes per message.",
-     "start": 119.937,
+     "start": 119.037,
      "dur": 6.11
     },
     {
      "text": "The tag is GHASH of the AAD and ciphertext, XORed with AES of nonce and counter 1: a one-time mask.",
      "tts": "The tag is G hash of the A A D and ciphertext, X ORed with A E S of nonce and counter 1: a one-time mask.",
-     "start": 126.647,
+     "start": 125.747,
      "dur": 7.865
     }
    ]
@@ -210,37 +194,37 @@
    "id": "ghash",
    "chapter": "ciphers",
    "title": "GHASH",
-   "start": 135.613,
-   "end": 185.807,
+   "start": 134.713,
+   "end": 184.907,
    "beats": [
     {
      "text": "GHASH is Poly1305's idea, with a secret point H: AES of an all-zero block.",
      "tts": "G hash is Poly thirteen oh five's idea, with a secret point, the hash key H: A E S of an all-zero block.",
-     "start": 136.613,
+     "start": 135.713,
      "dur": 7.494
     },
     {
      "text": "The AAD, the ciphertext, and a lengths block, in 16-byte blocks, are the coefficients.",
      "tts": "The A A D, the ciphertext, and a lengths block, in 16-byte blocks, are the coefficients.",
-     "start": 144.706,
+     "start": 143.806,
      "dur": 6.312
     },
     {
      "text": "With one AAD block and two ciphertext blocks, GHASH is AAD times H to the 4, plus C1 times H cubed, plus C2 times H squared, plus lengths times H.",
      "tts": "With one A A D block and two ciphertext blocks, G hash is A A D times H to the 4, plus C 1 times H cubed, plus C 2 times H squared, plus lengths times H.",
-     "start": 151.619,
+     "start": 150.719,
      "dur": 12.849
     },
     {
      "text": "Plus is XOR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: XOR in a block, multiply by H.",
      "tts": "Plus is X OR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: X OR in a block, multiply by H.",
-     "start": 165.468,
+     "start": 164.568,
      "dur": 10.992
     },
     {
      "text": "Then the mask is XORed on. Like Poly1305's s, it hides the value, if the nonce is new.",
      "tts": "Then the mask is X ORed on. Like Poly thirteen oh five's s, it hides the value, if the nonce is new.",
-     "start": 177.66,
+     "start": 176.76,
      "dur": 7.047
     }
    ]
@@ -249,31 +233,31 @@
    "id": "chacha",
    "chapter": "ciphers",
    "title": "ChaCha20-Poly1305",
-   "start": 185.807,
-   "end": 225.368,
+   "start": 184.907,
+   "end": 224.468,
    "beats": [
     {
      "text": "ChaCha20-Poly1305 first runs ChaCha20 with block counter 0. Its first 32 bytes become this message's Poly1305 key, r and s; the rest is thrown away.",
      "tts": "Cha Cha twenty Poly thirteen oh five first runs Cha Cha twenty with block counter zero. Its first 32 bytes become this message's Poly thirteen oh five key, r and s; the rest is thrown away.",
-     "start": 186.807,
+     "start": 185.907,
      "dur": 12.821
     },
     {
      "text": "The data is encrypted with counters 1, 2, 3, and onward.",
      "tts": "The data is encrypted with counters 1, 2, 3, and onward.",
-     "start": 200.228,
+     "start": 199.328,
      "dur": 4.743
     },
     {
      "text": "Poly1305 then covers the AAD, zero padding, the ciphertext, more padding, and the two lengths.",
      "tts": "Poly thirteen oh five then covers the A A D, zero padding, the ciphertext, more padding, and the two lengths.",
-     "start": 205.571,
+     "start": 204.671,
      "dur": 7.828
     },
     {
      "text": "Both AEADs are safe defaults: AES-GCM where CPUs have AES instructions, ChaCha20-Poly1305 in plain software.",
      "tts": "Both A E A Ds are safe defaults: A E S G C M where C P Us have A E S instructions, Cha Cha twenty Poly thirteen oh five in plain software.",
-     "start": 213.999,
+     "start": 213.099,
      "dur": 10.269
     }
    ]
@@ -282,37 +266,37 @@
    "id": "nonce",
    "chapter": "nonce",
    "title": "Unique per key",
-   "start": 226.268,
-   "end": 273.137,
+   "start": 225.368,
+   "end": 272.237,
    "beats": [
     {
      "text": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for CTR.",
      "tts": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for C T R.",
-     "start": 227.268,
+     "start": 226.368,
      "dur": 7.177
     },
     {
      "text": "With n random 96-bit nonces, the birthday bound puts the chance of a repeat at about n squared over 2 to the 97.",
      "tts": "With n random 96-bit nonces, the birthday bound puts the chance of a repeat at about n squared over two to the 97.",
-     "start": 235.045,
+     "start": 234.145,
      "dur": 7.53
     },
     {
      "text": "For 2 to the 32: 2 to the 64 over 2 to the 97 is 2 to the minus 33, one in 8.6 billion. That's NIST's cap per key.",
      "tts": "For two to the 32: two to the 64 over two to the 97 is two to the minus 33, one in 8.6 billion. That's nist's cap per key.",
-     "start": 243.175,
+     "start": 242.275,
      "dur": 10.316
     },
     {
      "text": "At 2 to the 48, a repeat is likely. A busy service hits 2 to the 32 in days: random nonces are borderline at scale.",
      "tts": "At two to the 48, a repeat is likely. A busy service hits two to the 32 in days: random nonces are borderline at scale.",
-     "start": 254.091,
+     "start": 253.191,
      "dur": 8.621
     },
     {
      "text": "So use a persistent counter, rotate keys, or XChaCha20-Poly1305's 192-bit nonce from Lecture 8.",
      "tts": "So use a persistent counter, rotate keys, or X Cha Cha twenty Poly thirteen oh five's 192-bit nonce from Lecture 8.",
-     "start": 263.312,
+     "start": 262.412,
      "dur": 8.726
     }
    ]
@@ -321,32 +305,53 @@
    "id": "reuse",
    "chapter": "nonce",
    "title": "What nonce reuse breaks",
-   "start": 273.137,
-   "end": 309.124,
+   "start": 272.237,
+   "end": 308.224,
    "beats": [
     {
      "text": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In GCM the mask repeats too: XOR the two tags, and the mask cancels.",
      "tts": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In G C M the mask repeats too: X OR the two tags, and the mask cancels.",
-     "start": 274.137,
+     "start": 273.237,
      "dur": 10.351
     },
     {
      "text": "What's left is an equation in H with public coefficients. Solve it, and forge any tag.",
      "tts": "What's left is an equation in H with public coefficients. Solve it, and forge any tag.",
-     "start": 285.089,
+     "start": 284.189,
      "dur": 5.452
     },
     {
      "text": "It's Lecture 5's mod 13 toy: subtracting two tags cancelled s and left 3 r = 9, so r = 3.",
      "tts": "It's Lecture 5's mod 13 toy: subtracting two tags cancelled s and left 3 r equals 9, so r equals 3.",
-     "start": 291.54,
+     "start": 290.64,
      "dur": 8.482
     },
     {
      "text": "In ChaCha20-Poly1305, the same nonce gives the same r and s. One repeat breaks both promises.",
      "tts": "In Cha Cha twenty Poly thirteen oh five, the same nonce gives the same r and s. One repeat breaks both promises.",
-     "start": 300.623,
+     "start": 299.723,
      "dur": 7.402
+    }
+   ]
+  },
+  {
+   "id": "java",
+   "chapter": "nonce",
+   "title": "AES-GCM in Java",
+   "start": 308.224,
+   "end": 337.698,
+   "beats": [
+    {
+     "text": "In Java: AES/GCM/NoPadding, a fresh 12-byte nonce from SecureRandom, a GCMParameterSpec with a 128-bit tag, the AAD, then doFinal. Store the nonce in front.",
+     "tts": "In Java: A E S, G C M, no padding, a fresh 12-byte nonce from Secure Random, a G C M Parameter Spec with a 128-bit tag, the A A D, then do final. Store the nonce in front.",
+     "start": 309.224,
+     "dur": 15.193
+    },
+    {
+     "text": "Any wrong key, nonce, AAD or bit throws AEADBadTagException: an attack, not a retry. ChaCha20-Poly1305 works the same way.",
+     "tts": "Any wrong key, nonce, A A D or bit throws an A E A D Bad Tag Exception: an attack, not a retry. Cha Cha twenty Poly thirteen oh five works the same way.",
+     "start": 325.017,
+     "dur": 11.581
     }
    ]
   },
@@ -354,47 +359,26 @@
    "id": "cbcmac",
    "chapter": "macs",
    "title": "CBC-MAC and CMAC",
-   "start": 310.024,
-   "end": 346.524,
+   "start": 338.598,
+   "end": 375.098,
    "beats": [
     {
      "text": "One more MAC family: CBC-MAC builds a MAC from AES in CBC mode. Start from a zero IV, and the last block is the tag.",
      "tts": "One more mack family: C B C mack builds a mack from A E S in C B C mode. Start from a zero I V, and the last block is the tag.",
-     "start": 311.024,
+     "start": 339.598,
      "dur": 9.19
     },
     {
      "text": "It's safe only at one fixed length. Given tags t1 and t2, send m1 then m2 XOR t1: the chain holds t1, the XOR cancels, and out comes t2.",
      "tts": "It's safe only at one fixed length. Given tags t one and t two, send m one then m two X OR t one: the chain holds t one, the X OR cancels, and out comes t two.",
-     "start": 320.815,
+     "start": 349.388,
      "dur": 12.485
     },
     {
      "text": "CMAC fixes it with a secret subkey in the last block. AES-CCM puts the length in the first block, so a short message's tag is never a chain state of a longer one.",
      "tts": "See-mack fixes it with a secret subkey in the last block. A E S C C M puts the length in the first block, so a short message's tag is never a chain state of a longer one.",
-     "start": 334.4,
+     "start": 362.973,
      "dur": 11.024
-    }
-   ]
-  },
-  {
-   "id": "java",
-   "chapter": "java",
-   "title": "AES-GCM in Java",
-   "start": 347.424,
-   "end": 376.898,
-   "beats": [
-    {
-     "text": "In Java: AES/GCM/NoPadding, a fresh 12-byte nonce from SecureRandom, a GCMParameterSpec with a 128-bit tag, the AAD, then doFinal. Store the nonce in front.",
-     "tts": "In Java: A E S, G C M, no padding, a fresh 12-byte nonce from Secure Random, a G C M Parameter Spec with a 128-bit tag, the A A D, then do final. Store the nonce in front.",
-     "start": 348.424,
-     "dur": 15.193
-    },
-    {
-     "text": "Any wrong key, nonce, AAD or bit throws AEADBadTagException: an attack, not a retry. ChaCha20-Poly1305 works the same way.",
-     "tts": "Any wrong key, nonce, A A D or bit throws an A E A D Bad Tag Exception: an attack, not a retry. Cha Cha twenty Poly thirteen oh five works the same way.",
-     "start": 364.217,
-     "dur": 11.581
     }
    ]
   },
@@ -402,13 +386,13 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 377.798,
-   "end": 386.749,
+   "start": 375.998,
+   "end": 384.949,
    "beats": [
     {
      "text": "You'll meet AEAD in encrypted database fields and cookies, and in every TLS 1.3 record.",
      "tts": "You'll meet A E A D in encrypted database fields and cookies, and in every T L S one point three record.",
-     "start": 378.798,
+     "start": 376.998,
      "dur": 6.851
     }
    ]
@@ -417,13 +401,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 386.749,
-   "end": 404.536,
+   "start": 384.949,
+   "end": 402.736,
    "beats": [
     {
      "text": "Encrypt and authenticate in one step. Bind context with AAD. Never reuse a nonce with a key. Use AES-GCM or ChaCha20-Poly1305.",
      "tts": "Encrypt and authenticate in one step. Bind context with A A D. Never reuse a nonce with a key. Use A E S G C M or Cha Cha twenty Poly thirteen oh five.",
-     "start": 387.749,
+     "start": 385.949,
      "dur": 11.187
     }
    ]

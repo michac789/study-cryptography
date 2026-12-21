@@ -36,12 +36,17 @@ Last updated: 2026-12-21. Read this first when continuing work in a new session.
 - **Lecture 1 structure (2026-12-20):**
   - Order: Secret Writing → Substitution Ciphers → Vigenère Cipher (Kasiski key length) → Enigma Machine (how it works, then how it was broken) → One-Time Pad (incl. "Why the One-Time Pad Isn't Used") → Kerckhoffs's Principle → In Practice.
   - Each section ends with the weakness that motivates the next.
-- **Card sections and video chapters** (L1–L5 done 2026-12-21): use **concise noun-phrase names** (no questions, nothing long). Card `#` sections may be **fewer** than video chapters by grouping whole chapters, but never split a chapter across sections. "In Practice" is always its own last section and chapter. Do the same for L6–L28 when they are reworked.
+- **Card sections and video chapters** (L1–L10 done 2026-12-21): use **concise noun-phrase names** (no questions, nothing long). Card `#` sections may be **fewer** than video chapters by grouping whole chapters, but never split a chapter across sections. "In Practice" is always its own last section and chapter. Do the same for L6–L28 when they are reworked.
   - L1 (sections = chapters): Secret Writing · Substitution Ciphers · Vigenère Cipher · Enigma Machine · One-Time Pad · Kerckhoffs's Principle · In Practice
   - L2 cards: Goals and Attackers · Strength in Bits · Randomness · In Practice | video: Security goals · Attackers · Strength in bits · Randomness · In practice
   - L3 cards: Hash Basics · Collisions · Using Hashes · In Practice | video: What a hash is · Resistance properties · The birthday bound · Broken vs current · Using hashes · Merkle trees · In practice
   - L4 cards: Building SHA-256 · The Compression Function · Length Extension · Other Variants · In Practice | video: Padding · The chain · The compression function · Length extension · Other variants · In practice
   - L5 cards: MAC Basics · HMAC · Poly1305 and Limits · In Practice | video: MAC basics · HMAC · Safe checking · Poly1305 and limits · In practice
+  - L6 cards: Block Ciphers · ECB and CBC · CTR Mode · In Practice | video: Block ciphers · DES to AES · ECB and CBC · Padding oracle · CTR mode · In practice
+  - L7 cards: AES at a Glance · Inside a Round · Decryption · In Practice | video: AES at a glance · Byte arithmetic · The four steps · Round keys · Decryption and testing · In practice
+  - L8 cards: From Pad to Stream · RC4 · ChaCha20 · In Practice | video: From pad to stream · RC4 · Inside ChaCha20 · Variants · ChaCha20 in Java · In practice
+  - L9 cards: AEAD Basics · GCM and ChaCha20-Poly1305 · Nonces and Java · CBC-MAC and CMAC · In Practice | video: same names
+  - L10 cards: Why Fast Hashes Fail · Salt and Pepper · Slow Hashes · HKDF · In Practice | video: Why fast hashes fail · Salt and pepper · PBKDF2 · Memory-hard hashes · In Java · HKDF · In practice
 - **Lecture 4:** keep the long video. The compression-function section explains, one idea per beat:
   - the two inputs (an 8-word incoming state, which is the previous block's result or the IV, vs the 16-word message block);
   - the schedule W0–W63, built first and read-only;
@@ -52,8 +57,8 @@ Last updated: 2026-12-21. Read this first when continuing work in a new session.
 
 ## Open ideas, not done yet
 - **Lecture 6 padding oracle:** consider making the "turn the dial until the server says valid, so the last byte must be 0x01, then X = g ⊕ 0x01, then plaintext = X ⊕ the original previous byte" logic as explicit in the card and video as the chat explanation. The user found this step confusing.
-- **Part 2 (L6–10):** apply the same section/chapter style as L1–L5 (concise names, grouped card sections, In Practice last); L6–10 were not checked for this yet.
-- **Parts 3–7 (L11–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks, aligned sections), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
+- **Part 3 (L11–14) → 5 lectures (proposed 2026-12-21, awaiting approval):** gap review done. Recommended split (Option A): 11 Key Exchange · 12 RSA · 13 Hybrid Encryption (new: KEM/DEM, HPKE, key formats PEM/PKCS#8, security-level table) · 14 Digital Signatures · 15 Inside Elliptic Curves (all ECDSA/Ed25519 equations, key recovery, invalid curve). Main gaps: square-and-multiply and modular inverse taught where first used, RSA key generation, OAEP in plain words, toy RSA signature, Ed25519 mechanism, authenticated key exchange shown concretely, nonce-reuse equations duplicated L13/L14. Renumber: ~160 refs in L15–28 to remap, parts shift +1.
+- **Parts 4–7 (L15–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks, aligned sections), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
 - **Tests 3–7:** refresh them after their parts are reworked.
 
 ## How the work was done (reusable)
@@ -61,7 +66,7 @@ Last updated: 2026-12-21. Read this first when continuing work in a new session.
 - **Workflow per part:**
   1. Review the gaps.
   2. Agree a plan with the user.
-  3. Renumber if lectures are added. Watch for: `LV.def(N)`, `timelines[N]`, title-scene "LECTURE N", `(Lecture N)` references, the tests' `lecture:` fields, `exams.yaml` and the app.js test ranges, `lectures.yaml` parts. Never process a file twice.
+  3. Renumber if lectures are added. Watch for: `LV.def(N)`, `timelines[N]`, title-scene "LECTURE N", `(Lecture N)` references, the tests' `lecture:` fields, `exams.yaml` and the app.js test ranges, `lectures.yaml` parts. Never process a file twice, and never bump numbers that merely follow a lecture reference: the 2026-12-20 script turned "(Lecture 10, 2048 or 3072 bits)" into "2050 or 3074" (fixed 2026-12-21; a full scan found no other case).
   4. Run one agent per lecture.
   5. Run an independent read-only review.
   6. Send the fixes back to each lecture's agent.

@@ -22,7 +22,7 @@
   },
   {
    "id": "pbkdf2",
-   "title": "Inside PBKDF2",
+   "title": "PBKDF2",
    "color": "#f0b349",
    "style": "fault",
    "start": 127.806,
@@ -38,7 +38,7 @@
   },
   {
    "id": "java",
-   "title": "Password hashing in Java",
+   "title": "In Java",
    "color": "#a99bf5",
    "style": "spark",
    "start": 266.244,
@@ -46,7 +46,7 @@
   },
   {
    "id": "hkdf",
-   "title": "Keys from secrets: HKDF",
+   "title": "HKDF",
    "color": "#ee86b4",
    "style": "time",
    "start": 293.541,

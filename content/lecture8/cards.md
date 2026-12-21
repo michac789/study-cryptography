@@ -21,7 +21,7 @@
 - **Biased:** the 2nd output byte is 0 with probability ≈ **2/256**, twice the fair 1/256 (our simulation over 10⁶ random keys: 1.98/256); a secret encrypted many times leaks by counting
 - WEP glued a short IV onto the key and its keys were recovered from captured packets; biases broke RC4 in TLS; **RFC 7465 bans RC4 in TLS**: don't use it anywhere
 
-# Inside ChaCha20
+# ChaCha20
 ## The ChaCha20 State
 - RFC 8439: each 64-byte keystream block starts from a **4×4 grid of 32-bit words**
 - **Little-endian:** the first byte goes into the lowest 8 bits of the word, so bytes `65 78 70 61` ("expa") become `0x61707865`
@@ -43,7 +43,6 @@
 - Limits: **2³² blocks × 64 B = 2³⁸ B = 256 GB per nonce**; the 96-bit nonce must be unique per key: a counter is safest, random nonces risk a repeat near **2⁴⁸** messages (birthday bound, Lecture 3)
 ![Input state goes through 20 rounds, then the input is added back to give 64 keystream bytes](diagrams/add-back.svg)
 
-# Variants and Choices
 ## Salsa20, XChaCha20 and AES-CTR
 - **Salsa20** is ChaCha's parent (same designer, same ARX idea, rotations 7, 9, 13, 18); ChaCha mixes more per round and replaced it in most uses
 - **XChaCha20:** a **192-bit nonce**; HChaCha20 turns the key + the first 16 nonce bytes into a subkey, then ordinary ChaCha20 runs with the last 8; a repeat needs ≈ 2⁹⁶ messages, so **random nonces are safe** (libsodium has it; the JDK doesn't)
@@ -56,13 +55,13 @@
 | With AES CPU instructions | **Fastest**, constant time | Fast | Fast |
 | Without them | Slow, or table code that leaks timing | **Fast, constant time** | **Fast, constant time** |
 
-# In Practice
 ## ChaCha20 in Java
 - Since JDK 11: `Cipher.getInstance("ChaCha20")` with `new ChaCha20ParameterSpec(nonce, counter)`: a 12-byte nonce and the starting block counter
 - Key: `KeyGenerator.getInstance("ChaCha20").generateKey()` (32 bytes); nonce: 12 fresh bytes per message (`SecureRandom` or a counter), sent next to the ciphertext
 - A toy ChaCha20 (quarter-round, 10 double rounds, add-back, XOR) reproduces RFC 8439 §2.4.2 (`6e2e359a…`) byte for byte, identical to the JDK's `Cipher`; real code always uses `Cipher`
 - **Plain ChaCha20 has no integrity**: flipped bits decrypt silently, so add a MAC (Lecture 5) and verify it before decrypting (as with Lecture 6's padding oracle)
 
+# In Practice
 ## In Practice
 - **Phones and small chips without AES hardware:** TLS and VPNs often pick ChaCha20 there; servers with AES instructions prefer AES
 - **Random number generators:** the Linux kernel's generator is built on ChaCha20

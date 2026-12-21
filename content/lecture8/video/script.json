@@ -8,7 +8,7 @@
     },
     {
       "id": "rc4",
-      "title": "RC4: rise and fall",
+      "title": "RC4",
       "color": "#f08a4b"
     },
     {
@@ -19,12 +19,17 @@
     },
     {
       "id": "variants",
-      "title": "Variants & AES-CTR",
+      "title": "Variants",
       "color": "#ee86b4"
     },
     {
+      "id": "java",
+      "title": "ChaCha20 in Java",
+      "color": "#a99bf5"
+    },
+    {
       "id": "wrap",
-      "title": "Java & where you'll meet it",
+      "title": "In practice",
       "color": "#5fd08a"
     }
   ],
@@ -259,7 +264,7 @@
     },
     {
       "id": "java",
-      "chapter": "wrap",
+      "chapter": "java",
       "title": "ChaCha20 in Java",
       "beats": [
         {
@@ -274,7 +279,7 @@
     },
     {
       "id": "toy",
-      "chapter": "wrap",
+      "chapter": "java",
       "title": "A toy ChaCha20, checked",
       "beats": [
         {

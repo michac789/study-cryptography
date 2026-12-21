@@ -14,7 +14,7 @@
   },
   {
    "id": "bytes",
-   "title": "Bytes as polynomials",
+   "title": "Byte arithmetic",
    "color": "#f08a4b",
    "style": "fault",
    "start": 104.628,
@@ -38,18 +38,18 @@
   },
   {
    "id": "dec",
-   "title": "Decryption",
+   "title": "Decryption and testing",
    "color": "#a99bf5",
    "style": "spark",
    "start": 360.677,
-   "end": 385.912
+   "end": 403.335
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 386.812,
+   "start": 404.235,
    "end": 453.95
   }
  ],
@@ -413,21 +413,21 @@
   },
   {
    "id": "java",
-   "chapter": "wrap",
+   "chapter": "dec",
    "title": "Checking a toy AES",
-   "start": 386.812,
-   "end": 404.235,
+   "start": 385.912,
+   "end": 403.335,
    "beats": [
     {
      "text": "A toy AES in plain Java is checked against the JDK, using ECB only for one raw test block.",
      "tts": "A toy A E S in plain Java is checked against the J D K, using E C B only for one raw test block.",
-     "start": 387.812,
+     "start": 386.912,
      "dur": 7.286
     },
     {
      "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning only.",
      "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning only.",
-     "start": 395.699,
+     "start": 394.799,
      "dur": 7.436
     }
    ]

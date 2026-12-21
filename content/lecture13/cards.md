@@ -30,7 +30,7 @@
 
 # The Schemes
 ## RSA-PSS, ECDSA, Ed25519
-- **RSA-PSS:** RSA key pairs (Lecture 12, 2050 or 3074 bits) with the randomised **PSS** padding. The older **PKCS #1 v1.5** signatures (`SHA256withRSA`, JWT `RS256`) are deterministic and still widely used; prefer PSS for new designs
+- **RSA-PSS:** RSA key pairs (Lecture 12, 2048 or 3072 bits) with the randomised **PSS** padding. The older **PKCS #1 v1.5** signatures (`SHA256withRSA`, JWT `RS256`) are deterministic and still widely used; prefer PSS for new designs
 - **ECDSA** (usually on **P-256**): small keys and signatures, but needs a fresh secret **nonce** for every signature
 - **Ed25519** (EdDSA, RFC 8032): fast, small, and its nonce is **derived**, not random, so there's no random generator to get wrong
 - For new code prefer **Ed25519**; use ECDSA P-256 or RSA-PSS when a standard, a partner or a compliance rule requires them

@@ -28,7 +28,7 @@
 - The pepper is **an extra layer, not a replacement**: if it leaks too, you're back to salted hashes, and rotating it means waiting for each user's next login
 ![Without a salt, alice and carol both store a941a4c4fd0c01cd for sunshine and a precomputed table finds them; with a random salt per user, the same password gives unrelated hashes](diagrams/salt.svg)
 
-# Slow, Memory-Hard Hashes
+# Slow Hashes
 ## PBKDF2: HMAC in a Chain
 - **In:** the password P, a salt, an iteration count c and an output length. **Out:** a key or stored hash. Each step is HMAC-SHA256 keyed with the password (Lecture 5)
 - **One output block:** U₁ = HMAC(P, salt ‖ INT(1)), then U₂ = HMAC(P, U₁), and so on up to U_c; the block is **T₁ = U₁ ⊕ U₂ ⊕ … ⊕ U_c** (32 bytes). INT(1) is the block number as 4 bytes, big-endian
@@ -68,7 +68,7 @@
 - **Argon2** isn't in JDK 21: Bouncy Castle's `Argon2BytesGenerator` with `new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)`, or Spring Security's `Argon2PasswordEncoder` (bcrypt: `BCryptPasswordEncoder`)
 - **Verify** by recomputing with the stored salt and settings, then compare with `MessageDigest.isEqual` (constant time, Lecture 5)
 
-# Keys From Secrets
+# HKDF
 ## HKDF: Extract and Expand
 - **HKDF** (RFC 5869) is for a **strong** secret, such as a random master key or a secret two parties already share, that must become **several independent keys**. It's fast on purpose
 - **Extract:** PRK = HMAC(salt, IKM). The input key material (IKM) may be strong but unevenly spread (some bit patterns likelier than others); the PRK is one **uniform** 32-byte key. The salt needn't be secret (no salt: 32 zero bytes)
@@ -82,6 +82,7 @@
 | Job | Many independent keys from one | Make every guess expensive |
 | On a password | **Wrong**: guessing stays fast | Right |
 
+# In Practice
 ## In Practice
 - **Login systems:** `users.password_hash` holding `$argon2id$…` or `$2b$12$…` strings; frameworks such as Spring Security's `DelegatingPasswordEncoder` prefix the algorithm so old hashes can be upgraded at login
 - **"Encrypt with a password":** password managers, encrypted archives and backups, Java keystores (PKCS #12 files use a password-based KDF). The recipe: Argon2id or PBKDF2 with a random salt → 256-bit AES key → AES-GCM (Lecture 9); store `salt || settings || nonce || ciphertext || tag`

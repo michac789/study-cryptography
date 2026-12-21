@@ -8,7 +8,7 @@
     },
     {
       "id": "bytes",
-      "title": "Bytes as polynomials",
+      "title": "Byte arithmetic",
       "color": "#f08a4b",
       "music": "fault"
     },
@@ -25,7 +25,7 @@
     },
     {
       "id": "dec",
-      "title": "Decryption",
+      "title": "Decryption and testing",
       "color": "#a99bf5"
     },
     {
@@ -292,7 +292,7 @@
     },
     {
       "id": "java",
-      "chapter": "wrap",
+      "chapter": "dec",
       "title": "Checking a toy AES",
       "beats": [
         {

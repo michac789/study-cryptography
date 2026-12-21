@@ -2,35 +2,25 @@
   "title": "Authenticated Encryption",
   "chapters": [
     {
-      "id": "intro",
-      "title": "Encryption isn't enough",
-      "color": "#5cc8e0"
-    },
-    {
       "id": "aead",
-      "title": "One primitive: AEAD",
+      "title": "AEAD basics",
       "color": "#f08a4b"
     },
     {
       "id": "ciphers",
-      "title": "Inside AES-GCM & ChaCha20-Poly1305",
+      "title": "GCM and ChaCha20-Poly1305",
       "color": "#f0b349"
     },
     {
       "id": "nonce",
-      "title": "The nonce rules",
+      "title": "Nonces and Java",
       "color": "#ee86b4",
       "music": "fault"
     },
     {
       "id": "macs",
-      "title": "One more MAC family",
+      "title": "CBC-MAC and CMAC",
       "color": "#7aa7f5"
-    },
-    {
-      "id": "java",
-      "title": "AEAD in Java",
-      "color": "#a99bf5"
     },
     {
       "id": "wrap",
@@ -42,7 +32,7 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "aead",
       "title": "Title",
       "beats": [
         {
@@ -53,7 +43,7 @@
     },
     {
       "id": "malleable",
-      "chapter": "intro",
+      "chapter": "aead",
       "title": "Encryption alone is malleable",
       "beats": [
         {
@@ -242,6 +232,21 @@
       ]
     },
     {
+      "id": "java",
+      "chapter": "nonce",
+      "title": "AES-GCM in Java",
+      "beats": [
+        {
+          "text": "In Java: AES/GCM/NoPadding, a fresh 12-byte nonce from SecureRandom, a GCMParameterSpec with a 128-bit tag, the AAD, then doFinal. Store the nonce in front.",
+          "tts": "In Java: A E S, G C M, no padding, a fresh 12-byte nonce from Secure Random, a G C M Parameter Spec with a 128-bit tag, the A A D, then do final. Store the nonce in front."
+        },
+        {
+          "text": "Any wrong key, nonce, AAD or bit throws AEADBadTagException: an attack, not a retry. ChaCha20-Poly1305 works the same way.",
+          "tts": "Any wrong key, nonce, A A D or bit throws an A E A D Bad Tag Exception: an attack, not a retry. Cha Cha twenty Poly thirteen oh five works the same way."
+        }
+      ]
+    },
+    {
       "id": "cbcmac",
       "chapter": "macs",
       "title": "CBC-MAC and CMAC",
@@ -258,21 +263,6 @@
         {
           "text": "CMAC fixes it with a secret subkey in the last block. AES-CCM puts the length in the first block, so a short message's tag is never a chain state of a longer one.",
           "tts": "See-mack fixes it with a secret subkey in the last block. A E S C C M puts the length in the first block, so a short message's tag is never a chain state of a longer one."
-        }
-      ]
-    },
-    {
-      "id": "java",
-      "chapter": "java",
-      "title": "AES-GCM in Java",
-      "beats": [
-        {
-          "text": "In Java: AES/GCM/NoPadding, a fresh 12-byte nonce from SecureRandom, a GCMParameterSpec with a 128-bit tag, the AAD, then doFinal. Store the nonce in front.",
-          "tts": "In Java: A E S, G C M, no padding, a fresh 12-byte nonce from Secure Random, a G C M Parameter Spec with a 128-bit tag, the A A D, then do final. Store the nonce in front."
-        },
-        {
-          "text": "Any wrong key, nonce, AAD or bit throws AEADBadTagException: an attack, not a retry. ChaCha20-Poly1305 works the same way.",
-          "tts": "Any wrong key, nonce, A A D or bit throws an A E A D Bad Tag Exception: an attack, not a retry. Cha Cha twenty Poly thirteen oh five works the same way."
         }
       ]
     },

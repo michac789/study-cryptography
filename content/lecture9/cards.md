@@ -1,5 +1,5 @@
 <!-- Lecture 9: Authenticated Encryption -->
-# Why One Primitive
+# AEAD Basics
 ## Encryption Needs Authentication
 - Encryption alone is **malleable** (Lectures 6 and 8): flip a CTR or ChaCha20 ciphertext bit and the same plaintext bit flips, with no error. A MAC (Lecture 5) detects changes but hides nothing; real systems need **both**, on every message
 - **Encrypt-then-MAC** (the older recipe): encrypt with key K₁, then HMAC the **IV ‖ ciphertext** with a separate key K₂; the receiver checks the tag (in constant time) **before** decrypting, so forged bytes never reach the decryptor
@@ -21,7 +21,7 @@
 - **Example:** user 42 (Alice)'s tax ID is sealed with AAD `"users/42/tax_id"`. Mallory copies the ciphertext into **her** row (user 77): without AAD it decrypts fine and shows her Alice's data; with AAD, decrypting as `"users/77/tax_id"` fails the tag check
 ![AEAD inputs and outputs: key, nonce, plaintext and associated data go in; ciphertext and a 16-byte tag come out; decryption returns the plaintext or an error](diagrams/aead.svg)
 
-# The Standard AEADs and Their MACs
+# GCM and ChaCha20-Poly1305
 ## AES-GCM: Counter Blocks and a One-Time Mask
 - **AES-GCM** (NIST SP 800-38D) = AES in **counter mode** (Lecture 6) for secrecy + **GHASH**, a polynomial MAC, for the tag
 - **The counter block:** the 96-bit nonce ‖ a **32-bit counter**. Counter **1** is set aside for the tag; the data uses counters **2, 3, 4, …**
@@ -57,20 +57,20 @@
 | JCA name | `AES/GCM/NoPadding` | `ChaCha20-Poly1305` (JDK 11+) |
 ![ChaCha20-Poly1305: ChaCha20 block 0 gives 64 bytes whose first 32 are the Poly1305 key r and s; blocks 1, 2, 3 encrypt the data; Poly1305 runs over AAD, pad, ciphertext, pad and the two lengths](diagrams/chacha-poly-key.svg)
 
-## MACs From a Block Cipher: CBC-MAC and CMAC
-- **CBC-MAC:** run AES in CBC mode (Lecture 6) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
-- **The forgery:** from tags t₁, t₂ of one-block messages m₁, m₂, the two-block message **m₁ ‖ (m₂ ⊕ t₁)** gets tag **t₂**: after m₁ the chain holds t₁, and XORing t₁ in again cancels it. Also never use a random IV, or the encryption key, for CBC-MAC
-- **CMAC** (NIST SP 800-38B, RFC 4493) fixes it: two subkeys come from AES_K(0), and the **last block** is XORed with K₁ (if full) or K₂ (after padding with `80 00…`), so a published tag is never a state anyone can keep chaining from. 16-byte tag; not in JDK 21, Bouncy Castle has `CMac`
-- **AES-CCM** = CTR encryption + CBC-MAC over an input that **starts with the lengths**, which makes CBC-MAC safe: the AEAD in Wi-Fi WPA2 (CCMP) and Bluetooth LE. You'll meet CMAC in payment HSMs, smart cards and 4G/5G integrity checks
-| MAC family | Examples | Where you'll meet it |
-|---|---|---|
-| Block cipher | CBC-MAC (fixed length only), **CMAC** | Payments, smart cards, CCM |
-| Hash | **HMAC** (Lecture 5), KMAC (SHA-3), keyed BLAKE2/3 | APIs, webhooks, libsodium |
-| Polynomial, one-time key | **Poly1305** (Lecture 5), **GHASH** (GCM's tag) | Inside AEADs |
-| Short keyed hash | SipHash | Hash tables, against flooding attacks |
-![CBC-MAC forgery: m1 gives t1, m2 gives t2; the two-block message m1 then m2 XOR t1 feeds AES exactly m2 in its second step, so its tag is t2](diagrams/cbcmac.svg)
+## AEAD in Java
+- `Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)`; a fresh 12-byte nonce from `SecureRandom` each time
+- `cipher.updateAAD(aad)` **before** `doFinal`; `doFinal` returns **ciphertext ‖ 16-byte tag**; store `nonce ‖ ciphertext ‖ tag`
+- On decrypt, any change throws **`AEADBadTagException`**: treat it as tampering, log it, don't retry or return partial data
+- `Cipher.getInstance("ChaCha20-Poly1305")` with `new IvParameterSpec(nonce)` (12 bytes) and a `KeyGenerator.getInstance("ChaCha20")` key
+- The JDK refuses to re-init the **same** `Cipher` object with the same key and nonce for encryption; a new `Cipher`, a restart or another server isn't stopped: uniqueness is your job
+| Call | Purpose |
+|---|---|
+| `new GCMParameterSpec(128, nonce)` | 128-bit tag, 12-byte nonce |
+| `updateAAD(aad)` | Bind the context (before `doFinal`) |
+| `doFinal(plain)` | Ciphertext ‖ tag |
+| `AEADBadTagException` | Tag check failed: nothing decrypted |
 
-# The Nonce Rules
+# Nonces and Java
 ## A Nonce Is Unique per Key: the Numbers
 - **Never encrypt twice with the same (key, nonce)**. The nonce is public and stored next to the ciphertext; it must be **unique, not unpredictable** (Lecture 6)
 - **Random 96-bit nonces:** by the birthday bound (Lecture 3), the chance that n random values contain a repeat is about **n² / (2 · 2⁹⁶) = n² / 2⁹⁷**
@@ -91,20 +91,21 @@
 - One repeat costs **both** confidentiality and authenticity, for that key; the fix is a new key, not a patch
 ![Nonce reuse in GCM: two tags made with the same mask M; XORing them cancels M and leaves an equation in H only, as subtracting two Poly1305 tags cancels s in the mod-13 toy](diagrams/nonce-reuse.svg)
 
-# In Practice
-## AEAD in Java
-- `Cipher.getInstance("AES/GCM/NoPadding")` with `new GCMParameterSpec(128, nonce)`; a fresh 12-byte nonce from `SecureRandom` each time
-- `cipher.updateAAD(aad)` **before** `doFinal`; `doFinal` returns **ciphertext ‖ 16-byte tag**; store `nonce ‖ ciphertext ‖ tag`
-- On decrypt, any change throws **`AEADBadTagException`**: treat it as tampering, log it, don't retry or return partial data
-- `Cipher.getInstance("ChaCha20-Poly1305")` with `new IvParameterSpec(nonce)` (12 bytes) and a `KeyGenerator.getInstance("ChaCha20")` key
-- The JDK refuses to re-init the **same** `Cipher` object with the same key and nonce for encryption; a new `Cipher`, a restart or another server isn't stopped: uniqueness is your job
-| Call | Purpose |
-|---|---|
-| `new GCMParameterSpec(128, nonce)` | 128-bit tag, 12-byte nonce |
-| `updateAAD(aad)` | Bind the context (before `doFinal`) |
-| `doFinal(plain)` | Ciphertext ‖ tag |
-| `AEADBadTagException` | Tag check failed: nothing decrypted |
+# CBC-MAC and CMAC
+## MACs From a Block Cipher: CBC-MAC and CMAC
+- **CBC-MAC:** run AES in CBC mode (Lecture 6) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
+- **The forgery:** from tags t₁, t₂ of one-block messages m₁, m₂, the two-block message **m₁ ‖ (m₂ ⊕ t₁)** gets tag **t₂**: after m₁ the chain holds t₁, and XORing t₁ in again cancels it. Also never use a random IV, or the encryption key, for CBC-MAC
+- **CMAC** (NIST SP 800-38B, RFC 4493) fixes it: two subkeys come from AES_K(0), and the **last block** is XORed with K₁ (if full) or K₂ (after padding with `80 00…`), so a published tag is never a state anyone can keep chaining from. 16-byte tag; not in JDK 21, Bouncy Castle has `CMac`
+- **AES-CCM** = CTR encryption + CBC-MAC over an input that **starts with the lengths**, which makes CBC-MAC safe: the AEAD in Wi-Fi WPA2 (CCMP) and Bluetooth LE. You'll meet CMAC in payment HSMs, smart cards and 4G/5G integrity checks
+| MAC family | Examples | Where you'll meet it |
+|---|---|---|
+| Block cipher | CBC-MAC (fixed length only), **CMAC** | Payments, smart cards, CCM |
+| Hash | **HMAC** (Lecture 5), KMAC (SHA-3), keyed BLAKE2/3 | APIs, webhooks, libsodium |
+| Polynomial, one-time key | **Poly1305** (Lecture 5), **GHASH** (GCM's tag) | Inside AEADs |
+| Short keyed hash | SipHash | Hash tables, against flooding attacks |
+![CBC-MAC forgery: m1 gives t1, m2 gives t2; the two-block message m1 then m2 XOR t1 feeds AES exactly m2 in its second step, so its tag is t2](diagrams/cbcmac.svg)
 
+# In Practice
 ## In Practice
 - **Field-level encryption:** a credit card number or tax ID in a database column, sealed with AES-GCM and the row ID + column as AAD
 - **Encrypted cookies and tokens:** session data the client stores but can neither read nor change (`base64(nonce ‖ ciphertext ‖ tag)`)
