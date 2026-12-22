@@ -1,149 +1,147 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about VPNs in real systems, with Java code reviews of WireGuard key export and a toy tunnel's nonces, an MTU calculation, AllowedIPs and PSK scenarios, forward secrecy after a key theft, simplicity versus agility, plus 2 open-ended questions.
+description: Reasoning about SSH in real systems, with Java code reviews of a fingerprint helper and a deploy job, host-key warnings, agent forwarding on a compromised bastion, why public-key login resists a man in the middle, SSH certificates, key sizes and legacy ssh-rsa, plus 2 open-ended questions.
 questions:
   - question: |
-      A provisioning tool generates WireGuard keys in Java. `wg` rejects the key file and the printed public key. Why?
+      A setup tool shows users a host key's fingerprint so they can compare it with the one on the server's console. The values never match. What is wrong?
 
       ```java
-      KeyPair kp = KeyPairGenerator.getInstance("X25519").generateKeyPair();
-      String priv = Base64.getEncoder().encodeToString(kp.getPrivate().getEncoded());
-      String pub  = Base64.getEncoder().encodeToString(kp.getPublic().getEncoded());
-      Files.writeString(Path.of("wg0.key"), priv);
-      System.out.println("PublicKey = " + pub);
-      ```
-    kind: Code review
-    options:
-      - text: X25519 keys from the JCA use a different curve encoding from WireGuard's, so they can never be converted for use
-        explanation: JCA's X25519 is the same Curve25519 function as WireGuard's (RFC 7748); only the encoding differs.
-      - text: WireGuard keys must use the URL-safe Base64 alphabet, so `getUrlEncoder()` is needed
-        explanation: WireGuard uses standard Base64 with "+", "/" and "=" padding.
-      - text: "`getEncoded()` keeps the X.509 and PKCS #8 headers; WireGuard wants only the raw 32 bytes"
-        correct: true
-        explanation: The public encoding is 44 bytes (12-byte header + key) and the private one 48 bytes (16-byte header + key), so the strings are 60 and 64 characters instead of 44. Slice off the last 32 bytes before encoding.
-      - text: The private key must be clamped by hand before Base64 encoding, or WireGuard refuses to load the key file
-        explanation: X25519 clamps the scalar when it uses it (RFC 7748), so any 32 random bytes work as a private key. The problem is the length.
-
-  - question: |
-      A team writes a small tunnel of its own. Each packet is sealed like this, with a key read from a config file. What is the serious flaw?
-
-      ```java
-      static final SecretKey KEY = loadKeyFromConfig();   // same key on every start
-      private long counter = 0;                           // starts at 0 when the process starts
-
-      byte[] seal(byte[] packet) throws Exception {
-          byte[] nonce = ByteBuffer.allocate(12).putLong(4, counter++).array();
-          Cipher c = Cipher.getInstance("ChaCha20-Poly1305");
-          c.init(Cipher.ENCRYPT_MODE, KEY, new IvParameterSpec(nonce));
-          return c.doFinal(packet);
+      static String fingerprint(String pubLine) throws Exception {
+          String[] parts = pubLine.trim().split(" ");
+          byte[] hash = MessageDigest.getInstance("SHA-256")
+                  .digest(parts[1].getBytes(StandardCharsets.UTF_8));
+          return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(hash);
       }
       ```
     kind: Code review
     options:
-      - text: A restart resets the counter to 0 under the same key, so nonces repeat
+      - text: "`withoutPadding()` is wrong; OpenSSH keeps the trailing `=`"
+        explanation: OpenSSH writes the fingerprint without padding, so this part is right.
+      - text: The hash must be SHA-1, because OpenSSH fingerprints use SHA-1
+        explanation: The `SHA256:` format is SHA-256; the older format was MD5 in hex, not SHA-1.
+      - text: It hashes the Base64 text, not the decoded key blob
         correct: true
-        explanation: Both secrecy and integrity break; the same key + nonce gives the same keystream and Poly1305 key (Lecture 9). WireGuard avoids this by deriving fresh session keys from every handshake, with the counter as the nonce only within one session.
-      - text: A counter is predictable, so an attacker can guess the nonce and decrypt the packets
-        explanation: AEAD nonces may be public and predictable; they only need to be unique per key.
-      - text: ChaCha20-Poly1305 needs a 24-byte nonce, so the 12-byte buffer throws an exception
-        explanation: The JCA's ChaCha20-Poly1305 uses a 12-byte nonce, as in RFC 8439. The code compiles and runs.
-      - text: The packet header isn't passed as associated data, which is the only problem here
-        explanation: Binding a header with updateAAD is good practice, but the nonce reuse after a restart is far worse.
+        explanation: The fingerprint is SHA-256 over the blob's bytes. Hashing the ASCII characters of its Base64 encoding gives a different, meaningless value.
+      - text: The comment field (`parts[2]`) must be included in the hash
+        explanation: The comment is free text that anyone can change; it isn't part of the key and isn't hashed.
 
-  - question: A WireGuard tunnel runs over IPv4 on a path with an MTU of 1500 bytes. Each data packet adds an outer IPv4 header (20 bytes), a UDP header (8), WireGuard's data header (16 bytes for the type, receiver index and 64-bit counter) and the Poly1305 tag (16). Ignoring padding, what is the largest inner packet that fits without fragmentation?
-    kind: Calculation
+  - question: |
+      A deploy job restarts the app on each server with this. What should the review say?
+
+      ```java
+      ProcessBuilder pb = new ProcessBuilder("ssh",
+              "-o", "StrictHostKeyChecking=no",
+              "-o", "UserKnownHostsFile=/dev/null",
+              "-i", "/run/secrets/deploy_key",
+              "deploy@" + host, "systemctl restart app");
+      int exit = pb.inheritIO().start().waitFor();
+      ```
+    kind: Code review
     options:
-      - text: 1420 bytes
-        explanation: That subtracts 80 bytes, the overhead with an IPv6 outer header (40 bytes instead of 20). It is a common default because it fits both.
-      - text: 1440 bytes
+      - text: The two options switch off server authentication; ship a pinned `known_hosts` file for the fleet and use `StrictHostKeyChecking=yes`
         correct: true
-        explanation: 20 + 8 + 16 + 16 = 60 bytes of overhead, and 1500 − 60 = 1440.
-      - text: 1456 bytes
-        explanation: That subtracts only 44 bytes; it forgets the WireGuard header or the tag.
-      - text: 1484 bytes
-        explanation: That subtracts only the 16-byte tag. The outer IP, UDP and WireGuard headers also take space.
+        explanation: With any host key accepted and nothing remembered, a man in the middle on the CI network is never noticed. Public-key login still doesn't hand over the private key, but the job happily talks to whoever answers, and anything it sends (artifacts, secrets) goes to them.
+      - text: It's fine, because the deploy key's signature is bound to the session ID, so a man in the middle learns nothing
+        explanation: The binding stops the attacker from replaying the login to the real server, but the job still runs its session with the attacker, who sees and controls everything in it.
+      - text: The private key must be passed on the command line instead of with `-i`
+        explanation: Private keys don't belong on a command line, where other processes can read them; `-i` with a file is the normal way.
+      - text: Replace the host name with an IP address so the server can't be spoofed
+        explanation: IP addresses can be spoofed or redirected too; only checking the host key authenticates the server.
 
-  - question: "A WireGuard server has ten peers. To \"make routing easier\", one laptop peer's entry on the server is given `AllowedIPs = 0.0.0.0/0`. What is the main risk?"
+  - question: "Your terminal shows `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` for a database server. The admins say nobody rebuilt or re-keyed it. What should you do?"
     kind: Application
     options:
-      - text: The laptop's handshake messages can now be captured and replayed by anyone on the internet to open new sessions
-        explanation: Replays are stopped by the encrypted timestamp and counters, whatever AllowedIPs says.
-      - text: The server stops encrypting traffic to that peer, because 0.0.0.0/0 means "any network"
-        explanation: AllowedIPs never turns encryption off; every packet to a peer is encrypted for its key.
-      - text: Nothing, because AllowedIPs only affects which packets the server sends, not which it accepts
-        explanation: AllowedIPs works in both directions; it also filters the inner source address of packets received.
-      - text: The laptop can now send packets from any inner address, and unmatched traffic is routed to it
+      - text: Run `ssh-keygen -R db1` and connect again, since the warning is usually harmless
+        explanation: Removing the old key and accepting the new one is exactly what a man in the middle needs you to do.
+      - text: Connect with `StrictHostKeyChecking=no` once to see whether the login still works
+        explanation: A working login proves nothing; an attacker can relay it. And if you use a password, you've just handed it over.
+      - text: Connect anyway, since public-key login means an attacker learns nothing
+        explanation: "The attacker can't reuse your signature, but your session is now with them: everything you type and read passes through them."
+      - text: Don't connect; check the new fingerprint out of band first
         correct: true
-        explanation: Cryptokey routing uses AllowedIPs both ways. Here the laptop can impersonate any address in the inner network, and unmatched traffic (even other destinations) goes to it. Give it only its own /32.
+        explanation: If nothing on the server changed, a different host key means someone else is answering. Only after an out-of-band check confirms the new fingerprint should you replace the `known_hosts` line.
 
-  - question: An IPsec site-to-site tunnel to a cloud network is configured with the PSK `Summer2026!`. Your security review flags it. Why?
-    kind: Why not?
+  - question: An engineer uses `ssh -A bastion` and then hops to production servers from there. An attacker has root on the bastion. While the engineer is logged in, what can the attacker do?
+    kind: Application
     options:
-      - text: A guessable PSK can be cracked offline from an intercepted handshake; use a long random PSK or certificates
+      - text: Read the engineer's private key from the agent socket and use it forever
+        explanation: The agent never hands out private keys, only signatures. The attacker's power ends when the engineer disconnects.
+      - text: Have the agent sign logins as the engineer to other servers
         correct: true
-        explanation: The AUTH payload is a MAC keyed with the PSK, so an attacker who obtains one (for example by posing as the other gateway) can check guesses against it offline. RFC 7296 warns against PSKs derived from passwords; a random 32-byte value or certificate authentication avoids the problem.
-      - text: A PSK replaces the Diffie–Hellman exchange in IKE_SA_INIT, so the tunnel loses its forward secrecy entirely
-        explanation: IKEv2 always runs (EC)DH in IKE_SA_INIT; the PSK only authenticates the exchange.
-      - text: PSKs are sent in the clear in IKE_SA_INIT, so anyone on the network path between the sites can read it
-        explanation: The PSK itself is never sent; only a MAC computed with it appears, inside the encrypted IKE_AUTH exchange.
-      - text: Cloud VPN gateways only support certificate authentication, so the tunnel will never come up
-        explanation: Many gateways support PSKs. The problem is this PSK's strength, not compatibility.
+        explanation: Anyone with root can use the forwarded `SSH_AUTH_SOCK`. `ssh -J bastion prod1` (ProxyJump) avoids this, since nothing is forwarded to the bastion.
+      - text: Nothing, because agent forwarding is encrypted end to end
+        explanation: The channel to the bastion is encrypted, but on the bastion the socket is available to root.
+      - text: Decrypt every past session the engineer had with the production servers
+        explanation: Each session used ephemeral key exchange (Lecture 11), so past sessions stay secret; the risk is new logins made in the engineer's name.
 
-  - question: "A colleague says: \"Our app's traffic goes through the corporate VPN, so the internal service can drop TLS and the Java client can use a trust-all TrustManager.\" Which reply is right?"
+  - question: Mallory has fooled Alice into accepting Mallory's host key for `git.example.com` and sits in the middle. Alice logs in with an Ed25519 key. Why can't Mallory use Alice's login to authenticate to the real server as Alice?
     kind: Integrative
     options:
-      - text: Agreed, because the VPN's AEAD already gives confidentiality and integrity from the laptop to the service
-        explanation: The tunnel ends at the VPN gateway, not at the service. Past it, traffic crosses the internal network unprotected.
-      - text: Agreed, as long as the VPN uses IKEv2 with certificates rather than a PSK
-        explanation: How the tunnel authenticates doesn't change where it ends.
-      - text: Only the trust-all TrustManager is a problem; dropping TLS is fine inside a VPN
-        explanation: Both are problems. Without TLS, anyone on the internal path can read and change the traffic.
-      - text: No; the tunnel ends at the VPN gateway, so keep TLS with normal validation end to end
+      - text: Alice's signature covers the session ID, which differs on Mallory's other connection
         correct: true
-        explanation: The VPN authenticates devices, not the service; it is a network-level control. TLS (Lecture 15) authenticates the actual service and protects every hop, including those inside the company network.
+        explanation: The session ID is the exchange hash, which depends on each connection's ephemeral keys. Mallory can't make the two sessions match, and she can't sign for Alice without Alice's private key.
+      - text: Ed25519 signatures can't be copied, because they are encrypted with the server's host key
+        explanation: Signatures aren't encrypted with the host key; the protection comes from what is signed.
+      - text: The real server checks Alice's IP address
+        explanation: SSH servers don't authenticate users by IP address by default, and Mallory's connection could come from anywhere.
+      - text: Mallory could, if she waits until the connection re-keys
+        explanation: Re-keying doesn't change the session ID, and it wouldn't make Alice's signature valid for a different session.
 
-  - question: Why doesn't WireGuard let peers that have AES hardware choose AES-GCM instead of ChaCha20-Poly1305?
-    kind: Why not?
+  - question: "True or false: like X.509, OpenSSH certificates are validated through a chain of intermediate CAs up to a root, and revoked mainly through OCSP."
+    kind: True / False
     options:
-      - text: AES-GCM can't encrypt UDP packets, because it needs a reliable, ordered byte stream like TCP to keep its counter in sync
-        explanation: AES-GCM works per message; ESP uses it for IP packets every day.
-      - text: ChaCha20-Poly1305 is the only AEAD whose security has been proven
-        explanation: Both are well-analysed standard AEADs (Lecture 9). The choice was about design, not security.
-      - text: One fixed suite and no negotiation means less code and no downgrade; a broken primitive means a new version
+      - text: True, because OpenSSH reuses the X.509 format and its path validation
+        explanation: OpenSSH certificates are their own, simpler format, not X.509.
+      - text: True, because every certificate system needs intermediate CAs to keep the root offline
+        explanation: That's a design choice of the web PKI; SSH certificates have a single level.
+      - text: False, because there are no chains, and revocation relies on short lifetimes and `RevokedKeys`
         correct: true
-        explanation: This is the simplicity-versus-agility trade-off. IPsec and TLS can switch algorithms by configuration, but their negotiation adds complexity and room for weak choices.
-      - text: AES-GCM would need certificates, which WireGuard doesn't use
-        explanation: The cipher and the authentication method are independent; AES-GCM needs only a key and a nonce.
+        explanation: A server trusts the CA key in `TrustedUserCAKeys`; clients trust host CAs with `@cert-authority`. Lifetimes of hours are common, and `RevokedKeys` blocks specific keys.
+      - text: False, because SSH certificates can't be revoked at all
+        explanation: OpenSSH supports revocation with `RevokedKeys` (a key list or a compact revocation list).
 
-  - question: An attacker records a month of WireGuard traffic between a laptop and a server, then a year later steals the server's static private key. What can they do?
-    kind: Integrative
+  - question: "An Ed25519 public-key blob is: a 4-byte length, the 11-byte string `ssh-ed25519`, a 4-byte length, and the 32-byte key. How long is the blob, and how many characters follow `SHA256:` in its fingerprint?"
+    kind: Calculation
     options:
-      - text: Decrypt the recorded month, because the session keys were derived from the static keys
-        explanation: The session keys also depend on ephemeral X25519 keys that were deleted after each handshake, so the static key alone can't rebuild them.
-      - text: Not decrypt the recorded traffic, but impersonate the server to its peers until its key is replaced
+      - text: 32 bytes, and 64 characters
+        explanation: The blob includes the length prefixes and the type name; and 64 characters would be SHA-256 in hex, not Base64.
+      - text: 51 bytes, and 44 characters
+        explanation: The blob size is right, but 44 is the length of padded Base64 for 32 bytes; OpenSSH drops the `=`.
+      - text: 47 bytes, and 43 characters
+        explanation: 4 + 11 + 4 + 32 is 51, not 47.
+      - text: 51 bytes, and 43 characters
         correct: true
-        explanation: Forward secrecy protects past sessions (Lecture 11). The static key is the server's identity, though, so with it the attacker can answer new handshakes as the server; rotate the key and update every peer.
-      - text: Nothing at all, because WireGuard rekeys every two minutes
-        explanation: Rekeying protects old traffic; it doesn't protect the identity key. A stolen static key still allows impersonation.
-      - text: Decrypt only the last two minutes of the recording, the current session
-        explanation: Even the last session's keys depended on ephemeral keys that are gone. No recorded session can be decrypted.
+        explanation: 4 + 11 + 4 + 32 = 51 bytes. The SHA-256 hash is 32 bytes whatever the input, and 32 bytes in unpadded Base64 is ⌈32 × 8 / 6⌉ = 43 characters.
 
-  - question: You must connect an office network to a cloud network over the internet, using IPsec with IKEv2. Describe your design, covering the mode, how the gateways authenticate, the algorithms, rekeying and forward secrecy, and what the tunnel does and doesn't protect for the applications that use it.
-    kind: Open-ended
-    answer: "Use ESP in tunnel mode between the two gateways, so every inner IP packet (including its addresses) is encrypted and authenticated, and hosts behind the gateways need no changes. Negotiate IKEv2 (UDP 500, or 4500 through NAT) with a strong, short list of proposals only: an AEAD for ESP and IKE (AES-GCM, or ChaCha20-Poly1305), a modern DH group such as X25519 or a NIST curve, SHA-2-based PRFs; remove legacy options so negotiation can't pick something weak. Authenticate the gateways with certificates (a private CA, signature in the AUTH payload, checked identities); if a PSK must be used, make it a long random value from a CSPRNG, stored as a secret, never a password, since a guessable PSK can be attacked offline. Rekey by policy (time and data volume) with CREATE_CHILD_SA, including a fresh DH so each Child SA has forward secrecy; sequence numbers and anti-replay windows protect against replays, and keys are replaced before counters could wrap. Monitor tunnel state and certificate expiry. The tunnel protects traffic only between the two gateways: it doesn't authenticate individual services or users, so applications keep TLS with normal validation, and access control still applies inside both networks."
-    points:
-      - ESP in tunnel mode between gateways, protecting the whole inner packet
-      - IKEv2 with a short list of strong algorithms (AEAD, modern DH group), no legacy options
-      - Certificate authentication preferred; a PSK only if long and random, because weak PSKs can be guessed offline
-      - Rekeying with CREATE_CHILD_SA and a fresh DH for forward secrecy; anti-replay and counter limits
-      - The tunnel only covers gateway to gateway; keep TLS and access control for applications
+  - question: "A new laptop can't connect to an old appliance: `no matching host key type found. Their offer: ssh-rsa`. What is the best fix?"
+    kind: Application
+    options:
+      - text: Add `HostKeyAlgorithms +ssh-rsa` to the global client config so every connection accepts it
+        explanation: That re-enables SHA-1 signatures for every host. If you need a stopgap, limit it to this one host, and plan the upgrade.
+      - text: Upgrade the appliance to `rsa-sha2-256` or Ed25519; until then allow `ssh-rsa` for that host only
+        correct: true
+        explanation: The RSA key itself is fine; the problem is the SHA-1 signature algorithm (RFC 8332 added the SHA-2 ones). Keep any exception as narrow and short-lived as possible.
+      - text: Generate a new RSA key on the laptop, because the laptop's key is too old
+        explanation: The error is about the server's host key algorithm, not the client's user key.
+      - text: Switch the key exchange to `diffie-hellman-group1-sha1`
+        explanation: The key exchange isn't what failed, and that group is weak and disabled for good reason.
 
-  - question: A consumer VPN advertises "military-grade encryption", "total anonymity" and "safe banking on any Wi-Fi". As the engineer a friend asks for advice, explain what a VPN like this really does protect, what it doesn't, and what the claims hide.
+  - question: Your team is moving 400 servers from "everyone's public key in every `authorized_keys` file, plus trust on first use for host keys" to SSH certificates. Describe the design. Cover the CA keys, what user and host certificates contain and how long they live, how servers and clients are configured to trust them, how someone loses access, and what changes for the "host key changed" warning.
     kind: Open-ended
-    answer: "It builds an encrypted, authenticated tunnel (for example WireGuard or IPsec, with an AEAD such as ChaCha20-Poly1305 or AES-GCM) from the device to the provider's gateway, so the local Wi-Fi operator and the ISP can no longer read or change traffic and see only that a VPN is used, the gateway's address, and the size and timing of packets. 'Military-grade encryption' just means standard algorithms; the same AEADs protect ordinary HTTPS. The tunnel ends at the provider, which decrypts everything and sees all destinations and any unencrypted content, so trust moves from the ISP to the VPN provider: their logging policy and honesty matter. It isn't anonymity: websites still see logins, cookies and browser fingerprints, and DNS can leak if it isn't routed into the tunnel. Banking was already protected end to end by TLS with certificate validation (Lecture 15); the VPN adds little there and doesn't stop phishing or malware. It is useful on hostile networks and to hide your activity from the local network or ISP, not as a privacy cure-all."
+    answer: "Create two CA key pairs, one for users and one for hosts, kept offline or in a signing service with tight access and an audit log; never on the servers themselves. User certificates: after the user signs in to the signing service (with single sign-on and a second factor), it signs the user's public key with `ssh-keygen -s user_ca -I alice@example.com -n alice -V +8h`, so the certificate holds the key, a key ID for the logs, principals (the login names allowed) and a validity window of hours, optionally with options such as source-address or force-command. Servers trust them with one line, `TrustedUserCAKeys /etc/ssh/user_ca.pub`, and can map principals per role with `AuthorizedPrincipalsFile`; `authorized_keys` files can then be emptied. Host certificates: each server's host key is signed with `-h` by the host CA, with the host names as principals and a longer validity (weeks or months) renewed automatically; clients get one `@cert-authority *.example.com ssh-ed25519 AAAA…` line in `known_hosts` instead of per-host TOFU. Removing access: stop issuing certificates for that person, and their existing one expires within hours; for an urgent case, push the key or certificate into `RevokedKeys` on the servers. There's no chain, so protect and plan rotation of the CA keys themselves (trust old and new CA keys during the switch). The host-key warning: a rebuilt server gets a new host key with a new certificate from the same CA, so clients accept it silently; a key without a valid certificate from the CA is now a real alarm instead of something people learn to click through."
     points:
-      - The tunnel protects the device-to-gateway leg from the local network and ISP; they still see VPN use, the gateway, sizes and timing
-      - '"Military-grade" means standard AEADs that HTTPS also uses'
-      - The provider decrypts everything, so trust moves to the provider
-      - Not anonymity; logins, cookies, fingerprints and DNS leaks still identify you
-      - Banking already relies on TLS end to end; a VPN doesn't stop phishing or malware
+      - Separate user and host CA keys, kept offline or in a controlled signing service
+      - "User certificates: key ID, principals, validity of hours, issued after strong sign-in"
+      - "Trust configuration: `TrustedUserCAKeys` on servers; `@cert-authority` in clients' `known_hosts`"
+      - Access removal by expiry, plus `RevokedKeys` for urgent cases; CA key rotation planned
+      - Rebuilt hosts with new certified keys no longer cause warnings, so a remaining warning is meaningful
+
+  - question: Explain to a new teammate what happens, cryptographically, between typing `ssh deploy@app1` and getting a shell, assuming an Ed25519 user key and `curve25519-sha256`. Cover algorithm negotiation, the key exchange and what the server signs, how the client decides to trust the server, how the user is authenticated, and what protects the data afterwards.
+    kind: Open-ended
+    answer: "After TCP connects, both sides send version strings and a KEXINIT list of supported algorithms; for each category (key exchange, host key, cipher, MAC) the client's first choice that the server also supports is picked, here curve25519-sha256. The client sends an ephemeral X25519 public key; the server replies with its host public key, its own ephemeral X25519 key and a signature, made with its host private key, over the exchange hash H. H is a SHA-256 hash over both version strings, both KEXINIT lists, the host key, both ephemeral keys and the shared secret, so it pins down this exact negotiation. Both sides compute the same X25519 shared secret (Lecture 11); the first H becomes the session ID, and the per-direction encryption and integrity keys are hashed from the shared secret, H and the session ID. The client verifies the signature with the host key and then checks the host key itself: it must match the entry in `known_hosts` (or a host certificate from a trusted CA); on a first connect it shows the SHA-256 fingerprint and asks (trust on first use), and on a mismatch it stops with the host-key-changed warning. Then NEWKEYS switches on encryption. User authentication runs inside: the client (or ssh-agent) signs data that includes the session ID, the user name `deploy` and the Ed25519 public key; the server finds that key in `deploy`'s `authorized_keys` and verifies the signature. Because the session ID is in it, the signature can't be replayed on another connection. Afterwards every packet is protected with an AEAD such as chacha20-poly1305@openssh.com or AES-GCM, the connection layer opens a session channel for the shell, and the connection re-keys after enough data. Because the key exchange was ephemeral, a later theft of the host key or the user key doesn't decrypt recorded sessions."
+    points:
+      - KEXINIT negotiation, with the client's preference order deciding
+      - Ephemeral X25519 exchange; the server signs the exchange hash H with its host key; H becomes the session ID and feeds key derivation
+      - Host key checked against `known_hosts` (TOFU on first connect, a warning on change) or a host certificate
+      - User signs data including the session ID; the server verifies with `authorized_keys`; no secret is sent
+      - AEAD-protected packets, channels and re-keying afterwards, with forward secrecy from the ephemeral exchange

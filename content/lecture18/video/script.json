@@ -1,31 +1,32 @@
 {
-  "title": "Secure Messaging: Signal & MLS",
+  "title": "How VPNs Work: IPsec & WireGuard",
   "chapters": [
     {
       "id": "intro",
-      "title": "The threat model",
+      "title": "What a VPN does",
       "color": "#5cc8e0"
     },
     {
-      "id": "x3dh",
-      "title": "Starting a conversation",
-      "color": "#f08a4b"
-    },
-    {
-      "id": "ratchet",
-      "title": "The double ratchet",
-      "color": "#f0b349",
+      "id": "ipsec",
+      "title": "IPsec: ESP and IKEv2",
+      "color": "#f08a4b",
       "music": "fault"
     },
     {
-      "id": "trust",
-      "title": "Trust and leaks",
-      "color": "#ee86b4"
+      "id": "wg",
+      "title": "WireGuard",
+      "color": "#a99bf5"
     },
     {
-      "id": "groups",
-      "title": "Groups",
-      "color": "#a99bf5"
+      "id": "java",
+      "title": "WireGuard keys in Java",
+      "color": "#f0b349"
+    },
+    {
+      "id": "limits",
+      "title": "What a VPN doesn't protect",
+      "color": "#ee86b4",
+      "music": "fault"
     },
     {
       "id": "wrap",
@@ -41,219 +42,184 @@
       "title": "Title",
       "beats": [
         {
-          "text": "A chat app relays your messages through its servers. Today: how messengers keep those servers from reading them, even years later."
+          "text": "A VPN promises one thing: your packets cross the internet sealed. Today: how VPNs work, with IPsec and WireGuard.",
+          "tts": "A V P N promises one thing: your packets cross the internet sealed. Today: how V P Ns work, with I P sec and WireGuard.",
+          "hold": 0.8
         }
       ]
     },
     {
-      "id": "threat",
+      "id": "tunnel",
       "chapter": "intro",
-      "title": "The threat model",
+      "title": "A packet inside a packet",
       "beats": [
         {
-          "text": "With plain TLS, a message is encrypted to the server. The server decrypts it, stores it, and could read it.",
-          "tts": "With plain T L S, a message is encrypted to the server. The server decrypts it, stores it, and could read it."
+          "text": "A VPN takes each IP packet your laptop sends, encrypts and authenticates it, and wraps it inside a new outer packet.",
+          "tts": "A V P N takes each I P packet your laptop sends, encrypts and authenticates it, and wraps it inside a new outer packet."
         },
         {
-          "text": "End-to-end encryption treats the server as untrusted. Only the two phones hold the keys; the server just relays ciphertext."
+          "text": "The outer packet travels only between the two tunnel endpoints. The far end checks it, unwraps it, and forwards the original packet."
         },
         {
-          "text": "And we want more than secrecy: old messages stay safe if a phone is stolen later, and new ones become safe again after a break-in."
+          "text": "Your operating system sees the tunnel as a virtual network interface, such as wg0, and routes decide which traffic goes in.",
+          "tts": "Your operating system sees the tunnel as a virtual network interface, such as W G zero, and routes decide which traffic goes in."
+        },
+        {
+          "text": "Site-to-site VPNs join two networks through two gateways. Remote-access VPNs join one device, and usually its user, to a network.",
+          "tts": "Site to site V P Ns join two networks through two gateways. Remote access V P Ns join one device, and usually its user, to a network."
         }
       ]
     },
     {
-      "id": "prekeys",
-      "chapter": "x3dh",
-      "title": "Prekeys",
+      "id": "esp",
+      "chapter": "ipsec",
+      "title": "ESP",
       "beats": [
         {
-          "text": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie–Hellman exchange is impossible.",
-          "tts": "First problem: Alice wants to write to Bob, but Bob's phone is offline. A live Diffie Hellman exchange is impossible."
+          "text": "IPsec protects traffic at the IP layer. Its workhorse is ESP, the Encapsulating Security Payload, from RFC 4303.",
+          "tts": "I P sec protects traffic at the I P layer. Its workhorse is E S P, the Encapsulating Security Payload, from R F C forty-three oh three."
         },
         {
-          "text": "So Bob uploads prekeys in advance: a long-term identity key, a signed prekey, and a batch of one-time prekeys."
+          "text": "Each ESP packet starts with an SPI, naming the security association, and a sequence number. Then the encrypted payload, and an integrity tag.",
+          "tts": "Each E S P packet starts with an S P I, naming the security association, and a sequence number. Then the encrypted payload, and an integrity tag."
         },
         {
-          "text": "Alice fetches Bob's bundle, checks the signature with his identity key, and can start right away."
+          "text": "Modern ESP uses an AEAD such as AES-GCM, with the SPI and sequence number as associated data. Lecture 9's rule applies: never repeat a nonce under one key.",
+          "tts": "Modern E S P uses an A E A D such as A E S G C M, with the S P I and sequence number as associated data. Lecture 9's rule applies: never repeat a nonce under one key."
+        },
+        {
+          "text": "Tunnel mode protects the whole inner packet behind a new outer header. Transport mode keeps the original header and protects only the payload."
         }
       ]
     },
     {
-      "id": "x3dh",
-      "chapter": "x3dh",
-      "title": "X3DH",
+      "id": "ike",
+      "chapter": "ipsec",
+      "title": "IKEv2",
       "beats": [
         {
-          "text": "This handshake is X3DH. Alice makes a fresh ephemeral key, and runs up to four X25519 exchanges.",
-          "tts": "This handshake is X 3 D H. Alice makes a fresh ephemeral key, and runs up to four X twenty-five five nineteen exchanges."
+          "text": "Where do the ESP keys come from? IKEv2 negotiates them, in two exchanges.",
+          "tts": "Where do the E S P keys come from? I K E version 2 negotiates them, in two exchanges."
         },
         {
-          "text": "Her identity key with Bob's signed prekey, and her ephemeral key with Bob's identity key: together they authenticate both sides."
+          "text": "IKE_SA_INIT: algorithm proposals, Diffie–Hellman public values and nonces, in the clear. Both sides derive keys, as in Lecture 11.",
+          "tts": "I K E S A init: algorithm proposals, Diffie Hellman public values and nonces, in the clear. Both sides derive keys, as in Lecture 11."
         },
         {
-          "text": "Her ephemeral key with the signed prekey, and with a one-time prekey: those add forward secrecy."
+          "text": "IKE_AUTH, now encrypted: identities and proof. Either a signature with a certificate, as in Lecture 16, or a MAC keyed with a pre-shared key.",
+          "tts": "I K E auth, now encrypted: identities and proof. Either a signature with a certificate, as in Lecture 16, or a mack keyed with a pre-shared key."
         },
         {
-          "text": "A KDF over all four outputs gives the shared key. Bob computes the same one when he comes online.",
-          "tts": "A K D F over all four outputs gives the shared key. Bob computes the same one when he comes online."
+          "text": "It also sets up the first child SA: the actual ESP keys, one security association per direction.",
+          "tts": "It also sets up the first child S A: the actual E S P keys, one security association per direction."
+        },
+        {
+          "text": "Later, CREATE_CHILD_SA rekeys the tunnel, optionally with a fresh Diffie–Hellman for forward secrecy.",
+          "tts": "Later, create child S A rekeys the tunnel, optionally with a fresh Diffie Hellman for forward secrecy."
         }
       ]
     },
     {
-      "id": "chain",
-      "chapter": "ratchet",
-      "title": "The KDF chain",
+      "id": "wgkeys",
+      "chapter": "wg",
+      "title": "Cryptokey routing",
       "beats": [
         {
-          "text": "Now the double ratchet. The first ratchet is a symmetric KDF chain, one step per message.",
-          "tts": "Now the double ratchet. The first ratchet is a symmetric K D F chain, one step per message."
+          "text": "WireGuard starts from a different idea. Each peer has a static Curve25519 key pair, and the public key is its identity.",
+          "tts": "WireGuard starts from a different idea. Each peer has a static Curve twenty-five five nineteen key pair, and the public key is its identity."
         },
         {
-          "text": "From the chain key, HMAC with the byte 1 gives a message key. HMAC with the byte 2 gives the next chain key.",
-          "tts": "From the chain key, H mack with the byte 1 gives a message key. H mack with the byte 2 gives the next chain key."
+          "text": "No certificates and no user names: a peer entry is just a public key and its allowed IPs.",
+          "tts": "No certificates and no user names: a peer entry is just a public key and its allowed I Ps."
         },
         {
-          "text": "The message key encrypts one message, then it's deleted. So is the old chain key."
+          "text": "Sending: the destination address picks the peer, and the packet is encrypted for that peer's key. This is cryptokey routing."
         },
         {
-          "text": "HMAC is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
-          "tts": "H mack is one-way. A stolen chain key gives future keys of this chain, but never the past ones.",
-          "hold": 0.4
+          "text": "Receiving: after decryption, the inner source address must be in that peer's allowed IPs. Otherwise the packet is dropped.",
+          "tts": "Receiving: after decryption, the inner source address must be in that peer's allowed I Ps. Otherwise the packet is dropped."
+        }
+      ]
+    },
+    {
+      "id": "noise",
+      "chapter": "wg",
+      "title": "The Noise handshake",
+      "beats": [
+        {
+          "text": "The handshake comes from the Noise framework, and takes one round trip: an initiation and a response."
+        },
+        {
+          "text": "The initiator sends a fresh ephemeral key, and its static key encrypted, so an eavesdropper can't see who is connecting."
+        },
+        {
+          "text": "The responder answers with its own ephemeral key. Four X25519 results are mixed: the static keys authenticate, the ephemeral keys give forward secrecy.",
+          "tts": "The responder answers with its own ephemeral key. Four X twenty-five five nineteen results are mixed: the static keys authenticate, the ephemeral keys give forward secrecy."
+        },
+        {
+          "text": "Data then flows under ChaCha20-Poly1305, with a 64-bit counter as the nonce. About every two minutes, a fresh handshake replaces the keys.",
+          "tts": "Data then flows under Cha Cha twenty Poly thirteen oh five, with a 64-bit counter as the nonce. About every two minutes, a fresh handshake replaces the keys."
+        }
+      ]
+    },
+    {
+      "id": "agility",
+      "chapter": "wg",
+      "title": "Simplicity versus agility",
+      "beats": [
+        {
+          "text": "IPsec and TLS negotiate their algorithms. That's agility: replace a weak cipher just by changing configuration.",
+          "tts": "I P sec and T L S negotiate their algorithms. That's agility: replace a weak cipher just by changing configuration."
+        },
+        {
+          "text": "WireGuard negotiates nothing: one fixed suite. If a primitive ever breaks, a new protocol version ships instead."
+        },
+        {
+          "text": "The pay-off: less code, no downgrade attacks, fewer ways to misconfigure. TLS-based VPNs sit on the agility side, and often run on port 443 to get through strict firewalls.",
+          "tts": "The pay-off: less code, no downgrade attacks, fewer ways to misconfigure. T L S based V P Ns sit on the agility side, and often run on port four forty-three to get through strict firewalls."
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "ratchet",
-      "title": "A toy chain in Java",
+      "chapter": "java",
+      "title": "Java",
       "beats": [
         {
-          "text": "In Java, it's two calls to an HmacSHA256 Mac, with different constants.",
-          "tts": "In Java, it's two calls to an H mack S H A two fifty-six Mac, with different constants."
+          "text": "WireGuard keys are plain X25519 keys. In Java, a KeyPairGenerator for X25519 makes a pair.",
+          "tts": "WireGuard keys are plain X twenty-five five nineteen keys. In Java, a Key Pair Generator for X twenty-five five nineteen makes a pair."
         },
         {
-          "text": "Wipe the old chain key, keep the new one, and return the message key. On the JVM, wiping is best effort.",
-          "tts": "Wipe the old chain key, keep the new one, and return the message key. On the J V M, wiping is best effort."
+          "text": "But getEncoded wraps them: the public key is 44 bytes, a 12-byte header and then the key. WireGuard wants only the raw 32 bytes.",
+          "tts": "But get Encoded wraps them: the public key is 44 bytes, a 12-byte header and then the key. WireGuard wants only the raw 32 bytes."
         },
         {
-          "text": "Run it on both sides from the same start key, and both derive the same keys, message after message."
+          "text": "Take the last 32 bytes and encode them with standard Base64: 44 characters, ending in an equals sign.",
+          "tts": "Take the last 32 bytes and encode them with standard base sixty-four: 44 characters, ending in an equals sign."
+        },
+        {
+          "text": "To check, run X25519 on the private key and the base point, 9. That's what wg pubkey computes, and the bytes match.",
+          "tts": "To check, run X twenty-five five nineteen on the private key and the base point, 9. That's what W G pub key computes, and the bytes match.",
+          "hold": 0.8
         }
       ]
     },
     {
-      "id": "dhratchet",
-      "chapter": "ratchet",
-      "title": "The DH ratchet",
+      "id": "limits",
+      "chapter": "limits",
+      "title": "Limits",
       "beats": [
         {
-          "text": "The second ratchet uses Diffie–Hellman. Every message header carries the sender's current ratchet public key.",
-          "tts": "The second ratchet uses Diffie Hellman. Every message header carries the sender's current ratchet public key."
+          "text": "A VPN protects only the leg between the two tunnel endpoints. After the gateway, it's up to TLS.",
+          "tts": "A V P N protects only the leg between the two tunnel endpoints. After the gateway, it's up to T L S."
         },
         {
-          "text": "When the conversation changes direction, the new sender makes a fresh ratchet key pair."
+          "text": "It moves trust: the café Wi-Fi is blind now, but the VPN operator sees everything.",
+          "tts": "It moves trust: the café Wi-Fi is blind now, but the V P N operator sees everything."
         },
         {
-          "text": "The new DH output is mixed into a root key, which starts fresh sending and receiving chains.",
-          "tts": "The new D H output is mixed into a root key, which starts fresh sending and receiving chains."
-        },
-        {
-          "text": "So the symmetric ratchet turns per message, and the DH ratchet turns per round trip.",
-          "tts": "So the symmetric ratchet turns per message, and the D H ratchet turns per round trip."
-        }
-      ]
-    },
-    {
-      "id": "healing",
-      "chapter": "ratchet",
-      "title": "Forward secrecy and healing",
-      "beats": [
-        {
-          "text": "Suppose an attacker copies the keys off Alice's phone once, then leaves."
-        },
-        {
-          "text": "Earlier messages stay safe: their keys were deleted. That's forward secrecy."
-        },
-        {
-          "text": "For a short while, the attacker can follow along: the rest of the current chain, and Bob's reply."
-        },
-        {
-          "text": "Then Alice's phone makes a fresh ratchet key the attacker never saw, and the session heals. That's post-compromise security."
-        },
-        {
-          "text": "Healing needs the attacker to be gone. Malware that stays on the phone keeps reading."
-        }
-      ]
-    },
-    {
-      "id": "order",
-      "chapter": "ratchet",
-      "title": "Out-of-order messages",
-      "beats": [
-        {
-          "text": "Networks reorder messages. Each header carries a message number, so Bob knows message 5 arrived before 3 and 4."
-        },
-        {
-          "text": "He steps the chain forward, and stores the skipped keys for 3 and 4, up to a fixed limit."
-        },
-        {
-          "text": "When they arrive, he uses each stored key once and deletes it."
-        }
-      ]
-    },
-    {
-      "id": "safety",
-      "chapter": "trust",
-      "title": "Safety numbers",
-      "beats": [
-        {
-          "text": "The server hands out identity keys. A malicious server could give Alice its own key instead of Bob's: a man in the middle."
-        },
-        {
-          "text": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a QR code.",
-          "tts": "Safety numbers are a fingerprint of both identity keys. Compare them in person, or scan a Q R code."
-        },
-        {
-          "text": "If a contact's key changes, the app warns you. Usually it's a new phone, but that's also exactly what an attack looks like."
-        }
-      ]
-    },
-    {
-      "id": "leaks",
-      "chapter": "trust",
-      "title": "What isn't hidden",
-      "beats": [
-        {
-          "text": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which IP address.",
-          "tts": "End-to-end encryption hides content, not metadata. The server still sees who talks to whom, when, how much, and from which I P address."
-        },
-        {
-          "text": "Every device has its own keys, and senders encrypt to each one. A forgotten linked laptop is another reader."
-        },
-        {
-          "text": "And a cloud backup encrypted with the provider's key hands the whole history back to the provider."
-        }
-      ]
-    },
-    {
-      "id": "groups",
-      "chapter": "groups",
-      "title": "Sender keys and MLS",
-      "beats": [
-        {
-          "text": "Groups. With sender keys, each member sends a chain key to everyone once, then encrypts each message only once."
-        },
-        {
-          "text": "But sender keys only ratchet forward, so they heal poorly, and removing a member means everyone sends new keys to everyone."
-        },
-        {
-          "text": "MLS, RFC 9420, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch.",
-          "tts": "M L S, R F C ninety-four twenty, puts members at the leaves of a tree of key pairs. The root gives the group's secret for this epoch."
-        },
-        {
-          "text": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the DH ratchet.",
-          "tts": "A member who updates re-keys only its path to the root: about log two of n encryptions, not n. And it heals, like the D H ratchet.",
-          "hold": 0.4
+          "text": "And it doesn't hide that you use a VPN, the size and timing of your traffic, your logins and cookies, or DNS that leaks outside the tunnel.",
+          "tts": "And it doesn't hide that you use a V P N, the size and timing of your traffic, your logins and cookies, or D N S that leaks outside the tunnel."
         }
       ]
     },
@@ -263,14 +229,9 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this when judging 'end-to-end encrypted' claims: ask who holds the keys, and what happens to backups and linked devices."
-        },
-        {
-          "text": "In messengers built on the Signal protocol, and in MLS, the IETF standard for groups.",
-          "tts": "In messengers built on the Signal protocol, and in M L S, the I E T F standard for groups."
-        },
-        {
-          "text": "And when you build chat features: use a vetted library, and keep the server blind."
+          "text": "You'll meet VPNs as corporate remote access, as IPsec links between an office and a cloud network, as WireGuard between servers, and in consumer-VPN marketing.",
+          "tts": "You'll meet V P Ns as corporate remote access, as I P sec links between an office and a cloud network, as WireGuard between servers, and in consumer V P N marketing.",
+          "hold": 1.5
         }
       ]
     },
@@ -280,9 +241,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Prekeys and X3DH start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
-          "tts": "Prekeys and X 3 D H start a chat with someone offline. The double ratchet gives forward secrecy and healing. Verify safety numbers, and remember metadata and backups.",
-          "hold": 1.5
+          "text": "Recap. A VPN is a packet inside a packet. IPsec is ESP plus IKEv2. WireGuard: keys as identity, a Noise handshake, no negotiation. And a VPN moves trust; it doesn't remove it.",
+          "tts": "Recap. A V P N is a packet inside a packet. I P sec is E S P plus I K E version 2. WireGuard: keys as identity, a Noise handshake, no negotiation. And a V P N moves trust; it doesn't remove it.",
+          "hold": 1.0
         }
       ]
     }

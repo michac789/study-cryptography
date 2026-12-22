@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of X.509 certificates, chains and CAs, revocation and Certificate Transparency, the TLS 1.3 handshake, mutual TLS, and TLS in Java.
+description: The curve equation, the point at infinity, adding and doubling points, the order of G, double-and-add, the discrete log and √n, the named curves, the Montgomery ladder and clamping.
 questions:
-  - question: What does an X.509 certificate for a web server essentially state?
+  - question: On an elliptic curve used in crypto, what role does the extra point O (the "point at infinity") play?
     kind: Definition
     options:
-      - text: That the server's traffic is encrypted with the key printed in the certificate
-        explanation: A certificate encrypts nothing. In TLS 1.3 the traffic keys come from the ephemeral key exchange, not from the certificate.
-      - text: That the server's private key is stored safely, as checked by the CA
-        explanation: The private key never leaves the server and isn't in the certificate; the CA doesn't vouch for how it's stored.
-      - text: That a public key belongs to a name, signed by an issuer
+      - text: It is the generator G, the point that every public key is a multiple of
+        explanation: The generator is an ordinary point, such as (5, 1) on the toy curve. O is a separate, extra point.
+      - text: It acts as zero, so P + O = P
         correct: true
-        explanation: The subject and SAN give the name, the public key is included, and the issuer's signature covers all of it, so the binding can't be changed without breaking the signature.
-      - text: That the website is run by an honest, reputable company
-        explanation: A typical web certificate only proves control of the domain name, not anything about the business behind it.
+        explanation: "O is the identity element of point addition. P + (−P) gives a vertical line that never meets the curve again, and the sum is defined to be O."
+      - text: It is the private key, kept secret by its owner
+        explanation: A private key is a number d, not a point. The public key is the point d × G.
+      - text: It marks a point that failed validation
+        explanation: O is a normal member of the group. Validation should still reject O as a public key, but O itself isn't an error marker.
 
-  - question: A browser connects to `https://shop.example.com`. Which certificate field must contain that name for the host-name check to pass?
+  - question: G = (5, 1) is on the toy curve y² = x³ + 2x + 2 mod 17. Which point is −G, the mirror image of G?
+    kind: Application
+    options:
+      - text: (−5, −1)
+        explanation: Coordinates live mod 17, so they are always 0 to 16. Only y changes sign, and −1 is written as 16.
+      - text: (12, 1)
+        explanation: The mirror image keeps x and negates y, not the other way round.
+      - text: (5, 16)
+        correct: true
+        explanation: "−(x, y) = (x, p − y) = (5, 17 − 1). It's also 18G: since G has order 19, 18G + G = O."
+      - text: (1, 5)
+        explanation: Swapping the coordinates gives a different point that isn't on the curve (5² = 25 ≡ 8, but 1³ + 2 + 2 = 5).
+
+  - question: The doubling formula needs to divide by 2 mod 17. As in Lecture 12, dividing means multiplying by an inverse. What is 2⁻¹ mod 17?
+    kind: Calculation
+    options:
+      - text: "9"
+        correct: true
+        explanation: "2 · 9 = 18 ≡ 1 (mod 17), so multiplying by 9 is the same as dividing by 2. In Java: `BigInteger.TWO.modInverse(BigInteger.valueOf(17))`."
+      - text: "8.5"
+        explanation: Mod p there are no fractions; the inverse is the whole number that multiplies with 2 to give 1.
+      - text: "15"
+        explanation: 15 ≡ −2, the negative of 2, not its inverse. 2 · 15 = 30 ≡ 13.
+      - text: "1"
+        explanation: 2 · 1 = 2, not 1.
+
+  - question: How does the geometric picture of point doubling (P + P) differ from adding two different points?
     kind: Definition
     options:
-      - text: The Subject Alternative Names (SAN)
+      - text: Doubling reflects P over the y-axis
+        explanation: Reflection over the x-axis (flipping y) is the last step of both rules; it doesn't replace the line.
+      - text: Doubling always gives O
+        explanation: Only P + (−P) gives O. 2G on the toy curve is (6, 3).
+      - text: Doubling multiplies both coordinates by 2 mod p
+        explanation: Point arithmetic isn't coordinate-wise. 2 · (5, 1) = (10, 2) isn't even on the toy curve.
+      - text: It uses the tangent line at P, not a chord
         correct: true
-        explanation: Clients match the requested host against the DNS names in the SAN extension. Modern clients ignore the subject's CN when matching.
-      - text: The issuer's common name (CN)
-        explanation: The issuer names the CA that signed the certificate, not the server.
-      - text: The serial number
-        explanation: The serial number identifies the certificate to its CA (for revocation, for example); it isn't a name.
-      - text: The key usage extension
-        explanation: Key usage says what the key may be used for, such as digital signatures, not which host it's for.
+        explanation: "With only one point there's no chord; the tangent's slope comes from the curve equation. For G = (5, 1) it's 77/2 ≡ 13 (mod 17), giving 2G = (6, 3)."
 
-  - question: Why does a client trust a server's leaf certificate it has never seen before?
+  - question: On the toy curve, G has order 19 and 2G = (6, 3). What is 21G?
+    kind: Calculation
+    options:
+      - text: O
+        explanation: 19G is O. 21G is two steps further.
+      - text: (6, 3)
+        correct: true
+        explanation: "The numbers multiplying G work mod the order: 21 ≡ 2 (mod 19), so 21G = 19G + 2G = O + 2G = (6, 3)."
+      - text: (5, 1)
+        explanation: That's G, which equals 20G. 21G is one more step.
+      - text: It isn't defined, because 21 is larger than the number of points
+        explanation: Any integer multiple is defined; you just reduce the number mod n.
+
+  - question: Double-and-add is Lecture 11's square-and-multiply on a curve. It computes 6G, with 6 = 110 in binary, reading the bits from the top. Which sequence of points does it produce?
+    kind: Application
+    options:
+      - text: G, 2G, 4G, 6G
+        explanation: Doubling 2G gives 4G, but the second bit is 1, so an "add G" comes first, giving 3G, then the final doubling gives 6G.
+      - text: G, 2G, 3G, 4G, 5G, 6G
+        explanation: That's repeated addition, which takes n − 1 steps and is hopeless for 256-bit keys.
+      - text: G, 2G, 3G, 6G
+        correct: true
+        explanation: "Bit 1: start at G. Bit 1: double to 2G, add to 3G. Bit 0: double to 6G. Three operations instead of five; squaring became doubling and multiplying became adding G."
+      - text: 6G directly, from a lookup table of all multiples
+        explanation: A table of every multiple is impossible for real curves (about 2²⁵⁶ entries).
+
+  - question: Why do the best known attacks on a good 256-bit curve take about 2¹²⁸ steps rather than 2²⁵⁶?
     kind: Definition
     options:
-      - text: Because the leaf's own signature checks out against the leaf's own public key
-        explanation: That's what a self-signed certificate does, and anyone can make one. It proves nothing about who issued it.
-      - text: Because the server's IP address belongs to the domain
-        explanation: IP ownership isn't part of path validation. The client checks signatures, dates, CA flags and names.
-      - text: Because the CA keeps an online copy of every certificate for the client to compare
-        explanation: Clients don't fetch a copy to compare. They verify signatures offline, up to a root they already hold.
-      - text: Because a chain of signatures leads from the leaf to a root in its trust store
+      - text: "A collision search: a repeat among n points comes after about √n tries"
         correct: true
-        explanation: The intermediate signs the leaf and the root signs the intermediate. The client verifies each signature, checks the dates and CA flags, and needs the root to be one it already trusts.
+        explanation: "It's the birthday bound from Lecture 3. Once aG + bQ = a′G + b′Q, d = (a − a′)/(b′ − b) mod n; on the toy curve 2G + 3Q = 16G + Q = (3, 1) gives d = 7. With n ≈ 2²⁵⁶ that's about 2¹²⁸ steps."
+      - text: Because only the low 128 bits of the private key are random
+        explanation: All of d's bits are random; the speed-up comes from the collision search, not from a short key.
+      - text: Because double-and-add takes 128 additions for a 256-bit key
+        explanation: That's the cost of the easy direction, computing d × G, not of undoing it.
+      - text: Because the Montgomery ladder lets an attacker try two candidate keys for the price of one
+        explanation: The ladder is about constant-time computation of d × G; it doesn't help an attacker.
 
-  - question: Which statement about a root CA certificate is correct?
+  - question: Which named curve do Bitcoin and Ethereum use for their signatures?
     kind: Definition
     options:
-      - text: It is sent by every server during the handshake, so the client can download it
-        explanation: The client must already have the root; a root that only arrives from the server could come from an attacker. Servers send the leaf and intermediates.
-      - text: It is self-signed and trusted because it is in the client's trust store
+      - text: P-256 (secp256r1)
+        explanation: P-256 is the NIST curve used for JWT `ES256` and much else, but not by these blockchains.
+      - text: Curve25519
+        explanation: Curve25519 (in Montgomery form) is used for X25519 key exchange.
+      - text: edwards25519
+        explanation: That's the Edwards form behind Ed25519 signatures.
+      - text: secp256k1
         correct: true
-        explanation: Nothing signs a root except itself. It's trusted because the OS, browser or JDK (`cacerts`) ships it, and it usually stays offline, signing intermediates.
-      - text: "It is the same as the server's leaf certificate, with `CA: true` added"
-        explanation: A root names a CA, not a server, and it has its own key pair.
-      - text: It must be renewed every few weeks, like a leaf certificate
-        explanation: Roots are long-lived. Short lifetimes are a recommendation for leaf certificates.
+        explanation: "Both sign transactions with ECDSA on secp256k1, y² = x³ + 7. A stock JDK 21 doesn't support that curve; Bouncy Castle does."
 
-  - question: What is OCSP stapling?
+  - question: Why does X25519's Montgomery ladder do one point addition and one doubling for every bit of the private key, whatever the bit is?
     kind: Definition
     options:
-      - text: The CA staples a list of all revoked serial numbers to every certificate it issues
-        explanation: That describes a CRL, which is published separately, not attached to certificates.
-      - text: The client sends the certificate to the CA and waits for an answer before connecting
-        explanation: That's plain OCSP. It adds a round trip and tells the CA which sites the client visits.
-      - text: The server includes a fresh, CA-signed revocation status in its handshake
+      - text: Because x-only arithmetic needs twice as many steps as full arithmetic
+        explanation: x-only formulas are actually cheap; the fixed pattern is about not leaking the bits.
+      - text: To make the result different for each run, like a random nonce
+        explanation: The result is deterministic; the same key and point always give the same output.
+      - text: So 0 and 1 bits cost the same, and timing can't reveal them
         correct: true
-        explanation: The client gets the CA's signed answer without contacting the CA itself, and can check its signature and time.
-      - text: Two certificates are joined so that a site can use two CAs at once
-        explanation: There's no such mechanism. A server presents one chain per handshake.
+        explanation: "Plain double-and-add only adds for 1 bits, so its timing can leak the key. In the ladder the bit only decides which of R0 and R1 is doubled, and the code swaps them with an XOR mask instead of an if."
+      - text: Because Curve25519 has no point at infinity
+        explanation: It does have one; the ladder simply never needs a special case for it in normal use.
 
-  - question: What does Certificate Transparency (CT) achieve?
+  - question: X25519 clamps its 32 random private-key bytes. What does clearing the low three bits achieve?
     kind: Definition
     options:
-      - text: Mis-issued certificates become publicly visible, so domain owners can spot them
+      - text: It makes the key shorter, so the ladder runs faster
+        explanation: The key length is fixed by other clamping steps (bit 255 cleared, bit 254 set); the low bits don't change the length.
+      - text: The key becomes a multiple of 8, wiping out small-order parts of a point
         correct: true
-        explanation: CAs submit every certificate to append-only public logs, and major browsers require proof of logging. CT doesn't stop a bad certificate from being issued; it makes it detectable.
-      - text: Certificates are encrypted in transit, so only the intended client can read them
-        explanation: Certificates are public by design. CT makes them even more public.
-      - text: Revoked certificates are deleted from every client automatically
-        explanation: CT logs are append-only; nothing is ever deleted, and they aren't a revocation system.
-      - text: The private key is published, so anyone can check the server's signatures
-        explanation: Publishing a private key would let anyone impersonate the server. Signatures are checked with the public key.
-
-  - question: In the TLS 1.3 handshake, what does the server's CertificateVerify message prove?
-    kind: Definition
-    options:
-      - text: That the certificate chain leads to a trusted root
-        explanation: The client works that out itself, by validating the Certificate message.
-      - text: That the handshake keys were derived correctly from the shared secret with HKDF
-        explanation: Finished confirms both sides have the same keys and transcript; CertificateVerify is about the server's identity.
-      - text: That the client's random value was unique
-        explanation: Nothing in the handshake proves uniqueness of the random value.
-      - text: That the server holds the certificate's private key and signed this handshake
-        correct: true
-        explanation: It's a signature (Lecture 13) over a hash of the handshake so far, key shares included, made with the private key that matches the certificate.
-
-  - question: In a full TLS 1.3 handshake, which part gives the session forward secrecy?
-    kind: Definition
-    options:
-      - text: The certificate's long-lived RSA or ECDSA key encrypts the session key
-        explanation: That's RSA key transport, which TLS 1.3 removed precisely because a later leak of that key decrypts recorded sessions (Lecture 12).
-      - text: Fresh ephemeral key shares (for example X25519), deleted afterwards
-        correct: true
-        explanation: As in Lecture 11, a later leak of the server's long-term key reveals no past session, because that key only signs; it never decrypts traffic. (A resumption that uses only a pre-shared key, with no fresh key share, adds no new forward secrecy.)
-      - text: The Finished message, which is an HMAC over the transcript
-        explanation: Finished proves the handshake wasn't altered. It doesn't decide which keys protect the traffic.
-      - text: OCSP stapling, which proves the certificate wasn't revoked
-        explanation: Revocation status has nothing to do with whether old sessions can be decrypted.
-
-  - question: What does mutual TLS (mTLS) add to a normal TLS handshake?
-    kind: Definition
-    options:
-      - text: A second encryption layer, so the data is encrypted twice
-        explanation: There's still one AEAD record layer. mTLS adds authentication, not encryption.
-      - text: The client and server swap roles halfway through the handshake
-        explanation: Roles don't change. The server simply asks the client to authenticate too.
-      - text: The server sends a CertificateRequest, and the client proves itself with its own Certificate and CertificateVerify
-        correct: true
-        explanation: Now both sides are authenticated. It's typical for service-to-service calls, with certificates from a private CA.
-      - text: The client sends its password inside the handshake instead of over HTTP
-        explanation: mTLS uses a client certificate and private key, not a password.
-
-  - question: "True or false: in Java 21, `HttpClient.newHttpClient()` checks that the server's certificate is valid for the host name in the URL."
-    kind: True / False
-    options:
-      - text: True, because the default HttpClient validates the chain against the JDK trust store and checks the host name against the SAN
-        correct: true
-        explanation: For public sites the default is right; the bugs come from code that turns these checks off. A raw `SSLSocket` is different and needs `setEndpointIdentificationAlgorithm("HTTPS")`.
-      - text: False, because host names are only checked by browsers, never by Java libraries
-        explanation: Java's HttpClient and HttpsURLConnection both verify host names by default.
-      - text: False, because you must pass a custom TrustManager to enable any checks
-        explanation: With no custom TrustManager, the JDK's default one validates against `cacerts`.
-      - text: True, but only if the URL uses an IP address instead of a name
-        explanation: Names are checked either way; an IP address must appear as an IP entry in the SAN.
+        explanation: "Curve25519 has 8 × ℓ points (ℓ a large prime), so it has tiny subgroups of order dividing 8. Multiplying by a multiple of 8 sends any such part to O."
+      - text: It turns the key into a valid point on the curve
+        explanation: The private key is a number, not a point; clamping changes its bits, not its type.
+      - text: It hides the key's value from timing attacks on the ladder by randomising its lowest bits
+        explanation: Constant time comes from the ladder and its swap; clamping is about small subgroups and a fixed key length.

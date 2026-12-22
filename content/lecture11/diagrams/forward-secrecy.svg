@@ -1,0 +1,52 @@
+<svg viewBox="0 0 640 250">
+  <path class="ln" d="M 110 22 H 600" marker-end="url(#ar)"/>
+  <text x="110" y="14" class="s">today: sessions 1 to 5, all recorded</text>
+  <text x="630" y="26" text-anchor="end" class="s">time</text>
+  <text x="10" y="56" class="h bd">Static key</text>
+  <text x="10" y="72" class="s">one key pair</text>
+  <text x="10" y="86" class="s">for years</text>
+  <text x="10" y="150" class="h gd">Ephemeral</text>
+  <text x="10" y="166" class="s">a fresh pair</text>
+  <text x="10" y="180" class="s">per session</text>
+  <rect class="r" x="110" y="44" width="72" height="44" rx="5"/>
+  <text x="146" y="62" text-anchor="middle" class="s">session 1</text>
+  <text x="146" y="80" text-anchor="middle" class="s bd">opened later</text>
+  <rect class="g" x="110" y="138" width="72" height="44" rx="5"/>
+  <text x="146" y="156" text-anchor="middle" class="s">session 1</text>
+  <text x="146" y="174" text-anchor="middle" class="s">key deleted</text>
+  <rect class="r" x="192" y="44" width="72" height="44" rx="5"/>
+  <text x="228" y="62" text-anchor="middle" class="s">session 2</text>
+  <text x="228" y="80" text-anchor="middle" class="s bd">opened later</text>
+  <rect class="g" x="192" y="138" width="72" height="44" rx="5"/>
+  <text x="228" y="156" text-anchor="middle" class="s">session 2</text>
+  <text x="228" y="174" text-anchor="middle" class="s">key deleted</text>
+  <rect class="r" x="274" y="44" width="72" height="44" rx="5"/>
+  <text x="310" y="62" text-anchor="middle" class="s">session 3</text>
+  <text x="310" y="80" text-anchor="middle" class="s bd">opened later</text>
+  <rect class="g" x="274" y="138" width="72" height="44" rx="5"/>
+  <text x="310" y="156" text-anchor="middle" class="s">session 3</text>
+  <text x="310" y="174" text-anchor="middle" class="s">key deleted</text>
+  <rect class="r" x="356" y="44" width="72" height="44" rx="5"/>
+  <text x="392" y="62" text-anchor="middle" class="s">session 4</text>
+  <text x="392" y="80" text-anchor="middle" class="s bd">opened later</text>
+  <rect class="g" x="356" y="138" width="72" height="44" rx="5"/>
+  <text x="392" y="156" text-anchor="middle" class="s">session 4</text>
+  <text x="392" y="174" text-anchor="middle" class="s">key deleted</text>
+  <rect class="r" x="438" y="44" width="72" height="44" rx="5"/>
+  <text x="474" y="62" text-anchor="middle" class="s">session 5</text>
+  <text x="474" y="80" text-anchor="middle" class="s bd">opened later</text>
+  <rect class="g" x="438" y="138" width="72" height="44" rx="5"/>
+  <text x="474" y="156" text-anchor="middle" class="s">session 5</text>
+  <text x="474" y="174" text-anchor="middle" class="s">key deleted</text>
+  <path class="ln rl" d="M 520 66 H 538"/>
+  <rect class="r" x="540" y="44" width="96" height="44" rx="5"/>
+  <text x="588" y="62" text-anchor="middle" class="h">years later</text>
+  <text x="588" y="80" text-anchor="middle" class="s">the key leaks</text>
+  <rect class="y" x="540" y="138" width="96" height="44" rx="5"/>
+  <text x="588" y="156" text-anchor="middle" class="h">years later</text>
+  <text x="588" y="174" text-anchor="middle" class="s">long-term leaks</text>
+  <text x="320" y="110" text-anchor="middle" class="s">the leaked key recomputes every recorded session's key: <tspan class="bd">no forward secrecy</tspan></text>
+  <text x="320" y="204" text-anchor="middle" class="s">the session keys are gone; the long-term key only authenticated: <tspan class="gd">forward secrecy</tspan></text>
+  <rect class="za" x="10" y="218" width="620" height="26" rx="6"/>
+  <text x="320" y="235" text-anchor="middle" class="s">TLS 1.3: certificate handshakes always use ephemeral (EC)DH</text>
+</svg>

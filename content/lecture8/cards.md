@@ -1,69 +1,92 @@
-<!-- Lecture 8: Stream Ciphers -->
-# From Pad to Stream
-## From One-Time Pad to Stream Cipher
-- The **one-time pad** (Lecture 1) XORs the message with truly random bytes used once, but the pad must be **as long as the message**
-- A **stream cipher** takes a short **key** (e.g. 32 bytes) plus a **nonce** and generates as many pseudo-random **keystream** bytes as needed
-- Encrypt: **C = P ⊕ keystream**; decrypt: **P = C ⊕ keystream** (the same keystream XORed twice cancels); ciphertext length = plaintext length
-- The cipher's one promise: **without the key, nobody can predict the keystream** or tell it from random bytes
-![A key and a nonce feed a generator that outputs keystream bytes; plaintext XOR keystream gives ciphertext](diagrams/stream-xor.svg)
+<!-- Lecture 8: Inside AES -->
+# AES at a Glance
+## The State and the Rounds
+- Lecture 7 used AES as a black box: a **keyed permutation** of one 16-byte block, with an inverse. Here we open it
+- The 16 bytes form the **state**, a 4×4 grid filled **column by column**: byte i goes to row i mod 4, column i / 4 (rounded down)
+- First XOR **round key 0**; then every round runs **SubBytes → ShiftRows → MixColumns → AddRoundKey**, and the **last round skips MixColumns**
+- Why skip it: MixColumns is **linear** (it respects XOR: f(a ⊕ b) = f(a) ⊕ f(b)) and uses no key, so right before the final key XOR anyone could undo it (it adds no security there); leaving it out also lets decryption mirror encryption step for step
+- Why more rounds for longer keys: a 256-bit key promises 2²⁵⁶ work instead of 2¹²⁸, so the cipher needs a bigger **security margin**; the known shortcut attacks only break versions with fewer rounds
+| Key | Rounds | Round keys (16 bytes each) |
+|---|---|---|
+| AES-128 | **10** | 11 |
+| AES-192 | **12** | 13 |
+| AES-256 | **14** | 15 |
+![The AES round structure: AddRoundKey with round key 0, then rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, and a last round without MixColumns](diagrams/round-structure.svg)
 
-## The Two-Time Pad
-- Lecture 1's reused pad, now as a **repeated nonce**: same key + same nonce = the same keystream, so **C₁ ⊕ C₂ = P₁ ⊕ P₂** and the key drops out
-- Worked bytes: "attack" and "defend" under keystream `3c a1 5e 92 17 d4` give C₁ = `5d d5 2a f3 74 bf`, C₂ = `58 c4 38 f7 79 b0`; first byte `5d ⊕ 58 = 05 = 'a' ⊕ 'd'`
-- Know or guess one message and one more XOR reveals the other. With none known, **crib-dragging** slides a guessed word along P₁ ⊕ P₂: for "meet me at noon" and "send the money!", the crib " the " at position 4 gives " me a", readable text, so both messages start to leak
-- So **a nonce must never repeat under one key**; and the ciphertext stays malleable, as Lecture 6 showed
-![Two messages encrypted with the same keystream; XORing the two ciphertexts gives the XOR of the plaintexts](diagrams/two-time-pad.svg)
-
-# RC4
-## RC4: Simple, Popular, Broken
-- State: a **permutation of the 256 byte values** plus two indexes i and j; the key setup (KSA) starts from 0, 1, …, 255 and **swaps** entries steered by the key bytes
-- Each output step (PRGA): i = i + 1, j = j + S[i], **swap S[i] and S[j]**, output S[S[i] + S[j]] (all mod 256): a few lines, fast in software, so it was everywhere (WEP Wi-Fi, early TLS)
-- **Biased:** the 2nd output byte is 0 with probability ≈ **2/256**, twice the fair 1/256 (our simulation over 10⁶ random keys: 1.98/256); a secret encrypted many times leaks by counting
-- WEP glued a short IV onto the key and its keys were recovered from captured packets; biases broke RC4 in TLS; **RFC 7465 bans RC4 in TLS**: don't use it anywhere
-
-# ChaCha20
-## The ChaCha20 State
-- RFC 8439: each 64-byte keystream block starts from a **4×4 grid of 32-bit words**
-- **Little-endian:** the first byte goes into the lowest 8 bits of the word, so bytes `65 78 70 61` ("expa") become `0x61707865`
-- Words 0–3 (the top row): the constants **"expand 32-byte k"**, read little-endian
-- Words 4–11: the **256-bit key**; word 12: the **32-bit block counter**; words 13–15: the **96-bit nonce** (all little-endian: key bytes `00 01 02 03` → `0x03020100`)
-![The ChaCha20 state grid: constants, eight key words, the counter and three nonce words](diagrams/chacha-state.svg)
-
-## The Quarter-Round and 20 Rounds
-- **QR(a, b, c, d)** uses only **ARX**: add mod 2³², rotate left, XOR: `a += b; d ^= a; d <<<= 16; c += d; b ^= c; b <<<= 12;` then the same with rotations **8** and **7**
-- RFC 8439 §2.1.1: QR(`11111111`, `01020304`, `9b8d6f43`, `01234567`) → `ea2a92f4 cb1cf8ce 4581472e 5881c4bb` (first step: `11111111 + 01020304 = 12131415`)
-- **Why ARX:** addition's carries give the non-linear mixing; all three are cheap on every CPU, need **no lookup tables**, and take the same time whatever the data (constant time)
-- **Column round** QR(0,4,8,12) QR(1,5,9,13) QR(2,6,10,14) QR(3,7,11,15), then **diagonal round** QR(0,5,10,15) QR(1,6,11,12) QR(2,7,8,13) QR(3,4,9,14); **10 double rounds = 20 rounds**
-![Column round and diagonal round on the 4 by 4 grid, and the quarter-round steps](diagrams/chacha-rounds.svg)
-
-## The Add-Back and the Limits
-- After 20 rounds, **add the original input state** word by word (mod 2³²); serialize the 16 words little-endian → **64 keystream bytes** (RFC 8439 §2.3.2 example: `10 f1 e7 e4 …`)
-- **Why:** every round step can be undone and the **key sits in the state**; without the add-back, one keystream block would run backwards to the key. With it, undoing needs the input, which contains the key: the same idea as **SHA-256's feed-forward** (Lecture 4)
-- Next block: **counter + 1** (blocks are independent, so they run in parallel and allow random access)
-- Limits: **2³² blocks × 64 B = 2³⁸ B = 256 GB per nonce**; the 96-bit nonce must be unique per key: a counter is safest, random nonces risk a repeat near **2⁴⁸** messages (birthday bound, Lecture 3)
-![Input state goes through 20 rounds, then the input is added back to give 64 keystream bytes](diagrams/add-back.svg)
-
-## Salsa20, XChaCha20 and AES-CTR
-- **Salsa20** is ChaCha's parent (same designer, same ARX idea, rotations 7, 9, 13, 18); ChaCha mixes more per round and replaced it in most uses
-- **XChaCha20:** a **192-bit nonce**; HChaCha20 turns the key + the first 16 nonce bytes into a subkey, then ordinary ChaCha20 runs with the last 8; a repeat needs ≈ 2⁹⁶ messages, so **random nonces are safe** (libsodium has it; the JDK doesn't)
-- **AES-CTR** is a stream cipher too: keystream block i = AES(K, nonce ‖ counter i), with the rules of Lecture 6; the choice comes down to hardware
-| | AES-CTR | ChaCha20 | XChaCha20 |
+## Confusion and Diffusion
+- **Confusion** (Shannon): the link between key and ciphertext is tangled and **non-linear**, so you can't write AES as simple equations and solve for the key
+- **Diffusion:** every input bit affects **many output bits**; after **2 rounds** every output byte depends on every input byte
+- Together they give the avalanche effect of Lecture 3: flip one plaintext bit and about half the ciphertext bits flip
+- One round is weak on its own; 10 rounds, each with its own round key, make AES strong
+| Step | Linear? | Uses the key? | Job |
 |---|---|---|---|
-| Keystream block | 16 B | 64 B | 64 B |
-| Nonce | e.g. 12 B + 4 B counter | 12 B (96 bits) | 24 B (192 bits) |
-| Per-nonce limit | 2³² × 16 B = **64 GB** | 2³² × 64 B = **256 GB** | 256 GB |
-| With AES CPU instructions | **Fastest**, constant time | Fast | Fast |
-| Without them | Slow, or table code that leaks timing | **Fast, constant time** | **Fast, constant time** |
+| **SubBytes** | **No**: the only non-linear step | No | Confusion |
+| **ShiftRows** | Yes | No | Moves bytes into other columns |
+| **MixColumns** | Yes | No | Mixes the 4 bytes of a column |
+| **AddRoundKey** | Yes (XOR) | **Yes** | Brings in the key |
 
-## ChaCha20 in Java
-- Since JDK 11: `Cipher.getInstance("ChaCha20")` with `new ChaCha20ParameterSpec(nonce, counter)`: a 12-byte nonce and the starting block counter
-- Key: `KeyGenerator.getInstance("ChaCha20").generateKey()` (32 bytes); nonce: 12 fresh bytes per message (`SecureRandom` or a counter), sent next to the ciphertext
-- A toy ChaCha20 (quarter-round, 10 double rounds, add-back, XOR) reproduces RFC 8439 §2.4.2 (`6e2e359a…`) byte for byte, identical to the JDK's `Cipher`; real code always uses `Cipher`
-- **Plain ChaCha20 has no integrity**: flipped bits decrypt silently, so add a MAC (Lecture 5) and verify it before decrypting (as with Lecture 6's padding oracle)
+# Inside a Round
+## Bytes as Polynomials: GF(2⁸)
+- A byte's 8 bits are the **coefficients of a polynomial**: `0x57` = 0101 0111 = x⁶ + x⁴ + x² + x + 1 (bit k is the coefficient of xᵏ)
+- **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and a matching multiply form the **field GF(2⁸)**: you can add, multiply and divide, because every non-zero byte has an inverse (which the S-box needs)
+- **xtime** = multiply by x (by `02`): shift left one bit; if bit 7 was set, the x⁸ term is reduced with the AES polynomial x⁸ + x⁴ + x³ + x + 1 (`0x11b`): drop bit 8 and **XOR `0x1b`**. So `57` → `ae` (no overflow), and `ae` → `5c` ⊕ `1b` = `47` (overflow)
+- **Any constant** is a sum of powers of 2: `13` = `10` ⊕ `02` ⊕ `01`, so `57` · `13` = `07` ⊕ `ae` ⊕ `57` = **`fe`** (FIPS 197's own example)
+| ×01 | ×02 | ×04 | ×08 | ×10 |
+|---|---|---|---|---|
+| `57` | `ae` | `47` | `8e` | `07` |
+
+## SubBytes: The S-Box
+- Every byte b is replaced by **S-box[b]**, a fixed 256-entry table, the same for all 16 bytes and all rounds
+- How the table is built: (1) take the **inverse** of b in GF(2⁸), the byte c with b · c = `01` (`00` has none and maps to `00`); (2) apply a fixed **affine map**: XOR the result with its rotations by 1, 2, 3 and 4 bits, then XOR `0x63`
+- Worked: `53` → inverse `ca` (`53` · `ca` = `01`) → affine map → **`ed`**; and `00` → `00` → **`63`**. In the printed table, row 5, column 3 holds `ed`
+- Inversion is very **non-linear**, which makes SubBytes the **only non-linear step**: without it, all of AES would be linear, and a few known plaintext–ciphertext pairs would give equations that reveal the key
+- The affine map breaks the inverse's neat algebra and leaves no fixed point: no byte maps to itself
+
+## ShiftRows: Moving Bytes Between Columns
+- Row r rotates **left by r** bytes: row 0 stays, row 1 moves 1, row 2 moves 2, row 3 moves 3
+- Effect: the 4 bytes of one column land in **4 different columns**, so the next MixColumns mixes bytes that started apart
+- Worked (FIPS 197, round 1): row 1 `ca 53 60 70` → `53 60 70 ca`; the new column 0 is `63 53 e0 8c`
+- Linear and keyless; **InvShiftRows** rotates right by r
+![The 4×4 state filled column by column, and ShiftRows rotating row r left by r](diagrams/shiftrows.svg)
+
+## MixColumns: Matrix Times Column
+- Each column of 4 bytes is multiplied by a fixed matrix, using GF(2⁸) arithmetic (multiply with xtime, add with XOR)
+- Each row of the matrix is the one above it **shifted right by one** (2 3 1 1, then 1 2 3 1, …)
+- Worked (FIPS 197's test column `db 13 53 45`): first byte = 2·`db` ⊕ 3·`13` ⊕ `53` ⊕ `45` = `ad` ⊕ `35` ⊕ `53` ⊕ `45` = **`8e`**; the whole column → `8e 4d a1 bc`
+- Only **×1, ×2, ×3**: ×1 is free, ×2 is one xtime, ×3 = xtime(x) ⊕ x; cheap, yet changing any one input byte changes **all 4** output bytes
+- **Linear over XOR**: Mix(a ⊕ b) = Mix(a) ⊕ Mix(b); it spreads bytes, but only SubBytes stops AES from being solved like equations
+![MixColumns: the fixed matrix times one column gives 8e 4d a1 bc](diagrams/mixcolumns.svg)
+
+## AddRoundKey and the Key Schedule
+- **AddRoundKey** XORs the state with a 16-byte round key; XOR undoes itself, so decryption uses the same step
+- The **key schedule** makes 4-byte words w[0], w[1], …; the first **Nk words are the key** (Nk = 4, 6, 8 for AES-128/192/256)
+- Then **w[i] = w[i−Nk] ⊕ temp**, with temp = w[i−1]; when i mod Nk = 0, temp = **SubWord(RotWord(w[i−1])) ⊕ Rcon**; AES-256 also uses temp = SubWord(w[i−1]) when i mod 8 = 4
+- RotWord rotates the 4 bytes left by one; SubWord runs each byte through the S-box; Rcon = [rc, 00, 00, 00] with rc = `01 02 04 08 10 20 40 80 1b 36` (each the xtime of the one before)
+- Worked, FIPS 197 key `000102…0f`: w[3] = `0c0d0e0f` → RotWord `0d0e0f0c` → SubWord `d7ab76fe` → ⊕ Rcon `d6ab76fe` → ⊕ w[0] `00010203` → **w[4] = `d6aa74fd`**
+| Key | Nk | Words = 4 × (rounds + 1) | Round keys |
+|---|---|---|---|
+| AES-128 | 4 | **44** | 11 |
+| AES-192 | 6 | **52** | 13 |
+| AES-256 | 8 | **60** | 15 |
+![The key-schedule rule: each word is the word four back XOR temp, with RotWord, SubWord and Rcon when i is a multiple of 4](diagrams/key-schedule.svg)
+
+# Decryption
+## Decryption and a Toy AES Check
+- Decryption undoes the steps **in reverse order**, with the round keys **last one first**: AddRoundKey with the last key, then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns** (the final round has no InvMixColumns)
+- InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3; **CTR mode** (Lecture 7) only runs AES forwards, so it never needs any of this
+- A plain-Java toy AES built from these steps matches `Cipher.getInstance("AES/ECB/NoPadding")` on FIPS 197 C.1: key `000102…0f`, plaintext `00112233…ff` → `69c4e0d86a7b0430d8cdb78070b4c55a` (ECB only to test one raw block; Lecture 7)
+- Toy AES is for learning and test vectors; real code always calls `Cipher`
+| Encrypt step | Undone by |
+|---|---|
+| SubBytes | InvSubBytes (the inverse table) |
+| ShiftRows | InvShiftRows (rotate right by r) |
+| MixColumns | InvMixColumns (matrix row `0e 0b 0d 09`) |
+| AddRoundKey | AddRoundKey (the same XOR) |
 
 # In Practice
 ## In Practice
-- **Phones and small chips without AES hardware:** TLS and VPNs often pick ChaCha20 there; servers with AES instructions prefer AES
-- **Random number generators:** the Linux kernel's generator is built on ChaCha20
-- **Code review:** RC4 anywhere, a fixed or reused nonce, a nonce reset to zero on restart, or encryption with no MAC
-- **Legacy formats and protocols:** old Wi-Fi (WEP), old TLS configurations and file formats that still list RC4
+- **"Hardware-accelerated AES"** in CPU specs and benchmarks: AES-NI-style round instructions
+- **Known-answer tests:** checking a crypto provider, a hardware security module or a port against the FIPS 197 vectors (`69c4e0d8…`)
+- **Choosing AES-128 vs AES-256:** 10 vs 14 rounds, so AES-256 costs roughly 40% more per block; both are far beyond brute force
+- **Code review:** a hand-written AES in an app is a red flag; use the platform's `Cipher`
+- **Side channels:** fast software AES looks up tables at secret-dependent positions, and cache timing can reveal key bytes; **AES-NI** (x86) and ARMv8 crypto instructions run rounds in hardware, fast and constant-time, and the JDK uses them automatically

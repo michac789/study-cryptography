@@ -208,7 +208,7 @@
         const p1 = S.pw(1, 'Padding errors', 0.5, 0, back);
         E.arrow(c, [[x + 490, 461], [x + 515, 461], [x + 515, 640], [x + 400, 640]], clamp(p1), { col: C.red, lw: 2.5, a: dimA });
         E.txt(c, 'bad padding ≠ bad MAC', x + 245, 640, { size: 22, w: 700, col: C.red, al: 'center', a: clamp(p1) * dimA });
-        E.chip(c, x + 245, 700, 'a padding oracle (Lecture 6)', { col: C.red, size: 22, a: clamp(p1) * dimA, s: 0.7 + 0.3 * clamp(p1) });
+        E.chip(c, x + 245, 700, 'a padding oracle (Lecture 7)', { col: C.red, size: 22, a: clamp(p1) * dimA, s: 0.7 + 0.3 * clamp(p1) });
         const pl = S.pw(1, 'Lucky thirteen', 0.5);
         E.txt(c, 'Lucky 13: MAC time depends on padding removed', x + 245, 755, { size: 19, w: 600, col: C.dim, al: 'center', a: pl * dimA });
       }
@@ -389,7 +389,7 @@
       // plus and times
       const pX = S.pw(3, 'Plus is', 0.5, 0, back), pT = S.pw(3, 'times multiplies', 0.5, 0, back);
       E.chip(c, 520, 620, '⊕ "plus" = XOR', { col: C.gold, size: 24, a: clamp(pX), s: 0.7 + 0.3 * clamp(pX) });
-      E.chip(c, 1250, 620, '· "times" = multiply 128-bit blocks: GF(2¹²⁸), like Lecture 7\'s GF(2⁸)', { col: C.gold, size: 22, a: clamp(pT), s: 0.7 + 0.3 * clamp(pT) });
+      E.chip(c, 1250, 620, '· "times" = multiply 128-bit blocks: GF(2¹²⁸), like Lecture 8\'s GF(2⁸)', { col: C.gold, size: 22, a: clamp(pT), s: 0.7 + 0.3 * clamp(pT) });
       // the chain
       const p4 = S.pw(3, 'chain', 0.6);
       const CY = 780;
@@ -438,7 +438,7 @@
     draw(c, S) {
       const k = cur(S, 4);
       const p0 = S.p(0, 0.6, 0, back);
-      E.chip(c, 640, 245, 'ChaCha20 (Lecture 8)', { col: C.orange, size: 24, a: clamp(p0) });
+      E.chip(c, 640, 245, 'ChaCha20 (Lecture 6)', { col: C.orange, size: 24, a: clamp(p0) });
       E.txt(c, '+', 960, 246, { size: 34, w: 800, al: 'center', col: C.dim, a: clamp(p0) });
       E.chip(c, 1280, 245, 'Poly1305 (Lecture 5)', { col: C.mint, size: 24, a: clamp(p0) });
       // block 0
@@ -631,7 +631,7 @@
       const p0 = S.p(0, 0.6, 0, back);
       E.chip(c, 960, 238, 'never the same (key, nonce) twice  ·  public is fine  ·  needn\'t be unpredictable', { col: S.col, size: 25, a: clamp(p0) * (k === 0 ? 1 : 0.7), s: 0.7 + 0.3 * p0 });
       const pu = S.pw(0, 'not unpredictable', 0.6) * (1 - S.p(1, 0.6));
-      E.para(c, 'Unique, not unpredictable (Lecture 6).', 560, 400, 1000, { size: 26, w: 600, col: C.ink, a: pu, lh: 1.4 });
+      E.para(c, 'Unique, not unpredictable (Lecture 7).', 560, 400, 1000, { size: 26, w: 600, col: C.ink, a: pu, lh: 1.4 });
       // left: the formula and the worked example
       const p1 = S.p(1, 0.6);
       E.panel(c, 110, 300, 800, 250, { tint: S.col, glow: k === 1 ? S.col : null, glowA: 0.4, a: p1 * (k === 1 ? 1 : 0.7), r: 20 });
@@ -670,7 +670,7 @@
       const pd = S.pw(3, 'in days', 0.5);
       E.txt(c, '10,000 messages/s reach 2³² in ≈ 5 days', 1260, 500, { size: 22, w: 700, col: C.pink, al: 'center', a: pd });
       // options
-      const opts = [['Counter nonce', 'survives restarts, not shared', C.gold, 'counter'], ['Rotate the key', 'before the limit', C.mint, 'rotate'], ['XChaCha20-Poly1305', '192-bit nonce (Lecture 8): random is safe', C.violet, 'X Cha Cha']];
+      const opts = [['Counter nonce', 'survives restarts, not shared', C.gold, 'counter'], ['Rotate the key', 'before the limit', C.mint, 'rotate'], ['XChaCha20-Poly1305', '192-bit nonce (Lecture 6): random is safe', C.violet, 'X Cha Cha']];
       opts.forEach((o, i) => {
         const q = S.pw(4, o[3], 0.5, 0, back);
         if (q <= 0) return;
@@ -690,7 +690,7 @@
     draw(c, S) {
       const k = cur(S, 4);
       const p0 = S.p(0, 0.6, 0, back);
-      E.chip(c, 960, 240, 'secrecy: same keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ (the two-time pad, Lecture 8)', { col: C.cyan, size: 24, a: clamp(p0) * (k === 0 ? 1 : 0.6), s: 0.7 + 0.3 * clamp(p0) });
+      E.chip(c, 960, 240, 'secrecy: same keystream, so c₁ ⊕ c₂ = p₁ ⊕ p₂ (the two-time pad, Lecture 6)', { col: C.cyan, size: 24, a: clamp(p0) * (k === 0 ? 1 : 0.6), s: 0.7 + 0.3 * clamp(p0) });
       // GCM panel
       const p1 = S.pw(0, 'In G C M', 0.6);
       const dl = k >= 2 ? 0.55 : 1;

@@ -69,8 +69,8 @@
    "end": 21.869,
    "beats": [
     {
-     "text": "As Lectures 6 and 8 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
-     "tts": "As Lectures 6 and 8 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
+     "text": "As Lectures 7 and 6 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
+     "tts": "As Lectures 7 and 6 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
      "start": 10.829,
      "dur": 9.34
     }
@@ -90,8 +90,8 @@
      "dur": 7.054
     },
     {
-     "text": "Padding errors then leak: Lecture 6's padding oracle. Lucky 13 even used timing: the MAC check takes slightly more or less time depending on how much padding was removed.",
-     "tts": "Padding errors then leak: Lecture 6's padding oracle. Lucky thirteen even used timing: the mack check takes slightly more or less time depending on how much padding was removed.",
+     "text": "Padding errors then leak: Lecture 7's padding oracle. Lucky 13 even used timing: the MAC check takes slightly more or less time depending on how much padding was removed.",
+     "tts": "Padding errors then leak: Lecture 7's padding oracle. Lucky thirteen even used timing: the mack check takes slightly more or less time depending on how much padding was removed.",
      "start": 30.523,
      "dur": 10.674
     },
@@ -216,8 +216,8 @@
      "dur": 12.849
     },
     {
-     "text": "Plus is XOR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: XOR in a block, multiply by H.",
-     "tts": "Plus is X OR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: X OR in a block, multiply by H.",
+     "text": "Plus is XOR; times multiplies 128-bit blocks, like Lecture 8's bytes. It runs as a chain: XOR in a block, multiply by H.",
+     "tts": "Plus is X OR; times multiplies 128-bit blocks, like Lecture 8's bytes. It runs as a chain: X OR in a block, multiply by H.",
      "start": 164.568,
      "dur": 10.992
     },
@@ -270,8 +270,8 @@
    "end": 272.237,
    "beats": [
     {
-     "text": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for CTR.",
-     "tts": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for C T R.",
+     "text": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 7 showed for CTR.",
+     "tts": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 7 showed for C T R.",
      "start": 226.368,
      "dur": 7.177
     },
@@ -294,8 +294,8 @@
      "dur": 8.621
     },
     {
-     "text": "So use a persistent counter, rotate keys, or XChaCha20-Poly1305's 192-bit nonce from Lecture 8.",
-     "tts": "So use a persistent counter, rotate keys, or X Cha Cha twenty Poly thirteen oh five's 192-bit nonce from Lecture 8.",
+     "text": "So use a persistent counter, rotate keys, or XChaCha20-Poly1305's 192-bit nonce from Lecture 6.",
+     "tts": "So use a persistent counter, rotate keys, or X Cha Cha twenty Poly thirteen oh five's 192-bit nonce from Lecture 6.",
      "start": 262.412,
      "dur": 8.726
     }
@@ -309,8 +309,8 @@
    "end": 308.224,
    "beats": [
     {
-     "text": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In GCM the mask repeats too: XOR the two tags, and the mask cancels.",
-     "tts": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In G C M the mask repeats too: X OR the two tags, and the mask cancels.",
+     "text": "Reuse a nonce, and the keystream repeats: Lecture 6's two-time pad. In GCM the mask repeats too: XOR the two tags, and the mask cancels.",
+     "tts": "Reuse a nonce, and the keystream repeats: Lecture 6's two-time pad. In G C M the mask repeats too: X OR the two tags, and the mask cancels.",
      "start": 273.237,
      "dur": 10.351
     },

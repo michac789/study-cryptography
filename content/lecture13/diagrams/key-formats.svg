@@ -1,0 +1,28 @@
+<svg viewBox="0 0 640 286">
+  <text x="10" y="18" class="h">An X25519 public key, layer by layer</text>
+  <rect class="b" x="10" y="30" width="330" height="244" rx="8"/>
+  <text x="22" y="48" class="s ac">PEM: Base64 of the DER, between labels</text>
+  <rect class="b" x="22" y="56" width="306" height="206" rx="6"/>
+  <text x="34" y="74" class="s ac">DER: binary encoding, 44 bytes</text>
+  <rect class="y" x="34" y="82" width="282" height="104" rx="6"/>
+  <text x="46" y="100" class="h">SPKI (SubjectPublicKeyInfo)</text>
+  <text x="46" y="117" class="s">algorithm ID: OID 1.3.101.110 = X25519</text>
+  <rect class="a" x="46" y="128" width="258" height="44" rx="4"/>
+  <text x="175" y="146" text-anchor="middle" class="h">the key: 32 bytes</text>
+  <text x="175" y="162" text-anchor="middle" class="s">(for RSA: the numbers n and e)</text>
+  <text x="34" y="206" class="s fm">30 2a 30 05 06 03 2b 65 6e 03 21 00</text>
+  <text x="34" y="222" class="s">12 header bytes, the same for every</text>
+  <text x="34" y="238" class="s">X25519 key, then the 32 key bytes</text>
+  <text x="356" y="48" class="s ac">bob-x25519.pub.pem</text>
+  <rect class="b" x="356" y="56" width="274" height="86" rx="6"/>
+  <text x="368" y="78" class="s fm">-----BEGIN PUBLIC KEY-----</text>
+  <text x="368" y="98" class="s fm"><tspan class="ac">MCowBQYDK2VuAyEA</tspan>ATg3b43jvW2m…</text>
+  <text x="368" y="118" class="s fm">-----END PUBLIC KEY-----</text>
+  <text x="368" y="136" class="s">the same 16 characters start every one</text>
+  <text x="356" y="166" class="h">PEM labels</text>
+  <text x="356" y="186" class="s"><tspan class="h">PUBLIC KEY</tspan> = SPKI (X.509)</text>
+  <text x="356" y="204" class="s"><tspan class="h">PRIVATE KEY</tspan> = PKCS #8</text>
+  <text x="356" y="222" class="s"><tspan class="h">ENCRYPTED PRIVATE KEY</tspan> = PKCS #8, encrypted</text>
+  <text x="356" y="240" class="s"><tspan class="h">RSA PRIVATE KEY</tspan> = older PKCS #1:</text>
+  <text x="356" y="256" class="s">convert to PKCS #8 before Java loads it</text>
+</svg>

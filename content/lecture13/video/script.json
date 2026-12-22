@@ -1,31 +1,32 @@
 {
-  "title": "Digital Signatures",
+  "title": "Hybrid Encryption",
   "chapters": [
     {
-      "id": "intro",
-      "title": "Signing without a shared key",
+      "id": "why",
+      "title": "Why hybrid",
       "color": "#5cc8e0"
     },
     {
-      "id": "how",
-      "title": "What a signature proves",
+      "id": "kemdem",
+      "title": "KEM and DEM",
       "color": "#f08a4b"
     },
     {
-      "id": "algos",
-      "title": "RSA-PSS, ECDSA, Ed25519",
-      "color": "#f0b349"
-    },
-    {
-      "id": "nonce",
-      "title": "The ECDSA nonce",
-      "color": "#ee86b4",
+      "id": "hpke",
+      "title": "HPKE",
+      "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "jwt",
-      "title": "JWT pitfalls",
-      "color": "#a99bf5"
+      "id": "envelope",
+      "title": "Envelopes and recipients",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "formats",
+      "title": "Key formats and sizes",
+      "color": "#a99bf5",
+      "music": "fault"
     },
     {
       "id": "wrap",
@@ -37,264 +38,301 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "why",
       "title": "Title",
       "beats": [
         {
-          "text": "A MAC proves a message wasn't changed, but only to someone who shares the key.",
-          "tts": "A mack proves a message wasn't changed, but only to someone who shares the key."
-        },
-        {
-          "text": "A digital signature needs no shared secret: a private key signs, and anyone with the public key checks."
+          "text": "Public-key crypto locks a small key for someone; fast symmetric crypto locks the data. That's hybrid encryption.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "keys",
-      "chapter": "intro",
-      "title": "One key signs, everyone verifies",
+      "id": "problem",
+      "chapter": "why",
+      "title": "Public-key crypto is slow and small",
       "beats": [
         {
-          "text": "Alice generates a key pair. She keeps the private key, and publishes the public key."
+          "text": "RSA, from Lecture 12, takes at most 318 bytes per operation, with a 3072-bit key.",
+          "tts": "R S A, from Lecture 12, takes at most 318 bytes per operation, with a 3072-bit key."
         },
         {
-          "text": "Signing her message with the private key gives a signature."
+          "text": "And it's slow: on one laptop, an RSA private-key operation took about 1.6 milliseconds, while AES-GCM ran at about 7 gigabytes a second.",
+          "tts": "And it's slow: on one laptop, an R S A private-key operation took about 1 point 6 milliseconds, while A E S G C M ran at about 7 gigabytes a second."
         },
         {
-          "text": "Anyone can verify: message, signature and public key go in; yes or no comes out."
-        },
-        {
-          "text": "The public key only checks. Nobody can sign with it."
+          "text": "X25519, from Lecture 11, is fast, but it doesn't encrypt at all. It only agrees a 32-byte secret.",
+          "tts": "X twenty-five five nineteen, from Lecture 11, is fast, but it doesn't encrypt at all. It only agrees a 32-byte secret.",
+          "hold": 0.2
         }
       ]
     },
     {
-      "id": "tamper",
-      "chapter": "how",
-      "title": "Change one bit, and it fails",
+      "id": "idea",
+      "chapter": "why",
+      "title": "The hybrid idea",
       "beats": [
         {
-          "text": "Bob receives pay Bob 10, with Alice's signature. It verifies."
+          "text": "So split the work. Public-key crypto handles one small thing: a fresh, random 32-byte key."
         },
         {
-          "text": "Mallory changes it to pay Bob 90. Verification fails, and without the private key she can't sign again."
-        },
-        {
-          "text": "Every scheme signs a hash of the message, so the hash must resist collisions."
+          "text": "An AEAD, from Lecture 9, uses that key to encrypt the data, at any size, and to detect tampering. The key is used once, then thrown away.",
+          "tts": "An A E A D, from Lecture 9, uses that key to encrypt the data, at any size, and to detect tampering. The key is used once, then thrown away.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "vsmac",
-      "chapter": "how",
-      "title": "Signatures vs MACs",
+      "id": "kemdem",
+      "chapter": "kemdem",
+      "title": "KEM and DEM",
       "beats": [
         {
-          "text": "With a MAC, both sides hold the same key, so every verifier can also forge.",
-          "tts": "With a mack, both sides hold the same key, so every verifier can also forge."
+          "text": "This split has a name. A KEM, a key encapsulation mechanism, takes the recipient's public key.",
+          "tts": "This split has a name. A kem, a key encapsulation mechanism, takes the recipient's public key."
         },
         {
-          "text": "With a signature, verifiers hold only the public key. That's non-repudiation: Alice can't claim Bob made it up."
+          "text": "It returns a fresh key K, and an encapsulation: a small blob that only the private key can turn back into K."
         },
         {
-          "text": "The price: signatures are slower and bigger. Between two services that share a key, HMAC is still fine.",
-          "tts": "The price: signatures are slower and bigger. Between two services that share a key, H mack is still fine."
+          "text": "The DEM, a data encapsulation mechanism, is simply an AEAD: it seals the data with K.",
+          "tts": "The dem, a data encapsulation mechanism, is simply an A E A D: it seals the data with K."
+        },
+        {
+          "text": "Send the encapsulation and the ciphertext; K never travels. The recipient decapsulates, gets the same K, and opens the data.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "proves",
-      "chapter": "how",
-      "title": "What it proves, and what it doesn't",
+      "id": "rsawrap",
+      "chapter": "kemdem",
+      "title": "KEM one: RSA key wrapping",
       "beats": [
         {
-          "text": "A valid signature proves one thing: the holder of this private key signed these exact bytes."
+          "text": "The first KEM uses RSA. The sender picks a random AES key, and encrypts it with the recipient's RSA-OAEP public key.",
+          "tts": "The first kem uses R S A. The sender picks a random A E S key, and encrypts it with the recipient's R S A O A E P public key."
         },
         {
-          "text": "Not who holds the key: that needs a public key you trust, or a signed statement binding a name to a key."
+          "text": "That's key wrapping, also called key transport. With RSA-3072, the encapsulation is 384 bytes.",
+          "tts": "That's key wrapping, also called key transport. With R S A 3072, the encapsulation is 384 bytes."
         },
         {
-          "text": "Not when: old messages replay, so sign an expiry too. And it hides nothing: it isn't encryption."
+          "text": "In Java: the RSA cipher in wrap mode, with the explicit OAEP parameters from Lecture 12.",
+          "tts": "In Java: the R S A cipher in wrap mode, with the explicit O A E P parameters from Lecture 12.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "schemes",
-      "chapter": "algos",
-      "title": "Three schemes",
+      "id": "ecdhkem",
+      "chapter": "kemdem",
+      "title": "KEM two: ephemeral Diffie–Hellman",
       "beats": [
         {
-          "text": "Three schemes cover nearly everything."
+          "text": "The second KEM uses Diffie–Hellman. The sender makes a fresh, ephemeral X25519 key pair, just for this message.",
+          "tts": "The second kem uses Diffie Hellman. The sender makes a fresh, ephemeral X twenty-five five nineteen key pair, just for this message."
         },
         {
-          "text": "RSA, with the key pairs from Lecture 12: use PSS padding, which adds a random salt.",
-          "tts": "R S A, with the key pairs from Lecture 12: use P S S padding, which adds a random salt."
+          "text": "It combines its ephemeral private key with the recipient's public key, and HKDF, from Lecture 10, turns the result into K.",
+          "tts": "It combines its ephemeral private key with the recipient's public key, and H K D F, from Lecture 10, turns the result into K."
         },
         {
-          "text": "ECDSA on P-256: small keys, 64-byte signatures, and a random nonce per signature.",
-          "tts": "E C D S A on P two fifty-six: small keys, 64-byte signatures, and a random nonce per signature."
+          "text": "The encapsulation is just the 32-byte ephemeral public key. The recipient combines it with their private key and gets the same K."
         },
         {
-          "text": "Ed25519, RFC 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce.",
-          "tts": "Ed twenty-five five nineteen, R F C 8032: fast, 64-byte signatures, 32-byte public keys, and no random nonce."
-        },
-        {
-          "text": "For new code, prefer Ed25519; use the others when a standard or partner requires them.",
-          "tts": "For new code, prefer Ed twenty-five five nineteen; use the others when a standard or partner requires them."
+          "text": "A catch for both: if the recipient's long-term key leaks later, every old message opens. There's no forward secrecy.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "java",
-      "chapter": "algos",
-      "title": "Signing in Java",
+      "id": "hpkeintro",
+      "chapter": "hpke",
+      "title": "HPKE: the standard recipe",
       "beats": [
         {
-          "text": "In Java it's one class, Signature. Ask for Ed25519 and initSign with the private key.",
-          "tts": "In Java it's one class, Signature. Ask for Ed twenty-five five nineteen, and init sign with the private key."
-        },
-        {
-          "text": "Update with the message; sign returns 64 bytes."
-        },
-        {
-          "text": "To check, initVerify with the public key, update, and verify. It returns a boolean: act on it.",
-          "tts": "To check, init verify with the public key, update, and verify. It returns a boolean: act on it."
-        },
-        {
-          "text": "Change 10 to 90, and verify returns false."
+          "text": "Gluing these parts together yourself is easy to get subtly wrong, so there's a standard: HPKE, RFC 9180. A common suite is X25519, HKDF-SHA256 and AES-128-GCM.",
+          "tts": "Gluing these parts together yourself is easy to get subtly wrong, so there's a standard: H P K E, R F C ninety-one eighty. A common suite is X twenty-five five nineteen, H K D F S H A two fifty-six, and A E S 128 G C M.",
+          "hold": 0.2
         }
       ]
     },
     {
-      "id": "javaother",
-      "chapter": "algos",
-      "title": "ECDSA and RSA-PSS in Java",
+      "id": "hpkesend",
+      "chapter": "hpke",
+      "title": "HPKE, step by step",
       "beats": [
         {
-          "text": "ECDSA is SHA256withECDSA, with a P-256 key from KeyPairGenerator EC.",
-          "tts": "E C D S A is S H A two fifty-six with E C D S A, with a P two fifty-six key from KeyPairGenerator E C."
+          "text": "One: the sender makes an ephemeral key pair. Two: Diffie–Hellman with the recipient's public key gives a 32-byte secret, dh.",
+          "tts": "One: the sender makes an ephemeral key pair. Two: Diffie Hellman with the recipient's public key gives a 32-byte secret, D H."
         },
         {
-          "text": "RSA-PSS needs a PSSParameterSpec: SHA-256, MGF1, 32-byte salt. Without it, sign throws.",
-          "tts": "R S A P S S needs a P S S parameter spec: S H A two fifty-six, M G F one, 32-byte salt. Without it, sign throws."
+          "text": "Three: HKDF turns dh into a shared secret, mixing in both public keys, so it belongs to this exact exchange.",
+          "tts": "Three: H K D F turns D H into a shared secret, mixing in both public keys, so it belongs to this exact exchange."
         },
         {
-          "text": "Sign twice: ECDSA and PSS differ each time; Ed25519 repeats.",
-          "tts": "Sign twice: E C D S A and P S S differ each time; Ed twenty-five five nineteen repeats."
+          "text": "Four, the key schedule: HKDF again, with an info label for your app, gives the AEAD key and a nonce.",
+          "tts": "Four, the key schedule: H K D F again, with an info label for your app, gives the A E A D key and a nonce."
+        },
+        {
+          "text": "Five: seal the message. Send the 32-byte ephemeral public key, the ciphertext, and its 16-byte tag.",
+          "tts": "Five: seal the message. Send the 32-byte ephemeral public key, the ciphertext, and its 16-byte tag.",
+          "hold": 0.2
         }
       ]
     },
     {
-      "id": "nonce",
-      "chapter": "nonce",
-      "title": "ECDSA's fragile nonce",
+      "id": "hpkeopen",
+      "chapter": "hpke",
+      "title": "Opening an HPKE message",
       "beats": [
         {
-          "text": "That ECDSA nonce is a trap. Each signature uses a secret one-time number, k.",
-          "tts": "That E C D S A nonce is a trap. Each signature uses a secret one-time number, k."
+          "text": "The recipient runs Diffie–Hellman with their private key and the ephemeral public key, and gets the same dh.",
+          "tts": "The recipient runs Diffie Hellman with their private key and the ephemeral public key, and gets the same D H."
         },
         {
-          "text": "The signature is a pair, r and s. r comes from k alone; s mixes k, the message hash and the private key."
-        },
-        {
-          "text": "Sign two messages with the same k, and r repeats: two equations, two unknowns."
-        },
-        {
-          "text": "Subtract them and k falls out; the private key follows."
+          "text": "The same HKDF steps give the same key and nonce; the AEAD opens the message, or throws if a bit changed. Overhead: 48 bytes, against 412 for RSA-3072 wrapping.",
+          "tts": "The same H K D F steps give the same key and nonce; the A E A D opens the message, or throws if a bit changed. Overhead: 48 bytes, against 412 for R S A 3072 wrapping.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "console",
-      "chapter": "nonce",
-      "title": "It really happened",
+      "id": "javahpke",
+      "chapter": "hpke",
+      "title": "HPKE's idea in Java",
       "beats": [
         {
-          "text": "The PlayStation 3 signed its software with ECDSA, but used the same k every time.",
-          "tts": "The PlayStation 3 signed its software with E C D S A, but used the same k every time."
+          "text": "JDK 21 has no HPKE API, so here's an illustration of the idea from parts you know. It isn't wire-compatible HPKE.",
+          "tts": "J D K 21 has no H P K E A P I, so here's an illustration of the idea from parts you know. It isn't wire-compatible H P K E."
         },
         {
-          "text": "Researchers computed the signing key from public signatures, and could sign any code."
+          "text": "Make the ephemeral key pair, and run KeyAgreement with the recipient's public key.",
+          "tts": "Make the ephemeral key pair, and run Key Agreement with the recipient's public key."
         },
         {
-          "text": "Wallets with faulty random generators lost Bitcoin the same way."
+          "text": "An HKDF helper built from HMAC, as in Lecture 10, turns the secret, a label and both public keys into 32 bytes of key and 12 of nonce.",
+          "tts": "An H K D F helper built from H MAC, as in Lecture 10, turns the secret, a label and both public keys into 32 bytes of key and 12 of nonce."
         },
         {
-          "text": "The fix: deterministic nonces. RFC 6979 derives k with HMAC from the key and message; Ed25519 hashes a secret with the message.",
-          "tts": "The fix: deterministic nonces. R F C 6979 derives k with H mack from the key and message; Ed twenty-five five nineteen hashes a secret with the message."
-        },
-        {
-          "text": "A different message gives a different nonce, with no random generator to get wrong."
+          "text": "The key is used once, so a derived nonce is safe. Seal with AES-GCM. For real HPKE, use a library such as Tink or Bouncy Castle.",
+          "tts": "The key is used once, so a derived nonce is safe. Seal with A E S G C M. For real H P K E, use a library such as Tink or Bouncy Castle.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "jwt",
-      "chapter": "jwt",
-      "title": "Inside a JWT",
+      "id": "envelope",
+      "chapter": "envelope",
+      "title": "Envelope encryption",
       "beats": [
         {
-          "text": "You'll meet signatures in JWTs: header, payload and signature, base64url-encoded and joined by dots.",
-          "tts": "You'll meet signatures in J W Ts: header, payload and signature, base64 U R L encoded, and joined by dots."
+          "text": "Clouds use a close cousin: envelope encryption. Each file or row gets its own random data key, which encrypts the data."
         },
         {
-          "text": "The header names the algorithm, say RS256; the payload holds claims, like the user and the expiry.",
-          "tts": "The header names the algorithm, say R S two fifty-six; the payload holds claims, like the user and the expiry."
+          "text": "A master key, the key-encryption key, wraps the data key, and the wrapped data key is stored next to the ciphertext."
         },
         {
-          "text": "The signature covers the first two parts. The payload isn't encrypted: anyone can read it."
+          "text": "The master key lives in a KMS or an HSM: a key service or hardware box that never releases the key. Your app only sends it the 32-byte data key.",
+          "tts": "The master key lives in a K M S or an H S M: a key service or hardware box that never releases the key. Your app only sends it the 32-byte data key."
+        },
+        {
+          "text": "Rotating the master key means re-wrapping small keys, not terabytes of data.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "algnone",
-      "chapter": "jwt",
-      "title": "alg: none",
+      "id": "multi",
+      "chapter": "envelope",
+      "title": "Many recipients",
       "beats": [
         {
-          "text": "The trap: whoever made the token wrote the header, alg included. Maybe the attacker."
+          "text": "For several recipients, encrypt the data once, and add one encapsulated copy of the data key per recipient."
         },
         {
-          "text": "JWT allows alg none: an unsecured token with an empty signature.",
-          "tts": "J W T allows alg none: an unsecured token with an empty signature."
-        },
-        {
-          "text": "A library that trusts the header accepts admin true with no signature at all."
+          "text": "That's 384 bytes each with RSA-3072, or 80 with an X25519 KEM: a 32-byte ephemeral key, the 32-byte data key, and a 16-byte tag.",
+          "tts": "That's 384 bytes each with R S A 3072, or 80 with an X twenty-five five nineteen kem: a 32-byte ephemeral key, the 32-byte data key, and a 16-byte tag.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "confusion",
-      "chapter": "jwt",
-      "title": "RS / HS confusion",
+      "id": "noauth",
+      "chapter": "envelope",
+      "title": "Who sent it?",
       "beats": [
         {
-          "text": "Subtler: the server verifies RS256 with its RSA public key, which anyone can download.",
-          "tts": "Subtler: the server verifies R S two fifty-six with its R S A public key, which anyone can download."
+          "text": "One thing hybrid encryption never tells you is who sent the message. Bob's public key is public, so Mallory can encrypt her own message to him, and it decrypts perfectly."
         },
         {
-          "text": "The attacker sets alg to HS256 and HMACs the token, using that public key as the secret.",
-          "tts": "The attacker sets alg to H S two fifty-six, and H macks the token, using that public key as the secret."
+          "text": "So you also need to know who sent it. One way is a digital signature: a tool that proves who sent it, made with the sender's own private key."
         },
         {
-          "text": "A library that follows the header runs HMAC with the same bytes. The tags match: accepted.",
-          "tts": "A library that follows the header runs H mack with the same bytes. The tags match: accepted."
+          "text": "The other is HPKE's auth mode, which mixes the sender's own key into the Diffie–Hellman.",
+          "tts": "The other is H P K E's auth mode, which mixes the sender's own key into the Diffie Hellman.",
+          "hold": 0.3
         }
       ]
     },
     {
-      "id": "jwtfix",
-      "chapter": "jwt",
-      "title": "Verify first, with a fixed algorithm",
+      "id": "formats",
+      "chapter": "formats",
+      "title": "Key formats in layers",
       "beats": [
         {
-          "text": "The fix: the server picks the algorithm and key type, never the token. Reject anything else."
+          "text": "Key files come in layers. In the middle is the key itself: for X25519, 32 bytes.",
+          "tts": "Key files come in layers. In the middle is the key itself: for X twenty-five five nineteen, 32 bytes."
         },
         {
-          "text": "Verify the signature over the exact header-dot-payload bytes before trusting any claim."
+          "text": "Around it, a structure names the algorithm: SPKI for a public key, PKCS #8 for a private key.",
+          "tts": "Around it, a structure names the algorithm: S P K I for a public key, P K C S 8 for a private key."
         },
         {
-          "text": "Then check expiry, issuer and audience."
+          "text": "It's encoded as compact binary called DER: 12 header bytes plus 32 key bytes makes 44.",
+          "tts": "It's encoded as compact binary called D E R: 12 header bytes plus 32 key bytes makes 44."
+        },
+        {
+          "text": "PEM is that DER in Base64, between BEGIN and END lines. The header never changes, so every X25519 PEM public key starts with the same 16 characters.",
+          "tts": "Pem is that D E R in base sixty-four, between begin and end lines. The header never changes, so every X twenty-five five nineteen pem public key starts with the same 16 characters.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "javaload",
+      "chapter": "formats",
+      "title": "Loading keys in Java",
+      "beats": [
+        {
+          "text": "To load a PEM file, strip the BEGIN and END lines, Base64-decode the rest, and hand the bytes to KeyFactory.",
+          "tts": "To load a pem file, strip the begin and end lines, base sixty-four decode the rest, and hand the bytes to Key Factory."
+        },
+        {
+          "text": "Use X509EncodedKeySpec for public keys and PKCS8EncodedKeySpec for private ones. An old RSA PRIVATE KEY file is PKCS #1: convert it first.",
+          "tts": "Use X 5 oh 9 Encoded Key Spec for public keys and P K C S 8 Encoded Key Spec for private ones. An old R S A private key file is P K C S 1: convert it first.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "levels",
+      "chapter": "formats",
+      "title": "Security levels compared",
+      "beats": [
+        {
+          "text": "How big should keys be? 128-bit security means the best known attack costs about 2^128 steps.",
+          "tts": "How big should keys be? 128-bit security means the best known attack costs about two to the one twenty-eight steps."
+        },
+        {
+          "text": "This table gathers the sizes, as Lectures 3 and 11 showed: AES-128, RSA-3072, a 256-bit curve and SHA-256 all reach that level.",
+          "tts": "This table gathers the sizes, as Lectures 3 and 11 showed: A E S 128, R S A 3072, a 256-bit curve and S H A two fifty-six all reach that level."
+        },
+        {
+          "text": "A hybrid scheme is as strong as its weakest part: an AES-256 key wrapped with RSA-2048 gives 112 bits.",
+          "tts": "A hybrid scheme is as strong as its weakest part: an A E S 256 key wrapped with R S A 2048 gives 112 bits.",
+          "hold": 0.3
         }
       ]
     },
@@ -304,19 +342,12 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "Where you'll meet it: JWTs and OpenID Connect ID tokens, and SAML's signed XML assertions.",
-          "tts": "Where you'll meet it: J W Ts and Open I D Connect I D tokens, and sam'l's signed X M L assertions."
+          "text": "You'll meet hybrid encryption when you encrypt a file, a secret or a form field for one recipient, and as envelope encryption in cloud storage."
         },
         {
-          "text": "Code and package signing: app stores, OS updates, Linux repositories, Maven Central.",
-          "tts": "Code and package signing: app stores, O S updates, Linux repositories, Maven Central."
-        },
-        {
-          "text": "Git: git commit -S signs with an SSH or GPG key.",
-          "tts": "Git: git commit dash capital S signs with an S S H or G P G key."
-        },
-        {
-          "text": "And key exchange: Diffie-Hellman needs authentication, and a signature provides it."
+          "text": "PGP and S/MIME email wrap one key per recipient, and HPKE sits inside MLS group messaging, Oblivious HTTP and TLS Encrypted Client Hello.",
+          "tts": "P G P and S mime email wrap one key per recipient, and H P K E sits inside M L S group messaging, Oblivious H T T P, and T L S Encrypted Client Hello.",
+          "hold": 0.3
         }
       ]
     },
@@ -326,15 +357,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Private key signs, public key verifies: anyone can check, only the holder can sign."
-        },
-        {
-          "text": "Prefer Ed25519, never reuse an ECDSA nonce, and set the PSS parameters.",
-          "tts": "Prefer Ed twenty-five five nineteen, never reuse an E C D S A nonce, and set the P S S parameters."
-        },
-        {
-          "text": "In JWTs, fix the algorithm and verify before you trust a claim. That's digital signatures.",
-          "tts": "In J W Ts, fix the algorithm, and verify before you trust a claim. That's digital signatures."
+          "text": "Public-key crypto carries a fresh key; an AEAD carries the data. Prefer HPKE from a library, know your key formats, and remember: decrypting doesn't prove who sent it.",
+          "tts": "Public-key crypto carries a fresh key; an A E A D carries the data. Prefer H P K E from a library, know your key formats, and remember: decrypting doesn't prove who sent it.",
+          "hold": 1.5
         }
       ]
     }

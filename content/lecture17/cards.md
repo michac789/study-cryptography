@@ -1,99 +1,102 @@
-<!-- Lecture 17: How VPNs Work: IPsec & WireGuard -->
-# What a VPN Does
-## Tunnels, Encapsulation and Virtual Interfaces
-- A **VPN** carries private network traffic across an untrusted network (the internet): each inner IP packet is **encrypted, authenticated and wrapped** inside an outer packet
-- **Encapsulation:** the outer packet goes between the two tunnel endpoints; the far end checks it, unwraps it and forwards the inner packet as if it had arrived locally
-- The OS shows the tunnel as a **virtual network interface** (such as `wg0` or a `tun` device) with its own addresses; routes decide which traffic goes into it
-- The crypto is from earlier lectures: an authenticated key exchange (Lectures 11 and 15), then an **AEAD** (Lecture 9) on every packet
-| | Site-to-site | Remote access |
-|---|---|---|
-| Connects | Two networks (an office and a cloud network) | One device to a network |
-| Endpoints | Two gateways, always on | A laptop or phone client and a gateway |
-| Who authenticates | The gateways (certificates or a PSK) | The device and usually the **user** too |
-| Hosts behind it | Don't know the tunnel exists | Run the VPN client themselves |
-
-# IPsec
-## ESP: AEAD for IP Packets
-- IPsec protects traffic **at the IP layer**; its workhorse is **ESP**, the Encapsulating Security Payload (RFC 4303); the older AH only authenticates and is rarely used
-- An ESP packet: **SPI** (which security association, 32 bits) + **sequence number** + encrypted payload + padding + **ICV** (the integrity tag)
-- Modern ESP uses an **AEAD**: AES-GCM (RFC 4106) or ChaCha20-Poly1305 (RFC 7634); the SPI and sequence number are authenticated as associated data
-- The receiver keeps an **anti-replay window** of sequence numbers; the counter must never wrap, so the keys are replaced first: Lecture 9's "unique nonce per key" rule
-| | Transport mode | Tunnel mode |
-|---|---|---|
-| Protects | The payload of a packet between two hosts | The **whole inner IP packet** |
-| Outer IP header | The original one | A **new** one, gateway to gateway |
-| Hides inner addresses | No | Yes, from anyone on the path |
-| Typical use | Host-to-host links | Site-to-site and remote-access VPNs |
-
-## IKEv2: Setting Up Security Associations
-- An ESP **security association (SA)** is the agreed keys, algorithms and sequence counter for **one direction** of traffic, named by its SPI; a tunnel needs a pair
-- **IKEv2** (RFC 7296, UDP port 500, or 4500 through NAT) negotiates the SAs: an ephemeral **(EC)DH** exchange for the keys (Lecture 11), then authentication with a **certificate and signature** (Lectures 13 and 15) or a **pre-shared key (PSK)**
-- Peers **negotiate algorithms**: the initiator proposes lists (cipher, PRF, integrity, DH group) and the responder picks one
-- A PSK is only as strong as its randomness: an attacker who intercepts one handshake (for example by posing as the other gateway) can test guesses against a short PSK offline, so use long random PSKs or, better, certificates
-| Exchange | Messages | What it does |
-|---|---|---|
-| **IKE_SA_INIT** | 2, in the clear | Algorithm proposals, DH public values, nonces; both derive keys for the **IKE SA** |
-| **IKE_AUTH** | 2, encrypted | Identities, the AUTH payload (signature or PSK-based MAC), certificates, and the first **Child SA** (the ESP keys) |
-| **CREATE_CHILD_SA** | 2, encrypted | **Rekeying** and more Child SAs, optionally with a fresh DH for forward secrecy |
-| INFORMATIONAL | 2, encrypted | Liveness checks, deleting SAs, errors |
-
-# WireGuard
-## WireGuard: Keys as Identity and Cryptokey Routing
-- Each peer has a **static Curve25519 key pair**; the **public key is the identity**: no user names and, in the protocol itself, no certificates or CAs
-- Keys are short: 32 bytes, written as **44 Base64 characters**; you share public keys out of band, much like SSH keys
-- **Cryptokey routing:** every peer entry pairs a public key with its **AllowedIPs**
-- **Sending:** the destination IP picks the peer whose AllowedIPs match, and the packet is encrypted for that peer's key
-- **Receiving:** after decryption, the **inner source IP** must be in that peer's AllowedIPs, or the packet is dropped; a source address can't be spoofed across peers
-| Peer | PublicKey | AllowedIPs |
-|---|---|---|
-| office gateway | `UUxM…YS1M=` | `10.0.0.0/16` |
-| laptop | `q3Lf…8Rw0=` | `10.9.0.2/32` |
-
-## The Noise Handshake and Rekeying
-- The handshake comes from the **Noise framework**: `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s`, **one round trip**: an initiation message and a response, over UDP
-- Both sides mix **static and ephemeral X25519** results: the static keys authenticate, the ephemeral keys give **forward secrecy** (Lecture 11); an optional symmetric PSK can be mixed in as well
-- The initiator's static public key travels **encrypted**, so a passive observer can't see who is connecting; an encrypted timestamp stops replayed initiations
-- Data packets: receiver index + a **64-bit counter** + **ChaCha20-Poly1305** ciphertext; the counter is the nonce, so it never repeats under one key
-- **Frequent rekeying:** a fresh handshake about **every two minutes**, and old keys are refused soon after; peers stay **silent** to packets that don't authenticate
-| Message | Carries |
-|---|---|
-| Initiation | Sender index, ephemeral public key, **encrypted** static public key, encrypted timestamp, MACs |
-| Response | Indexes, ephemeral public key, an encrypted empty payload that proves the keys match |
-| Transport data | Receiver index, counter, AEAD ciphertext + 16-byte tag |
-
-## Simplicity Versus Agility
-- **WireGuard has no algorithm negotiation:** one fixed set (Curve25519, ChaCha20-Poly1305, BLAKE2s), so there is no **downgrade** (an attacker can't push the peers onto a weaker option); if one breaks, a **new protocol version** ships and every peer upgrades
-- **IPsec/IKEv2 negotiates:** it can switch algorithms by configuration, but the many options make configuration mistakes and weak choices easier
-- **TLS-based VPNs** (often called SSL VPNs) run the tunnel over TLS (Lecture 15) or DTLS, often on port 443, which gets through restrictive firewalls; they authenticate the server with a normal certificate chain
-| | IPsec / IKEv2 | WireGuard | TLS-based VPN |
+<!-- Lecture 17: How SSH Works -->
+# The Protocol
+## Three Layers and Channels
+- SSH (RFC 4251–4254) gives you a **remote shell**, file copies (`scp`, `sftp`) and tunnels over **one encrypted TCP connection**, usually to port 22
+- It stacks **three layers**: each one runs inside the one below it
+- The client and the server first swap version strings, then a **KEXINIT** list of algorithms each supports; for each slot, the client's first choice that the server also supports wins
+- **Port forwarding** is just more channels: `ssh -L 5432:db.internal:5432 bastion` carries your local port 5432 to the bastion, which connects on to `db.internal:5432`; `-R` forwards a server port back to you; `-D 1080` is a local SOCKS proxy
+- Only the SSH leg is encrypted: from the bastion to `db.internal` the traffic is whatever the application uses; servers can switch forwarding off (`AllowTcpForwarding no`)
+| Layer | RFC | Job | Built from |
 |---|---|---|---|
-| Algorithms | **Negotiated** | **Fixed**, versioned | Negotiated (TLS cipher suites) |
-| Authentication | Certificates, PSK, EAP for users | Static public keys (+ optional PSK) | Server certificate; user login or client certificate |
-| Transport | ESP (its own IP protocol) or UDP | UDP only | TCP or UDP (DTLS) |
-| Strength | Standard, everywhere, interoperable | Small code base, easy to review and configure | Gets through most firewalls |
+| **Transport** | 4253 | Key exchange, **server authentication** with the host key, then encryption and integrity for every packet | Ephemeral DH (Lecture 11), a signature (Lecture 14), AEAD (Lecture 9) or encrypt-then-MAC (Lecture 5) |
+| **User authentication** | 4252 | Proves **who the user is**: password, public key, or other methods | Signatures, inside the encrypted transport |
+| **Connection** | 4254 | Multiplexes **channels**: shells, commands, `sftp`, port forwarding | Flow-controlled streams over the one connection |
+
+## The Key Exchange and the Session ID
+- A widely used key exchange is **`curve25519-sha256`** (RFC 8731): an ephemeral **X25519** exchange (Lecture 11) hashed with SHA-256; older servers use finite-field groups such as `diffie-hellman-group14-sha256`
+- The **exchange hash H** covers both version strings, both KEXINIT lists, the server's **host key**, both ephemeral public keys and the shared secret; the server **signs H** with its host private key
+- The first H becomes the **session ID**; the encryption and integrity keys for each direction are hashed from the shared secret, H and the session ID with a different letter per key
+- Ciphers in use today: `chacha20-poly1305@openssh.com`, `aes128-gcm@openssh.com` / `aes256-gcm@openssh.com`, or AES-CTR with an encrypt-then-MAC HMAC (`hmac-sha2-256-etm@openssh.com`)
+- Long connections **re-key** (a fresh exchange after enough data or time); the session ID stays the first H
+| Step | Message | What it does |
+|---|---|---|
+| 1 | Client → `KEX_ECDH_INIT` | The client's ephemeral X25519 public key |
+| 2 | Server → `KEX_ECDH_REPLY` | The server's **host key**, its ephemeral public key, and its **signature over H** |
+| 3 | Client checks | The signature verifies with the host key, **and** the host key is the right one for this server (`known_hosts`) |
+| 4 | Both → `NEWKEYS` | Switch to the derived keys; everything after this is encrypted |
+
+# Trusting the Server
+## Host Keys, known_hosts and Trust on First Use
+- The signature over H only proves the server holds **some** private key; the client must also decide that this **host key** belongs to this server, the problem certificates solve in TLS (Lecture 16)
+- Plain SSH uses **trust on first use** (TOFU): on the first connect it shows the key's **fingerprint** and asks; if you say yes, it saves the key in `~/.ssh/known_hosts`
+- Later connects compare the key with `known_hosts`; a mismatch gives **"REMOTE HOST IDENTIFICATION HAS CHANGED!"** and the connection stops
+- That warning is either a **rebuilt server** or a **man in the middle**: check the new fingerprint through another channel (the console, the provider, the admin) before `ssh-keygen -R host` removes the old line
+- Never "fix" it with `StrictHostKeyChecking=no`: that turns off server authentication; in scripts, pre-load `known_hosts` instead (`accept-new` still trusts the first key blindly)
+| | SSH trust on first use | TLS with X.509 (Lecture 16) |
+|---|---|---|
+| Who vouches for the key | You, the first time you connect | A CA, through a chain to a root in your trust store |
+| First connection | Unprotected unless you check the fingerprint | Protected from the start |
+| Key changes | Loud warning on every client | A new certificate from the CA; clients don't notice |
+| Infrastructure | None | CAs, revocation, CT logs |
+
+## Fingerprints
+- A public-key line in `known_hosts`, `authorized_keys` or a `.pub` file is `type Base64(blob) comment`; the **blob** is length-prefixed fields: the key type, then the key itself (Ed25519: a 51-byte blob holding the 32-byte key)
+- The **fingerprint** is **SHA-256 of the decoded blob**, written as `SHA256:` + unpadded Base64 (43 characters); old tools showed MD5 as colon-separated hex
+- `ssh-keygen -lf key.pub` prints it; the server's console or provider shows the same value, so compare it on first connect or after a warning
+- Java: `Base64.getDecoder().decode(parts[1])`, `MessageDigest.getInstance("SHA-256").digest(blob)`, then `Base64.getEncoder().withoutPadding()`
+- Hash the **decoded blob**, not the Base64 text or the whole line; with padding left on, the string won't match
+
+# Logging In
+## Password and Public-Key Login
+- User authentication runs **inside** the encrypted transport, after the server has been authenticated
+- **Password:** the password travels encrypted, but the server **sees it**: accept a fake host key once and the attacker gets the password itself
+- **Public key:** the server lists allowed keys in `~/.ssh/authorized_keys`; the client **signs** data that includes the **session ID**, the user name and the public key, and the server verifies it
+- The session ID depends on both ephemeral keys, so a signature is valid for **this connection only**: a man in the middle runs a different session and can't replay it, and the server never learns a secret
+- Generate keys with `ssh-keygen -t ed25519`; protect the private key file with a **passphrase** (encrypted with a slow KDF, Lecture 10); servers often disable passwords with `PasswordAuthentication no`
+
+## The Agent, Agent Forwarding and ProxyJump
+- **`ssh-agent`** holds decrypted private keys in memory and **signs on request** through a local socket (`SSH_AUTH_SOCK`); the keys never leave it, and you type the passphrase once
+- **Agent forwarding** (`ssh -A`, `ForwardAgent yes`) gives the remote host a socket to **your** agent: while you're connected, anyone with root there can make it sign logins **as you** to other servers (they can't copy the key, but they don't need to)
+- **ProxyJump** (`ssh -J bastion target`) is the safer way through a bastion: the client tunnels a **separate end-to-end SSH session** to the target through the bastion, which only relays encrypted bytes and holds none of your keys
+- If you must forward, use `ssh-add -c` (confirm every use) and a key that only opens the servers you need
+| Way through a bastion | What the bastion can do |
+|---|---|
+| Copy your private key to it | Steal it: never do this |
+| Agent forwarding (`-A`) | Use your agent while you're connected |
+| **ProxyJump** (`-J`) | Relay ciphertext only |
+
+# Certificates
+## SSH Certificates
+- At scale, TOFU and copying keys into `authorized_keys` on every server break down; OpenSSH has its own **certificates** (a simpler format than X.509)
+- An **SSH CA** is just a key pair: `ssh-keygen -s ca_key -I alice -n alice,deploy -V +8h id_ed25519.pub` signs a **user** key; add `-h` to sign a **host** key
+- A certificate holds the key, a **key ID**, the **principals** (allowed user names or host names), a **validity window**, and options such as `force-command` or `source-address`
+- Servers trust user certificates with `TrustedUserCAKeys` in `sshd_config`; clients trust host certificates with a `@cert-authority *.example.com ssh-ed25519 AAAA…` line in `known_hosts`, which ends TOFU prompts for those hosts
+- There are **no chains**: one CA signs each certificate directly; **short lifetimes** (hours) do most of the revocation work, and `RevokedKeys` blocks specific keys
+| | Plain keys | SSH certificates |
+|---|---|---|
+| Server trusts a user | One `authorized_keys` line per user per server | One CA key in `sshd_config` |
+| Client trusts a server | TOFU per host | One `@cert-authority` line |
+| Removing access | Edit every server | Let it expire, or revoke it |
+
+# Key Types
+## Key Types: Ed25519, rsa-sha2-256 and the End of ssh-rsa
+- **`ssh-ed25519`** (Lecture 14): small keys, fast, derived nonces; the usual choice for new user and host keys
+- `ecdsa-sha2-nistp256` works but needs a good random nonce for every signature (Lecture 14); `ssh-dss` (DSA) is gone
+- RSA keys stay usable with the **`rsa-sha2-256`** / **`rsa-sha2-512`** signature algorithms (RFC 8332); the key line in `authorized_keys` still says `ssh-rsa`, because that names the **key format**
+- The **`ssh-rsa` signature algorithm** means RSA over **SHA-1**; once SHA-1 collisions became practical (Lecture 3), OpenSSH disabled it by default (in 2021), so old clients and servers that only speak it fail to connect
+- An error like "no matching host key type found" usually means one side only offers `ssh-rsa`; **upgrade** that side rather than re-enabling SHA-1
+| Name you'll see | What it is | Use it? |
+|---|---|---|
+| `ssh-ed25519` | Ed25519 key and signature | **Yes**, the default |
+| `rsa-sha2-256`, `rsa-sha2-512` | RSA key, SHA-2 signature | Yes, for RSA keys (3072 bits for new ones) |
+| `ecdsa-sha2-nistp256` | ECDSA P-256 | Acceptable |
+| `ssh-rsa` (as a signature algorithm) | RSA with SHA-1 | No: disabled by default |
+| `ssh-dss` | DSA | No: removed |
 
 # In Practice
-## WireGuard Keys in Java
-- `KeyPairGenerator.getInstance("X25519").generateKeyPair()` gives the same kind of key pair as `wg genkey`
-- JCA keys are **wrapped**: `getPublic().getEncoded()` is 44 bytes (a 12-byte X.509 header + the 32-byte key); `getPrivate().getEncoded()` is 48 bytes (a 16-byte PKCS #8 header + the 32-byte key)
-- WireGuard wants the **raw 32 bytes**: take the last 32 bytes, then `Base64.getEncoder().encodeToString(raw)` (standard Base64 with `=`, not the URL alphabet), giving 44 characters
-- `wg pubkey` computes X25519(private, base point 9); in Java, a `KeyAgreement` with the base point as the "peer" key gives the same 32 bytes
-- A private key is a secret: generate it with a real CSPRNG (the JCA does), keep it out of logs and Git, and set `0600` file permissions
-| Value | JCA encoding | WireGuard format |
-|---|---|---|
-| Public key | 44-byte X.509 (`302a300506032b656e032100` + key) | 32 bytes → 44 Base64 characters |
-| Private key | 48-byte PKCS #8 (`302e020100300506032b656e04220420` + key) | 32 bytes → 44 Base64 characters |
-
-## What a VPN Doesn't Protect
-- A VPN protects packets **between the two tunnel endpoints only**; after the far gateway, traffic is as (un)protected as the application made it, so keep TLS
-- It **moves trust**: your ISP or the café Wi-Fi no longer sees your traffic, but the VPN operator now sees all of it
-- It doesn't hide **that you use a VPN**, the gateway's address, or the size and timing of your traffic
-- It doesn't stop malware, phishing, tracking cookies or logins that identify you; **DNS** queries can leak outside the tunnel if they aren't routed into it
-- Split tunneling sends only some routes through the tunnel; everything else goes out directly, unprotected by the VPN
-
 ## In Practice
-- **Corporate VPNs:** remote access to internal services, usually IKEv2, a TLS-based VPN or WireGuard, with user login on top of the device's key or certificate
-- **Cloud site-to-site links:** IPsec tunnels between an office router and a cloud network's VPN gateway, often with a PSK; generate it long and random
-- **Your own infrastructure:** WireGuard between servers or into a home lab; review AllowedIPs like a firewall rule and rotate keys when people leave
-- **Consumer-VPN marketing:** "military-grade encryption" and "total anonymity" claims; a VPN changes **who** can see your traffic, it doesn't make you anonymous
-- **Code review:** look for 44-byte DER keys or URL-safe Base64 where WireGuard wants raw 32-byte Base64, private keys in logs or repositories, and short PSKs
+- **Git over SSH:** `git@host:org/repo.git`; the key you sign with picks your account, and the host's fingerprint is published by the hosting site so you can check it on first connect
+- **CI deploy keys:** a per-repository key (read-only unless you allow writes) stored as a CI secret, with the host key **pinned** in a pre-filled `known_hosts`, never `StrictHostKeyChecking=no`
+- **Bastion hosts:** `ProxyJump` instead of agent forwarding; short-lived SSH certificates from a CA instead of long-lived keys in `authorized_keys`
+- **Rotating host keys:** a rebuilt server gets new keys and every client warns; host certificates, or publishing the new fingerprints first, keep that from becoming a habit of clicking "yes"
+- **Code review:** look for `StrictHostKeyChecking=no`, `UserKnownHostsFile=/dev/null`, private keys committed to repositories or baked into images, `ForwardAgent yes` in shared configs, and re-enabled `ssh-rsa`

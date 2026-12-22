@@ -1,0 +1,28 @@
+<svg viewBox="0 0 640 220">
+  <text x="10" y="20" class="h">Textbook RSA (55, 3), no padding</text>
+  <rect class="r" x="10" y="36" width="200" height="174" rx="8"/>
+  <text x="24" y="58" class="h">Deterministic</text>
+  <text x="24" y="86">Enc(7) = 13</text>
+  <text x="24" y="110">Enc(7) = 13</text>
+  <text x="24" y="138" class="s">same message,</text>
+  <text x="24" y="153" class="s">same ciphertext:</text>
+  <text x="24" y="168" class="s">encrypt each guess</text>
+  <text x="24" y="183" class="s">("yes", "no") and</text>
+  <text x="24" y="198" class="s">compare</text>
+  <rect class="r" x="220" y="36" width="200" height="174" rx="8"/>
+  <text x="234" y="58" class="h">Malleable</text>
+  <text x="234" y="86">13 × 2³ mod 55</text>
+  <text x="234" y="110">= 104 mod 55 = <tspan class="bd h">49</tspan></text>
+  <text x="234" y="134">49 decrypts to <tspan class="bd h">14</tspan></text>
+  <text x="234" y="162" class="s">= 2 × 7: changed</text>
+  <text x="234" y="177" class="s">predictably, with no</text>
+  <text x="234" y="192" class="s">key and no error</text>
+  <rect class="r" x="430" y="36" width="200" height="174" rx="8"/>
+  <text x="444" y="58" class="h">Small messages</text>
+  <text x="444" y="86">m = 3: 3³ = 27</text>
+  <text x="444" y="110">27 &lt; 55: no wrap</text>
+  <text x="444" y="134">cube root of 27 = <tspan class="bd h">3</tspan></text>
+  <text x="444" y="162" class="s">an ordinary cube root</text>
+  <text x="444" y="177" class="s">gives m back. A 32-byte</text>
+  <text x="444" y="192" class="s">m with e = 3: m³ ≤ 768 bits</text>
+</svg>

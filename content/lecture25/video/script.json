@@ -1,302 +1,264 @@
 {
-  "title": "Crypto in Production: Keys & Secrets",
+  "title": "Side Channels & Constant-Time Code",
   "chapters": [
     {
-      "id": "keys",
-      "title": "Keys in production",
+      "id": "intro",
+      "title": "What leaks besides the output",
       "color": "#5cc8e0"
     },
     {
-      "id": "env",
-      "title": "Envelope encryption",
-      "color": "#f0b349"
-    },
-    {
-      "id": "rot",
-      "title": "Rotation and agility",
-      "color": "#ee86b4"
-    },
-    {
-      "id": "sec",
-      "title": "Secrets out of code",
-      "color": "#a99bf5",
+      "id": "timing",
+      "title": "Timing, and the statistics of noise",
+      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "tools",
-      "title": "Choosing the tools",
-      "color": "#7aa7f5"
+      "id": "cache",
+      "title": "Cache timing & Spectre",
+      "color": "#f08a4b"
+    },
+    {
+      "id": "physical",
+      "title": "Power, EM & faults",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "defend",
+      "title": "Constant-time code on the JVM",
+      "color": "#5fd08a",
+      "music": "fault"
     },
     {
       "id": "wrap",
       "title": "In practice",
-      "color": "#5fd08a",
+      "color": "#f0b349",
       "music": "wrap"
     }
   ],
   "scenes": [
     {
       "id": "title",
-      "chapter": "keys",
+      "chapter": "intro",
       "title": "Title",
       "beats": [
         {
-          "text": "You can pick the perfect algorithm and still lose everything through one leaked key. Today: keys and secrets in production."
+          "text": "Your crypto can be mathematically perfect and still leak the key: through time, cache, and power."
         }
       ]
     },
     {
-      "id": "lifecycle",
-      "chapter": "keys",
-      "title": "The key lifecycle",
+      "id": "leak",
+      "chapter": "intro",
+      "title": "Side channels",
       "beats": [
         {
-          "text": "Kerckhoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key.",
-          "tts": "Kirk hoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key."
+          "text": "A tag check's official output is just true or false."
         },
         {
-          "text": "Generate it from a secure random source. Store it somewhere safer than the data it protects."
+          "text": "But it also gives off time, cache traces, power draw and electromagnetic noise. Those are side channels."
         },
         {
-          "text": "Use it for one purpose, from as few services as possible."
-        },
-        {
-          "text": "Rotate it on a schedule. Retire it, then destroy it, once no data needs it."
+          "text": "Each run leaks very little, so the attacker repeats it, millions of times, and uses statistics."
         }
       ]
     },
     {
-      "id": "kms",
-      "chapter": "keys",
-      "title": "KMS and HSM",
+      "id": "earlyexit",
+      "chapter": "timing",
+      "title": "Early exit, revisited",
       "beats": [
         {
-          "text": "A hardware security module, or HSM, is a tamper-resistant device that makes and uses keys inside. The key never comes out.",
-          "tts": "A hardware security module, or H S M, is a tamper-resistant device that makes and uses keys inside. The key never comes out."
+          "text": "Recall Lecture 5: a comparison that returns at the first wrong byte."
         },
         {
-          "text": "A key management service, a KMS, puts this behind an API: AWS KMS, Google Cloud KMS, Azure Key Vault, HashiCorp Vault. Every call is checked and logged.",
-          "tts": "A key management service, a K M S, puts this behind an A P I: A W S K M S, Google Cloud K M S, Azure Key Vault, Hashi Corp Vault. Every call is checked and logged."
-        },
-        {
-          "text": "The catch: each call is a network round trip, with small size limits. You can't push a terabyte through it."
+          "text": "A guess with the right first byte runs a little longer, so the attacker fixes byte one, then byte two: at most 256 guesses per byte.",
+          "tts": "A guess with the right first byte runs a little longer, so the attacker fixes byte one, then byte two: at most 256 guesses per byte."
         }
       ]
     },
     {
-      "id": "envelope",
-      "chapter": "env",
-      "title": "Envelope encryption",
+      "id": "squaremult",
+      "chapter": "timing",
+      "title": "Square-and-multiply",
       "beats": [
         {
-          "text": "The answer is envelope encryption. Generate a fresh data key, a DEK, locally, and seal the data with AES-GCM from Lecture 9.",
-          "tts": "The answer is envelope encryption. Generate a fresh data key, a dek, locally, and seal the data with A E S G C M from Lecture 9."
+          "text": "Branches on secrets leak too. Textbook R S A works through the private exponent d one bit at a time."
         },
         {
-          "text": "Send only that 32-byte key to the KMS. It wraps it under a key-encryption key, the KEK, which never leaves.",
-          "tts": "Send only that 32 byte key to the K M S. It wraps it under a key-encryption key, the kek, which never leaves."
+          "text": "Every bit squares. Every 1 bit also multiplies."
         },
         {
-          "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key."
+          "text": "Lecture 12's toy key has d equal to 27: 1 1 0 1 1 in binary.",
+          "tts": "Lecture 12's toy key has d equal to 27: one, one, zero, one, one, in binary."
         },
         {
-          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 12, with a KMS key in place of RSA.",
-          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 12, with a K M S key in place of R S A."
+          "text": "So the trace, square multiply, square, square multiply, square multiply, spells out d."
         }
       ]
     },
     {
-      "id": "javaenv",
-      "chapter": "env",
-      "title": "Envelope encryption in Java",
+      "id": "noise",
+      "chapter": "timing",
+      "title": "One sample is noise",
       "beats": [
         {
-          "text": "In Java, hide the KMS behind a small interface: wrap and unwrap, with a key ID.",
-          "tts": "In Java, hide the K M S behind a small interface: wrap and unwrap, with a key I D."
+          "text": "Now an honest measurement. On this course's laptop, Java 21 timed one 32-byte comparison per sample: wrong at byte 0, or at byte 31."
         },
         {
-          "text": "Seal makes a 256-bit AES key and a nonce, and encrypts with GCM, binding the record ID as associated data.",
-          "tts": "Seal makes a 256 bit A E S key and a nonce, and encrypts with G C M, binding the record I D as associated data."
+          "text": "The timer ticks in steps of about 42 nanoseconds. One sample said 250 versus 84: the wrong way round."
         },
         {
-          "text": "Only the key goes to the KMS. A test stand-in can wrap it with AES key wrap, in 40 bytes.",
-          "tts": "Only the key goes to the K M S. A test stand-in can wrap it with A E S key wrap, in 40 bytes."
+          "text": "Ten samples: still noise. A thousand: a hint, with error bars that nearly touch."
+        },
+        {
+          "text": "A million: 6.57 versus 9.49 nanoseconds, plus or minus 0.03. The leak is clear."
+        },
+        {
+          "text": "The standard error is sigma over root n: a hundred times the samples, ten times less noise."
         }
       ]
     },
     {
-      "id": "shred",
-      "chapter": "env",
-      "title": "Why envelopes win",
+      "id": "batched",
+      "chapter": "timing",
+      "title": "Batched distributions",
       "beats": [
         {
-          "text": "Three wins. Bulk data never crosses the network; only small keys do."
+          "text": "Cleaner: time a thousand calls per sample, twenty thousand samples per guess, interleaved, after a warm-up."
         },
         {
-          "text": "Each object has its own data key, so one leaked key exposes one object, not the database."
+          "text": "The naive loop: medians of 0.5 and 5.6 nanoseconds, and the distributions don't overlap."
         },
         {
-          "text": "And deleting a key deletes data: destroy one customer's KEK, and their data is unreadable, even in backups. That's crypto-shredding.",
-          "tts": "And deleting a key deletes data: destroy one customer's kek, and their data is unreadable, even in backups. That's crypto shredding."
+          "text": "Message digest is equal: 11.8 and 11.8. Slower, because it always reads every byte.",
+          "tts": "Message Digest dot is equal: eleven point eight, and eleven point eight. Slower, because it always reads every byte."
+        },
+        {
+          "text": "Three runs agreed, but it's one machine, in-process. It shows the leak exists, not how fast a real attack would be.",
+          "tts": "Three runs agreed, but it's one machine, in process. It shows the leak exists, not how fast a real attack would be."
         }
       ]
     },
     {
-      "id": "rotate",
-      "chapter": "rot",
-      "title": "Rotation",
+      "id": "remote",
+      "chapter": "timing",
+      "title": "Remote timing",
       "beats": [
         {
-          "text": "Rotate keys on a schedule, after a suspected leak, or before a limit like GCM's 2^32 random nonces.",
-          "tts": "Rotate keys on a schedule, after a suspected leak, or before a limit like G C M's two to the thirty-two random nonces."
+          "text": "Network jitter is thousands of times bigger, but it only raises the sample count."
         },
         {
-          "text": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts."
+          "text": "In 2003, Brumley and Boneh extracted an R S A key from an Open S S L server across a local network by timing it.",
+          "tts": "In two thousand three, Brumley and Boneh extracted an R S A key from an Open S S L server across a local network, by timing it."
         },
         {
-          "text": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed."
-        },
-        {
-          "text": "Rotating a KEK just rewraps data keys. A leaked data key means re-encrypting its data.",
-          "tts": "Rotating a kek just rewraps data keys. A leaked data key means re-encrypting its data."
+          "text": "So a random sleep isn't a fix. Noise averages away."
         }
       ]
     },
     {
-      "id": "javarot",
-      "chapter": "rot",
-      "title": "A key ID in every ciphertext",
+      "id": "cache",
+      "chapter": "cache",
+      "title": "Cache timing",
       "beats": [
         {
-          "text": "So every ciphertext must say which key made it: a format byte, then a four-byte key ID.",
-          "tts": "So every ciphertext must say which key made it: a format byte, then a four-byte key I D."
+          "text": "A cache hit takes a few nanoseconds, a miss far longer, and the cache is shared with other code on the CPU."
         },
         {
-          "text": "Encrypt uses the primary key. Decrypt reads the ID and looks that key up.",
-          "tts": "Encrypt uses the primary key. Decrypt reads the I D and looks that key up."
+          "text": "Table-based A E S, mentioned in Lecture 8, reads a table at key byte XOR plaintext byte.",
+          "tts": "Table-based A E S, mentioned in Lecture 8, reads a table at key byte X OR plaintext byte."
         },
         {
-          "text": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix."
+          "text": "An attacker flushes the cache, lets the victim encrypt, then times their own reloads. Fast lines were touched, which narrows down the key."
+        },
+        {
+          "text": "The fix: no secret-indexed tables. Hardware A E S, or ChaCha20's add, rotate, XOR rounds.",
+          "tts": "The fix: no secret-indexed tables. Hardware A E S, or Chacha twenty's add, rotate, X OR rounds."
+        },
+        {
+          "text": "Spectre, in 2018: code the CPU runs speculatively and throws away still leaves a footprint in the cache.",
+          "tts": "Spectre, in twenty eighteen: code the CPU runs speculatively and throws away still leaves a footprint in the cache."
         }
       ]
     },
     {
-      "id": "agility",
-      "chapter": "rot",
-      "title": "Crypto agility",
+      "id": "power",
+      "chapter": "physical",
+      "title": "Power and EM",
       "beats": [
         {
-          "text": "That format byte buys crypto agility: changing algorithms without breaking stored data."
+          "text": "With the device in hand, the attacker can probe its power supply."
         },
         {
-          "text": "Format 1 means AES-GCM. Format 2 can mean something new, and readers accept both while data migrates.",
-          "tts": "Format 1 means A E S G C M. Format 2 can mean something new, and readers accept both while data migrates."
+          "text": "Simple power analysis reads the squares and multiplies off one trace."
         },
         {
-          "text": "Algorithms age: MD5, SHA-1, DES and RC4 all had to go, and today's algorithms won't be the last.",
-          "tts": "Algorithms age: M D 5, Shah 1, D E S and R C 4 all had to go, and today's algorithms won't be the last."
+          "text": "Differential power analysis lines up thousands of traces against each guess for a key byte. The right guess makes the correlation spike."
+        },
+        {
+          "text": "E M emissions carry the same signal to a nearby antenna.",
+          "tts": "E M emissions carry the same signal to a nearby antenna."
         }
       ]
     },
     {
-      "id": "secrets",
-      "chapter": "sec",
-      "title": "Where secrets leak",
+      "id": "fault",
+      "chapter": "physical",
+      "title": "Fault injection",
       "beats": [
         {
-          "text": "Passwords and API tokens are secrets too, and they leak in the same places.",
-          "tts": "Passwords and A P I tokens are secrets too, and they leak in the same places."
+          "text": "Or they glitch the computation. R S A signing with the Chinese remainder theorem works mod p and mod q. Break one half, and the signature is wrong."
         },
         {
-          "text": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header."
+          "text": "Toy numbers: n is 55, e is 3, m is 7. The right signature is 28, but the glitched card outputs 13."
         },
         {
-          "text": "Images: a file deleted in a later layer is still in the earlier one. And CI output and crash dumps.",
-          "tts": "Images: a file deleted in a later layer is still in the earlier one. And C I output and crash dumps."
+          "text": "13 cubed mod 55 is 52. Subtract m: 45. The g c d of 45 and 55 is 5, a secret prime.",
+          "tts": "Thirteen cubed, mod 55, is 52. Subtract m: 45. The G C D of 45 and 55 is 5, a secret prime."
         },
         {
-          "text": "If a secret leaks, rotate it. Deleting the commit isn't enough."
+          "text": "The defence: verify every signature before releasing it."
         }
       ]
     },
     {
-      "id": "keystore",
-      "chapter": "sec",
-      "title": "Load keys at runtime",
+      "id": "jvm",
+      "chapter": "defend",
+      "title": "Why the JVM makes it hard",
       "beats": [
         {
-          "text": "Instead, inject secrets at runtime, from a secret manager or a mounted file."
+          "text": "Constant-time means time, branches and memory addresses never depend on secrets."
         },
         {
-          "text": "In Java, a KeyStore holds keys in a password-protected PKCS 12 file, made by keytool outside the repository.",
-          "tts": "In Java, a Key Store holds keys in a password-protected P K C S 12 file, made by key tool outside the repository."
+          "text": "On the JVM, the JIT recompiles hot code, and can add or remove branches, or vectorise a loop.",
+          "tts": "On the JVM, the jit recompiles hot code, and can add or remove branches, or vectorise a loop."
         },
         {
-          "text": "The code reads the password from the environment, and the key by its alias. No key in the source."
-        },
-        {
-          "text": "An HSM plugs in the same way, as a PKCS 11 KeyStore.",
-          "tts": "An H S M plugs in the same way, as a P K C S 11 Key Store."
+          "text": "Big integer isn't constant-time, and string equals and decoders hide branches of their own.",
+          "tts": "Big Integer isn't constant-time, and string equals and decoders hide branches of their own."
         }
       ]
     },
     {
-      "id": "rollown",
-      "chapter": "tools",
-      "title": "Don't roll your own",
+      "id": "mitigate",
+      "chapter": "defend",
+      "title": "Mitigations",
       "beats": [
         {
-          "text": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols."
+          "text": "The pattern: XOR each byte pair into one accumulator, and test once at the end.",
+          "tts": "The pattern: X OR each byte pair into one accumulator, and test once at the end."
         },
         {
-          "text": "This course was a list of traps: ECB, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
-          "tts": "This course was a list of traps: E C B, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests."
-        }
-      ]
-    },
-    {
-      "id": "library",
-      "chapter": "tools",
-      "title": "Choosing a library",
-      "beats": [
-        {
-          "text": "Use a high-level library. Google's Tink hands you an Aead with just encrypt and decrypt.",
-          "tts": "Use a high-level library. Google's Tink hands you an A E A D with just encrypt and decrypt."
+          "text": "But in Java, call message digest is equal, and treat your own loop as best effort.",
+          "tts": "But in Java, call Message Digest dot is equal, and treat your own loop as best effort."
         },
         {
-          "text": "It picks nonces, adds key IDs, and keeps a KeysetHandle: keys with one primary, ready to rotate.",
-          "tts": "It picks nonces, adds key I Ds, and keeps a Keyset Handle: keys with one primary, ready to rotate."
+          "text": "Blinding multiplies the R S A input by a random r to the e, then removes r, so traces don't match the input.",
+          "tts": "Blinding multiplies the R S A input by a random r, to the e, then removes r, so traces don't match the input."
         },
         {
-          "text": "libsodium does the same for C and many languages.",
-          "tts": "lib sodium does the same for C and many languages."
-        },
-        {
-          "text": "With plain JCA, keep the safe choices in one small class.",
-          "tts": "With plain J C A, keep the safe choices in one small class."
-        }
-      ]
-    },
-    {
-      "id": "cheat",
-      "chapter": "tools",
-      "title": "Which primitive?",
-      "beats": [
-        {
-          "text": "The course as a cheat sheet. Tokens: SecureRandom. Fingerprints: SHA-256. Shared-key tags: HMAC.",
-          "tts": "The course as a cheat sheet. Tokens: Secure Random. Fingerprints: Shah 256. Shared-key tags: H mack."
-        },
-        {
-          "text": "Data: AES-GCM or ChaCha20-Poly1305. Passwords: Argon2id, bcrypt or PBKDF2.",
-          "tts": "Data: A E S G C M, or Cha Cha 20 Poly 1305. Passwords: Argon 2 I D, B crypt, or P B K D F 2."
-        },
-        {
-          "text": "Agreeing a key: X25519, then HKDF. To a recipient: RSA-OAEP hybrid. Signing: Ed25519.",
-          "tts": "Agreeing a key: X twenty-five five nineteen, then H K D F. To a recipient: R S A O A E P hybrid. Signing: Ed twenty-five five nineteen."
-        },
-        {
-          "text": "Connections: TLS 1.3. Lots of data under a KMS key: envelopes.",
-          "tts": "Connections: T L S one point three. Lots of data under a K M S key: envelopes."
+          "text": "And use vetted libraries: J C A, Tink or libsodium.",
+          "tts": "And use vetted libraries: J C A, Tink, or lib sodium."
         }
       ]
     },
@@ -306,16 +268,12 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this in cloud KMSs and secret managers.",
-          "tts": "You'll meet this in cloud K M Ss and secret managers."
+          "text": "Code review: equals on API keys, tokens, webhook tags and reset links. Hand-rolled big integer crypto.",
+          "tts": "Code review: equals on API keys, tokens, webhook tags and reset links. Hand-rolled Big Integer crypto."
         },
         {
-          "text": "In CI pipelines, where secrets should be masked, scoped and short-lived.",
-          "tts": "In C I pipelines, where secrets should be masked, scoped and short-lived."
-        },
-        {
-          "text": "And in encrypted config files that only the KMS can open.",
-          "tts": "And in encrypted config files that only the K M S can open."
+          "text": "Shared cloud hosts and browsers. And H S M, smart-card and hardware-wallet threat models.",
+          "tts": "Shared cloud hosts and browsers. And H S M, smart card, and hardware wallet threat models."
         }
       ]
     },
@@ -325,9 +283,14 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Keep the KEK in a KMS, seal data with local data keys, put a key ID in every ciphertext, keep secrets out of code, and don't roll your own.",
-          "tts": "Keep the kek in a K M S, seal data with local data keys, put a key I D in every ciphertext, keep secrets out of code, and don't roll your own.",
-          "hold": 1.0
+          "text": "Side channels leak through time, cache, power and faults, and statistics turn tiny leaks into keys."
+        },
+        {
+          "text": "One measurement proves nothing, and noise is never a defence."
+        },
+        {
+          "text": "Don't branch or index on secrets, use message digest is equal, blind, verify, and trust vetted libraries.",
+          "tts": "Don't branch or index on secrets, use Message Digest dot is equal, blind, verify, and trust vetted libraries."
         }
       ]
     }

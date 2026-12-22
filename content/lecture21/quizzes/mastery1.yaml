@@ -1,167 +1,155 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about PIN blocks, PAN storage, DUKPT, key blocks, 3DES and EMV, with Java code review, plus 2 open-ended questions.
+description: Reasoning about file, email and disk encryption, with Java reviews of chunked AES-GCM, threat-model scenarios, picking the right tool, plus 2 open-ended questions.
 questions:
-  - question: "Compute the ISO 9564 format 0 PIN block (before encryption) for PIN `1234` and the test PAN `4111111111111111`."
-    kind: Calculation
-    options:
-      - text: "`041225EEEEEEEEEE`"
-        correct: true
-        explanation: "PIN field 041234FFFFFFFFFF. Dropping the check digit leaves 411111111111111, whose rightmost 12 digits give the PAN field 0000111111111111. XOR: 34 ⊕ 11 = 25 and F ⊕ 1 = E."
-      - text: "`041234FFFFFFFFFF`"
-        explanation: That's only the PIN field. It still has to be XORed with the PAN field.
-      - text: "`450325EEEEEEEEEE`"
-        explanation: "The PAN field starts with four zero digits (0000), so the first two bytes (04 12) pass through unchanged."
-      - text: "`041225EEEEEEEEEF`"
-        explanation: Every PAN-field digit from the fifth on is 1, so every F in the fill becomes E, including the last.
-
   - question: |
-      This helper builds a format 0 PIN block. For PIN `1234` and PAN `43219876543210987` it returns `0412B39ABCDEF678`. What is wrong?
+      A backup tool encrypts large files in 64 KiB chunks. `key` is a fresh random AES-256 key per file and `RNG` is a `SecureRandom`. The reader rebuilds the same AAD for each chunk. What is the weakness?
 
       ```java
-      static byte[] pinBlock(String pin, String pan) {
-          String pinField = ("0" + Integer.toHexString(pin.length()) + pin
-                  + "FFFFFFFFFFFFFF").substring(0, 16);
-          String panField = "0000" + pan.substring(pan.length() - 12);
-          byte[] a = HexFormat.of().parseHex(pinField);
-          byte[] b = HexFormat.of().parseHex(panField);
-          byte[] block = new byte[8];
-          for (int i = 0; i < 8; i++) block[i] = (byte) (a[i] ^ b[i]);
-          return block;
+      for (int i = 0; i < n; i++) {
+          byte[] nonce = new byte[12];
+          RNG.nextBytes(nonce);
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          c.updateAAD(ByteBuffer.allocate(8).putLong(i).array());
+          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
+          out.write(nonce);
+          out.write(c.doFinal(data, from, len));
       }
       ```
     kind: Code review
     options:
-      - text: The PIN field should be padded with zeros, not F
-        explanation: Format 0 pads the PIN field with F, so that part is right.
-      - text: The PIN length must be written in decimal, so `Integer.toHexString` is wrong
-        explanation: "The length is a single hex digit (4 to C for 4 to 12 PIN digits); for a 4-digit PIN both give 4 anyway."
-      - text: The PAN field includes the check digit; it must be skipped
+      - text: Chunks can be reordered, because the index isn't authenticated
+        explanation: The index is in the AAD, so a chunk moved to another position fails its tag check.
+      - text: The nonces repeat, because each chunk gets only 12 random bytes
+        explanation: Random 12-byte nonces are fine far beyond the number of chunks in a file (Lecture 9).
+      - text: Chunks cut off the end go unnoticed, because nothing marks the last chunk
         correct: true
-        explanation: "The PAN field is 0000 + the rightmost 12 digits excluding the check digit: `pan.substring(pan.length() - 13, pan.length() - 1)`, which gives `0412AC89ABCDEF67`."
-      - text: XOR is reversible, so the block must be hashed before it's sent
-        explanation: The block is reversible on purpose (the issuer's HSM needs the PIN); it's protected by encrypting it at once.
-
-  - question: "To spot repeat customers, a team stores `SHA-256(pan)` for each card and argues that hashes can't be reversed. For a 16-digit PAN whose first 6 digits (the issuer range) are known and whose last digit is the Luhn check digit, how many candidates must an attacker try, and what is the better design?"
-    kind: Calculation
-    options:
-      - text: About 2^256, so the hash is safe as it is
-        explanation: The hash's output size doesn't matter when the input space is tiny. The attacker hashes candidate PANs.
-      - text: About 10^16, which is out of reach, but a salt per row would be better still
-        explanation: "Six digits are known and one is computed, so only 9 are unknown. And per-row salts would break the lookup the team needs."
-      - text: About 10^6; switch to SHA-512
-        explanation: Nine digits are unknown, not six, and a longer hash is just as fast to guess.
-      - text: About 10^9, which takes minutes at most; encrypt the PAN with AES-GCM and compare ciphertexts
-        explanation: "The count is right, but AES-GCM with random nonces gives a different ciphertext each time, so equal PANs can't be matched."
-      - text: About 10^9, which takes minutes at most; use a keyed hash (HMAC with a key held in an HSM) or a token
-        correct: true
-        explanation: 16 − 6 − 1 = 9 unknown digits, so 10^9 SHA-256 guesses. HMAC (Lecture 5) needs the key to test a guess, and PCI DSS asks for keyed hashes of PANs.
+        explanation: A file shortened by whole chunks still decrypts, chunk by chunk, as if it were complete. Add a final-chunk flag to the AAD (as age does in its nonce), so the chunk that ends up last fails.
+      - text: Writing the nonce into the output leaks the key
+        explanation: Nonces are public and must be stored for decryption.
 
   - question: |
-      A subscription service saves cards like this for later charges. What is the problem?
+      A colleague "fixes" the per-chunk randomness to make files smaller. `key` is the same long-lived AES key for every file, and `aad(...)` returns the file ID, the chunk index and a final flag. What is the most serious problem?
 
       ```java
-      void saveCard(Connection db, String pan, String expiry, String cvv2) throws Exception {
-          byte[] encPan = aead.encrypt(pan);     // AES-GCM, key held in an HSM
-          byte[] encCvv = aead.encrypt(cvv2);    // "encrypted, so it's safe to keep"
-          PreparedStatement st = db.prepareStatement(
-              "INSERT INTO cards (pan, expiry, cvv2) VALUES (?, ?, ?)");
-          st.setBytes(1, encPan);
-          st.setString(2, expiry);
-          st.setBytes(3, encCvv);
-          st.executeUpdate();
+      byte[] nonce = new byte[12];
+      RNG.nextBytes(nonce);                          // fresh for each file
+      out.write(nonce);
+      for (int i = 0; i < n; i++) {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
+          c.updateAAD(aad(fileId, i, i == n - 1));
+          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
+          out.write(c.doFinal(data, from, len));
       }
       ```
     kind: Code review
     options:
-      - text: The expiry date is stored in the clear, which PCI DSS forbids
-        explanation: The expiry date may be stored, protected along with the PAN. It's not the main problem.
-      - text: The CVV2 must not be stored after authorisation, even encrypted
+      - text: Every chunk of a file reuses one (key, nonce) pair, so secrecy and integrity both break
         correct: true
-        explanation: It's sensitive authentication data. Drop the column; better still, let the payment provider keep the card and store only its token.
-      - text: AES-GCM is not allowed for card data; PCI DSS requires 3DES
-        explanation: PCI DSS asks for strong cryptography; AES-GCM qualifies.
-      - text: Using the same AEAD key for the PAN and the CVV2 reuses the nonce
-        explanation: Each `encrypt` call should pick a fresh nonce; using one key for two fields isn't a nonce reuse.
+        explanation: XORing two chunks' ciphertexts gives the XOR of their plaintexts, and two tags under one nonce let an attacker forge GCM tags (Lecture 9). The JDK's same-object check never fires because each chunk gets a new `Cipher`. Use a fresh nonce per chunk, or derive per-chunk nonces from a counter under a per-file key, as age does.
+      - text: The AAD makes the tag too long for 64 KiB chunks
+        explanation: The tag is always 16 bytes; AAD length doesn't change it.
+      - text: The final flag should be in the nonce, not the AAD, or truncation goes undetected
+        explanation: Either place works; both are authenticated. age uses the nonce, this code uses AAD.
+      - text: The nonce should be secret, so it must not be written to the file
+        explanation: Nonces are public. Writing it is correct; reusing it is not.
 
-  - question: A thief steals a DUKPT terminal after its 500th transaction and extracts everything stored in it. What can they recover?
+  - question: Your team stores customer exports in a cloud storage bucket with the provider's encryption at rest turned on. A developer's access key leaks on a public code site, and someone downloads the exports. Which statement is right?
     kind: Application
     options:
-      - text: The BDK, and with it every terminal's keys
-        explanation: The terminal never holds the BDK, and its initial key can't be turned back into the BDK.
-      - text: All 500 earlier transaction keys, because they're derived from the same initial key
-        explanation: The terminal erased its initial key and the used keys; going back would mean reversing one-way steps.
-      - text: Nothing at all, because the keys are derived freshly each time
-        explanation: The current state is enough to derive the keys of future transactions on this terminal.
-      - text: At most the keys for this terminal's future transactions, not its past ones and not other terminals'
+      - text: The attacker gets only ciphertext, because the bucket is encrypted at rest
+        explanation: The service decrypts for any authorised request, and the leaked key is authorised.
+      - text: The attacker gets ciphertext unless they also steal the provider's disks
+        explanation: Physical disks are what at-rest encryption protects; API access bypasses that entirely.
+      - text: Encryption at rest prevents downloads from unknown IP addresses
+        explanation: Encryption doesn't control access; network policy might, but that's a different control.
+      - text: "They get plaintext: at-rest encryption guards drives, not service access"
         correct: true
-        explanation: That's why the terminal is taken out of service and re-injected; past PIN blocks stay protected.
+        explanation: To keep exports secret from anyone with bucket access, encrypt client-side before upload (for example with age to an offline recipient key) and rotate the leaked credential.
 
-  - question: |
-      A team writes its own "per-transaction keys" for a fleet of terminals. What is the most serious flaw?
-
-      ```java
-      // Runs inside every terminal
-      static byte[] txnKey(byte[] bdk, long serial, long counter) throws Exception {
-          Mac mac = Mac.getInstance("HmacSHA256");
-          mac.init(new SecretKeySpec(bdk, "HmacSHA256"));
-          return mac.doFinal(ByteBuffer.allocate(16).putLong(serial).putLong(counter).array());
-      }
-      ```
-    kind: Code review
+  - question: Your mail server sends to a partner's server, which advertises STARTTLS. An attacker on the network path edits the partner's reply to remove the STARTTLS line. What happens with a default, opportunistic configuration?
+    kind: Application
     options:
-      - text: Every terminal holds the base key, so one stolen terminal exposes every key of every terminal, past and future
+      - text: The sender refuses to deliver and retries later
+        explanation: That is what a policy such as MTA-STS or DANE enforces; plain opportunistic TLS falls back instead.
+      - text: The sender delivers in plaintext, and the attacker reads the message
         correct: true
-        explanation: DUKPT gives each terminal only an initial key derived from the BDK, then moves forward by one-way steps and erases used keys.
-      - text: HMAC-SHA256 can't be used to derive keys; only 3DES can
-        explanation: An HMAC is a fine key-derivation building block (as in HKDF, Lecture 10). The problem is where the base key lives.
-      - text: The serial and counter should be secret, not sent with the transaction
-        explanation: In DUKPT the key serial number travels in the clear; the security rests on the keys.
-      - text: "`ByteBuffer.allocate(16)` is too small for two longs"
-        explanation: Two 8-byte longs fit exactly in 16 bytes.
+        explanation: This is a STARTTLS stripping attack. Publishing an MTA-STS policy (RFC 8461) or DANE records tells senders that TLS is required.
+      - text: The message is still safe, because SMTP encrypts the body by default
+        explanation: SMTP without TLS sends everything in the clear.
+      - text: The sender switches to S/MIME automatically
+        explanation: S/MIME is end-to-end and needs certificates set up by the users; servers don't switch to it.
 
-  - question: A PIN pad encrypts format 0 PIN blocks under one fixed 3DES key. An insider can type PINs on the pad for a single test card and read the encrypted blocks it sends. Why is this a problem that random-fill formats (such as format 4) avoid?
-    kind: Why not?
+  - question: An attacker can copy a laptop's encrypted XTS disk image twice, a week apart, without knowing the key. What can they learn or do?
+    kind: Application
     options:
-      - text: 3DES keys can be brute-forced from a few thousand ciphertexts
-        explanation: 3DES isn't broken by brute force. The leak comes from the block format.
-      - text: Format 0 sends the PIN digits in the clear in the first byte
-        explanation: The first byte holds the format and length digits, and the whole block is encrypted.
-      - text: Format 0 is deterministic, so the insider can build a block-to-PIN table for that card
+      - text: See which blocks changed, and put back old or garbled blocks undetected
         correct: true
-        explanation: There are only 10,000 four-digit PINs. Random fill makes each encryption of the same PIN look different, so a table built in advance doesn't match.
-      - text: XOR with the PAN can be undone by anyone who knows the PAN, which reveals the key
-        explanation: Undoing the XOR needs the decrypted block first; it doesn't reveal the key.
+        explanation: XTS is deterministic per position and has no integrity, so unchanged data gives unchanged ciphertext, and modified or replayed blocks aren't detected on read (they decrypt to garbage or old data).
+      - text: Nothing at all, because XTS is authenticated like AES-GCM
+        explanation: XTS has no tag; there is no room for one in a sector.
+      - text: Recover the plaintext of any sector that changed, by XORing the two copies
+        explanation: XTS isn't a stream cipher; XORing two ciphertexts of a block doesn't give the plaintext XOR.
+      - text: Recover the disk key from the sector numbers, which are used as tweaks
+        explanation: The tweak is public by design; knowing it reveals nothing about the key.
 
-  - question: "True or false: payment systems kept 3DES for so long because it's as strong as AES-256."
+  - question: You must send a 40 GB database export to a partner every week. The partner gives you a public key and keeps the matching private key offline. Which approach fits best?
+    kind: Application
+    options:
+      - text: Encrypt the export with RSA-OAEP using the partner's public key
+        explanation: RSA-OAEP takes only a few hundred bytes (Lecture 12); it is meant to wrap a key, not encrypt 40 GB.
+      - text: A ZIP file with a password sent in the same email
+        explanation: A password sent alongside the file protects nothing, and legacy ZIP encryption is weak.
+      - text: "age to the partner's X25519 key: a wrapped file key plus chunked AEAD"
+        correct: true
+        explanation: Hybrid encryption with authenticated, truncation-safe chunks, and no shared secret to exchange. Signing the export as well proves it came from you.
+      - text: Upload it to a bucket with encryption at rest and share a download link
+        explanation: Anyone with the link, or with access to the bucket, gets plaintext.
+
+  - question: An employee leaves an encrypted, powered-off laptop in a hotel room for a day, and finds it untouched. The disk unlocks with a password typed at boot, and the boot code is not verified. What is the risk?
+    kind: Application
+    options:
+      - text: None; the disk was encrypted and the laptop was off
+        explanation: That protects data against theft, but not against tampering followed by the owner typing the password.
+      - text: "An evil maid: altered boot code captures the password next time"
+        correct: true
+        explanation: The boot code isn't encrypted, so it can be changed. Verified boot and a key held in a TPM that is released only to an unmodified boot defend against it.
+      - text: The hotel Wi-Fi can read the disk because the laptop was in range
+        explanation: A powered-off laptop isn't on any network.
+      - text: XTS keys expire after a day, so the disk must be re-encrypted
+        explanation: Disk keys don't expire on a timer.
+
+  - question: "True or false: once an S/MIME email is sent, the receiving mail server can read it, just as with STARTTLS."
     kind: True / False
     options:
-      - text: True, because three DES keys give 168 bits, more than AES-128
-        explanation: "3DES gives about 112 bits of security at best (Lecture 6), and its 64-bit block is a separate limit."
-      - text: "False, because it lasted for practical reasons: the whole chain spoke DES"
+      - text: True, because the mail server terminates TLS and sees the plaintext
+        explanation: That is true of STARTTLS, which protects each hop. S/MIME is encrypted to the recipient.
+      - text: True, because S/MIME encrypts with the mail server's certificate
+        explanation: S/MIME encrypts to the recipient's own certificate, not the server's.
+      - text: False, because mail servers delete S/MIME messages they cannot read
+        explanation: Servers store and forward S/MIME messages normally; they just can't read the body.
+      - text: "False, because S/MIME is end to end: servers carry only ciphertext"
         correct: true
-        explanation: 8-byte PIN blocks fit one DES block, and cards, PIN pads, HSMs and message formats were built around it. Short messages and frequently changing keys (DUKPT) eased the 64-bit block limit; the move to AES (format 4, AES DUKPT, AES key blocks) is slow because every device in the chain must change.
-      - text: True, because payment data is short, which makes any cipher as strong as AES-256
-        explanation: Short messages reduce the block-size concern, but they don't change a cipher's key strength.
-      - text: False, because payment systems never used 3DES; they went straight from DES to AES
-        explanation: 3DES (often two-key) was the payment industry's main cipher for decades.
+        explanation: Only the holder of the recipient certificate's private key can decrypt the body. Headers such as the subject usually stay readable.
 
-  - question: Explain how an EMV chip card proves it's genuine during a purchase, and why this stops both card cloning and replaying a recorded transaction. Mention what the issuer sends back and why.
+  - question: You are writing an internal guide on encrypting the nightly database backups that a service uploads to cloud storage. The storage already has the provider's encryption at rest. Describe what you would add and why. Cover which tool or primitive, how keys are handled, how large files are protected against tampering and truncation, and what the provider's encryption at rest does and doesn't already give you.
     kind: Open-ended
-    answer: "The chip holds a secret key unique to the card (the issuer derives it from its master key and the PAN) in tamper-resistant hardware that won't reveal it. For each purchase the card derives a session key from that key and its application transaction counter, then computes the ARQC: a MAC over the transaction data (amount, currency, date, the counter, and an unpredictable number chosen by the terminal). The issuer's HSM re-derives the session key, recomputes the MAC and approves only if it matches. Cloning fails because the readable data (PAN, expiry) is not enough: making a new ARQC needs the key inside the chip, unlike a magnetic stripe, which sends the same static data every time. Replay fails because a recorded ARQC is bound to an old counter value and an old unpredictable number, so it won't verify for a new transaction. The issuer returns an ARPC, a cryptogram computed with the same card key over its response, so the card can check that the approval really came from its issuer and not from a fake terminal or network."
+    answer: "The provider's encryption at rest only protects the physical media (stolen or discarded drives); anyone the service lets in, such as a leaked access key, a too-broad bucket policy or an insider with API access, gets plaintext. So add client-side encryption before upload. Use a well-tested tool such as age, encrypting to an X25519 recipient public key whose private key is kept offline or in a separate, tightly controlled place, so the backup service can encrypt but cannot decrypt. age wraps a fresh random file key per file for the recipient (hybrid encryption) and encrypts the payload with ChaCha20-Poly1305 in 64 KiB chunks. If you write it yourself, use a fresh key or file ID per file, an AEAD per chunk with a unique nonce, and bind the chunk index and a final-chunk flag (in the AAD or nonce), so reordering, splicing and truncation all fail the tag check; never release a restored backup as good unless the final chunk verified. Avoid a single AEAD call over the whole dump, which needs everything in memory. Test restores regularly, protect and back up the private key (losing it loses every backup), and consider signing the backups so a restore can prove where they came from."
     points:
-      - A per-card secret key that never leaves the chip
-      - A session key from the card key and the transaction counter
-      - The ARQC is a MAC over amount, date, counter and the terminal's unpredictable number
-      - The issuer recomputes it; cloning static data or replaying an old ARQC fails
-      - The ARPC lets the card authenticate the issuer's response
+      - Encryption at rest covers lost or stolen media only; access through the service still sees plaintext
+      - Client-side encryption before upload, e.g. age to a recipient public key held offline
+      - Hybrid encryption, a fresh file key per file; the uploader can encrypt but not decrypt
+      - Chunked AEAD with the chunk index and a final flag bound in, so truncation and reordering fail
+      - Key safekeeping and regular test restores (and optionally signatures)
 
-  - question: "Your team is building an in-store payment flow: a PIN pad, your store server, a payment processor and the card networks. Describe how the PIN should be protected from the keypad to the issuer, and which key-management practices keep it safe."
+  - question: A law firm wants to email sensitive contracts to clients. One partner says "our mail provider uses TLS, so it's encrypted". Another wants everyone to use PGP. Compare the options (TLS in transit, S/MIME and PGP), say what each protects against and what it costs in usability, and recommend an approach.
     kind: Open-ended
-    answer: "The certified PIN pad builds an ISO 9564 PIN block (format 0 with the PAN, or format 4 for AES) and encrypts it inside its secure hardware at once, ideally under a DUKPT key: the terminal holds only an initial key derived from the processor's BDK and its serial number, derives a fresh key per transaction, erases used keys, and sends its key serial number in the clear. The store server only ever forwards the encrypted block; it never decrypts it, logs it or stores it. The processor's HSM derives the transaction key from the BDK and the key serial number, and translates the block (decrypt and re-encrypt under a zone PIN key shared with the card network) inside the HSM, so the clear PIN never appears in memory. The network translates again for the issuer, whose HSM verifies the PIN and returns only yes or no. Keys are exchanged as TR-31 key blocks, whose MAC binds each key to its usage, and loaded as components held by different custodians (split knowledge and dual control) and checked with key check values."
+    answer: "TLS in transit (STARTTLS between servers, TLS to the client) encrypts each hop, so eavesdroppers on the network can't read the mail, but every mail server on the way, and both providers' storage, see the plaintext. Plain STARTTLS is opportunistic and can be stripped by an active attacker unless the domains publish MTA-STS or DANE policies. End-to-end encryption protects the content from the mail servers too. PGP is hybrid encryption (a session key per message wrapped for each recipient's public key) with a web of trust: users must create and protect keys, check fingerprints and handle expiry, which is known to be hard for non-experts; it also gives no forward secrecy, and subject lines usually stay readable. S/MIME does the same job with X.509 certificates from a CA, so trust follows certificate chains and it is built into many corporate mail clients, but every client needs a certificate too. A reasonable recommendation: require TLS for all mail (MTA-STS) as the baseline; for the contracts themselves, use S/MIME where clients can get certificates, or avoid email for the content and share an encrypted file (for example with age) or a secure portal, sending only a notification by email. Whatever is chosen, never call TLS-only mail end-to-end."
     points:
-      - Encrypt the PIN block inside the PIN pad at once (format 0 or 4)
-      - DUKPT per-transaction keys; the terminal never holds the BDK
-      - Your server only forwards the encrypted block; never log or store it
-      - HSMs translate under zone PIN keys and the issuer verifies inside its HSM
-      - Key blocks, key components, split knowledge and dual control
+      - TLS/STARTTLS protects each hop only; servers see plaintext, and opportunistic TLS can be stripped (MTA-STS/DANE fix that)
+      - PGP is end to end with hybrid encryption and a web of trust, but key management is hard for users
+      - S/MIME is end to end with X.509 certificates from a CA; easier in managed clients, still needs certificates
+      - Headers and subjects usually stay unencrypted; PGP has no forward secrecy
+      - A clear recommendation, e.g. required TLS plus S/MIME, or an encrypted file or portal instead of mail

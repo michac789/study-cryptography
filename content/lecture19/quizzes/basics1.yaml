@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: JWE, kid and JWKS, PASETO, the ID token, PKCE, state and nonce, DPoP, passkeys and session cookies.
+description: Definitions and one-step applications of end-to-end encryption, prekeys and X3DH, the double ratchet, forward and post-compromise security, safety numbers, metadata, and group messaging with sender keys and MLS.
 questions:
-  - question: A JWS has three base64url parts. How is a JWE in compact form built?
+  - question: In an end-to-end encrypted messenger, what is the messaging server trusted to do?
     kind: Definition
     options:
-      - text: The same three parts as a JWS, with the payload Base64-encoded twice
-        explanation: Base64 is an encoding, not encryption. Encoding twice hides nothing.
-      - text: "Five parts: header, wrapped key, IV, ciphertext and tag"
+      - text: Decrypt messages to scan them, then re-encrypt them for the recipient
+        explanation: That's TLS to the server, where the server sees every message. End-to-end encryption exists to stop exactly this.
+      - text: Hold a copy of every user's private keys so that it can restore them on a new phone
+        explanation: A server holding private keys can read everything, so the encryption would no longer be end to end.
+      - text: Relay ciphertext and public keys, without reading message content
         correct: true
-        explanation: RFC 7516. A random content key is wrapped for the recipient (`alg`), and it encrypts the claims with an AEAD (`enc`), with the header as associated data.
-      - text: Two parts, the RSA-encrypted claims and a signature over them
-        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 12).
-      - text: Four parts, a header, the claims, a password-derived salt and a MAC
-        explanation: JWE usually doesn't use a password. Its fifth part is the AEAD tag, and there's also a wrapped key and an IV.
+        explanation: The server is treated as untrusted for content. It queues ciphertext and hands out public keys, which is why key verification (safety numbers) still matters.
+      - text: Nothing at all; end-to-end messengers work without any server
+        explanation: Phones are often offline and behind NAT, so a server still relays messages and stores prekeys. It just can't read them.
 
-  - question: An API gateway receives a JWT whose header is `{"alg":"ES256","kid":"k2"}`. What is `kid` for?
-    kind: Definition
-    options:
-      - text: It's a nonce the gateway must remember, so the token can't be replayed
-        explanation: Replay protection comes from `exp`, `jti` or a `nonce` claim. `kid` names a key.
-      - text: It's the key itself, Base64-encoded, so the gateway can verify without configuration
-        explanation: A key that arrives in the token proves nothing; the attacker would send their own. `kid` is only a name.
-      - text: It names the hash function, so it overrides `alg`
-        explanation: "`kid` says nothing about the algorithm, and the gateway's config, not the header, fixes the algorithm."
-      - text: It picks which public key in the issuer's trusted JWKS should verify this token
-        correct: true
-        explanation: "The issuer publishes several keys (`{\"keys\":[…]}`) during rotation; `kid` selects one of the keys you already trust."
-
-  - question: In OpenID Connect, which token is the signed statement, for the app, about who signed in?
-    kind: Definition
-    options:
-      - text: The ID token, a JWS from the provider that the app verifies
-        correct: true
-        explanation: Verify its signature with the provider's JWKS key, then check `iss`, `aud` (your client ID), `exp` and `nonce`.
-      - text: The authorization code, which is signed with the user's password
-        explanation: The code is a short-lived, opaque value the app trades for tokens. It isn't a signed statement.
-      - text: The access token, which must always be a JWT readable by the app
-        explanation: The access token is for the API, not the app, and it may be opaque.
-      - text: The `state` value, which the provider signs on the way back
-        explanation: "`state` is a random value the app generated itself; nobody signs it."
-
-  - question: With PKCE method `S256`, how is the `code_challenge` computed from the `code_verifier`?
-    kind: Definition
-    options:
-      - text: HMAC-SHA256 of the verifier, keyed with the client secret
-        explanation: PKCE uses no key at all, which is why it works for mobile apps that can't keep a secret.
-      - text: The verifier itself, sent unchanged
-        explanation: That's the `plain` method. A thief who sees the authorize request then knows the verifier too.
-      - text: base64url (without padding) of SHA-256 of the verifier's ASCII bytes
-        correct: true
-        explanation: "RFC 7636: the verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` gives `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`."
-      - text: The verifier encrypted with the provider's public key
-        explanation: No encryption is involved. A one-way hash is enough, because only the app can later show a value that hashes to it.
-
-  - question: What does the OAuth `state` parameter protect against?
-    kind: Definition
-    options:
-      - text: Eavesdropping on the token response
-        explanation: TLS protects the token response. `state` is about whose login the callback belongs to.
-      - text: Cross-site request forgery on the callback, where an attacker's code is fed into your session
-        correct: true
-        explanation: The app stores a random `state` in the user's session, sends it on the redirect, and rejects a callback whose `state` doesn't match.
-      - text: Brute-forcing the user's password at the identity provider
-        explanation: Password guessing at the provider isn't affected by anything the app sends.
-      - text: An expired ID token being accepted
-        explanation: That's what checking `exp` is for.
-
-  - question: In OpenID Connect, the app puts a random `nonce` in the authorize request. Where does it come back, and why?
-    kind: Application
-    options:
-      - text: In the URL fragment, so the browser can delete it after use
-        explanation: The nonce matters because it comes back inside something signed, not in the URL.
-      - text: In the access token, so the API can rate-limit the client
-        explanation: The nonce is for the app, not the API, and rate limiting is unrelated.
-      - text: Nowhere; the provider only stores it in its own logs
-        explanation: If it never came back, the app couldn't check it.
-      - text: Inside the signed ID token, tying the token to this login
-        correct: true
-        explanation: Because the nonce sits inside the signature, an attacker can't change it on an old token. The app checks it matches the one it stored.
-
-  - question: An API accepts DPoP-bound access tokens. Why does a token copied from a log file not work for an attacker?
-    kind: Application
-    options:
-      - text: Each request needs a proof signed by the client's private key
-        correct: true
-        explanation: "RFC 9449: the token's `cnf.jkt` is the SHA-256 thumbprint of the client's public key. Without the private key, no valid proof."
-      - text: DPoP tokens are encrypted, so the attacker can't read the claims
-        explanation: Readability isn't the issue; a bearer token works even unread. The binding to a key is what stops reuse.
-      - text: DPoP tokens expire after one second
-        explanation: DPoP doesn't require tiny lifetimes. The proof is fresh per request; the token can last longer.
-      - text: The API only accepts tokens from IP addresses it has seen before
-        explanation: DPoP is a cryptographic binding to a key, not an IP allowlist.
-
-  - question: A website adds passkeys. What does its database store for each passkey?
-    kind: Definition
-    options:
-      - text: A salted Argon2 hash of the private key
-        explanation: The private key never reaches the site, so there's nothing of it to hash.
-      - text: The private key, encrypted with a key held in the site's KMS
-        explanation: The private key stays in the user's authenticator (or their synced keychain); the site never sees it.
-      - text: A credential ID and the public key that verifies sign-ins
-        correct: true
-        explanation: That's why a database leak exposes nothing an attacker can log in with.
-      - text: The user's fingerprint template
-        explanation: Biometrics, if used, only unlock the authenticator on the device; they're never sent to the site.
-
-  - question: "Why can't a PASETO token be forged with an `alg: none` style trick?"
+  - question: Why does Bob upload prekeys to the server before anyone writes to him?
     kind: Why not?
     options:
-      - text: PASETO tokens are always encrypted, so the attacker can't edit them
-        explanation: "`public` tokens are signed and readable, not encrypted. The protection is elsewhere."
-      - text: PASETO verifiers try every algorithm and accept the strongest result
-        explanation: That would be worse. A PASETO verifier is set up for one version and purpose.
-      - text: PASETO signatures are longer than JWS signatures
-        explanation: Length has nothing to do with it.
-      - text: "No `alg` header: the prefix, e.g. `v4.public`, fixes one suite"
+      - text: So that the server can decrypt Bob's first message and check it for spam
+        explanation: Prekeys are public keys. The server can't decrypt anything with them.
+      - text: So that Alice can run a key agreement with Bob while he is offline
         correct: true
-        explanation: "`v4.public` always means Ed25519. A verifier configured for it rejects any other prefix, so there's nothing to negotiate or downgrade."
+        explanation: A live exchange needs both sides online. With Bob's identity key, signed prekey and a one-time prekey on the server, Alice computes the shared key alone and sends her first message straight away.
+      - text: Because X25519 public keys expire after one hour
+        explanation: X25519 keys don't expire. Signed prekeys are replaced now and then as good hygiene, not because of a built-in expiry.
+      - text: To replace TLS between the phone and the server
+        explanation: The connection to the server still uses TLS. Prekeys are for the end-to-end layer on top.
 
-  - question: "True or false: a session cookie signed with HMAC-SHA256 keeps its contents secret from the user's browser."
+  - question: In X3DH, what is Bob's signed prekey signed with?
+    kind: Definition
+    options:
+      - text: The server's TLS certificate key
+        explanation: The server isn't trusted to vouch for keys in an end-to-end design.
+      - text: Alice's identity key
+        explanation: Alice hasn't even contacted Bob when he uploads his prekeys.
+      - text: A one-time prekey
+        explanation: One-time prekeys are used once in a key exchange; they don't sign anything.
+      - text: Bob's long-term identity key
+        correct: true
+        explanation: Alice checks that signature (Lecture 14) with Bob's identity key, so the server can't swap in a signed prekey of its own without the identity key changing too.
+
+  - question: In the double ratchet's symmetric KDF chain, how is each message key produced?
+    kind: Definition
+    options:
+      - text: HMAC of the chain key with one constant; another gives the next chain key
+        correct: true
+        explanation: Message key = HMAC(chain key, 0x01), next chain key = HMAC(chain key, 0x02). Because HMAC is one-way, old keys can't be recomputed from new ones.
+      - text: By encrypting the message counter under the sender's long-term identity key
+        explanation: Identity keys are X25519/signing keys used in the handshake, not to make per-message keys.
+      - text: With a fresh `SecureRandom` value that the sender includes in the message header
+        explanation: Sending the key in the header would hand it to the server. The keys come from a chain both sides can compute.
+      - text: By hashing the previous message's plaintext with SHA-256
+        explanation: Plaintext is no secret from an attacker who can guess it; keys must come from secret key material.
+
+  - question: True or false. Once a message key has decrypted its message, the app should delete it.
     kind: True / False
     options:
-      - text: True, because HMAC is a keyed hash and the browser doesn't have the key
-        explanation: The key stops the browser from making a valid tag, not from reading the cookie's contents.
-      - text: False, because HMAC can be reversed by anyone who knows the algorithm
-        explanation: HMAC isn't reversible. The contents are readable simply because they're sent alongside the tag.
-      - text: False, because signing gives integrity, not secrecy
+      - text: True, because a deleted key can't be stolen later, giving forward secrecy
         correct: true
-        explanation: A signed cookie is the payload plus a tag (Lecture 5), so anyone holding it can decode the payload. Use an AEAD-encrypted cookie or a server-side session for secret contents.
-      - text: True, because cookies marked `HttpOnly` are encrypted by the browser
-        explanation: "`HttpOnly` only hides the cookie from page JavaScript. It doesn't encrypt anything."
+        explanation: Deleting used message keys and old chain keys means a phone compromised later has nothing that decrypts recorded ciphertext.
+      - text: False, because the key is needed again to decrypt the message each time it's shown
+        explanation: The app decrypts once and keeps the plaintext in its local (device-encrypted) store. It doesn't keep the message key.
+      - text: True, because AES-GCM refuses to use a key twice
+        explanation: AES-GCM allows many messages per key with unique nonces (Lecture 9). Deletion is about forward secrecy, not a cipher rule.
+      - text: False, because the next chain key is computed from the message key
+        explanation: The next chain key comes from the chain key (with a different constant), not from the message key.
+
+  - question: When does the Diffie–Hellman ratchet turn?
+    kind: Definition
+    options:
+      - text: Once per message, together with the symmetric chain
+        explanation: The symmetric chain turns per message. A fresh X25519 exchange for every message isn't how the double ratchet works.
+      - text: Only when a user taps "verify safety number"
+        explanation: Verification compares fingerprints; it doesn't change keys.
+      - text: When the conversation changes direction
+        correct: true
+        explanation: The new sender makes a fresh ratchet key pair; its public key rides in the message header, and the new DH output is mixed into the root key to start new chains.
+      - text: Once a year, when the identity key is renewed
+        explanation: Identity keys are long-term and usually stay the same for the life of the install.
+
+  - question: An attacker copies all the keys off Alice's phone once, then loses access. Alice and Bob keep chatting. Which property means their later messages become safe again?
+    kind: Application
+    options:
+      - text: Forward secrecy
+        explanation: Forward secrecy protects messages from before the theft. This question is about messages after it.
+      - text: Post-compromise security
+        correct: true
+        explanation: Within about a round trip, Alice's phone starts using a fresh ratchet key the attacker never saw, so the new chains are out of their reach. This "self-healing" needs the attacker to be gone.
+      - text: Non-repudiation
+        explanation: That's about proving who signed something (Lecture 14), not recovering from a key theft.
+      - text: Metadata protection
+        explanation: Metadata is about who talks to whom and when. It doesn't heal a key compromise.
+
+  - question: What do safety numbers let two users check?
+    kind: Definition
+    options:
+      - text: That their messages were delivered in order
+        explanation: Message numbers in the headers handle ordering.
+      - text: That the server deleted their messages
+        explanation: Nothing on the client can prove what a server did with its storage.
+      - text: That each holds the real identity key of the other, so no one sits in the middle
+        correct: true
+        explanation: A safety number is a fingerprint of both identity keys. If the numbers match on both phones, the server didn't substitute a key.
+      - text: That their phones run the same app version
+        explanation: Safety numbers are computed from keys, not software versions.
+
+  - question: Which of these does end-to-end encryption on its own NOT hide from the messaging server?
+    kind: Definition
+    options:
+      - text: The text of the messages
+        explanation: Content is exactly what end-to-end encryption hides.
+      - text: The attached photos
+        explanation: Attachments are encrypted end to end too (typically with their own key, sent inside the encrypted message).
+      - text: Who messaged whom, and when
+        correct: true
+        explanation: This is metadata. The server has to route messages, so it typically sees senders, recipients, times, sizes and IP addresses unless extra measures (such as sealed sender) reduce it.
+      - text: The message keys
+        explanation: Message keys never leave the devices.
+
+  - question: What does MLS (RFC 9420) use to make group key changes cheap in large groups?
+    kind: Definition
+    options:
+      - text: A single shared password per group
+        explanation: A static shared secret would give neither forward secrecy nor any way to remove a member.
+      - text: A binary tree of key pairs, with members at the leaves
+        correct: true
+        explanation: This is TreeKEM. A change re-keys one leaf-to-root path, which touches about log₂(n) nodes, so adding, removing or healing costs about log₂(n) encryptions instead of n.
+      - text: Pairwise 1:1 sessions between every two members
+        explanation: That's the simple approach for small groups; each message is then encrypted n − 1 times.
+      - text: The server holds the group key and re-encrypts messages for each member
+        explanation: Then the server could read the group. MLS keeps the delivery service untrusted.

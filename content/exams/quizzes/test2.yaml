@@ -17,7 +17,7 @@ questions:
         explanation: "The block number i is one byte (1 to 255) and each block is one 32-byte HMAC-SHA256 output, so RFC 5869 caps the output at 8,160 bytes (Bouncy Castle's `HKDFBytesGenerator` throws for 8,161). Run one Expand per subkey with its own info label instead."
 
   - question: A 45-byte message is encrypted with `AES/CBC/PKCS5Padding`, and the 16-byte IV is stored in front of the ciphertext. How many bytes are stored in total?
-    lecture: 6
+    lecture: 7
     kind: Calculation
     options:
       - text: "48"
@@ -31,7 +31,7 @@ questions:
         explanation: A whole extra block of padding is added only when the message is already a multiple of 16 bytes; 45 isn't.
 
   - question: A CRM encrypts customers' email addresses with `AES/CBC/PKCS5Padding` under one key and a fixed all-zero IV. Two rows hold `alice.smith@example.com` and `alice.smith@example.org`. What can someone who reads the database, but has no key, tell?
-    lecture: 6
+    lecture: 7
     kind: Application
     options:
       - text: That their first 16 bytes are the same, because the first ciphertext blocks match
@@ -44,8 +44,8 @@ questions:
       - text: The key, because an all-zero IV lets the key leak into the first block
         explanation: An IV isn't secret and doesn't expose the key. The problem is that it's the same every time.
 
-  - question: A service encrypts a 4,096-byte message with AES-256 in CTR mode (Lecture 6). Counting every block of keystream, how many AES rounds does the CPU run for this message?
-    lecture: 7
+  - question: A service encrypts a 4,096-byte message with AES-256 in CTR mode (Lecture 7). Counting every block of keystream, how many AES rounds does the CPU run for this message?
+    lecture: 8
     kind: Calculation
     options:
       - text: "2,560, since AES runs 10 rounds per block"
@@ -73,7 +73,7 @@ questions:
         explanation: Each chunk was sealed independently and decrypts correctly on its own; it's just in the wrong place.
 
   - question: "In AES's MixColumns, the first output byte of a column (a₀, a₁, a₂, a₃) is 2·a₀ ⊕ 3·a₁ ⊕ a₂ ⊕ a₃ in GF(2⁸), where 2·x = xtime(x) and 3·x = xtime(x) ⊕ x. What is it for the column (`d4`, `bf`, `5d`, `30`)?"
-    lecture: 7
+    lecture: 8
     kind: Calculation
     options:
       - text: "`1a`"
@@ -110,7 +110,7 @@ questions:
       ```
 
       What's wrong?
-    lecture: 6
+    lecture: 7
     kind: Code review
     options:
       - text: Nothing, because every message gets a different IV, which is all CTR needs
@@ -124,7 +124,7 @@ questions:
         explanation: IVs and nonces are public by design; they're stored next to the ciphertext.
 
   - question: "True or false: AES-256 in CTR mode is a one-time pad whose pad is generated, so it has perfect secrecy as long as the nonce never repeats."
-    lecture: 8
+    lecture: 6
     kind: True / False
     options:
       - text: True, because the ciphertext is the plaintext XOR a keystream, exactly like a one-time pad
@@ -176,7 +176,7 @@ questions:
       - The key is logged in hex on failure; never log keys, log only the tenant and key version
 
   - question: A 1,000-byte message is encrypted with ChaCha20, starting at block counter 0. Comparing the 16-word input state of the first keystream block with that of the last block, what differs?
-    lecture: 8
+    lecture: 6
     kind: Application
     options:
       - text: Only word 12, the block counter, which goes from 0 to 15
@@ -190,7 +190,7 @@ questions:
         explanation: ChaCha20 doesn't chain blocks. Each block is computed from a fresh state (constants, key, counter, nonce), which is also what gives random access.
 
   - question: "A log archiver encrypts each day's archive as one stream with the JDK's `ChaCha20` cipher: a fresh 12-byte nonce per archive, block counter starting at 0. Some archives now reach 400 GB. What's the problem, and the fix?"
-    lecture: 8
+    lecture: 6
     kind: Calculation
     options:
       - text: "None: ChaCha20's block counter is 64 bits wide, so one nonce covers far more than any real file"
@@ -204,7 +204,7 @@ questions:
         explanation: Every block costs the same 20 rounds whatever its counter value. The issue is a hard limit on the number of blocks, not speed.
 
   - question: "True or false: AES's S-box is a fixed, public table, so a software AES that looks it up in memory is just as safe as one that uses AES-NI, only slower."
-    lecture: 7
+    lecture: 8
     kind: True / False
     options:
       - text: True, because nothing secret is stored in a public table, so there is nothing for it to leak
@@ -218,7 +218,7 @@ questions:
         explanation: Table-based AES reads entries at key-dependent addresses, and cached and uncached reads take different times. AES-NI does a whole round in one constant-time instruction on x86 (two on ARM); without it, prefer ChaCha20 or a constant-time AES.
 
   - question: "True or false: ChaCha20's last step, adding the input state back to the output of the 20 rounds, could be dropped safely, because the rounds already mix the key so well that nobody can run them backwards."
-    lecture: 8
+    lecture: 6
     kind: True / False
     options:
       - text: True, because 20 rounds of ARX are a one-way function on their own
@@ -232,7 +232,7 @@ questions:
         explanation: The counter already changes the input state (word 12), so blocks differ with or without the add-back; the add-back protects the key.
 
   - question: "For AES-192 (Nk = 6), how many 4-byte words does the key schedule produce, and which is the first word computed with SubWord(RotWord(w[i−1])) ⊕ Rcon?"
-    lecture: 7
+    lecture: 8
     kind: Calculation
     options:
       - text: 44 words; w[4]
@@ -280,7 +280,7 @@ questions:
       - String.equals leaks timing (use MessageDigest.isEqual on bytes), and the instant reply for unknown users reveals which usernames exist; hash a dummy anyway
 
   - question: "A padding-oracle attacker targets ciphertext block C₂. She sends a fake block C′ followed by C₂ and tries all 256 values for the last byte of C′. The server reports valid padding at `0x9c`. The real previous block C₁ ends in `0xe8`. What is the last byte of the plaintext block P₂?"
-    lecture: 6
+    lecture: 7
     kind: Calculation
     options:
       - text: "`0x9c`"

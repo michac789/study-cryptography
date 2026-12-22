@@ -1,291 +1,307 @@
 {
-  "title": "Stream Ciphers",
+  "title": "Inside AES",
   "chapters": [
     {
-      "id": "pad",
-      "title": "From pad to stream",
+      "id": "intro",
+      "title": "AES at a glance",
       "color": "#5cc8e0"
     },
     {
-      "id": "rc4",
-      "title": "RC4",
-      "color": "#f08a4b"
+      "id": "bytes",
+      "title": "Byte arithmetic",
+      "color": "#f08a4b",
+      "music": "fault"
     },
     {
-      "id": "chacha",
-      "title": "Inside ChaCha20",
+      "id": "steps",
+      "title": "The four steps",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "variants",
-      "title": "Variants",
+      "id": "keys",
+      "title": "Round keys",
       "color": "#ee86b4"
     },
     {
-      "id": "java",
-      "title": "ChaCha20 in Java",
+      "id": "dec",
+      "title": "Decryption and testing",
       "color": "#a99bf5"
     },
     {
       "id": "wrap",
       "title": "In practice",
-      "color": "#5fd08a"
+      "color": "#5fd08a",
+      "music": "wrap"
     }
   ],
   "scenes": [
     {
       "id": "title",
-      "chapter": "pad",
+      "chapter": "intro",
       "title": "Title",
       "beats": [
         {
-          "text": "A stream cipher grows a short key into a long one-time pad. Today: RC4, ChaCha20, and AES in counter mode.",
-          "tts": "A stream cipher grows a short key into a long one-time pad. Today: R C 4, ChaCha twenty, and A E S in counter mode."
-        }
-      ]
-    },
-    {
-      "id": "otp",
-      "chapter": "pad",
-      "title": "From one-time pad to stream cipher",
-      "beats": [
-        {
-          "text": "Lecture 1's one-time pad XORs the message with random bytes, but the pad is as long as the message.",
-          "tts": "Lecture 1's one-time pad X ORs the message with random bytes, but the pad is as long as the message."
-        },
-        {
-          "text": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext = plaintext XOR keystream.",
-          "tts": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext equals plaintext X OR keystream."
-        },
-        {
-          "text": "XOR again, and it cancels. Without the key, nobody can predict the keystream.",
-          "tts": "X OR again, and it cancels. Without the key, nobody can predict the keystream."
-        }
-      ]
-    },
-    {
-      "id": "twotime",
-      "chapter": "pad",
-      "title": "The two-time pad",
-      "beats": [
-        {
-          "text": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve XORs the ciphertexts.",
-          "tts": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve X ORs the ciphertexts."
-        },
-        {
-          "text": "First byte: 5d ⊕ 58 = 05, which is 'a' ⊕ 'd'. The keystream cancels: C1 ⊕ C2 = P1 ⊕ P2.",
-          "tts": "First byte: 5 d X OR 5 8 is zero 5, which is a X OR d. The keystream cancels: C one X OR C two equals P one X OR P two.",
-          "hold": 0.4
-        },
-        {
-          "text": "Guess one message, and one more XOR reveals the other.",
-          "tts": "Guess one message, and one more X OR reveals the other."
-        }
-      ]
-    },
-    {
-      "id": "crib",
-      "chapter": "pad",
-      "title": "Crib-dragging",
-      "beats": [
-        {
-          "text": "Now two longer messages, 'meet me at noon' and 'send the money!', share a keystream. Eve knows neither.",
-          "tts": "Now two longer messages, meet me at noon, and send the money, share a keystream. Eve knows neither."
-        },
-        {
-          "text": "She slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
-          "tts": "She slides a guessed word, a crib like the, along P one X OR P two.",
+          "text": "In Lecture 7, AES was a black box for one 16-byte block. Today we open it, one step at a time.",
+          "tts": "In Lecture 7, A E S was a black box for one sixteen-byte block. Today we open it, one step at a time.",
           "hold": 0.8
-        },
-        {
-          "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
-          "tts": "Most positions give junk. At position 4, me a appears: both messages leak."
-        },
-        {
-          "text": "So never repeat a nonce. And, as in Lecture 6, flipped ciphertext bits pass straight through."
         }
       ]
     },
     {
-      "id": "rc4how",
-      "chapter": "rc4",
-      "title": "How RC4 works",
+      "id": "state",
+      "chapter": "intro",
+      "title": "The AES state",
       "beats": [
         {
-          "text": "RC4, tiny and fast, was once in Wi-Fi and early TLS. Its state is a shuffled list of 0 to 255, set up by key-driven swaps.",
-          "tts": "R C 4, tiny and fast, was once in Wi-Fi and early T L S. Its state is a shuffled list of 0 to 255, set up by key-driven swaps."
+          "text": "AES puts the 16 bytes of a block in a four by four grid, called the state.",
+          "tts": "A E S puts the sixteen bytes of a block in a four by four grid, called the state."
         },
         {
-          "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S[i] + S[j], mod 256. Here with 8 cells, so mod 8.",
-          "tts": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S of i plus S of j, mod 256. Here with 8 cells, so mod 8.",
-          "hold": 1.2
+          "text": "The bytes fill it column by column, like the test plaintext from FIPS 197: 00, 11, 22, and so on.",
+          "tts": "The bytes fill it column by column, like the test plaintext from fips one ninety-seven: zero zero, one one, two two, and so on."
+        },
+        {
+          "text": "First, the state is XORed with round key zero. Then every round runs four steps.",
+          "tts": "First, the state is X ORed with round key zero. Then every round runs four steps.",
+          "hold": 0.8
         }
       ]
     },
     {
-      "id": "rc4bias",
-      "chapter": "rc4",
-      "title": "RC4's biases",
+      "id": "structure",
+      "chapter": "intro",
+      "title": "Rounds and the last round",
       "beats": [
         {
-          "text": "But it's biased: the second output byte is zero about 2 times in 256, twice the fair rate.",
-          "hold": 0.4
+          "text": "AES-128 runs 10 rounds, 192 runs 12, and 256 runs 14: a longer key promises more, so it gets extra rounds as a safety margin.",
+          "tts": "A E S one twenty-eight runs ten rounds, one ninety-two twelve, and two fifty-six fourteen: a longer key promises more, so it gets extra rounds as a safety margin."
         },
         {
-          "text": "So a secret sent many times, like a cookie, leaks by counting. WEP Wi-Fi and RC4 in TLS fell, and RFC 7465 banned it.",
-          "tts": "So a secret sent many times, like a cookie, leaks by counting. W E P Wi-Fi and R C 4 in T L S fell, and R F C seventy-four sixty-five banned it.",
-          "hold": 0.6
+          "text": "The last round skips MixColumns. MixColumns is linear: it respects XOR, so f of a XOR b equals f of a XOR f of b.",
+          "tts": "The last round skips Mix Columns. Mix Columns is linear: it respects X OR, so f of A X OR B equals f of A, X OR f of B."
+        },
+        {
+          "text": "A linear step with no key, right before the final key XOR, can simply be undone, so it adds no security.",
+          "tts": "A linear step with no key, right before the final key X OR, can simply be undone, so it adds no security."
+        },
+        {
+          "text": "Dropping it also lets decryption mirror encryption, step for step.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "chstate",
-      "chapter": "chacha",
-      "title": "The ChaCha20 state",
+      "id": "confdiff",
+      "chapter": "intro",
+      "title": "Confusion and diffusion",
       "beats": [
         {
-          "text": "ChaCha20 starts each 64-byte block from a 4 by 4 grid of 32-bit words.",
-          "tts": "ChaCha twenty starts each 64-byte block from a 4 by 4 grid of 32-bit words."
+          "text": "Two ideas from Claude Shannon explain this design. Confusion: key and ciphertext are linked in a tangled, non-linear way. In AES, that's SubBytes."
         },
         {
-          "text": "The top row is the constant 'expand 32-byte k'. Little-endian means the first byte goes into the lowest 8 bits, so 'expa' makes the word 61707865.",
-          "tts": "The top row is the constant text, expand 32-byte k. Little-endian means the first byte goes into the lowest 8 bits, so e x p a makes the word 6 1 7 0 7 8 6 5.",
-          "hold": 0.4
+          "text": "Diffusion: every input bit affects many output bits; ShiftRows and MixColumns do the spreading. Together with confusion, that gives Lecture 3's avalanche.",
+          "tts": "Diffusion: every input bit affects many output bits; Shift Rows and Mix Columns do the spreading. Together with confusion, that gives Lecture 3's avalanche."
         },
         {
-          "text": "Then 8 key words, a 32-bit block counter, and 3 nonce words: 96 bits."
+          "text": "One round does little. Ten rounds, each with a fresh round key, make the output look random."
         }
       ]
     },
     {
-      "id": "quarter",
-      "chapter": "chacha",
-      "title": "The quarter-round",
+      "id": "poly",
+      "chapter": "bytes",
+      "title": "A byte is a polynomial",
       "beats": [
         {
-          "text": "The quarter-round mixes four words with only add, rotate and XOR: ARX.",
-          "tts": "The quarter-round mixes four words with only add, rotate, and X OR. A R X."
+          "text": "AES treats a byte's eight bits as the coefficients of a polynomial. Hex 57 has bits 6, 4, 2, 1 and 0 set: x to the 6, plus x to the 4, plus x squared, plus x, plus 1.",
+          "tts": "A E S treats a byte's eight bits as the coefficients of a polynomial. Hex five seven has bits six, four, two, one and zero set: x to the six, plus x to the four, plus x squared, plus x, plus one."
         },
         {
-          "text": "a += b, d ^= a, rotate d by 16. Then c and b, by 12. Then again, by 8 and by 7.",
-          "tts": "A plus equals B, D X OR equals A, rotate D by 16. Then C and B, by 12. Then again, by 8 and by 7."
+          "text": "Adding adds coefficients mod 2, so one plus one is zero: that's just XOR. With a matching multiply, the 256 bytes form a field, GF of 2 to the 8.",
+          "tts": "Adding adds coefficients mod two, so one plus one is zero: that's just X OR. With a matching multiply, the two hundred fifty-six bytes form a field, G F of two to the eight."
         },
         {
-          "text": "On RFC 8439's test input, twelve steps give ea2a92f4 and three more words, as printed.",
-          "tts": "On R F C eighty-four thirty-nine's test input, twelve steps give e a 2 a 9 2 f 4, and three more words, as printed.",
-          "hold": 1.2
-        },
-        {
-          "text": "Why ARX? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data.",
-          "tts": "Why A R X? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data."
+          "text": "A field means you can add, multiply and divide: every non-zero byte has an inverse. The S-box will need that."
         }
       ]
     },
     {
-      "id": "rounds",
-      "chapter": "chacha",
-      "title": "Columns, then diagonals",
+      "id": "xtime",
+      "chapter": "bytes",
+      "title": "xtime",
       "beats": [
         {
-          "text": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
-          "hold": 1.0
+          "text": "Multiplying by 2 is called xtime. 2 is the polynomial x, so times 2 shifts every power up by one: every bit moves left. Hex 57 becomes ae.",
+          "tts": "Multiplying by two is called x-time. Two is the polynomial x, so times two shifts every power up by one: every bit moves left. Hex five seven becomes A E."
         },
         {
-          "text": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other."
+          "text": "Now ae: bit 7 is one, so the shift makes a ninth bit.",
+          "tts": "Now A E: bit seven is one, so the shift makes a ninth bit."
+        },
+        {
+          "text": "Reduce with the polynomial hex 11b: drop that bit, and XOR 1b.",
+          "tts": "Reduce with the polynomial hex one one B: drop that bit, and X OR one B."
+        },
+        {
+          "text": "5c XOR 1b is 47. So xtime of ae is 47.",
+          "tts": "Five C X OR one B is four seven. So x-time of A E is four seven.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "addback",
-      "chapter": "chacha",
-      "title": "The add-back",
+      "id": "gfmul",
+      "chapter": "bytes",
+      "title": "Multiplying by any constant",
       "beats": [
         {
-          "text": "Then the input state is added back, word by word."
-        },
-        {
-          "text": "Every step can be undone, and the key sits in the state: without the add-back, one keystream block runs backwards to the key.",
-          "hold": 0.4
-        },
-        {
-          "text": "With it, undoing needs the input, which holds the key: like SHA-256's feed-forward in Lecture 4.",
-          "tts": "With it, undoing needs the input, which holds the key: like S H A two fifty-six's feed-forward, in Lecture 4."
+          "text": "Other multiplies are XORs of xtimes. 13 is 10 plus 02 plus 01, so 57 times 13 is 07 XOR ae XOR 57: fe, FIPS 197's example.",
+          "tts": "Other multiplies are X ORs of x-times. One three is one zero plus zero two plus zero one, so five seven times one three is zero seven X OR A E X OR five seven: F E, fips one ninety-seven's example.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "limits",
-      "chapter": "chacha",
-      "title": "From state to keystream",
+      "id": "sbox",
+      "chapter": "steps",
+      "title": "SubBytes",
       "beats": [
         {
-          "text": "Written out little-endian, that's 64 keystream bytes; then the counter goes up by one."
+          "text": "Step one, SubBytes, swaps every byte using a fixed table, the S-box. Let's look up hex 53.",
+          "tts": "Step one, Sub Bytes, swaps every byte using a fixed table, the S-box. Let's look up hex five three."
         },
         {
-          "text": "A 32-bit counter: 2³² blocks × 64 bytes = 256 gigabytes per nonce.",
-          "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce."
+          "text": "First, its inverse: the byte that multiplies with 53 to give 1. That's ca.",
+          "tts": "First, its inverse: the byte that multiplies with five three to give one. That's C A."
         },
         {
-          "text": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2⁴⁸ messages.",
-          "tts": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2 to the 48 messages."
+          "text": "Then a fixed affine map: mix in four rotated copies, and XOR 63. So S of 53 is ed.",
+          "tts": "Then a fixed affine map: mix in four rotated copies, and X OR six three. So S of five three is E D."
+        },
+        {
+          "text": "Zero has no inverse, so S of zero is 63.",
+          "tts": "Zero has no inverse, so S of zero is six three."
+        },
+        {
+          "text": "It's the only non-linear step; without it, AES would be linear equations, solvable from a few known blocks.",
+          "tts": "It's the only non-linear step; without it, A E S would be linear equations, solvable from a few known blocks."
         }
       ]
     },
     {
-      "id": "variants",
-      "chapter": "variants",
-      "title": "Salsa20 and XChaCha20",
+      "id": "shift",
+      "chapter": "steps",
+      "title": "ShiftRows",
       "beats": [
         {
-          "text": "Salsa20 is ChaCha's parent. XChaCha20 stretches the nonce to 192 bits, via a subkey from the key and part of the nonce.",
-          "tts": "Salsa twenty is ChaCha's parent. X ChaCha twenty stretches the nonce to 192 bits, via a subkey from the key and part of the nonce."
+          "text": "Step two, ShiftRows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three.",
+          "tts": "Step two, Shift Rows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three."
         },
         {
-          "text": "Then random nonces are safe: a repeat needs around 2⁹⁶ messages.",
-          "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages."
+          "text": "Watch the first column: its four bytes land in four different columns.",
+          "hold": 0.5
         }
       ]
     },
     {
-      "id": "aesctr",
-      "chapter": "variants",
-      "title": "AES-CTR is a stream cipher too",
+      "id": "mix",
+      "chapter": "steps",
+      "title": "MixColumns",
       "beats": [
         {
-          "text": "AES-CTR is the other everyday stream cipher; its rules are the ones from Lecture 6.",
-          "tts": "A E S C T R is the other everyday stream cipher; its rules are the ones from Lecture 6."
+          "text": "Step three, MixColumns, multiplies each column by this fixed matrix. Each row is the one above, shifted right.",
+          "tts": "Step three, Mix Columns, multiplies each column by this fixed matrix. Each row is the one above, shifted right."
         },
         {
-          "text": "With AES instructions in the CPU, AES-CTR is faster. Without them, ChaCha20 wins, and stays constant-time.",
-          "tts": "With A E S instructions in the CPU, A E S C T R is faster. Without them, ChaCha twenty wins, and stays constant-time."
+          "text": "Take the test column db, 13, 53, 45. The first output byte uses the top row: 2, 3, 1, 1.",
+          "tts": "Take the test column D B, one three, five three, four five. The first output byte uses the top row: two, three, one, one."
+        },
+        {
+          "text": "2 times db is one xtime: b6, XOR 1b, gives ad. 3 times 13 is 26 XOR 13: 35.",
+          "tts": "Two times D B is one x-time: B six, X OR one B, gives A D. Three times one three is two six X OR one three: three five."
+        },
+        {
+          "text": "XOR the four together: 8e. The other rows finish the column.",
+          "tts": "X OR the four together: eight E. The other rows finish the column."
+        },
+        {
+          "text": "Only times 1, 2 and 3, so it's cheap, yet one changed input byte changes all four outputs.",
+          "tts": "Only times one, two and three, so it's cheap, yet one changed input byte changes all four outputs."
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "chapter": "keys",
+      "title": "The key schedule",
+      "beats": [
+        {
+          "text": "Step four, AddRoundKey, XORs in a 16-byte round key. The key schedule makes them as 4-byte words: 10 rounds need 11 round keys, times 4 words, so 44 for AES-128, up to 60 for AES-256.",
+          "tts": "Step four, Add Round Key, X ORs in a sixteen-byte round key. The key schedule makes them as four-byte words: ten rounds need eleven round keys, times four words, so forty-four for A E S one twenty-eight, up to sixty for two fifty-six."
+        },
+        {
+          "text": "The first Nk words are the key itself, with Nk 4, 6 or 8. Each new word is the word Nk back, XOR a word called temp.",
+          "tts": "The first N K words are the key itself, with N K four, six or eight. Each new word is the word N K back, X OR a word called temp."
+        },
+        {
+          "text": "Usually temp is the previous word, but at every multiple of Nk it gets three extra steps.",
+          "tts": "Usually temp is the previous word, but at every multiple of N K it gets three extra steps."
+        }
+      ]
+    },
+    {
+      "id": "kword",
+      "chapter": "keys",
+      "title": "Building word 4",
+      "beats": [
+        {
+          "text": "Let's build word 4. Start from word 3. RotWord rotates it left by one byte, so 0c moves to the end.",
+          "tts": "Let's build word four. Start from word three. Rot Word rotates it left by one byte, so zero C moves to the end."
+        },
+        {
+          "text": "SubWord runs each byte through the S-box: d7, ab, 76, fe.",
+          "tts": "Sub Word runs each byte through the S-box: D seven, A B, seven six, F E."
+        },
+        {
+          "text": "XOR the round constant 01 into the first byte. The constants double by xtime, up to 80, then 1b.",
+          "tts": "X OR the round constant zero one into the first byte. The constants double by x-time, up to eight zero, then one B."
+        },
+        {
+          "text": "Finally XOR word zero. Word 4 is d6aa74fd, as in the standard.",
+          "tts": "Finally X OR word zero. Word four is D six, A A, seven four, F D, as in the standard.",
+          "hold": 0.5
+        }
+      ]
+    },
+    {
+      "id": "decrypt",
+      "chapter": "dec",
+      "title": "Decryption",
+      "beats": [
+        {
+          "text": "To decrypt, undo each step in reverse, with the round keys from last to first: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.",
+          "tts": "To decrypt, undo each step in reverse, with the round keys from last to first: inverse Shift Rows, inverse Sub Bytes, Add Round Key, inverse Mix Columns."
+        },
+        {
+          "text": "InvMixColumns uses the constants 0e, 0b, 0d and 09, which cost more than 1, 2 and 3. CTR mode from Lecture 7 never needs any of this.",
+          "tts": "Inverse Mix Columns uses the constants E, B, D and nine, which cost more than one, two and three. C T R mode from Lecture 7 never needs any of this.",
+          "hold": 0.5
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "java",
-      "title": "ChaCha20 in Java",
+      "chapter": "dec",
+      "title": "Checking a toy AES",
       "beats": [
         {
-          "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec: a fresh 12-byte nonce and the starting counter.",
-          "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec: a fresh 12-byte nonce and the starting counter."
+          "text": "A toy AES in plain Java is checked against the JDK, using ECB only for one raw test block.",
+          "tts": "A toy A E S in plain Java is checked against the J D K, using E C B only for one raw test block."
         },
         {
-          "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5, and check it before decrypting.",
-          "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5, and check it before decrypting."
-        }
-      ]
-    },
-    {
-      "id": "toy",
-      "chapter": "java",
-      "title": "A toy ChaCha20, checked",
-      "beats": [
-        {
-          "text": "Our 25-line toy and the JDK both encrypt the RFC's sample sentence to 6e2e359a and onwards: identical. In real code, call Cipher.",
-          "tts": "Our 25-line toy and the J D K both encrypt the R F C's sample sentence to 6 e 2 e 3 5 9 a, and onwards: identical. In real code, call Cipher.",
-          "hold": 0.3
+          "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning only.",
+          "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning only."
         }
       ]
     },
@@ -295,9 +311,12 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet it on phones without AES hardware, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",
-          "tts": "You'll meet it on phones without A E S hardware, in the Linux kernel's random number generator, and in code review: R C 4, or a reused nonce.",
-          "hold": 0.6
+          "text": "One warning: fast software AES reads tables at key-dependent positions, so cache timing can leak key bytes. AES-NI runs rounds in hardware, fast and constant-time, and the JDK uses it.",
+          "tts": "One warning: fast software A E S reads tables at key-dependent positions, so cache timing can leak key bytes. A E S N I runs rounds in hardware, fast and constant-time, and the J D K uses it."
+        },
+        {
+          "text": "You'll meet this in CPU specs, in known-answer tests against FIPS 197, and in code review, where hand-written AES is a red flag.",
+          "tts": "You'll meet this in C P U specs, in known-answer tests against fips one ninety-seven, and in code review, where hand-written A E S is a red flag."
         }
       ]
     },
@@ -307,9 +326,13 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Recap. Keystream XOR data; never reuse a nonce. RC4 is banned. ChaCha20 is ARX rounds plus an add-back; AES-CTR shines with AES hardware.",
-          "tts": "Recap. Keystream X OR data; never reuse a nonce. R C 4 is banned. ChaCha twenty is A R X rounds plus an add-back. A E S C T R shines with A E S hardware.",
-          "hold": 1.2
+          "text": "AES: 10, 12 or 14 rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, built from xtime and XOR. In real code, it's always Cipher.",
+          "tts": "A E S: ten, twelve or fourteen rounds of Sub Bytes, Shift Rows, Mix Columns and Add Round Key, built from x-time and X OR. In real code, it's always Cipher."
+        },
+        {
+          "text": "That's AES, from the inside.",
+          "tts": "That's A E S, from the inside.",
+          "hold": 2.5
         }
       ]
     }

@@ -1,31 +1,31 @@
 {
-  "title": "Inside the Quantum Threat: Qubits, Shor & Grover",
+  "title": "Crypto in Production: Keys & Secrets",
   "chapters": [
     {
-      "id": "intro",
-      "title": "Why look inside?",
+      "id": "keys",
+      "title": "Keys in production",
       "color": "#5cc8e0"
     },
     {
-      "id": "qubits",
-      "title": "Qubits and gates",
-      "color": "#a99bf5"
-    },
-    {
-      "id": "shor",
-      "title": "Shor: factoring by period finding",
-      "color": "#f08a4b",
-      "music": "fault"
-    },
-    {
-      "id": "grover",
-      "title": "Grover: amplitude amplification",
+      "id": "env",
+      "title": "Envelope encryption",
       "color": "#f0b349"
     },
     {
-      "id": "reality",
-      "title": "Reality check",
+      "id": "rot",
+      "title": "Rotation and agility",
       "color": "#ee86b4"
+    },
+    {
+      "id": "sec",
+      "title": "Secrets out of code",
+      "color": "#a99bf5",
+      "music": "fault"
+    },
+    {
+      "id": "tools",
+      "title": "Choosing the tools",
+      "color": "#7aa7f5"
     },
     {
       "id": "wrap",
@@ -37,210 +37,266 @@
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "keys",
       "title": "Title",
       "beats": [
         {
-          "text": "Shor's algorithm would break the RSA, Diffie-Hellman and elliptic curves of Lectures 11 to 14, and Grover's would weaken AES. Now let's look inside: qubits, the two algorithms, and how far away the threat really is.",
-          "tts": "Shor's algorithm would break the R S A, Diffie-Hellman and elliptic curves of Lectures 11 to 14, and Grover's would weaken A E S. Now let's look inside: qubits, the two algorithms, and how far away the threat really is."
+          "text": "You can pick the perfect algorithm and still lose everything through one leaked key. Today: keys and secrets in production."
         }
       ]
     },
     {
-      "id": "myth",
-      "chapter": "intro",
-      "title": "Not every answer at once",
+      "id": "lifecycle",
+      "chapter": "keys",
+      "title": "The key lifecycle",
       "beats": [
         {
-          "text": "A popular story says a quantum computer tries every answer at once. That's wrong."
+          "text": "Kerckhoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key.",
+          "tts": "Kirk hoffs's principle, from Lecture 1: the algorithm is public, so all the security sits in the key."
         },
         {
-          "text": "Measuring gives you one random outcome. The trick is interference: arranging for wrong answers to cancel and the right one to grow."
+          "text": "Generate it from a secure random source. Store it somewhere safer than the data it protects."
+        },
+        {
+          "text": "Use it for one purpose, from as few services as possible."
+        },
+        {
+          "text": "Rotate it on a schedule. Retire it, then destroy it, once no data needs it."
         }
       ]
     },
     {
-      "id": "qubit",
-      "chapter": "qubits",
-      "title": "A qubit",
+      "id": "kms",
+      "chapter": "keys",
+      "title": "KMS and HSM",
       "beats": [
         {
-          "text": "A qubit is a vector of two complex numbers, alpha and beta, called amplitudes: one for zero and one for one."
+          "text": "A hardware security module, or HSM, is a tamper-resistant device that makes and uses keys inside. The key never comes out.",
+          "tts": "A hardware security module, or H S M, is a tamper-resistant device that makes and uses keys inside. The key never comes out."
         },
         {
-          "text": "When you measure, you get zero with probability alpha squared, and one with probability beta squared. They always add up to one.",
-          "tts": "When you measure, you get zero with probability, the size of alpha, squared, and one with probability, the size of beta, squared. They always add up to one."
+          "text": "A key management service, a KMS, puts this behind an API: AWS KMS, Google Cloud KMS, Azure Key Vault, HashiCorp Vault. Every call is checked and logged.",
+          "tts": "A key management service, a K M S, puts this behind an A P I: A W S K M S, Google Cloud K M S, Azure Key Vault, Hashi Corp Vault. Every call is checked and logged."
         },
         {
-          "text": "Measurement also collapses the qubit: afterwards it simply is the value you saw."
+          "text": "The catch: each call is a network round trip, with small size limits. You can't push a terabyte through it."
         }
       ]
     },
     {
-      "id": "gates",
-      "chapter": "qubits",
-      "title": "Gates are matrices",
+      "id": "envelope",
+      "chapter": "env",
+      "title": "Envelope encryption",
       "beats": [
         {
-          "text": "Gates are small matrices that multiply the vector. X swaps the two amplitudes: it's a quantum NOT."
+          "text": "The answer is envelope encryption. Generate a fresh data key, a DEK, locally, and seal the data with AES-GCM from Lecture 9.",
+          "tts": "The answer is envelope encryption. Generate a fresh data key, a dek, locally, and seal the data with A E S G C M from Lecture 9."
         },
         {
-          "text": "The Hadamard gate, H, turns zero into an equal superposition: both amplitudes one over root two, so a fifty-fifty coin."
+          "text": "Send only that 32-byte key to the KMS. It wraps it under a key-encryption key, the KEK, which never leaves.",
+          "tts": "Send only that 32 byte key to the K M S. It wraps it under a key-encryption key, the kek, which never leaves."
         },
         {
-          "text": "Apply H again and you get zero, every time. The two paths to one have opposite signs, so they cancel. That's interference."
+          "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key."
+        },
+        {
+          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 12, with a KMS key in place of RSA.",
+          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 12, with a K M S key in place of R S A."
         }
       ]
     },
     {
-      "id": "bell",
-      "chapter": "qubits",
-      "title": "Entanglement",
+      "id": "javaenv",
+      "chapter": "env",
+      "title": "Envelope encryption in Java",
       "beats": [
         {
-          "text": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n.",
-          "tts": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n."
+          "text": "In Java, hide the KMS behind a small interface: wrap and unwrap, with a key ID.",
+          "tts": "In Java, hide the K M S behind a small interface: wrap and unwrap, with a key I D."
         },
         {
-          "text": "Apply H to the first qubit, then a CNOT, which flips the second qubit when the first is one.",
-          "tts": "Apply H to the first qubit, then a C NOT, which flips the second qubit when the first is one."
+          "text": "Seal makes a 256-bit AES key and a nonce, and encrypts with GCM, binding the record ID as associated data.",
+          "tts": "Seal makes a 256 bit A E S key and a nonce, and encrypts with G C M, binding the record I D as associated data."
         },
         {
-          "text": "The result is a Bell pair: half zero zero, half one one. Measure one qubit, and you know the other. That's entanglement."
+          "text": "Only the key goes to the KMS. A test stand-in can wrap it with AES key wrap, in 40 bytes.",
+          "tts": "Only the key goes to the K M S. A test stand-in can wrap it with A E S key wrap, in 40 bytes."
         }
       ]
     },
     {
-      "id": "simcode",
-      "chapter": "qubits",
-      "title": "A simulator in Java",
+      "id": "shred",
+      "chapter": "env",
+      "title": "Why envelopes win",
       "beats": [
         {
-          "text": "You can simulate this in plain Java: two double arrays for the real and imaginary parts, two to the n entries each."
+          "text": "Three wins. Bulk data never crosses the network; only small keys do."
         },
         {
-          "text": "H mixes each pair of amplitudes into their sum and difference over root two. Probabilities are the squared sizes."
+          "text": "Each object has its own data key, so one leaked key exposes one object, not the database."
         },
         {
-          "text": "The catch is memory: fifty qubits already need about two to the fifty amplitudes. That's why real quantum hardware matters."
+          "text": "And deleting a key deletes data: destroy one customer's KEK, and their data is unreadable, even in backups. That's crypto-shredding.",
+          "tts": "And deleting a key deletes data: destroy one customer's kek, and their data is unreadable, even in backups. That's crypto shredding."
         }
       ]
     },
     {
-      "id": "reduce",
-      "chapter": "shor",
-      "title": "Factoring becomes period finding",
+      "id": "rotate",
+      "chapter": "rot",
+      "title": "Rotation",
       "beats": [
         {
-          "text": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N.",
-          "tts": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N."
+          "text": "Rotate keys on a schedule, after a suspected leak, or before a limit like GCM's 2^32 random nonces.",
+          "tts": "Rotate keys on a schedule, after a suspected leak, or before a limit like G C M's two to the thirty-two random nonces."
         },
         {
-          "text": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats.",
-          "tts": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats."
+          "text": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts."
         },
         {
-          "text": "So the period r is four. Classically, finding the period of a huge N is as hard as factoring it."
+          "text": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed."
+        },
+        {
+          "text": "Rotating a KEK just rewraps data keys. A leaked data key means re-encrypting its data.",
+          "tts": "Rotating a kek just rewraps data keys. A leaked data key means re-encrypting its data."
         }
       ]
     },
     {
-      "id": "qft",
-      "chapter": "shor",
-      "title": "The quantum Fourier transform",
+      "id": "javarot",
+      "chapter": "rot",
+      "title": "A key ID in every ciphertext",
       "beats": [
         {
-          "text": "The quantum part puts every x from zero to fifteen in superposition, and computes seven to the x, mod fifteen, alongside."
+          "text": "So every ciphertext must say which key made it: a format byte, then a four-byte key ID.",
+          "tts": "So every ciphertext must say which key made it: a format byte, then a four-byte key I D."
         },
         {
-          "text": "Then the quantum Fourier transform makes the amplitudes interfere. Only rhythms that match the period survive."
+          "text": "Encrypt uses the primary key. Decrypt reads the ID and looks that key up.",
+          "tts": "Encrypt uses the primary key. Decrypt reads the I D and looks that key up."
         },
         {
-          "text": "Measuring gives zero, four, eight or twelve, each a quarter of the time: multiples of sixteen over r. From four or twelve, r equals four."
+          "text": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix."
         }
       ]
     },
     {
-      "id": "gcd",
-      "chapter": "shor",
-      "title": "The classical gcd step",
+      "id": "agility",
+      "chapter": "rot",
+      "title": "Crypto agility",
       "beats": [
         {
-          "text": "The rest is classical. With r equals four, compute seven squared, mod fifteen: that's four."
+          "text": "That format byte buys crypto agility: changing algorithms without breaking stored data."
         },
         {
-          "text": "Then gcd of three and fifteen is three, and gcd of five and fifteen is five. Fifteen is three times five.",
-          "tts": "Then the G C D of three and fifteen is three, and the G C D of five and fifteen is five. Fifteen is three times five."
+          "text": "Format 1 means AES-GCM. Format 2 can mean something new, and readers accept both while data migrates.",
+          "tts": "Format 1 means A E S G C M. Format 2 can mean something new, and readers accept both while data migrates."
         },
         {
-          "text": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few BigInteger calls.",
-          "tts": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few Big Integer calls."
+          "text": "Algorithms age: MD5, SHA-1, DES and RC4 all had to go, and today's algorithms won't be the last.",
+          "tts": "Algorithms age: M D 5, Shah 1, D E S and R C 4 all had to go, and today's algorithms won't be the last."
         }
       ]
     },
     {
-      "id": "grover",
-      "chapter": "grover",
-      "title": "Amplitude amplification",
+      "id": "secrets",
+      "chapter": "sec",
+      "title": "Where secrets leak",
       "beats": [
         {
-          "text": "Grover searches N items with no structure. Start with all amplitudes equal."
+          "text": "Passwords and API tokens are secrets too, and they leak in the same places.",
+          "tts": "Passwords and A P I tokens are secrets too, and they leak in the same places."
         },
         {
-          "text": "The oracle flips the sign of the right answer. Then the diffusion step reflects every amplitude about the mean."
+          "text": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header."
         },
         {
-          "text": "Each round, the marked amplitude grows. After about pi over four times root N rounds, measuring finds it with high probability."
+          "text": "Images: a file deleted in a later layer is still in the earlier one. And CI output and crash dumps.",
+          "tts": "Images: a file deleted in a later layer is still in the earlier one. And C I output and crash dumps."
+        },
+        {
+          "text": "If a secret leaks, rotate it. Deleting the commit isn't enough."
         }
       ]
     },
     {
-      "id": "halves",
-      "chapter": "grover",
-      "title": "Why it only halves key bits",
+      "id": "keystore",
+      "chapter": "sec",
+      "title": "Load keys at runtime",
       "beats": [
         {
-          "text": "For a key of n bits, root N is two to the n over two. So AES-128 drops to about sixty-four bits.",
-          "tts": "For a key of n bits, root N is two to the n over two. So A E S one twenty-eight drops to about sixty-four bits."
+          "text": "Instead, inject secrets at runtime, from a secret manager or a mounted file."
         },
         {
-          "text": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. AES-256 stays fine.",
-          "tts": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. A E S two fifty-six stays fine."
+          "text": "In Java, a KeyStore holds keys in a password-protected PKCS 12 file, made by keytool outside the repository.",
+          "tts": "In Java, a Key Store holds keys in a password-protected P K C S 12 file, made by key tool outside the repository."
+        },
+        {
+          "text": "The code reads the password from the environment, and the key by its alias. No key in the source."
+        },
+        {
+          "text": "An HSM plugs in the same way, as a PKCS 11 KeyStore.",
+          "tts": "An H S M plugs in the same way, as a P K C S 11 Key Store."
         }
       ]
     },
     {
-      "id": "logical",
-      "chapter": "reality",
-      "title": "Physical vs logical qubits",
+      "id": "rollown",
+      "chapter": "tools",
+      "title": "Don't roll your own",
       "beats": [
         {
-          "text": "Real qubits are noisy: every gate, and every moment of waiting, adds a small chance of error."
+          "text": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols."
         },
         {
-          "text": "Error correction combines many physical qubits into one reliable logical qubit, often hundreds or more each."
-        },
-        {
-          "text": "Shor on RSA-2048 needs on the order of a thousand or more logical qubits, and billions of gate operations.",
-          "tts": "Shor on R S A twenty forty-eight needs on the order of a thousand or more logical qubits, and billions of gate operations."
+          "text": "This course was a list of traps: ECB, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
+          "tts": "This course was a list of traps: E C B, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests."
         }
       ]
     },
     {
-      "id": "estimates",
-      "chapter": "reality",
-      "title": "How big a machine?",
+      "id": "library",
+      "chapter": "tools",
+      "title": "Choosing a library",
       "beats": [
         {
-          "text": "Published estimates keep falling. In 2019, Gidney and Ekerå estimated about twenty million noisy physical qubits, for about eight hours.",
-          "tts": "Published estimates keep falling. In twenty nineteen, Gidney and Ekera estimated about twenty million noisy physical qubits, for about eight hours."
+          "text": "Use a high-level library. Google's Tink hands you an Aead with just encrypt and decrypt.",
+          "tts": "Use a high-level library. Google's Tink hands you an A E A D with just encrypt and decrypt."
         },
         {
-          "text": "In 2025, Gidney estimated under a million noisy qubits, running for under a week.",
-          "tts": "In twenty twenty-five, Gidney estimated under a million noisy qubits, running for under a week."
+          "text": "It picks nonces, adds key IDs, and keeps a KeysetHandle: keys with one primary, ready to rotate.",
+          "tts": "It picks nonces, adds key I Ds, and keeps a Keyset Handle: keys with one primary, ready to rotate."
         },
         {
-          "text": "Today's machines are far smaller and noisier. But the gap is closing from both sides, which is why migration starts now."
+          "text": "libsodium does the same for C and many languages.",
+          "tts": "lib sodium does the same for C and many languages."
+        },
+        {
+          "text": "With plain JCA, keep the safe choices in one small class.",
+          "tts": "With plain J C A, keep the safe choices in one small class."
+        }
+      ]
+    },
+    {
+      "id": "cheat",
+      "chapter": "tools",
+      "title": "Which primitive?",
+      "beats": [
+        {
+          "text": "The course as a cheat sheet. Tokens: SecureRandom. Fingerprints: SHA-256. Shared-key tags: HMAC.",
+          "tts": "The course as a cheat sheet. Tokens: Secure Random. Fingerprints: Shah 256. Shared-key tags: H mack."
+        },
+        {
+          "text": "Data: AES-GCM or ChaCha20-Poly1305. Passwords: Argon2id, bcrypt or PBKDF2.",
+          "tts": "Data: A E S G C M, or Cha Cha 20 Poly 1305. Passwords: Argon 2 I D, B crypt, or P B K D F 2."
+        },
+        {
+          "text": "Agreeing a key: X25519, then HKDF. To a recipient: RSA-OAEP hybrid. Signing: Ed25519.",
+          "tts": "Agreeing a key: X twenty-five five nineteen, then H K D F. To a recipient: R S A O A E P hybrid. Signing: Ed twenty-five five nineteen."
+        },
+        {
+          "text": "Connections: TLS 1.3. Lots of data under a KMS key: envelopes.",
+          "tts": "Connections: T L S one point three. Lots of data under a K M S key: envelopes."
         }
       ]
     },
@@ -250,10 +306,16 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this when reading headlines: ask how many logical qubits, what error rates, and what was actually factored."
+          "text": "You'll meet this in cloud KMSs and secret managers.",
+          "tts": "You'll meet this in cloud K M Ss and secret managers."
         },
         {
-          "text": "And when planning a migration timeline: compare how long your data must stay secret with how fast those estimates are falling."
+          "text": "In CI pipelines, where secrets should be masked, scoped and short-lived.",
+          "tts": "In C I pipelines, where secrets should be masked, scoped and short-lived."
+        },
+        {
+          "text": "And in encrypted config files that only the KMS can open.",
+          "tts": "And in encrypted config files that only the K M S can open."
         }
       ]
     },
@@ -263,8 +325,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Amplitudes, gates and interference. Shor: period finding plus a gcd. Grover: about root N rounds, so double your key length. And a big gap between today's machines and RSA.",
-          "tts": "Amplitudes, gates and interference. Shor: period finding plus a G C D. Grover: about root N rounds, so double your key length. And a big gap between today's machines and R S A."
+          "text": "Keep the KEK in a KMS, seal data with local data keys, put a key ID in every ciphertext, keep secrets out of code, and don't roll your own.",
+          "tts": "Keep the kek in a K M S, seal data with local data keys, put a key I D in every ciphertext, keep secrets out of code, and don't roll your own.",
+          "hold": 1.0
         }
       ]
     }

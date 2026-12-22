@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of block ciphers, DES to AES, meet-in-the-middle, ECB, CBC encryption and decryption, IVs, PKCS #7 padding and CTR's counter block.
+description: Keystreams, the two-time pad, RC4 and the parts of ChaCha20.
 questions:
-  - question: Which description of a block cipher such as AES is correct?
+  - question: What does a stream cipher such as ChaCha20 do with a key and a nonce?
     kind: Definition
     options:
-      - text: A function that turns any amount of data into a fixed-size fingerprint that can't be reversed
-        explanation: That describes a hash function (Lecture 3). A block cipher can be reversed with the key.
-      - text: For each key, a fixed scrambling table on 16-byte blocks, with an inverse D(K, ·)
+      - text: It encrypts the data in fixed 16-byte blocks and pads the last block
+        explanation: A stream cipher works byte by byte, with no blocks to fill and no padding; the ciphertext has the plaintext's length.
+      - text: It generates a long pseudo-random keystream that is XORed with the data
         correct: true
-        explanation: Every input block has its own output block (a permutation chosen by the key), so D(K, E(K, P)) = P. Without the key the table looks random.
-      - text: A generator that turns a key into an endless keystream to XOR with the data
-        explanation: That is a stream cipher, a different design. A block cipher scrambles whole fixed-size blocks.
-      - text: A keyed checksum that proves a message wasn't changed by anyone along the way
-        explanation: That is a MAC (Lecture 5). A block cipher hides data; it doesn't prove integrity.
+        explanation: "C = P ⊕ keystream, and P = C ⊕ keystream to decrypt. It's a one-time pad whose pad is generated from a short key and a nonce."
+      - text: It hashes the data with the key, so the result can't be reversed
+        explanation: Encryption must be reversible by the key holder; a keyed hash is a MAC (Lecture 5), not encryption.
+      - text: It stores a random pad as long as the message, shared ahead of time
+        explanation: That's the one-time pad of Lecture 1. The point of a stream cipher is to avoid storing that long pad.
 
-  - question: What are AES's block size and key sizes?
+  - question: "Two messages were encrypted with the same key and the same nonce. At position 0, the ciphertext bytes are `5d` and `58`, and the first plaintext byte is known to be `'a'` (`0x61`). What is the second plaintext's first byte?"
+    kind: Calculation
+    options:
+      - text: "`0x05`, the XOR of the two ciphertext bytes"
+        explanation: "`5d ⊕ 58 = 05` is P₁ ⊕ P₂, not P₂ itself; one more XOR with P₁ is needed."
+      - text: "`0x3c`, the keystream byte"
+        explanation: "The keystream byte is `5d ⊕ 61 = 3c`, which is a useful step, but the question asks for the second plaintext byte."
+      - text: "`0x64`, the letter `'d'`"
+        correct: true
+        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ = `05`, so P₂ = `05 ⊕ 61` = `64` = 'd'. The keystream cancelled without ever being needed."
+      - text: It can't be found without the key
+        explanation: Reusing the keystream removes the key from the equation, which is exactly why a nonce must never repeat.
+
+  - question: What is the best-known bias in RC4's output?
     kind: Definition
     options:
-      - text: A 64-bit block, with a 56-bit key
-        explanation: That is DES, which AES replaced.
-      - text: A 256-bit block, with a 128-bit key
-        explanation: AES's block is 128 bits whatever the key size. "AES-256" refers to the key.
-      - text: A 128-bit block, with any key length from 40 to 2048 bits
-        explanation: "AES allows exactly three key sizes: 128, 192 and 256 bits."
-      - text: A 128-bit block, with 128-, 192- or 256-bit keys
+      - text: The second output byte is 0 about twice as often as it should be
         correct: true
-        explanation: Per FIPS 197. The block is always 16 bytes; only the key length changes.
+        explanation: "A fair byte is 0 with probability 1/256. A simulation over a million random keys gives about 1.98/256 for RC4's second byte."
+      - text: Every output byte is even, so half of the 256 possible values never appear at all
+        explanation: All 256 values appear; the problem is that some appear slightly more often than they should.
+      - text: The keystream repeats itself after exactly 256 bytes of output, whatever the key
+        explanation: RC4's state is a permutation of 256 values plus two indexes; its keystream doesn't repeat that quickly. The problem is bias, not a short period.
+      - text: The first output byte always equals the first key byte
+        explanation: The key setup shuffles the whole table, so no output byte simply copies a key byte.
 
-  - question: Double DES encrypts with key K₁ and then with key K₂, 112 key bits in total. Why does it give far less than 112 bits of security?
-    kind: Why not?
+  - question: In the ChaCha20 state of RFC 8439, what does word 12 hold?
+    kind: Definition
     options:
-      - text: The second encryption undoes the first, so the result is just plain single DES again
-        explanation: With two different keys the second encryption doesn't undo the first.
-      - text: DES keys are stored next to the ciphertext, so the attacker reads K₂ directly
-        explanation: Keys are never stored with the ciphertext. The weakness is in the structure.
-      - text: Meet-in-the-middle matches E(K₁, P) against D(K₂, C) in about 2⁵⁷ steps
+      - text: The first of the three nonce words
+        explanation: The nonce occupies words 13, 14 and 15.
+      - text: The last word of the 256-bit key
+        explanation: The key fills words 4 to 11.
+      - text: A fixed constant from the text "expand 32-byte k"
+        explanation: The constants are words 0 to 3.
+      - text: The 32-bit block counter
         correct: true
-        explanation: The attacker encrypts a known P under every K₁ and stores the middle values, then decrypts C under every K₂ and looks each up. That's 2⁵⁶ + 2⁵⁶ = 2⁵⁷ steps plus a large table, not 2¹¹². The same trick leaves 3DES with three keys at about 112 bits.
-      - text: DES has 64-bit blocks, and 64 + 64 = 128 bits is the most that two encryptions can ever reach
-        explanation: The block size limits how much data you can safely encrypt, not the key-search cost.
+        explanation: Word 12 counts 64-byte blocks; it goes up by one for each block of the same message.
 
-  - question: A bitmap image is encrypted with AES in ECB mode, and the outline of the picture is still visible in the ciphertext. Why?
+  - question: "The ChaCha20 constant starts with the bytes `65 78 70 61` (\"expa\"). Which 32-bit word does ChaCha20 read from them?"
     kind: Application
     options:
-      - text: In ECB, equal plaintext blocks always give equal ciphertext blocks
+      - text: "`0x65787061`, the bytes in the order they appear"
+        explanation: That would be big-endian. ChaCha20 reads words little-endian.
+      - text: "`0x61707865`, because the first byte is the lowest part of the word"
         correct: true
-        explanation: Each block is encrypted on its own with the same key, so areas of one colour, and any other repeats, stay visible. This is the famous ECB penguin.
-      - text: AES-128 is too weak for images; AES-256 would hide the outline
-        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
-      - text: The image header wasn't encrypted, and the header contains the picture
-        explanation: The header holds sizes and formats, not the picture. The outline comes from the repeated blocks.
-      - text: ECB only encrypts every other block of the file
-        explanation: ECB encrypts every block, but each one independently.
+        explanation: Little-endian puts byte 0 (65) in the lowest 8 bits, so the word reads 61 70 78 65 from the top down.
+      - text: "`0x56870716`, each byte with its hex digits swapped"
+        explanation: Endianness reorders whole bytes; the two hex digits inside a byte stay together.
+      - text: "`0x00000065`, only the first byte"
+        explanation: A 32-bit word holds four bytes, so all four are used.
 
-  - question: In CBC mode, how is plaintext block Pᵢ recovered from the ciphertext?
+  - question: Which operations does the ChaCha20 quarter-round use?
     kind: Definition
     options:
-      - text: Pᵢ = E(K, Cᵢ ⊕ Cᵢ₋₁)
-        explanation: Decryption needs the inverse D, and the XOR comes after it, not before.
-      - text: Pᵢ = D(K, Cᵢ ⊕ Cᵢ₋₁)
-        explanation: That XORs too early. Encryption XORs first and then encrypts, so decryption must undo E first and XOR second.
-      - text: Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁, with C₀ = IV
+      - text: Addition mod 2³², rotation and XOR (ARX)
         correct: true
-        explanation: Encryption was Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁). Undo E with D, then XOR the previous ciphertext block (the IV for the first block) back out.
-      - text: Pᵢ = D(K, Cᵢ), because the previous block isn't needed at all
-        explanation: That would be ECB. CBC mixed Cᵢ₋₁ in, so it must be XORed out again.
+        explanation: "`a += b; d ^= a; d <<<= 16;` and so on, with rotations 16, 12, 8 and 7. No tables and no multiplications."
+      - text: A table lookup for every byte, then a mix of each column
+        explanation: ChaCha20 uses no lookup tables at all, only 32-bit add, rotate and XOR on whole words.
+      - text: Multiplication mod a prime, then a modular inverse
+        explanation: Nothing like that appears in ChaCha20; it only adds, rotates and XORs 32-bit words.
+      - text: XOR with the key only, repeated 20 times
+        explanation: XOR alone is linear and easy to undo; ChaCha20 needs addition's carries for non-linearity.
 
-  - question: "A 13-byte message is padded with PKCS #7 for a 16-byte block cipher. Which bytes are added?"
-    kind: Calculation
+  - question: How are ChaCha20's 20 rounds organised?
+    kind: Definition
     options:
-      - text: "`00 00 03`, zeros and then the count"
-        explanation: "PKCS #7 fills every padding byte with the count, so the receiver can check them all."
-      - text: "`01 02 03`, counting up"
-        explanation: Every padding byte has the same value n.
-      - text: Nothing, because 13 bytes already fit into one 16-byte block
-        explanation: CBC encrypts whole blocks only, so the block must be filled to 16 bytes.
-      - text: "`03 03 03`, three bytes of value 3"
+      - text: 20 quarter-rounds, each on all 16 words at once
+        explanation: A quarter-round works on 4 words; a round applies it 4 times.
+      - text: 5 rounds of the quarter-round, then 15 rounds of key mixing
+        explanation: All 20 rounds use the same quarter-round; there's no separate key-mixing round.
+      - text: 10 double rounds, each a column round followed by a diagonal round
         correct: true
-        explanation: "16 − 13 = 3 bytes are missing, so PKCS #7 adds n = 3 bytes, each of value 3. The receiver reads the last byte (03) and strips three bytes."
+        explanation: "The column round runs QR(0,4,8,12) … QR(3,7,11,15); the diagonal round runs QR(0,5,10,15), QR(1,6,11,12), QR(2,7,8,13), QR(3,4,9,14)."
+      - text: 20 rounds on the key alone, then one XOR with the nonce
+        explanation: The whole 16-word state (constants, key, counter, nonce) is mixed in every round.
 
-  - question: A 32-byte message is encrypted with `AES/CBC/PKCS5Padding`. How long is the ciphertext (not counting the IV)?
-    kind: Calculation
-    options:
-      - text: 32 bytes, because 32 is already a multiple of 16
-        explanation: "PKCS #7 padding always adds at least one byte, so the receiver can always remove it."
-      - text: 48 bytes, because a full block of `0x10` bytes is added
-        correct: true
-        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block of sixteen 0x10 bytes. 32 + 16 = 48."
-      - text: 33 bytes, one byte of padding
-        explanation: CBC outputs whole 16-byte blocks; 33 isn't a multiple of 16.
-      - text: 64 bytes, because the IV is mixed into every block and stored with each one
-        explanation: The IV is stored once, separately, and doesn't add to each block.
-
-  - question: In AES-CBC code, what should the 16 bytes passed to `new IvParameterSpec(iv)` be?
-    kind: Application
-    options:
-      - text: Fresh random bytes from `SecureRandom` for each message
-        correct: true
-        explanation: The CBC IV must be new and unpredictable each time. It isn't secret, so it is usually stored in front of the ciphertext.
-      - text: A message counter, so each IV is unique without needing random numbers
-        explanation: Unique isn't enough for CBC. A predictable IV lets an attacker test guesses about earlier blocks (the BEAST idea).
-      - text: Sixteen zero bytes, so that both sides know it without storing it
-        explanation: A fixed IV makes equal messages (and equal starts of messages) encrypt the same way.
-      - text: A secret value kept alongside the key, never stored or sent next to the ciphertext
-        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
-
-  - question: AES-CTR uses a 16-byte counter block made of a 12-byte nonce and a 4-byte block counter. At most how much data can one nonce encrypt before the counter runs out?
-    kind: Calculation
-    options:
-      - text: 4 GB, one byte of data per counter value
-        explanation: The counter goes up once per 16-byte block, not once per byte.
-      - text: 16 bytes, because each nonce makes exactly one keystream block
-        explanation: The counter makes a new keystream block for every 16 bytes of data.
-      - text: 2⁹⁶ blocks, one for each possible nonce value
-        explanation: The nonce stays fixed within a message; only the 4-byte counter counts.
-      - text: 64 GB, 2³² blocks of 16 bytes
-        correct: true
-        explanation: A 4-byte counter has 2³² values, and each gives 16 bytes of keystream E(K, nonce ‖ counter), so 2³² × 16 bytes = 64 GB. (Java's AES/CTR adds 1 to the whole 16-byte block, so going further would carry into the nonce.)
-
-  - question: "True or false: data encrypted with AES in CTR mode can't be changed by someone without the key."
+  - question: "True or false: ChaCha20 on its own detects any change to the ciphertext."
     kind: True / False
     options:
-      - text: True, because without the key an attacker can't predict the keystream, so can't edit it
-        explanation: They don't need to. Flipping a ciphertext bit flips the same plaintext bit, whatever the keystream is.
-      - text: True, because AES-CTR detects any change and throws an exception
-        explanation: CTR has no integrity check; it decrypts changed data without complaint.
-      - text: False, because a flipped ciphertext bit flips the same plaintext bit
+      - text: True, because the 20 rounds make every output bit depend on every input bit
+        explanation: That diffusion is inside the keystream generator. The data is only XORed with the keystream, so a flipped ciphertext bit flips one plaintext bit.
+      - text: True, because the add-back acts as a checksum
+        explanation: The add-back stops the keystream from revealing the key; it doesn't check the data.
+      - text: True, because the JDK throws an exception when decrypting tampered data
+        explanation: Plain `ChaCha20` in the JDK decrypts tampered data without complaint.
+      - text: False, because plain ChaCha20 is malleable and needs a MAC for integrity
         correct: true
-        explanation: "XORing the byte under '1' with '1' ⊕ '9' = 0x31 ⊕ 0x39 = 0x08 turns \"pay 100\" into \"pay 900\", with no error. Encryption alone doesn't prove integrity; that needs a MAC (Lecture 5)."
-      - text: False, because AES-CTR leaks the key after enough messages have been sent
-        explanation: CTR doesn't leak the key. The problem is that ciphertext can be edited in a controlled way.
+        explanation: "Flipping a ciphertext bit flips the same plaintext bit, with no error ('pay 100' → 'pay 900'). A MAC (Lecture 5) is needed to detect changes."
+
+  - question: What does XChaCha20 change compared with ChaCha20?
+    kind: Definition
+    options:
+      - text: It doubles the key to 512 bits
+        explanation: The key stays 256 bits; the change is in the nonce.
+      - text: It uses a 192-bit nonce, so nonces can be picked at random
+        correct: true
+        explanation: A repeat among random 192-bit nonces needs around 2⁹⁶ messages (birthday bound), so random choice is safe.
+      - text: It adds a built-in MAC to every block
+        explanation: XChaCha20 is still a plain stream cipher without integrity.
+      - text: It runs 40 rounds instead of 20 for extra security
+        explanation: It runs the normal ChaCha20 rounds, after deriving a subkey with HChaCha20.
+
+  - question: In Java (JDK 11+), what passes the nonce and the starting block counter to a `ChaCha20` cipher?
+    kind: Application
+    options:
+      - text: "`new IvParameterSpec(nonce)`"
+        explanation: "`IvParameterSpec` carries only bytes; the JDK's `ChaCha20` expects its own spec, with a nonce and a counter."
+      - text: "`new SecureRandom(nonce)`"
+        explanation: "`SecureRandom` generates random bytes (it can make the nonce); it doesn't pass a nonce or counter to a `Cipher`."
+      - text: "`new ChaCha20ParameterSpec(nonce, counter)`"
+        correct: true
+        explanation: "A 12-byte nonce plus an `int` counter, passed to `cipher.init(Cipher.ENCRYPT_MODE, key, spec)`."
+      - text: "`new SecretKeySpec(nonce, \"ChaCha20\")`"
+        explanation: "`SecretKeySpec` wraps key bytes, not the nonce."

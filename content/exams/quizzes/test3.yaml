@@ -1,6 +1,6 @@
-title: "Test 3: Public-Key Crypto"
+title: "Test 3: Asymmetric Crypto"
 level: exam
-description: "Lectures 11–14 in one sitting (about 45 minutes): key exchange, RSA and hybrid encryption, digital signatures, and elliptic curves for real. 15 multiple-choice and true/false questions, 2 Java code reviews, an ECDSA nonce-reuse puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 11–15 in one sitting (about 45 minutes): key exchange, RSA and hybrid encryption, digital signatures, and elliptic curves for real. 15 multiple-choice and true/false questions, 2 Java code reviews, an ECDSA nonce-reuse puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: A toy Diffie–Hellman exchange uses p = 11 and g = 2. Eve records Alice's A = 5 and Bob's B = 7. With a prime this small, she simply searches for Alice's exponent. What shared secret does she compute?
     lecture: 11
@@ -17,7 +17,7 @@ questions:
         explanation: It's infeasible for large primes. For p = 11 there are at most 10 exponents to try.
 
   - question: A compliance table says P-256 (a 256-bit curve) and RSA-3072 both give about 128-bit security. Why can the curve key be so much shorter?
-    lecture: 14
+    lecture: 15
     kind: Why not?
     options:
       - text: Because a curve key is stored compressed, so 256 bits on the wire hold about 3072 bits of key
@@ -31,7 +31,7 @@ questions:
         explanation: Elliptic-curve crypto has been studied for decades. The security estimate rests on the best known attacks, which for good curves are generic.
 
   - question: "Smart locks install updates described by a manifest such as `{\"version\": \"4.2.0\", \"sha256\": \"…\"}`, signed with Ed25519. Each lock verifies the signature with a public key built into its firmware, then checks the image's SHA-256 against the manifest. An attacker who controls the download mirror serves the genuine, signed manifest and image of version 3.9, which has a known lock-bypass bug. What happens, and what's the fix?"
-    lecture: 13
+    lecture: 14
     kind: Application
     options:
       - text: The lock installs 3.9; it should refuse any signed version lower than the installed one
@@ -44,8 +44,8 @@ questions:
       - text: Switch to ECDSA, whose random nonce makes every signature unique
         explanation: A random nonce makes the signature bytes differ, but the old signature still verifies. The fix is in what's signed and checked, not in the scheme.
 
-  - question: "A toy ECDH exchange runs on Lecture 14's curve y² = x³ + 2x + 2 mod 17, with G = (5, 1) of order 19. Alice's private key is 3, so she sends 3G = (10, 6); Bob's is 7, so he sends 7G = (0, 6). Which point do they both compute as the shared secret?"
-    lecture: 14
+  - question: "A toy ECDH exchange runs on Lecture 15's curve y² = x³ + 2x + 2 mod 17, with G = (5, 1) of order 19. Alice's private key is 3, so she sends 3G = (10, 6); Bob's is 7, so he sends 7G = (0, 6). Which point do they both compute as the shared secret?"
+    lecture: 15
     kind: Integrative
     options:
       - text: 10G = (7, 11), because the two private keys add up to 10
@@ -73,7 +73,7 @@ questions:
         explanation: That would mean encrypting the whole file once per recipient. Hybrid encryption seals the data once and wraps only the 32-byte key per recipient.
 
   - question: "True or false: like a received P-256 point, a received X25519 public key must be checked to lie on the curve, or an invalid-curve attack can recover the private key."
-    lecture: 14
+    lecture: 15
     kind: True / False
     options:
       - text: True, because the addition formulas never use b, so off-curve points are accepted silently
@@ -101,7 +101,7 @@ questions:
         explanation: The attacker stole the long-term key, not the server's memory, and no ephemeral secret is derived from the long-term key.
 
   - question: A lab sends test reports to patients and to 12 insurance companies. Each report carries an HMAC-SHA256 tag under one key shared with all 12 insurers. An insurer disputes a report and claims the lab never issued it. What should the lab change so it can prove who made a report?
-    lecture: 13
+    lecture: 14
     kind: Application
     options:
       - text: Use a 512-bit HMAC key, so the tags are too strong to forge
@@ -140,7 +140,7 @@ questions:
           return headerAndPayload + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(sig);
       }
       ```
-    lecture: 13
+    lecture: 14
     kind: Code review
     options:
       - text: ES256 needs a P-384 key, so the signature comes out too short
@@ -192,7 +192,7 @@ questions:
       - Encryption doesn't authenticate the sender; sign if the partner needs to know who sent it
 
   - question: A device maker must sign each unit's configuration at the factory. The factory machine's random generator is known to be weak just after boot, and signing starts within seconds of power-on. Which signature scheme fits best, and why?
-    lecture: 13
+    lecture: 14
     kind: Application
     options:
       - text: ECDSA P-256, because a random nonce makes every signature unique
@@ -219,8 +219,8 @@ questions:
       - text: Run 2048-bit Diffie–Hellman twice and XOR the two secrets, to double the security
         explanation: An attacker just solves two discrete logs, about twice the work. That's one extra bit, not 128 in total.
 
-  - question: "On Lecture 14's toy curve (n = 19), (r, s) = (10, 8) is a valid ECDSA signature on hash z = 11 under the public key Q = (0, 6). An attacker without the private key wants a second, different signature that also verifies for the same message. What can they send?"
-    lecture: 14
+  - question: "On Lecture 15's toy curve (n = 19), (r, s) = (10, 8) is a valid ECDSA signature on hash z = 11 under the public key Q = (0, 6). An attacker without the private key wants a second, different signature that also verifies for the same message. What can they send?"
+    lecture: 15
     kind: Calculation
     options:
       - text: Nothing, because any change to (r, s) fails verification
@@ -269,7 +269,7 @@ questions:
       ```
 
       The signature check is done right: the boolean is checked. List the problems you can find, show how an attacker would exploit each, and give the fix.
-    lecture: 13
+    lecture: 14
     kind: Code review
     answer: |
       **1. The verification key arrives with the message.** Mallory, in the middle, sends her own X25519 share, her own Ed25519 public key, and her own signature over the share. The signature verifies (it really is valid for her key), so the client completes a key exchange with Mallory, who runs a second one with the real server and relays everything. A signature only proves "the holder of *this* key signed", so the key must be one the client chose in advance. **Fix:** pin the server's Ed25519 public key in the app and ignore any key sent in the message.
@@ -285,7 +285,7 @@ questions:
       - The raw X25519 output is used as one AES key for both directions; derive per-direction keys with HKDF bound to both public keys
 
   - question: "A hand-written toy ECDH server on y² = x³ + 2x + 2 mod 17 receives four client points. Which one must it reject before multiplying by its private key?"
-    lecture: 14
+    lecture: 15
     kind: Calculation
     options:
       - text: (5, 16)
@@ -299,7 +299,7 @@ questions:
         explanation: "11² ≡ 2 and 10³ + 20 + 2 = 1022 ≡ 2 (mod 17): on the curve (it's 16G)."
 
   - question: |
-      A wallet signs with ECDSA on Lecture 14's toy curve (G = (5, 1), n = 19), and its nonce generator is broken. A scanner of public signatures finds these two:
+      A wallet signs with ECDSA on Lecture 15's toy curve (G = (5, 1), n = 19), and its nonce generator is broken. A scanner of public signatures finds these two:
 
       - message 1: hash z₁ = 2, signature (r, s₁) = (3, 4)
       - message 2: hash z₂ = 8, signature (r, s₂) = (3, 15)
@@ -307,7 +307,7 @@ questions:
       (a) What in this data tells the scanner that something is wrong?
       (b) Recover the nonce k and the private key d, showing your working mod 19 (useful inverses: 8⁻¹ = 12 and 3⁻¹ = 13), and check your answer against the curve table.
       (c) What should the wallet's owner do now, and how should the signer be fixed?
-    lecture: 14
+    lecture: 15
     kind: Open-ended
     answer: |
       **(a)** Both signatures have the **same r**. r is the x-coordinate of k × G, so the same r means the same nonce k was used twice (for the same key, that's all it takes).
@@ -366,7 +366,7 @@ questions:
 
       - question: |
           (c) Remote commands must be signed with ECDSA P-256. Say what goes into the signed data, how the hub verifies a command, and two ECDSA-specific pitfalls your design must avoid, with what goes wrong if it doesn't.
-        lecture: 14
+        lecture: 15
         kind: Integrative
         answer: |
           - **Signed data:** the hub's ID, the command, a strictly increasing **sequence number** (or a timestamp and a short expiry), and a command ID. A bare "unlock" signature would work on every hub and could be **replayed** forever (a signature proves who signed, not that it's fresh).

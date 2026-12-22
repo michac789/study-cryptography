@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of age, chunked AEAD, PGP and S/MIME, email in transit, XTS disk encryption and encryption at rest.
+description: JWE, kid and JWKS, PASETO, the ID token, PKCE, state and nonce, DPoP, passkeys and session cookies.
 questions:
-  - question: When you encrypt a file with age using a passphrase instead of a recipient's public key, how is the passphrase turned into a key?
+  - question: A JWS has three base64url parts. How is a JWE in compact form built?
     kind: Definition
     options:
-      - text: It is hashed once with SHA-256, which is fast and collision resistant
-        explanation: A single fast hash lets an attacker test billions of guesses per second (Lecture 10).
-      - text: With scrypt, a slow, memory-hard password KDF
+      - text: The same three parts as a JWS, with the payload Base64-encoded twice
+        explanation: Base64 is an encoding, not encryption. Encoding twice hides nothing.
+      - text: "Five parts: header, wrapped key, IV, ciphertext and tag"
         correct: true
-        explanation: The scrypt-derived key wraps the file key, so every passphrase guess costs time and memory.
-      - text: It is used directly as the ChaCha20 key, padded to 32 bytes
-        explanation: A passphrase has far less entropy than a random 256-bit key, and padding it adds none.
-      - text: With X25519, by treating the passphrase as a private key
-        explanation: X25519 is for public-key recipients. A guessable passphrase would make a guessable private key.
+        explanation: RFC 7516. A random content key is wrapped for the recipient (`alg`), and it encrypts the claims with an AEAD (`enc`), with the header as associated data.
+      - text: Two parts, the RSA-encrypted claims and a signature over them
+        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 12).
+      - text: Four parts, a header, the claims, a password-derived salt and a MAC
+        explanation: JWE usually doesn't use a password. Its fifth part is the AEAD tag, and there's also a wrapped key and an IV.
 
-  - question: Why does a tool that encrypts multi-gigabyte files split the plaintext into chunks, each sealed with an AEAD?
+  - question: An API gateway receives a JWT whose header is `{"alg":"ES256","kid":"k2"}`. What is `kid` for?
+    kind: Definition
+    options:
+      - text: It's a nonce the gateway must remember, so the token can't be replayed
+        explanation: Replay protection comes from `exp`, `jti` or a `nonce` claim. `kid` names a key.
+      - text: It's the key itself, Base64-encoded, so the gateway can verify without configuration
+        explanation: A key that arrives in the token proves nothing; the attacker would send their own. `kid` is only a name.
+      - text: It names the hash function, so it overrides `alg`
+        explanation: "`kid` says nothing about the algorithm, and the gateway's config, not the header, fixes the algorithm."
+      - text: It picks which public key in the issuer's trusted JWKS should verify this token
+        correct: true
+        explanation: "The issuer publishes several keys (`{\"keys\":[…]}`) during rotation; `kid` selects one of the keys you already trust."
+
+  - question: In OpenID Connect, which token is the signed statement, for the app, about who signed in?
+    kind: Definition
+    options:
+      - text: The ID token, a JWS from the provider that the app verifies
+        correct: true
+        explanation: Verify its signature with the provider's JWKS key, then check `iss`, `aud` (your client ID), `exp` and `nonce`.
+      - text: The authorization code, which is signed with the user's password
+        explanation: The code is a short-lived, opaque value the app trades for tokens. It isn't a signed statement.
+      - text: The access token, which must always be a JWT readable by the app
+        explanation: The access token is for the API, not the app, and it may be opaque.
+      - text: The `state` value, which the provider signs on the way back
+        explanation: "`state` is a random value the app generated itself; nobody signs it."
+
+  - question: With PKCE method `S256`, how is the `code_challenge` computed from the `code_verifier`?
+    kind: Definition
+    options:
+      - text: HMAC-SHA256 of the verifier, keyed with the client secret
+        explanation: PKCE uses no key at all, which is why it works for mobile apps that can't keep a secret.
+      - text: The verifier itself, sent unchanged
+        explanation: That's the `plain` method. A thief who sees the authorize request then knows the verifier too.
+      - text: base64url (without padding) of SHA-256 of the verifier's ASCII bytes
+        correct: true
+        explanation: "RFC 7636: the verifier `dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk` gives `E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM`."
+      - text: The verifier encrypted with the provider's public key
+        explanation: No encryption is involved. A one-way hash is enough, because only the app can later show a value that hashes to it.
+
+  - question: What does the OAuth `state` parameter protect against?
+    kind: Definition
+    options:
+      - text: Eavesdropping on the token response
+        explanation: TLS protects the token response. `state` is about whose login the callback belongs to.
+      - text: Cross-site request forgery on the callback, where an attacker's code is fed into your session
+        correct: true
+        explanation: The app stores a random `state` in the user's session, sends it on the redirect, and rejects a callback whose `state` doesn't match.
+      - text: Brute-forcing the user's password at the identity provider
+        explanation: Password guessing at the provider isn't affected by anything the app sends.
+      - text: An expired ID token being accepted
+        explanation: That's what checking `exp` is for.
+
+  - question: In OpenID Connect, the app puts a random `nonce` in the authorize request. Where does it come back, and why?
     kind: Application
     options:
-      - text: AES-GCM and ChaCha20-Poly1305 only accept inputs of exactly 64 KiB
-        explanation: Both accept any length up to very large limits; 64 KiB is a design choice.
-      - text: Chunking hides the file's total size from an attacker
-        explanation: The number of chunks still reveals the size, to within one chunk.
-      - text: Each chunk can use a weaker key, which makes encryption faster
-        explanation: All chunks use a full-strength key; speed comes from streaming, not weaker keys.
-      - text: To stream the file, checking each piece before releasing it
+      - text: In the URL fragment, so the browser can delete it after use
+        explanation: The nonce matters because it comes back inside something signed, not in the URL.
+      - text: In the access token, so the API can rate-limit the client
+        explanation: The nonce is for the app, not the API, and rate limiting is unrelated.
+      - text: Nowhere; the provider only stores it in its own logs
+        explanation: If it never came back, the app couldn't check it.
+      - text: Inside the signed ID token, tying the token to this login
         correct: true
-        explanation: With one AEAD call over the whole file, nothing could safely be released until the single tag at the end was verified, and the whole file would have to fit in memory.
+        explanation: Because the nonce sits inside the signature, an attacker can't change it on an old token. The app checks it matches the one it stored.
 
-  - question: A chunked file format includes a "this is the last chunk" flag in each chunk's authenticated data (or nonce). Which attack does the flag stop?
+  - question: An API accepts DPoP-bound access tokens. Why does a token copied from a log file not work for an attacker?
     kind: Application
     options:
-      - text: "Truncation: cutting chunks off the end of the file"
+      - text: Each request needs a proof signed by the client's private key
         correct: true
-        explanation: The chunk that ends up last was sealed with the flag off, so its tag check fails. Without the flag, a shortened file would decrypt as if complete.
-      - text: Reordering two chunks in the middle of the file
-        explanation: The chunk index stops reordering; the final flag is about the end of the file.
-      - text: Reading one chunk's plaintext without the file key
-        explanation: The encryption protects secrecy; the flag only authenticates where the file ends.
-      - text: Brute-forcing the file key
-        explanation: The flag has nothing to do with key strength; a random 256-bit key already defeats brute force.
+        explanation: "RFC 9449: the token's `cnf.jkt` is the SHA-256 thumbprint of the client's public key. Without the private key, no valid proof."
+      - text: DPoP tokens are encrypted, so the attacker can't read the claims
+        explanation: Readability isn't the issue; a bearer token works even unread. The binding to a key is what stops reuse.
+      - text: DPoP tokens expire after one second
+        explanation: DPoP doesn't require tiny lifetimes. The proof is fresh per request; the token can last longer.
+      - text: The API only accepts tokens from IP addresses it has seen before
+        explanation: DPoP is a cryptographic binding to a key, not an IP allowlist.
 
-  - question: How does OpenPGP encrypt one email to three recipients?
+  - question: A website adds passkeys. What does its database store for each passkey?
     kind: Definition
     options:
-      - text: It encrypts the whole body three times, once with each recipient's RSA public key
-        explanation: Public-key encryption is slow and takes only small inputs (Lecture 12), so the body is never encrypted with it directly.
-      - text: The three recipients agree a shared password in advance, and the body is encrypted with it
-        explanation: That would be symmetric-only, password-based encryption, not public-key PGP.
-      - text: A random session key encrypts the body once; that key is encrypted to each recipient
+      - text: A salted Argon2 hash of the private key
+        explanation: The private key never reaches the site, so there's nothing of it to hash.
+      - text: The private key, encrypted with a key held in the site's KMS
+        explanation: The private key stays in the user's authenticator (or their synced keychain); the site never sees it.
+      - text: A credential ID and the public key that verifies sign-ins
         correct: true
-        explanation: This is hybrid encryption (Lecture 12). Each recipient decrypts their copy of the session key, then the body.
-      - text: The sender signs the body three times, once for each recipient
-        explanation: Signing proves who sent it; it doesn't hide the content.
+        explanation: That's why a database leak exposes nothing an attacker can log in with.
+      - text: The user's fingerprint template
+        explanation: Biometrics, if used, only unlock the authenticator on the device; they're never sent to the site.
 
-  - question: What is PGP's "web of trust"?
-    kind: Definition
-    options:
-      - text: A network of key servers that guarantee each key belongs to its owner
-        explanation: Key servers store and distribute keys; they don't verify who owns them.
-      - text: Users sign each other's keys and trust keys vouched for by people they trust
-        correct: true
-        explanation: It replaces certificate authorities with signatures between users.
-      - text: A chain of certificates from a root CA down to the user's certificate
-        explanation: That describes X.509 PKI, which S/MIME uses (Lecture 15).
-      - text: A protocol that encrypts the links between mail servers
-        explanation: That is STARTTLS, which protects mail in transit.
-
-  - question: What does S/MIME use to tell you which public key belongs to a recipient?
-    kind: Definition
-    options:
-      - text: X.509 certificates issued by certificate authorities
-        correct: true
-        explanation: Trust follows the certificate chain to a trusted root, as in TLS (Lecture 15); companies often run their own CA for mailboxes.
-      - text: A web of trust, where users sign each other's keys
-        explanation: That is PGP's model.
-      - text: The recipient's mail server, which looks the key up by DNS on every message
-        explanation: S/MIME doesn't depend on the mail server for keys; the certificate itself carries the public key.
-      - text: Nothing; S/MIME uses a password shared in advance
-        explanation: S/MIME is public-key based.
-
-  - question: SMTP servers use STARTTLS "opportunistically". What does that mean?
-    kind: Definition
-    options:
-      - text: TLS is used only for messages marked confidential by the sender
-        explanation: STARTTLS works per connection, not per message, and doesn't look at the content.
-      - text: The mail is encrypted end to end, but only if both users have keys
-        explanation: STARTTLS protects each hop between servers; every server still sees the plaintext.
-      - text: The server picks a random cipher on each connection to confuse attackers
-        explanation: Cipher choice is negotiated normally; randomness isn't the point.
-      - text: The sender uses TLS if the receiver offers it, otherwise plaintext
-        correct: true
-        explanation: So an active attacker who strips the STARTTLS offer gets plaintext. MTA-STS and DANE let a domain require TLS.
-
-  - question: Why don't full-disk encryption systems simply use AES-GCM for each sector?
+  - question: "Why can't a PASETO token be forged with an `alg: none` style trick?"
     kind: Why not?
     options:
-      - text: AES-GCM is too slow for disks
-        explanation: GCM is very fast with AES hardware; speed isn't the obstacle.
-      - text: AES-GCM can't encrypt data whose length is a multiple of 512 bytes
-        explanation: GCM accepts any length.
-      - text: Ciphertext must fit the sector, with no room for a nonce or tag
+      - text: PASETO tokens are always encrypted, so the attacker can't edit them
+        explanation: "`public` tokens are signed and readable, not encrypted. The protection is elsewhere."
+      - text: PASETO verifiers try every algorithm and accept the strongest result
+        explanation: That would be worse. A PASETO verifier is set up for one version and purpose.
+      - text: PASETO signatures are longer than JWS signatures
+        explanation: Length has nothing to do with it.
+      - text: "No `alg` header: the prefix, e.g. `v4.public`, fixes one suite"
         correct: true
-        explanation: The disk exposes fixed-size sectors, so the encryption must be length-preserving. XTS fits, at the cost of integrity.
-      - text: GCM nonces must be secret, and a disk has nowhere secret to keep them
-        explanation: Nonces are public (Lecture 9). The problem is that there's no space for them at all.
+        explanation: "`v4.public` always means Ed25519. A verifier configured for it rejects any other prefix, so there's nothing to negotiate or downgrade."
 
-  - question: In XTS disk encryption, what is the tweak?
-    kind: Definition
+  - question: "True or false: a session cookie signed with HMAC-SHA256 keeps its contents secret from the user's browser."
+    kind: True / False
     options:
-      - text: The sector number, so equal data in two sectors encrypts differently
+      - text: True, because HMAC is a keyed hash and the browser doesn't have the key
+        explanation: The key stops the browser from making a valid tag, not from reading the cookie's contents.
+      - text: False, because HMAC can be reversed by anyone who knows the algorithm
+        explanation: HMAC isn't reversible. The contents are readable simply because they're sent alongside the tag.
+      - text: False, because signing gives integrity, not secrecy
         correct: true
-        explanation: The tweak is public and comes from the sector's position, so it needs no storage.
-      - text: A random value stored in a header in front of each sector
-        explanation: There's no room to store per-sector values; that is why XTS uses the position.
-      - text: The user's password, mixed into every 16-byte block
-        explanation: The password unlocks the disk key; it isn't the tweak.
-      - text: A 16-byte authentication tag kept for each sector
-        explanation: XTS has no tag; it provides no integrity.
-
-  - question: A cloud provider says your storage bucket is "encrypted at rest" with keys it manages. What does that mainly protect against?
-    kind: Application
-    options:
-      - text: Someone who steals your cloud access key and downloads the files
-        explanation: The service decrypts for every authorised request, including one made with stolen credentials.
-      - text: Data on a physical drive that is stolen or thrown away
-        correct: true
-        explanation: The bits on the drive are ciphertext. Anyone the service lets in still sees plaintext.
-      - text: A bug in your app that returns other users' files
-        explanation: The app reads through the service, which decrypts transparently.
-      - text: Tampering, because at-rest encryption proves every file is unchanged
-        explanation: "\"Encrypted at rest\" is about secrecy on the media; it says nothing about who may change files through the service."
+        explanation: A signed cookie is the payload plus a tag (Lecture 5), so anyone holding it can decode the payload. Use an AEAD-encrypted cookie or a server-side session for secret contents.
+      - text: True, because cookies marked `HttpOnly` are encrypted by the browser
+        explanation: "`HttpOnly` only hides the cookie from page JavaScript. It doesn't encrypt anything."

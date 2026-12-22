@@ -1,0 +1,21 @@
+<svg viewBox="0 0 640 214">
+  <g text-anchor="middle">
+    <text x="70" y="18" class="h">Alice</text><text x="70" y="34" class="s">secret a = 6</text>
+    <text x="320" y="18" class="h bd">Mallory</text><text x="320" y="34" class="s">her own secret m = 3</text>
+    <text x="570" y="18" class="h">Bob</text><text x="570" y="34" class="s">secret b = 15</text>
+    <rect class="b" x="20" y="46" width="100" height="40" rx="5"/><text x="70" y="70" class="s">sends A = 8</text>
+    <rect class="r" x="260" y="46" width="120" height="40" rx="5"/><text x="320" y="64" class="s">keeps A and B,</text><text x="320" y="79" class="s">sends M = 5^3 = 10</text>
+    <rect class="b" x="520" y="46" width="100" height="40" rx="5"/><text x="570" y="70" class="s">sends B = 19</text>
+    <text x="190" y="60" class="s">A = 8 →</text><text x="190" y="80" class="s">← M = 10</text>
+    <text x="450" y="60" class="s">← B = 19</text><text x="450" y="80" class="s">M = 10 →</text>
+    <rect class="y" x="20" y="108" width="270" height="48" rx="6"/>
+    <text x="155" y="127" class="s">Alice: 10^6 ≡ 6   Mallory: 8^3 ≡ 6</text>
+    <text x="155" y="146" class="h">key with Mallory: <tspan class="wn">6</tspan></text>
+    <rect class="y" x="350" y="108" width="270" height="48" rx="6"/>
+    <text x="485" y="127" class="s">Bob: 10^15 ≡ 5   Mallory: 19^3 ≡ 5</text>
+    <text x="485" y="146" class="h">key with Mallory: <tspan class="wn">5</tspan></text>
+    <text x="320" y="182" class="h">Alice and Bob share no key with each other: Mallory decrypts, reads, re-encrypts, forwards</text>
+    <text x="320" y="204" class="s">fix: authenticate the exchange (the server proves it holds the private key for a key the client trusts)</text>
+  </g>
+  <path class="ln" d="M 122 66 H 256 M 384 66 H 516" />
+</svg>

@@ -1,80 +1,99 @@
-<!-- Lecture 18: Secure Messaging: Signal & MLS -->
-# The Threat Model
-## End-to-End Encryption's Threat Model
-- With plain TLS (Lecture 15), messages are encrypted **to the server**, which decrypts, stores and can read them
-- **End-to-end (E2E) encryption** treats the server as **untrusted**: only the sender's and recipients' devices hold the keys; the server just relays ciphertext
-- The server still matters: it stores public keys, queues messages for offline phones, and could **lie about whose key is whose** (a man in the middle, Lecture 11)
-- Goals beyond confidentiality: **forward secrecy** (old messages stay safe if a device is stolen later) and **post-compromise security** (new messages become safe again after a break-in)
-| | TLS to the server | End-to-end |
+<!-- Lecture 18: How VPNs Work: IPsec & WireGuard -->
+# What a VPN Does
+## Tunnels, Encapsulation and Virtual Interfaces
+- A **VPN** carries private network traffic across an untrusted network (the internet): each inner IP packet is **encrypted, authenticated and wrapped** inside an outer packet
+- **Encapsulation:** the outer packet goes between the two tunnel endpoints; the far end checks it, unwraps it and forwards the inner packet as if it had arrived locally
+- The OS shows the tunnel as a **virtual network interface** (such as `wg0` or a `tun` device) with its own addresses; routes decide which traffic goes into it
+- The crypto is from earlier lectures: an authenticated key exchange (Lectures 11 and 16), then an **AEAD** (Lecture 9) on every packet
+| | Site-to-site | Remote access |
 |---|---|---|
-| Who can read messages | Sender, server, recipient | Sender and recipient only |
-| A breached or subpoenaed server leaks | Message content | Metadata, not content |
-| Who holds the keys | Server and client | Only the users' devices |
+| Connects | Two networks (an office and a cloud network) | One device to a network |
+| Endpoints | Two gateways, always on | A laptop or phone client and a gateway |
+| Who authenticates | The gateways (certificates or a PSK) | The device and usually the **user** too |
+| Hosts behind it | Don't know the tunnel exists | Run the VPN client themselves |
 
-# Starting a Conversation
-## Prekeys and X3DH
-- Problem: Alice wants to send Bob a first message while **Bob's phone is offline**, so a live Diffie–Hellman exchange is impossible
-- Bob uploads **prekeys** to the server in advance: a long-term **identity key** IK_B, a **signed prekey** SPK_B (signed with IK_B, Lecture 13, and replaced now and then) and a batch of **one-time prekeys** OPK_B
-- Alice fetches Bob's bundle, checks the signature, makes an **ephemeral key** EK_A, and runs up to four X25519 exchanges; she sends her first message with IK_A, EK_A and which OPK she used
-| Exchange | Keys | What it adds |
+# IPsec
+## ESP: AEAD for IP Packets
+- IPsec protects traffic **at the IP layer**; its workhorse is **ESP**, the Encapsulating Security Payload (RFC 4303); the older AH only authenticates and is rarely used
+- An ESP packet: **SPI** (which security association, 32 bits) + **sequence number** + encrypted payload + padding + **ICV** (the integrity tag)
+- Modern ESP uses an **AEAD**: AES-GCM (RFC 4106) or ChaCha20-Poly1305 (RFC 7634); the SPI and sequence number are authenticated as associated data
+- The receiver keeps an **anti-replay window** of sequence numbers; the counter must never wrap, so the keys are replaced first: Lecture 9's "unique nonce per key" rule
+| | Transport mode | Tunnel mode |
 |---|---|---|
-| DH1 | IK_A with SPK_B | Authenticates Alice |
-| DH2 | EK_A with IK_B | Authenticates Bob |
-| DH3 | EK_A with SPK_B | Forward secrecy |
-| DH4 (if an OPK is left) | EK_A with OPK_B | Extra forward secrecy and replay protection for the first message |
-- The shared key is **KDF(DH1 ‖ DH2 ‖ DH3 ‖ DH4)**; the server deletes each one-time prekey once it's handed out
+| Protects | The payload of a packet between two hosts | The **whole inner IP packet** |
+| Outer IP header | The original one | A **new** one, gateway to gateway |
+| Hides inner addresses | No | Yes, from anyone on the path |
+| Typical use | Host-to-host links | Site-to-site and remote-access VPNs |
 
-# The Double Ratchet
-## The Symmetric KDF Chain
-- After X3DH, each direction has a **chain key**; every message steps the chain once: **message key = HMAC(chain key, 0x01)**, **next chain key = HMAC(chain key, 0x02)** (HMAC from Lecture 5)
-- The message key encrypts **one message** with an AEAD (Lecture 9), then it's **deleted**; the old chain key is deleted too
-- HMAC is one-way, so a stolen chain key gives **future** keys of that chain but **no past** ones
-- Java: `Mac.getInstance("HmacSHA256")`, `mac.init(new SecretKeySpec(chainKey, "HmacSHA256"))`, `mac.doFinal(new byte[] { 0x01 })`; wipe old keys with `Arrays.fill` (best effort on the JVM)
-- **Out-of-order messages:** each message header carries its number N; a receiver that gets message 5 before 3 steps ahead and **stores the skipped keys** for 3 and 4, up to a limit, and deletes each once used
+## IKEv2: Setting Up Security Associations
+- An ESP **security association (SA)** is the agreed keys, algorithms and sequence counter for **one direction** of traffic, named by its SPI; a tunnel needs a pair
+- **IKEv2** (RFC 7296, UDP port 500, or 4500 through NAT) negotiates the SAs: an ephemeral **(EC)DH** exchange for the keys (Lecture 11), then authentication with a **certificate and signature** (Lectures 14 and 16) or a **pre-shared key (PSK)**
+- Peers **negotiate algorithms**: the initiator proposes lists (cipher, PRF, integrity, DH group) and the responder picks one
+- A PSK is only as strong as its randomness: an attacker who intercepts one handshake (for example by posing as the other gateway) can test guesses against a short PSK offline, so use long random PSKs or, better, certificates
+| Exchange | Messages | What it does |
+|---|---|---|
+| **IKE_SA_INIT** | 2, in the clear | Algorithm proposals, DH public values, nonces; both derive keys for the **IKE SA** |
+| **IKE_AUTH** | 2, encrypted | Identities, the AUTH payload (signature or PSK-based MAC), certificates, and the first **Child SA** (the ESP keys) |
+| **CREATE_CHILD_SA** | 2, encrypted | **Rekeying** and more Child SAs, optionally with a fresh DH for forward secrecy |
+| INFORMATIONAL | 2, encrypted | Liveness checks, deleting SAs, errors |
 
-## The DH Ratchet
-- Each message header also carries the sender's current **ratchet public key** (X25519)
-- When the conversation **changes direction**, the new sender makes a **fresh ratchet key pair**; the new DH output is mixed into a **root key** (with a KDF) to start new sending and receiving chains
-- So there are two ratchets: the **symmetric** one turns **per message**, the **DH** one turns **per round trip**
-| Ratchet | Turns | Input | Gives |
+# WireGuard
+## WireGuard: Keys as Identity and Cryptokey Routing
+- Each peer has a **static Curve25519 key pair**; the **public key is the identity**: no user names and, in the protocol itself, no certificates or CAs
+- Keys are short: 32 bytes, written as **44 Base64 characters**; you share public keys out of band, much like SSH keys
+- **Cryptokey routing:** every peer entry pairs a public key with its **AllowedIPs**
+- **Sending:** the destination IP picks the peer whose AllowedIPs match, and the packet is encrypted for that peer's key
+- **Receiving:** after decryption, the **inner source IP** must be in that peer's AllowedIPs, or the packet is dropped; a source address can't be spoofed across peers
+| Peer | PublicKey | AllowedIPs |
+|---|---|---|
+| office gateway | `UUxM…YS1M=` | `10.0.0.0/16` |
+| laptop | `q3Lf…8Rw0=` | `10.9.0.2/32` |
+
+## The Noise Handshake and Rekeying
+- The handshake comes from the **Noise framework**: `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s`, **one round trip**: an initiation message and a response, over UDP
+- Both sides mix **static and ephemeral X25519** results: the static keys authenticate, the ephemeral keys give **forward secrecy** (Lecture 11); an optional symmetric PSK can be mixed in as well
+- The initiator's static public key travels **encrypted**, so a passive observer can't see who is connecting; an encrypted timestamp stops replayed initiations
+- Data packets: receiver index + a **64-bit counter** + **ChaCha20-Poly1305** ciphertext; the counter is the nonce, so it never repeats under one key
+- **Frequent rekeying:** a fresh handshake about **every two minutes**, and old keys are refused soon after; peers stay **silent** to packets that don't authenticate
+| Message | Carries |
+|---|---|
+| Initiation | Sender index, ephemeral public key, **encrypted** static public key, encrypted timestamp, MACs |
+| Response | Indexes, ephemeral public key, an encrypted empty payload that proves the keys match |
+| Transport data | Receiver index, counter, AEAD ciphertext + 16-byte tag |
+
+## Simplicity Versus Agility
+- **WireGuard has no algorithm negotiation:** one fixed set (Curve25519, ChaCha20-Poly1305, BLAKE2s), so there is no **downgrade** (an attacker can't push the peers onto a weaker option); if one breaks, a **new protocol version** ships and every peer upgrades
+- **IPsec/IKEv2 negotiates:** it can switch algorithms by configuration, but the many options make configuration mistakes and weak choices easier
+- **TLS-based VPNs** (often called SSL VPNs) run the tunnel over TLS (Lecture 16) or DTLS, often on port 443, which gets through restrictive firewalls; they authenticate the server with a normal certificate chain
+| | IPsec / IKEv2 | WireGuard | TLS-based VPN |
 |---|---|---|---|
-| Symmetric (KDF chain) | Every message | The previous chain key | Forward secrecy within a chain |
-| Diffie–Hellman | Every change of speaker | A fresh X25519 exchange | New chains an attacker can't predict |
+| Algorithms | **Negotiated** | **Fixed**, versioned | Negotiated (TLS cipher suites) |
+| Authentication | Certificates, PSK, EAP for users | Static public keys (+ optional PSK) | Server certificate; user login or client certificate |
+| Transport | ESP (its own IP protocol) or UDP | UDP only | TCP or UDP (DTLS) |
+| Strength | Standard, everywhere, interoperable | Small code base, easy to review and configure | Gets through most firewalls |
 
-## Forward Secrecy and Post-Compromise Security
-- **Forward secrecy:** steal a phone's keys today and you **can't decrypt yesterday's recorded messages**, because those message and chain keys were deleted
-- **Post-compromise security** ("self-healing"): after a one-time key theft, the attacker can follow along briefly, but once the compromised device starts using a **fresh ratchet key** the attacker never saw (within about a round trip), **later messages are safe again**
-- Healing needs the attacker to be **gone**: one who keeps control of the device, or actively impersonates it, keeps reading
-- Neither property protects messages **kept on the device**: a stolen, unlocked phone still shows its chat history
+# In Practice
+## WireGuard Keys in Java
+- `KeyPairGenerator.getInstance("X25519").generateKeyPair()` gives the same kind of key pair as `wg genkey`
+- JCA keys are **wrapped**: `getPublic().getEncoded()` is 44 bytes (a 12-byte X.509 header + the 32-byte key); `getPrivate().getEncoded()` is 48 bytes (a 16-byte PKCS #8 header + the 32-byte key)
+- WireGuard wants the **raw 32 bytes**: take the last 32 bytes, then `Base64.getEncoder().encodeToString(raw)` (standard Base64 with `=`, not the URL alphabet), giving 44 characters
+- `wg pubkey` computes X25519(private, base point 9); in Java, a `KeyAgreement` with the base point as the "peer" key gives the same 32 bytes
+- A private key is a secret: generate it with a real CSPRNG (the JCA does), keep it out of logs and Git, and set `0600` file permissions
+| Value | JCA encoding | WireGuard format |
+|---|---|---|
+| Public key | 44-byte X.509 (`302a300506032b656e032100` + key) | 32 bytes → 44 Base64 characters |
+| Private key | 48-byte PKCS #8 (`302e020100300506032b656e04220420` + key) | 32 bytes → 44 Base64 characters |
 
-# Trust and Leaks
-## Safety Numbers and Key Verification
-- The server hands out identity keys, so a malicious server could hand Alice **its own key** for Bob: a man in the middle
-- **Safety numbers** (Signal shows 60 digits, or a QR code) are a fingerprint of **both identity keys**; compare them in person or over another channel
-- If they match, no one is in the middle; the app warns when a contact's identity key **changes**
-- A changed key is usually a **new phone or a reinstall**, but it's exactly what an attack looks like too; most users never verify, which is why **key transparency** logs are being added by some apps
-
-## What E2E Doesn't Hide: Metadata, Devices, Backups
-- **Metadata** stays visible to the server: who talks to whom, when, how often, message sizes, IP addresses, often the contact list; some apps reduce it (e.g. Signal's sealed sender hides the sender from the server)
-- **Multi-device:** every phone, laptop and tablet has its own keys, and senders encrypt to **each device**; a linked device you forgot about is another reader
-- **Backups:** a chat history backed up to the cloud **without** E2E encryption gives the provider (or whoever breaches it) a readable copy
-- **The endpoint:** malware, screenshots, notifications on a lock screen and the other person forwarding the message are all outside the protocol
-
-# Groups
-## Sender Keys vs MLS
-- **Sender keys:** each member makes a sender chain key (plus a signing key) and sends it to every other member over the pairwise 1:1 sessions; then each message is **encrypted once** and the server fans it out
-- Sender keys ratchet only **symmetrically**: forward secrecy yes, but weak post-compromise security, and **removing a member** means everyone sends new sender keys to everyone
-- **MLS** (Messaging Layer Security, **RFC 9420**) puts members at the leaves of a **binary tree of key pairs** (TreeKEM); each member knows the keys on its path to the root, and the root gives the group secret for the current **epoch**
-- An add, remove or key update re-keys **one leaf-to-root path**: about **log₂(n)** encryptions, not n, and it heals after compromise like the DH ratchet
-| | Pairwise 1:1 sessions | Sender keys | MLS (RFC 9420) |
-|---|---|---|---|
-| Encrypt one message | n − 1 times | Once | Once |
-| Post-compromise security | Yes | Weak | Yes (after an update) |
-| Removing a member | Easy | Everyone re-sends keys | One path update, about log₂(n) |
-| Fits | Small groups | Medium groups | Large groups, standard interop |
+## What a VPN Doesn't Protect
+- A VPN protects packets **between the two tunnel endpoints only**; after the far gateway, traffic is as (un)protected as the application made it, so keep TLS
+- It **moves trust**: your ISP or the café Wi-Fi no longer sees your traffic, but the VPN operator now sees all of it
+- It doesn't hide **that you use a VPN**, the gateway's address, or the size and timing of your traffic
+- It doesn't stop malware, phishing, tracking cookies or logins that identify you; **DNS** queries can leak outside the tunnel if they aren't routed into it
+- Split tunneling sends only some routes through the tunnel; everything else goes out directly, unprotected by the VPN
 
 ## In Practice
-- **"End-to-end encrypted" claims:** ask who holds the keys, what happens to backups and linked devices, and how users verify keys
-- **Messengers:** the Signal protocol (X3DH plus the double ratchet) is used by Signal and was adopted by other large messengers; MLS is an IETF standard for group messaging and cross-app interoperability
-- **Building chat features:** don't design your own protocol; use a vetted library (libsignal, an MLS implementation such as OpenMLS) and keep the server blind to content
-- **Code review:** message keys or chain keys kept "for debugging", one key reused for many messages, no limit on stored skipped keys, and identity-key changes accepted silently
+- **Corporate VPNs:** remote access to internal services, usually IKEv2, a TLS-based VPN or WireGuard, with user login on top of the device's key or certificate
+- **Cloud site-to-site links:** IPsec tunnels between an office router and a cloud network's VPN gateway, often with a PSK; generate it long and random
+- **Your own infrastructure:** WireGuard between servers or into a home lab; review AllowedIPs like a firewall rule and rotate keys when people leave
+- **Consumer-VPN marketing:** "military-grade encryption" and "total anonymity" claims; a VPN changes **who** can see your traffic, it doesn't make you anonymous
+- **Code review:** look for 44-byte DER keys or URL-safe Base64 where WireGuard wants raw 32-byte Base64, private keys in logs or repositories, and short PSKs

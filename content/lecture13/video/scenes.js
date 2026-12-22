@@ -1,57 +1,90 @@
-/* Lecture 13 video scenes (Digital Signatures). Registered with LV.def(13); see tools/video/README.md.
-   Each scene: draw(c, S, E). S = scene clock (see engine.js sceneCtx). Every frame is a pure function of S.t. */
+/* Lecture 13 video scenes (Hybrid Encryption). Registered with LV.def(13); see tools/video/README.md.
+   Each scene: draw(c, S, E). Every frame is a pure function of S.t. */
 (function () {
   'use strict';
   const SC = window.LV.def(13);
   const E = window.ENGINE;
-  const { C, clamp, lerp, ease, rnd, rgba } = E;
+  const { C, clamp, lerp, ease, rnd, rgba, mixc } = E;
   const back = ease.back;
   const HEX = '0123456789abcdef';
-  // Real values from JDK 21 runs (/tmp/crypto-check/l10/Shown.java): an Ed25519 signature of "pay Bob 10",
-  // and two SHA256withECDSA signatures (DER) of the same message under one key.
-  const ED_SIG = 'f0a83e2ee643f008b99810acc9559d5333f0b1168adc2f3b572cd275584f1ff0da0843a9d8a9859681efc39e2eba8c5831d714954c9f591681675c5464a62908';
-  const EC_1 = '3045022100a929e57079ae27af786697bb9eb2c7c1fa492cea04378cc888f65620b2875c84';
-  const EC_2 = '304402201701763ac43cd0c9f2c204b2c0d340f06cf216a8092778469c2a1d4a0d8c9383';
-  const PSS_1 = '3685edc2ba5eae7aacf5bdfeced9320c';
-  const PSS_2 = '292993c02f1311b44a24cf93dda8bf15';
-  // Real base64url JWT parts
-  const JWT_H = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9';
-  const JWT_P = 'eyJzdWIiOiJib2IiLCJhZG1pbiI6ZmFsc2UsImV4cCI6MTc2NzIyNTYwMH0';
-  const NONE_H = 'eyJhbGciOiJub25lIn0';
-  const NONE_P = 'eyJzdWIiOiJib2IiLCJhZG1pbiI6dHJ1ZX0';
-  const HS_H = 'eyJhbGciOiJIUzI1NiJ9';
-  const short = (h, n = 8) => h.slice(0, n) + '…' + h.slice(-4);
+  const cur = (S, n) => { let k = 0; for (let i = 0; i < n; i++) if (S.t >= S.b(i)) k = i; return k; };
 
-  // A message card: a glass panel with a label and a mono line
-  function msg(c, x, y, w, label, text, col, a, o = {}) {
+  // a small rounded cell with an optional centred label
+  function cell(c, x, y, w, h, label, col, a, o = {}) {
     if (a <= 0) return;
-    E.panel(c, x, y, w, 96, { tint: col, glow: o.glow ? col : null, glowA: o.glow || 0, a, r: 16 });
-    E.txt(c, label, x + 22, y + 26, { size: 16, w: 800, col, ls: 3, a });
-    E.txt(c, text, x + 22, y + 64, { size: o.size || 30, w: 700, mono: true, col: o.tc || C.ink, a });
+    c.save();
+    c.globalAlpha *= a;
+    if (o.glow) { c.shadowColor = rgba(col, 0.8); c.shadowBlur = 18 * o.glow; }
+    E.rr(c, x, y, w, h, o.r == null ? 7 : o.r);
+    c.fillStyle = rgba(col, o.fillA == null ? 0.18 : o.fillA);
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = rgba(col, 0.75);
+    c.lineWidth = 1.5;
+    if (o.dash) c.setLineDash(o.dash);
+    c.stroke();
+    c.restore();
+    if (label != null && label !== '') E.txt(c, label, x + w / 2, y + h / 2 + 1, { size: o.size || 18, w: o.w || 600, mono: o.mono !== false, al: 'center', col: o.tc || C.ink, a });
   }
-  // A takeaway banner
-  function lesson(c, x, y, w, label, text, col, a, size) {
-    if (a <= 0) return;
-    E.panel(c, x, y, w, 76, { tint: col, glow: col, glowA: 0.7 * a, a, r: 38 });
-    const lw = E.txt(c, label, x + 34, y + 38, { size: 22, w: 800, col, ls: 3, a });
-    E.txt(c, text, x + 34 + lw + 24, y + 38, { size: size || 28, w: 700, a });
-  }
-  // A hex string that scrambles before settling (deterministic in t)
-  function scramble(str, t, t0, dur, seed) {
-    if (t >= t0 + dur) return str;
-    let out = '';
-    for (let i = 0; i < str.length; i++) {
-      if (t >= t0 + (dur * i) / str.length) out += str[i];
-      else out += HEX[Math.floor(rnd(Math.floor(t * 18) + i * 7, seed) * 16)];
-    }
-    return out;
-  }
-  // A pop-in scale around (x, y)
+  // a pop-in wrapper: scale around (x, y)
   function pop(c, x, y, p, fn) {
     if (p <= 0) return;
-    c.save(); c.translate(x, y); c.scale(0.7 + 0.3 * p, 0.7 + 0.3 * p); c.translate(-x, -y);
-    fn(clamp(p));
-    c.restore();
+    c.save(); c.translate(x, y); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p); fn(clamp(p)); c.restore();
+  }
+  // a pop-in panel with a kicker and one or two lines, centred at (x, y)
+  function card(c, x, y, w, h, kicker, line, col, p, o = {}) {
+    pop(c, x, y, p, (a0) => {
+      const a = a0 * (o.dim == null ? 1 : o.dim);
+      E.panel(c, -w / 2, -h / 2, w, h, { tint: col, glow: o.glow ? col : null, glowA: 0.5, a, r: 18 });
+      E.txt(c, kicker, 0, -h / 2 + 34, { size: o.ks || 19, w: 800, col, ls: 2, al: 'center', a });
+      E.txt(c, line, 0, -h / 2 + 34 + (o.gap || 40), { size: o.size || 24, w: 700, al: 'center', a, mono: o.mono, col: o.lc || C.ink });
+      if (o.line2) E.txt(c, o.line2, 0, -h / 2 + 34 + (o.gap || 40) + 36, { size: o.size2 || 20, w: 600, al: 'center', a, col: C.dim });
+    });
+  }
+  // an operation box with a title and an optional sub-line
+  function opBox(c, x, y, w, h, label, sub, col, a, o = {}) {
+    if (a <= 0) return;
+    E.panel(c, x, y, w, h, { tint: col, a, r: 14, glow: o.glow ? col : null, glowA: 0.45 });
+    E.txt(c, label, x + w / 2, y + h / 2 - (sub ? 13 : 0), { size: o.size || 24, w: 800, col, al: 'center', a, mono: o.mono !== false });
+    if (sub) E.txt(c, sub, x + w / 2, y + h / 2 + 20, { size: 17, w: 600, col: C.dim, al: 'center', a });
+  }
+  // a key chip: a coloured pill with a key emoji at its left
+  function keyChip(c, x, y, w, label, col, a, o = {}) {
+    if (a <= 0) return;
+    cell(c, x, y, w, 56, '', col, a, { fillA: o.fillA == null ? 0.22 : o.fillA, r: 28, glow: o.glow });
+    E.emoji(c, o.icon || '🔑', x + 30, y + 28, 28, a);
+    E.txt(c, label, x + 56, y + 29, { size: o.size || 20, w: 700, col: o.tc || C.ink, a, mono: o.mono });
+  }
+  // a byte bar: segments [[bytes, label, col], ...] scaled to width W
+  function byteBar(c, x, y, W, h, segs, p, a, o = {}) {
+    const total = segs.reduce((s, g) => s + g[0], 0);
+    let xx = x;
+    segs.forEach((g, i) => {
+      const q = clamp(p * segs.length - i);
+      const w = Math.max(o.minW || 56, (g[0] / total) * W);
+      cell(c, xx, y, w - 4, h, g[1], g[2], a * q, { size: o.size || 17 });
+      xx += w;
+    });
+    return xx - x;
+  }
+
+  // drifting hex bytes (background texture)
+  function hexRain(c, t, o) {
+    const n = o.n || 26, a0 = o.a == null ? 1 : o.a;
+    for (let i = 0; i < n; i++) {
+      const x = 80 + (i / (n - 1)) * (E.W - 160) + (rnd(i, 3) - 0.5) * 30;
+      const sp = 30 + rnd(i, 4) * 50;
+      const len = 5 + Math.floor(rnd(i, 5) * 6);
+      const y0 = ((rnd(i, 6) * 1400 + t * sp) % 1400) - 300;
+      for (let k = 0; k < len; k++) {
+        const y = y0 - k * 34;
+        if (y < -20 || y > 1100) continue;
+        const v = Math.floor(rnd(i * 31 + k + Math.floor(t * 2 + rnd(i, 7) * 9), 8) * 256);
+        const ch = HEX[v >> 4] + HEX[v & 15];
+        const col = i % 3 === 0 ? C.cyan : i % 3 === 1 ? C.gold : C.pink;
+        E.txt(c, ch, x, y, { size: 18, w: 500, mono: true, al: 'center', col, a: a0 * (k === 0 ? 0.55 : 0.22 * (1 - k / len)) });
+      }
+    }
   }
 
   // ================================================================ TITLE
@@ -59,751 +92,785 @@
     noHeader: true,
     draw(c, S) {
       const t = S.t;
-      const pk = S.at(0.1, 0.8);
-      E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 13', E.W / 2, 220 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
-      const pt = back(S.at(0.3, 0.9));
-      c.save(); c.translate(E.W / 2, 350); c.scale(0.85 + 0.15 * pt, 0.85 + 0.15 * pt);
-      E.txt(c, 'Digital Signatures', 0, 0, { size: 112, w: 800, al: 'center', grad: [C.cyan, C.mint, C.gold], a: clamp(pt), glow: 26, glowCol: rgba(C.mint, 0.5) });
-      c.restore();
-      const ul = S.at(1.0, 1.2, ease.inOut);
-      c.save();
-      const g = c.createLinearGradient(E.W / 2 - 440, 0, E.W / 2 + 440, 0);
-      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.mint, 0.9)); g.addColorStop(1, rgba(C.gold, 0));
-      c.fillStyle = g; c.fillRect(E.W / 2 - 440 * ul, 410, 880 * ul, 3);
-      c.restore();
-      const ps = S.at(1.2, 0.9);
-      E.txt(c, 'sign with a private key, verify with a public one', E.W / 2, 455 + (1 - ps) * 10, { size: 34, w: 500, al: 'center', col: C.dim, a: ps, ls: 1 });
-      const bob = Math.sin(t * 2) * 5;
-      // beat 0: MAC: two parties, one shared key
-      const p0 = S.p(0, 0.7, 0.3);
-      const d0 = 1 - 0.65 * S.p(1, 0.6);
-      if (p0 > 0) {
-        const a = p0 * d0;
-        E.panel(c, 160, 560, 720, 290, { tint: C.cyan, a, r: 22 });
-        E.txt(c, 'MAC', 190, 596, { size: 20, w: 800, col: C.cyan, ls: 4, a });
-        E.node(c, 210, 650, 220, 110, 'sender', { col: C.cyan, icon: '👤', a });
-        E.node(c, 610, 650, 220, 110, 'receiver', { col: C.cyan, icon: '👤', a });
-        E.emoji(c, '🔑', 470, 705 + bob, 40, a);
-        E.emoji(c, '🔑', 570, 705 + bob, 40, a);
-        E.txt(c, 'one shared key', 520, 790, { size: 20, w: 700, al: 'center', col: C.gold, a });
-        E.txt(c, 'only these two can check', 520, 826, { size: 18, w: 600, al: 'center', col: C.dim, a: S.pw(0, 'only to someone', 0.5) * d0 });
-      }
-      // beat 1: signature: one private key, many verifiers
-      const p1 = S.p(1, 0.7);
-      if (p1 > 0) {
-        E.panel(c, 1000, 560, 760, 290, { tint: C.mint, glow: C.mint, glowA: 0.3 * p1, a: p1, r: 22 });
-        E.txt(c, 'SIGNATURE', 1030, 596, { size: 20, w: 800, col: C.mint, ls: 4, a: p1 });
-        const pa = S.pw(1, 'private key signs', 0.6, 0, back);
-        pop(c, 1150, 705, pa, (a) => {
-          E.node(c, 1050, 650, 200, 110, 'signer', { col: C.gold, icon: '✍️', a });
-          E.chip(c, 1150, 790, 'private key', { col: C.gold, size: 18, a });
-        });
-        for (let i = 0; i < 4; i++) {
-          const pv = back(clamp((t - S.w(1, 'anyone with') - i * 0.18) / 0.5));
-          if (pv <= 0) continue;
-          const x = 1340 + i * 105, y = 690 + (i % 2) * 40;
-          E.emoji(c, '👤', x, y, 44, clamp(pv));
-          E.check(c, x + 28, y - 30, 22, C.mint, S.pw(1, 'checks', 0.4, i * 0.1), 1);
-          E.arrow(c, [[1260, 705], [x - 30, y]], clamp(pv) * 0.9, { col: rgba(C.mint, 0.5), lw: 1.5, dash: [5, 6], dashOff: -t * 20, head: 0 });
-        }
-        E.txt(c, 'anyone with the public key checks', 1545, 810, { size: 18, w: 600, al: 'center', col: C.dim, a: S.pw(1, 'anyone with', 0.5, 0.5) });
-      }
-    },
-  };
-
-  // ================================================================ KEYS
-  SC.keys = {
-    head: 'One key {signs}, everyone {verifies}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      // Alice and her key pair
-      E.panel(c, 110, 220, 420, 300, { tint: C.cyan, a: a0 });
-      E.emoji(c, '👩', 180, 290, 60, a0);
-      E.txt(c, 'ALICE', 230, 292, { size: 20, w: 800, col: C.cyan, ls: 4, a: a0 });
-      const pkp = S.pw(0, 'key pair', 0.6, 0, back);
-      pop(c, 320, 380, pkp, (a) => {
-        E.chip(c, 430, 380, 'private key', { col: C.gold, size: 22, a });
-        E.chip(c, 230, 380, 'public key', { col: C.mint, size: 22, a });
-      });
-      E.txt(c, 'kept secret', 430, 430, { size: 18, w: 600, al: 'center', col: C.gold, a: S.pw(0, 'keeps the private', 0.5) });
-      // the public key gets published (flies to a board on the right)
-      const pub = ease.inOut(S.pw(0, 'publishes', 1.0));
-      E.panel(c, 1450, 220, 360, 300, { tint: C.mint, a: S.pw(0, 'publishes', 0.5) });
-      E.txt(c, 'PUBLISHED', 1480, 256, { size: 18, w: 800, col: C.mint, ls: 3, a: S.pw(0, 'publishes', 0.5) });
-      E.txt(c, 'for everyone', 1480, 290, { size: 18, w: 600, col: C.dim, a: S.pw(0, 'publishes', 0.5) });
-      if (pub > 0) E.chip(c, lerp(230, 1630, pub), 380 - Math.sin(pub * Math.PI) * 90, 'public key', { col: C.mint, size: 22, a: clamp(pub * 3) });
-      E.txt(c, 'web page, key server, config, …', 1630, 460, { size: 17, w: 500, al: 'center', col: C.faint, a: S.pw(0, 'publishes', 0.5, 0.8) });
-      // beat 1: sign
-      const p1 = S.p(1, 0.6);
-      const d1 = 1 - 0.5 * S.p(3, 0.5);
-      if (p1 > 0) {
-        const a = p1 * d1;
-        E.txt(c, 'pay Bob 10', 600, 300, { size: 26, w: 700, mono: true, a });
-        E.node(c, 600, 340, 220, 80, 'Sign', { col: C.gold, a, hot: 0.4 * p1 });
-        E.arrow(c, [[700, 312], [700, 338]], p1, { col: C.cyan, lw: 2.5, a: d1 });
-        E.arrow(c, [[520, 380], [598, 380]], p1, { col: C.gold, lw: 2.5, a: d1 });
-        const ps = S.pw(1, 'a signature', 0.6);
-        E.arrow(c, [[710, 422], [710, 470]], ps, { col: C.gold, lw: 2.5, a: d1 });
-        E.chip(c, 710, 495, 'sig ' + short(scramble(ED_SIG.slice(0, 8), t, S.w(1, 'a signature'), 0.7, 3) + ED_SIG.slice(8)), { col: C.gold, size: 20, mono: true, a: ps * d1 });
-      }
-      // beat 2: verify
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        const a = p2 * d1;
-        E.panel(c, 110, 580, 1700, 160, { tint: C.mint, a });
-        E.txt(c, 'ANYONE CAN VERIFY', 140, 614, { size: 18, w: 800, col: C.mint, ls: 3, a });
-        const ins = [['pay Bob 10', C.ink, 'message'], [short(ED_SIG, 6), C.gold, 'signature'], ['public key', C.mint, 'public key']];
-        ins.forEach((it, i) => {
-          const pi = S.pw(2, it[2], 0.4);
-          E.chip(c, 290 + i * 300, 680, it[0], { col: it[1], size: 22, mono: i < 2, a: pi * d1 });
-          if (i < 2) E.txt(c, '+', 440 + i * 300, 680, { size: 34, w: 800, al: 'center', col: C.mint, a: S.pw(2, ins[i + 1][2], 0.4) * d1 });
-          else E.arrow(c, [[290 + i * 300 + 110, 680], [1060, 680]], pi, { col: rgba(C.mint, 0.6), lw: 2, a: d1 });
-        });
-        E.node(c, 1070, 640, 220, 80, 'Verify', { col: C.mint, a, hot: 0.3 });
-        const py = S.pw(2, 'yes or no', 0.5);
-        E.arrow(c, [[1292, 680], [1400, 680]], py, { col: C.mint, lw: 2.5, a: d1 });
-        E.check(c, 1450, 680, 40, C.mint, py, d1);
-        E.txt(c, 'yes / no', 1500, 680, { size: 28, w: 800, col: C.mint, a: py * d1 });
-      }
-      // beat 3: the public key can't sign
-      const p3 = S.p(3, 0.6);
-      if (p3 > 0) {
-        E.panel(c, 560, 770, 800, 110, { tint: C.red, glow: C.red, glowA: 0.3 * p3, a: p3 });
-        E.chip(c, 690, 825, 'public key', { col: C.mint, size: 22, a: p3 });
-        E.arrow(c, [[780, 825], [880, 825]], p3, { col: C.red, lw: 2.5 });
-        E.node(c, 890, 790, 180, 70, 'Sign', { col: C.red, a: p3 });
-        E.cross(c, 1120, 825, 34, C.red, S.pw(3, 'Nobody', 0.5), 1);
-        E.txt(c, 'cannot sign', 1160, 825, { size: 26, w: 800, col: C.red, a: S.pw(3, 'Nobody', 0.5) });
-      }
-    },
-  };
-
-  // ================================================================ TAMPER
-  SC.tamper = {
-    head: 'Change one bit, and verification {fails}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const d2 = 1 - 0.55 * S.p(2, 0.6);
-      // row: message + sig -> Verify(public key) -> result
-      const changed = S.pw(1, 'pay Bob 90', 0.4) > 0.5;
-      const pm = S.pw(1, 'pay Bob 90', 0.5);
-      msg(c, 110, 240, 420, changed ? 'MESSAGE (EDITED)' : 'MESSAGE', changed ? 'pay Bob 90' : 'pay Bob 10', changed ? C.red : C.orange, a0 * d2, { glow: changed ? 0.5 : 0, tc: changed ? C.red : C.ink });
-      E.chip(c, 690, 288, 'sig ' + short(ED_SIG, 6), { col: C.gold, size: 20, mono: true, a: a0 * d2 });
-      E.txt(c, changed ? 'old signature kept' : "Alice's signature", 690, 340, { size: 17, w: 600, al: 'center', col: C.dim, a: a0 * d2 });
-      E.arrow(c, [[830, 288], [960, 288]], a0, { col: rgba(C.orange, 0.6), lw: 2.5, a: d2 });
-      E.node(c, 970, 240, 260, 96, 'Verify', { col: C.orange, sub: "Alice's public key", a: a0 * d2 });
-      E.arrow(c, [[1232, 288], [1340, 288]], a0, { col: rgba(C.orange, 0.6), lw: 2.5, a: d2 });
-      const pok = S.pw(0, 'It verifies', 0.5);
-      if (!changed) {
-        E.check(c, 1390, 288, 40, C.mint, pok, d2);
-        E.txt(c, 'valid', 1440, 288, { size: 30, w: 800, col: C.mint, a: pok * d2 });
-      } else {
-        const pf = S.pw(1, 'Verification fails', 0.5);
-        E.cross(c, 1390, 288, 40, C.red, pf, d2);
-        E.txt(c, 'invalid', 1440, 288, { size: 30, w: 800, col: C.red, a: pf * d2 });
-      }
-      if (pm > 0) {
-        E.emoji(c, '🕵️', 80 + 30, 420, 50, pm * d2);
-        E.txt(c, 'Mallory edits 10 → 90', 150, 420, { size: 22, w: 700, col: C.red, a: pm * d2 });
-        const pn = S.pw(1, "can't sign", 0.5);
-        E.txt(c, 'no private key → no new signature', 690, 420, { size: 22, w: 700, col: C.gold, a: pn * d2 });
-        E.cross(c, 1110, 420, 26, C.red, pn, d2);
-      }
-      // beat 2: hash then sign
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        E.panel(c, 110, 500, 1700, 330, { tint: C.orange, a: p2 });
-        E.txt(c, 'UNDER THE HOOD: HASH, THEN SIGN', 140, 536, { size: 18, w: 800, col: C.orange, ls: 3, a: p2 });
-        const steps = [
-          [150, 'message', 'any length', C.ink],
-          [560, 'SHA-256', 'hash (Lecture 3)', C.cyan],
-          [970, 'digest', '32 bytes', C.cyan],
-          [1380, 'sign(digest)', 'private key', C.gold],
-        ];
-        steps.forEach((s, i) => {
-          const pi = clamp((t - S.b(2) - 0.2 - i * 0.45) / 0.5);
-          E.node(c, s[0], 590, 300, 100, s[1], { col: s[3] === C.ink ? C.orange : s[3], sub: s[2], a: pi, mono: i > 0 });
-          if (i > 0) E.arrow(c, [[s[0] - 108, 640], [s[0] - 4, 640]], pi, { col: C.orange, lw: 2.5 });
-        });
-        const pc = S.pw(2, 'resist collisions', 0.6);
-        E.chip(c, E.W / 2, 770, 'a collision = two messages sharing one digest, so one signature would cover both', { col: C.pink, size: 22, a: pc });
-      }
-    },
-  };
-
-  // ================================================================ SIGNATURES VS MACS
-  SC.vsmac = {
-    head: 'Signatures vs {MACs}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const dTop = 1 - 0.45 * S.p(2, 0.6);
-      // left: MAC
-      E.panel(c, 110, 220, 820, 360, { tint: C.cyan, a: a0 * dTop });
-      E.txt(c, 'MAC  ·  ONE SHARED KEY', 140, 256, { size: 20, w: 800, col: C.cyan, ls: 3, a: a0 * dTop });
-      const names = ['sender', 'service A', 'service B'];
-      names.forEach((n, i) => {
-        const x = 170 + i * 250;
-        E.node(c, x, 300, 200, 110, n, { col: C.cyan, icon: '👤', a: a0 * dTop });
-        E.emoji(c, '🔑', x + 175, 318, 30, a0 * dTop);
-        const pf = S.pw(0, 'also forge', 0.4, i * 0.15);
-        E.chip(c, x + 100, 450, 'can verify', { col: C.mint, size: 17, a: S.pw(0, 'same key', 0.4) * dTop });
-        E.chip(c, x + 100, 495, 'can forge', { col: C.red, size: 17, a: pf * dTop });
-      });
-      E.txt(c, 'every verifier holds the secret', 520, 550, { size: 20, w: 600, al: 'center', col: C.dim, a: S.pw(0, 'every verifier', 0.5) * dTop });
-      // right: signature
-      const p1 = S.p(1, 0.6);
-      if (p1 > 0) {
-        const a = p1 * dTop;
-        E.panel(c, 990, 220, 820, 360, { tint: C.orange, glow: C.orange, glowA: 0.25 * p1, a });
-        E.txt(c, 'SIGNATURE  ·  KEY PAIR', 1020, 256, { size: 20, w: 800, col: C.orange, ls: 3, a });
-        E.node(c, 1030, 300, 200, 110, 'Alice', { col: C.gold, icon: '👩', a });
-        E.chip(c, 1130, 450, 'private key: signs', { col: C.gold, size: 17, a });
-        ['Bob', 'a judge'].forEach((n, i) => {
-          const x = 1300 + i * 250;
-          E.node(c, x, 300, 200, 110, n, { col: C.orange, icon: '👤', a });
-          E.chip(c, x + 100, 450, 'can verify', { col: C.mint, size: 17, a });
-          E.chip(c, x + 100, 495, 'cannot forge', { col: C.mint, size: 17, hollow: true, a: S.pw(1, 'only the public key', 0.4, i * 0.15) * dTop });
-        });
-        const pn = S.pw(1, 'non-repudiation', 0.6, 0, back);
-        pop(c, 1400, 548, pn, (aa) => E.chip(c, 1400, 548, 'non-repudiation', { col: C.gold, size: 22, a: aa * dTop }));
-      }
-      // beat 2: the price
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        const rows = [
-          { cells: ['HMAC-SHA256', 'shared secret', '32-byte tag', 'very fast'] },
-          { cells: ['Ed25519', 'key pair', '64-byte signature', 'fast'] },
-          { cells: ['RSA-PSS, 3072-bit', 'key pair', '384-byte signature', 'slow to sign'] },
-        ].map((r, i) => ({ ...r, a: clamp((t - S.b(2) - 0.3 - i * 0.35) / 0.5), hl: i === 0 ? C.cyan : null, hlA: i === 0 ? 0.6 * S.pw(2, 'HMAC is still fine', 0.5) : 0 }));
-        E.table(c, 300, 620, [{ w: 400 }, { w: 300 }, { w: 340 }, { w: 280 }], rows, { header: ['', 'keys', 'size', 'speed'], rh: 52, size: 24, a: p2 });
-      }
-    },
-  };
-
-  // ================================================================ WHAT IT PROVES
-  SC.proves = {
-    head: 'What a signature {proves}, and what it doesn’t',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      // the one thing it proves
-      E.panel(c, 110, 220, 1700, 140, { tint: C.mint, glow: C.mint, glowA: 0.4 * S.pw(0, 'exact bytes', 0.6), a: a0 });
-      E.check(c, 180, 290, 44, C.mint, S.pw(0, 'proves one thing', 0.5), 1);
-      E.txt(c, 'PROVES', 240, 262, { size: 18, w: 800, col: C.mint, ls: 3, a: a0 });
-      E.rich(c, [['the holder of ', C.ink, 600], ['this private key', C.gold, 800], [' signed ', C.ink, 600], ['these exact bytes', C.mint, 800]], 240, 312, { size: 34, a: S.pw(0, 'the holder', 0.6) });
-      // three things it doesn't
-      const rows = [
-        ['WHO holds the key?', 'Not who', 'trust the public key in advance, or use a signed statement binding a name to a key', C.orange],
-        ['WHEN was it signed?', 'Not when', 'an old signed message replays: sign an expiry or timestamp, and check it', C.gold],
-        ['SECRECY?', 'hides nothing', "it isn't encryption: the message is still readable", C.pink],
-      ];
-      rows.forEach((r, i) => {
-        const beat = i === 0 ? 1 : 2;
-        const p = S.pw(beat, r[1], 0.6);
-        if (p <= 0) return;
-        const y = 400 + i * 160;
-        E.panel(c, 110 + (1 - ease.out(p)) * 40, y, 1700, 136, { tint: r[3], a: p });
-        E.cross(c, 180, y + 68, 36, C.red, p, 1);
-        E.txt(c, r[0], 240, y + 44, { size: 26, w: 800, col: r[3], a: p });
-        E.txt(c, r[2], 240, y + 94, { size: 25, w: 600, col: C.ink, a: S.pw(beat, r[1], 0.6, 0.6) });
-      });
-    },
-  };
-
-  // ================================================================ THREE SCHEMES
-  SC.schemes = {
-    head: 'Three {signature schemes}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const rows = [
-        { cells: ['RSA-PSS (3072-bit)', '384 B', '384 B', 'random salt', '"RSASSA-PSS"'], beat: 1, col: C.cyan },
-        { cells: ['ECDSA P-256', '64 B', '64 B (≈71 B DER)', 'random k, every time', '"SHA256withECDSA"'], beat: 2, col: C.orange },
-        { cells: ['Ed25519', '32 B', '64 B', 'none: deterministic', '"Ed25519"'], beat: 3, col: C.mint },
-      ].map((r, i) => {
-        const a = S.p(r.beat, 0.6);
-        const fade = 1 - 0.5 * S.p(4, 0.5) * (i === 2 ? 0 : 1);
-        return { cells: r.cells, a: a * fade, hl: r.col, hlA: i === 2 ? 0.35 * S.p(4, 0.6) : 0.25 * S.p(r.beat, 0.6) * (1 - S.p(r.beat + 1, 0.5)) };
-      });
-      E.table(c, 110, 240, [{ w: 400 }, { w: 220 }, { w: 300 }, { w: 380 }, { w: 400, al: 'left' }], rows,
-        { header: ['scheme', 'public key', 'signature', 'nonce', 'Java name'], rh: 78, size: 26, a: a0 });
-      // per-scheme notes under the table
-      const notes = [
-        [1, 'Lecture 12', 'RSA: the same key pairs as Lecture 12; PSS adds a random salt. The older PKCS #1 v1.5 signature padding ("SHA256withRSA") is still common.', C.cyan],
-        [2, 'nonce', 'ECDSA: elliptic-curve keys are far smaller for the same security, but every signature needs a fresh secret nonce.', C.orange],
-        [3, 'RFC 8032', 'Ed25519: EdDSA on Curve25519 (RFC 8032). Fast, compact, and the nonce is derived, not random.', C.mint],
-      ];
-      notes.forEach((n, i) => {
-        const p = S.pw(n[0], n[1], 0.6) * (1 - S.p(n[0] + 1, 0.4));
-        if (p <= 0) return;
-        E.panel(c, 110, 600, 1700, 120, { tint: n[3], a: p });
-        E.para(c, n[2], 140, 645, 1640, { size: 26, w: 600, a: p, lh: 1.3 });
-      });
-      const p4 = S.p(4, 0.6);
-      lesson(c, 110, 620, 1700, 'NEW CODE', 'prefer Ed25519; use ECDSA P-256 or RSA-PSS when a standard or partner requires it', C.mint, p4, 26);
-      // beat 0: the three names
-      const pb = S.at(0.2, 0.6) * (1 - S.p(1, 0.4));
-      [['RSA-PSS', C.cyan], ['ECDSA', C.orange], ['Ed25519', C.mint]].forEach((b, i) => {
-        const p = back(clamp((t - 0.3 - i * 0.3) / 0.5));
-        pop(c, 460 + i * 500, 660, p, (a) => E.chip(c, 460 + i * 500, 660 + Math.sin(t * 2 + i) * 5, b[0], { col: b[1], size: 40, a: a * pb }));
-      });
-    },
-  };
-
-  // ================================================================ JAVA (Ed25519)
-  SC.java = {
-    head: 'Signing in {Java}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const lines = [
-        'KeyPair kp = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();',
-        'byte[] msg = "pay Bob 10".getBytes(UTF_8);',
-        '',
-        'Signature signer = Signature.getInstance("Ed25519");',
-        'signer.initSign(kp.getPrivate());',
-        'signer.update(msg);',
-        'byte[] sig = signer.sign();                 // 64 bytes',
-        '',
-        'Signature verifier = Signature.getInstance("Ed25519");',
-        'verifier.initVerify(kp.getPublic());',
-        'verifier.update(msg);',
-        'boolean ok = verifier.verify(sig);          // true',
-        'if (!ok) throw new SecurityException("bad signature");',
-      ];
-      const hl = {};
-      if (S.p(0, 0.3) > 0 && S.p(1, 0.3) < 1) { hl[3] = C.gold; hl[4] = C.gold; }
-      if (S.p(1, 0.3) > 0 && S.p(2, 0.3) < 1) { hl[5] = C.gold; hl[6] = C.gold; }
-      if (S.p(2, 0.3) > 0 && S.p(3, 0.3) < 1) { hl[8] = C.mint; hl[9] = C.mint; hl[10] = C.mint; hl[11] = C.mint; }
-      if (S.pw(2, 'act on it', 0.3) > 0 && S.p(3, 0.3) < 1) hl[12] = C.pink;
-      E.codeCard(c, lines, 90, 215, 1110, { a: a0, size: 22, title: 'Ed25519Demo.java', col: C.gold, glow: true, hl, hlW: 1080 });
-      // right: the signature bytes
-      const p1 = S.p(1, 0.6);
-      if (p1 > 0) {
-        E.panel(c, 1240, 215, 580, 300, { tint: C.gold, a: p1 });
-        E.txt(c, 'SIGNATURE  ·  64 BYTES', 1270, 250, { size: 18, w: 800, col: C.gold, ls: 2, a: p1 });
-        const s = scramble(ED_SIG, t, S.b(1) + 0.2, 1.2, 9);
-        for (let r = 0; r < 4; r++) E.txt(c, s.slice(r * 32, r * 32 + 32), 1270, 300 + r * 46, { size: 22, w: 600, mono: true, a: p1 });
-        E.txt(c, 'real output, JDK 21', 1270, 490, { size: 16, w: 500, col: C.faint, a: p1 });
-      }
-      // verify results
-      const p2 = S.pw(2, 'and verify', 0.5);
-      if (p2 > 0) {
-        E.panel(c, 1240, 545, 580, 180, { tint: C.mint, a: p2 });
-        E.txt(c, 'verify(sig)', 1270, 580, { size: 18, w: 800, col: C.mint, ls: 2, mono: true, a: p2 });
-        E.txt(c, '"pay Bob 10"', 1270, 630, { size: 24, w: 700, mono: true, a: p2 });
-        E.txt(c, 'true', 1640, 630, { size: 26, w: 800, mono: true, col: C.mint, a: p2 });
-        const p3 = S.p(3, 0.5);
-        E.txt(c, '"pay Bob 90"', 1270, 685, { size: 24, w: 700, mono: true, col: C.red, a: p3 });
-        E.txt(c, 'false', 1640, 685, { size: 26, w: 800, mono: true, col: C.red, a: S.pw(3, 'returns false', 0.4) });
-        E.cross(c, 1760, 685, 22, C.red, S.pw(3, 'returns false', 0.4), 1);
-      }
-      E.chip(c, 1530, 790, 'a boolean, not an exception: check it', { col: C.pink, size: 22, a: S.pw(2, 'act on it', 0.5) });
-    },
-  };
-
-  // ================================================================ JAVA (ECDSA, RSA-PSS)
-  SC.javaother = {
-    head: '{ECDSA} and {RSA-PSS} in Java',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const dTop = 1 - 0.45 * S.p(2, 0.5);
-      E.codeCard(c, [
-        'KeyPairGenerator g = KeyPairGenerator.getInstance("EC");',
-        'g.initialize(new ECGenParameterSpec("secp256r1"));   // P-256',
-        'Signature ecdsa = Signature.getInstance("SHA256withECDSA");',
-      ], 90, 215, 1000, { a: a0 * dTop, size: 20, title: 'ECDSA', col: C.orange, glow: true, hl: S.p(1, 0.3) < 1 ? { 2: C.orange } : {}, hlW: 960 });
-      const p1 = S.p(1, 0.6);
-      E.codeCard(c, [
-        'Signature pss = Signature.getInstance("RSASSA-PSS");',
-        'pss.setParameter(new PSSParameterSpec(',
-        '    "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1));',
-        'pss.initSign(rsaKeys.getPrivate());',
-      ], 90, 440, 1000, { a: p1 * dTop, size: 20, title: 'RSA-PSS', col: C.cyan, glow: true, hl: S.p(2, 0.3) < 1 ? { 1: C.cyan, 2: C.cyan } : {}, hlW: 960 });
-      // notes on the right
-      E.panel(c, 1130, 215, 680, 190, { tint: C.orange, a: a0 * dTop });
-      E.para(c, 'Default output is DER: about 70–72 bytes. For JWS (ES256), the raw 64-byte form is "SHA256withECDSAinP1363Format".', 1160, 260, 620, { size: 22, w: 600, a: a0 * dTop, lh: 1.3 });
-      if (p1 > 0) {
-        E.panel(c, 1130, 440, 680, 230, { tint: C.cyan, a: p1 * dTop });
-        E.para(c, 'hash SHA-256, mask MGF1 with SHA-256, salt 32 bytes, trailer 1', 1160, 485, 620, { size: 22, w: 600, a: p1 * dTop, lh: 1.3 });
-        const pt = S.pw(1, 'Without it', 0.5);
-        E.txt(c, 'no setParameter → sign() throws', 1160, 590, { size: 22, w: 700, col: C.red, a: pt * dTop });
-        E.txt(c, 'SignatureException: Parameters required', 1160, 630, { size: 18, w: 500, mono: true, col: C.dim, a: pt * dTop });
-      }
-      // beat 2: sign the same message twice
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        E.panel(c, 90, 690, 1720, 200, { tint: C.gold, glow: C.gold, glowA: 0.3 * p2, a: p2 });
-        E.txt(c, 'SIGN "pay Bob 10" TWICE', 120, 722, { size: 18, w: 800, col: C.gold, ls: 3, a: p2 });
-        const rows = [
-          ['ECDSA', EC_1.slice(14, 30), EC_2.slice(14, 30), 'different', C.orange],
-          ['RSA-PSS', PSS_1.slice(0, 16), PSS_2.slice(0, 16), 'different', C.cyan],
-          ['Ed25519', ED_SIG.slice(0, 16), ED_SIG.slice(0, 16), 'identical', C.mint],
-        ];
-        rows.forEach((r, i) => {
-          const pr = clamp((t - S.b(2) - 0.3 - i * 0.5) / 0.5);
-          const y = 768 + i * 42;
-          E.txt(c, r[0], 120, y, { size: 22, w: 800, col: r[4], a: pr });
-          E.txt(c, r[1] + '…', 340, y, { size: 22, w: 600, mono: true, a: pr });
-          E.txt(c, r[2] + '…', 820, y, { size: 22, w: 600, mono: true, col: r[3] === 'identical' ? C.mint : C.ink, a: pr });
-          E.chip(c, 1420, y, r[3], { col: r[3] === 'identical' ? C.mint : C.gold, size: 18, a: pr, hollow: r[3] !== 'identical' });
-          E.txt(c, 'both verify', 1640, y, { size: 18, w: 600, col: C.dim, a: pr });
-        });
-      }
-    },
-  };
-
-  // ================================================================ NONCE
-  SC.nonce = {
-    head: 'ECDSA’s fragile {nonce}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      // the nonce k
-      const pk = S.pw(0, 'secret one-time number', 0.6, 0, back);
-      pop(c, 260, 300, pk, (a) => {
-        E.panel(c, 110, 230, 300, 140, { tint: C.pink, glow: C.pink, glowA: 0.5 * a, a, r: 22 });
-        E.txt(c, 'k', 200, 300, { size: 64, w: 800, al: 'center', col: C.pink, a, glow: 14 });
-        E.txt(c, 'nonce', 300, 280, { size: 20, w: 800, col: C.pink, ls: 2, a });
-        E.txt(c, 'secret, once', 300, 316, { size: 18, w: 600, col: C.dim, a });
-      });
-      // beat 0: a fresh k for every signature
-      const pk0 = S.p(0, 0.5, 0.8) * (1 - S.p(2, 0.5));
-      ['3f9a…71c2', 'b04e…9d15', '6c27…e830'].forEach((k, i) => {
-        const p = clamp((t - S.b(0) - 1.0 - i * 0.4) / 0.4) * pk0;
-        if (p <= 0) return;
-        E.panel(c, 110 + i * 440, 470, 400, 90, { tint: C.pink, a: p });
-        E.txt(c, `signature ${i + 1}`, 140 + i * 440, 515, { size: 22, w: 700, col: C.dim, a: p });
-        E.chip(c, 110 + i * 440 + 290, 515, 'k = ' + k, { col: C.pink, size: 20, mono: true, a: p });
-      });
-      E.txt(c, 'new, random and secret, every time', 760, 610, { size: 24, w: 700, al: 'center', col: C.pink, a: S.pw(0, 'one-time', 0.5, 0.6) * (1 - S.p(2, 0.5)) });
-      // the signature formulas
-      const p1 = S.p(1, 0.6);
-      const dl = 1 - 0.4 * S.p(3, 0.5);
-      if (p1 > 0) {
-        E.panel(c, 460, 230, 1350, 140, { tint: C.pink, a: p1 * dl });
-        E.rich(c, [['r', C.gold, 800], [' = x-coordinate of ', C.ink, 500], ['k', C.pink, 800], [' · G', C.ink, 500], ['     (from k alone)', C.dim, 500]], 500, 278, { size: 30, a: S.pw(1, 'r comes from', 0.5) * dl });
-        E.rich(c, [['s', C.gold, 800], [' = (', C.ink, 500], ['z', C.cyan, 800], [' + ', C.ink, 500], ['r', C.gold, 800], [' · ', C.ink, 500], ['d', C.red, 800], [') / ', C.ink, 500], ['k', C.pink, 800], ['   mod n', C.dim, 500]], 500, 332, { size: 30, a: S.pw(1, 's mixes', 0.5) * dl });
-        E.txt(c, 'z = hash of the message,  d = private key', 1780, 332, { size: 20, w: 600, al: 'right', col: C.dim, a: S.pw(1, 'private key', 0.5) * dl });
-      }
-      // beat 2: two signatures with the same k
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        const pr = S.pw(2, 'r repeats', 0.5);
-        [['message 1', 'z1', 's1'], ['message 2', 'z2', 's2']].forEach((m, i) => {
-          const y = 420 + i * 110;
-          E.panel(c, 110, y, 860, 90, { tint: C.pink, a: p2 * dl });
-          E.txt(c, m[0], 140, y + 45, { size: 24, w: 700, a: p2 * dl });
-          E.rich(c, [['s', C.gold, 800], [`${i + 1} = (`, C.ink, 500], [m[1], C.cyan, 800], [' + ', C.ink, 500], ['r', C.gold, 800], [' · ', C.ink, 500], ['d', C.red, 800], [') / ', C.ink, 500], ['k', C.pink, 800]], 340, y + 45, { size: 28, a: p2 * dl });
-          E.chip(c, 860, y + 45, 'same r', { col: C.gold, size: 20, a: pr * dl, glow: true });
-        });
-        E.txt(c, 'unknowns: only k and d', 540, 670, { size: 26, w: 800, al: 'center', col: C.pink, a: S.pw(2, 'two unknowns', 0.5) * dl });
-      }
-      // beat 3: solve
-      const p3 = S.p(3, 0.6);
-      if (p3 > 0) {
-        E.panel(c, 1010, 420, 800, 420, { tint: C.red, glow: C.red, glowA: 0.4 * p3, a: p3 });
-        E.txt(c, 'THE ATTACKER SOLVES', 1040, 456, { size: 18, w: 800, col: C.red, ls: 3, a: p3 });
-        const st = [
-          [[['s1 − s2 = (z1 − z2) / k', C.ink, 600]], 'Subtract'],
-          [[['k', C.pink, 800], [' = (z1 − z2) / (s1 − s2)', C.ink, 600]], 'k falls out'],
-          [[['d', C.red, 800], [' = (s1 · k − z1) / r', C.ink, 600]], 'private key follows'],
-        ];
-        st.forEach((s, i) => {
-          const p = S.pw(3, s[1], 0.5);
-          E.rich(c, s[0], 1040, 520 + i * 80, { size: 32, a: p });
-        });
-        const pd = S.pw(3, 'private key follows', 0.6, 0.4, back);
-        pop(c, 1410, 790, pd, (a) => E.chip(c, 1410, 790, 'private key recovered', { col: C.red, size: 26, a, glow: true }));
-        E.txt(c, 'all mod n', 1780, 456, { size: 18, w: 600, al: 'right', col: C.dim, a: p3 });
-      }
-    },
-  };
-
-  // ================================================================ CONSOLE
-  SC.console = {
-    head: 'It really {happened}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const dTop = 1 - 0.5 * S.p(3, 0.6);
-      // left: the console case
-      E.panel(c, 110, 220, 820, 400, { tint: C.pink, a: a0 * dTop });
-      E.emoji(c, '🎮', 180, 280, 56, a0 * dTop);
-      E.txt(c, 'PLAYSTATION 3', 230, 268, { size: 18, w: 800, col: C.pink, ls: 3, a: a0 * dTop });
-      E.txt(c, 'software signed with ECDSA', 230, 300, { size: 22, w: 600, col: C.dim, a: a0 * dTop });
-      for (let i = 0; i < 3; i++) {
-        const p = clamp((t - S.w(0, 'signed its software') - i * 0.5) / 0.4);
-        const y = 370 + i * 54;
-        E.txt(c, `update ${i + 1}:  r = 3a7f09c2…  s = ${['91d0', '0c4e', 'e7b3'][i]}…`, 150, y, { size: 22, w: 600, mono: true, a: p * dTop });
-        E.chip(c, 800, y, 'same r', { col: C.gold, size: 16, a: S.pw(0, 'same k', 0.4) * dTop });
-      }
-      const pk = S.pw(1, 'computed the signing key', 0.6, 0, back);
-      pop(c, 520, 570, pk, (a) => {
-        E.chip(c, 380, 570, 'private key computed', { col: C.red, size: 22, a: a * dTop, glow: true });
-        E.chip(c, 700, 570, 'sign any code', { col: C.red, size: 22, a: S.pw(1, 'sign any code', 0.5) * dTop });
-      });
-      // right: wallets
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        E.panel(c, 990, 220, 820, 400, { tint: C.gold, a: p2 * dTop });
-        E.emoji(c, '💰', 1060, 280, 52, p2 * dTop);
-        E.txt(c, 'BITCOIN WALLETS', 1110, 268, { size: 18, w: 800, col: C.gold, ls: 3, a: p2 * dTop });
-        E.txt(c, 'signatures are ECDSA too', 1110, 300, { size: 22, w: 600, col: C.dim, a: p2 * dTop });
-        const chain = [['faulty random generator', C.ink], ['a k repeats', C.gold], ['key leaks', C.red], ['coins stolen', C.red]];
-        chain.forEach((s, i) => {
-          const p = clamp((t - S.b(2) - 0.4 - i * 0.35) / 0.4);
-          const y = 380 + i * 58;
-          E.chip(c, 1400, y, s[0], { col: s[1] === C.ink ? C.cyan : s[1], size: 22, a: p * dTop });
-          if (i > 0) E.arrow(c, [[1400, y - 40], [1400, y - 20]], p, { col: C.gold, lw: 2, a: dTop });
-        });
-      }
-      // beat 3: deterministic nonces
-      const p3 = S.p(3, 0.6);
-      if (p3 > 0) {
-        E.panel(c, 110, 650, 1700, 230, { tint: C.mint, glow: C.mint, glowA: 0.4 * p3, a: p3 });
-        E.txt(c, 'THE FIX: DETERMINISTIC NONCES', 140, 686, { size: 18, w: 800, col: C.mint, ls: 3, a: p3 });
-        E.rich(c, [['RFC 6979 (ECDSA)   ', C.mint, 800], ['k = HMAC-based generator(private key, hash(m))', C.ink, 600]], 140, 740, { size: 26, a: S.pw(3, 'RFC 6979', 0.5) });
-        E.rich(c, [['Ed25519 (RFC 8032)   ', C.mint, 800], ['nonce = SHA-512(secret prefix || m)', C.ink, 600]], 140, 790, { size: 26, a: S.pw(3, 'Ed25519 hashes', 0.5) });
-        // beat 4: different message, different nonce
-        const p4 = S.p(4, 0.5);
-        const ms = [['m1', 'k1', C.cyan], ['m2', 'k2', C.violet], ['m1', 'k1', C.cyan]];
-        ms.forEach((m, i) => {
-          const p = clamp((t - S.b(4) - i * 0.35) / 0.4) * p4;
-          const x = 1300 + i * 170;
-          E.chip(c, x, 740, m[0], { col: m[2], size: 22, mono: true, a: p });
-          E.arrow(c, [[x, 760], [x, 785]], p, { col: m[2], lw: 2 });
-          E.chip(c, x, 810, m[1], { col: m[2], size: 22, mono: true, a: p, hollow: true });
-        });
-        E.txt(c, 'no random generator to get wrong', 1470, 856, { size: 18, w: 600, al: 'center', col: C.dim, a: S.pw(4, 'no random generator', 0.5) });
-      }
-    },
-  };
-
-  // ================================================================ JWT
-  function tokenLine(c, parts, x, y, size, a, cols) {
-    let xx = x;
-    parts.forEach((p, i) => {
-      if (i > 0) xx += E.txt(c, '.', xx, y, { size, w: 800, mono: true, col: C.ink, a });
-      xx += E.txt(c, p, xx, y, { size, w: 600, mono: true, col: cols[i], a: a * (p ? 1 : 0) });
-    });
-    return xx;
-  }
-  SC.jwt = {
-    head: 'Inside a {JWT}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      E.panel(c, 90, 220, 1740, 120, { tint: C.violet, a: a0 });
-      E.txt(c, 'Authorization: Bearer', 120, 252, { size: 18, w: 700, mono: true, col: C.faint, a: a0 });
-      const sigPart = 'Nf3kQ9…xY2w';
-      const cols = [C.pink, C.violet, C.cyan];
-      tokenLine(c, [JWT_H, JWT_P, sigPart], 120, 300, 24, a0, cols);
-      // labels per part, on the words
-      const wH = E.measure(c, JWT_H, 24, 600, true), wD = E.measure(c, '.', 24, 800, true), wP = E.measure(c, JWT_P, 24, 600, true), wS = E.measure(c, sigPart, 24, 600, true);
-      const xP = 120 + wH + wD, xS = xP + wP + wD;
-      const labels = [['header', 120 + wH / 2, C.pink], ['payload', xP + wP / 2, C.violet], ['signature', xS + wS / 2, C.cyan]];
-      labels.forEach((l) => E.chip(c, l[1], 380, l[0], { col: l[2], size: 20, a: S.pw(0, l[0], 0.4) }));
-      // beat 1: decoded
-      const p1 = S.p(1, 0.6);
-      if (p1 > 0) {
-        E.codeCard(c, ['{', '  "alg": "RS256",', '  "typ": "JWT"', '}'], 110, 430, 520, { a: p1, size: 22, title: 'header (decoded)', col: C.pink, hl: { 1: C.pink }, hlW: 480 });
-        const pp = S.pw(1, 'payload', 0.5);
-        E.codeCard(c, ['{', '  "sub": "bob",', '  "admin": false,', '  "exp": 1767225600', '}'], 680, 430, 560, { a: pp, size: 22, title: 'payload (decoded)', col: C.violet, hl: { 3: C.gold }, hlW: 520 });
-      }
-      // beat 2: what's signed, and readable by anyone
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        c.save(); c.globalAlpha = p2;
-        c.strokeStyle = C.cyan; c.lineWidth = 3;
-        c.beginPath(); c.moveTo(120, 322); c.lineTo(120, 334); c.lineTo(xS - wD, 334); c.lineTo(xS - wD, 322); c.stroke();
+      hexRain(c, t, { a: 0.8 * S.at(0, 1.5) });
+      const pk = S.at(0.15, 0.8);
+      E.txt(c, 'CRYPTOGRAPHY FOR PROGRAMMERS  ·  LECTURE 13', E.W / 2, 250 - (1 - pk) * 10, { size: 24, w: 700, al: 'center', col: C.cyan, ls: 6, a: pk });
+      const title = 'Hybrid Encryption';
+      const size = 104;
+      const total = E.measure(c, title, size, 800);
+      let x = E.W / 2 - total / 2;
+      for (let i = 0; i < title.length; i++) {
+        const ch = title[i];
+        const w = E.measure(c, ch, size, 800);
+        const p = back(clamp((t - 0.3 - i * 0.03) / 0.6));
+        const col = mixc(mixc(C.cyan, C.gold, clamp(i / 8)), C.orange, clamp((i - 8) / 9));
+        c.save();
+        c.translate(x + w / 2, 400 + (1 - p) * 40);
+        c.scale(0.6 + 0.4 * p, 0.6 + 0.4 * p);
+        E.txt(c, ch, 0, 0, { size, w: 800, al: 'center', col, a: clamp(p), glow: 26, glowCol: rgba(col, 0.6) });
         c.restore();
-        E.panel(c, 1290, 430, 520, 280, { tint: C.cyan, a: p2 });
-        E.txt(c, 'SIGNED BYTES', 1320, 466, { size: 18, w: 800, col: C.cyan, ls: 3, a: p2 });
-        E.txt(c, 'header + "." + payload', 1320, 512, { size: 24, w: 700, mono: true, a: p2 });
-        const pr = S.pw(2, "isn't encrypted", 0.5);
-        E.emoji(c, '👀', 1340, 600, 40, pr);
-        E.para(c, 'base64url is an encoding: anyone can read the claims', 1380, 588, 400, { size: 22, w: 600, col: C.gold, a: pr, lh: 1.3 });
+        x += w;
       }
-    },
-  };
-
-  // ================================================================ ALG NONE
-  SC.algnone = {
-    head: 'The {alg: none} trap',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      // the header is attacker-written
-      E.panel(c, 110, 220, 760, 230, { tint: C.violet, a: a0 });
-      E.emoji(c, '🕵️', 170, 290, 52, S.pw(0, 'the attacker', 0.5));
-      E.txt(c, 'WHO WROTE THE HEADER?', 220, 276, { size: 18, w: 800, col: C.violet, ls: 3, a: a0 });
-      E.txt(c, 'whoever made the token', 220, 316, { size: 24, w: 700, a: S.pw(0, 'whoever made', 0.5) });
-      E.txt(c, 'maybe the attacker', 220, 360, { size: 24, w: 700, col: C.red, a: S.pw(0, 'the attacker', 0.5) });
-      E.txt(c, '"alg" is input, not configuration', 220, 410, { size: 20, w: 600, col: C.gold, a: S.pw(0, 'the attacker', 0.5, 0.6) });
-      // beat 1: the forged token
-      const p1 = S.p(1, 0.6);
-      if (p1 > 0) {
-        E.codeCard(c, ['{ "alg": "none" }', '{ "sub": "bob", "admin": true }', 'signature: (empty)'], 920, 220, 890, { a: p1, size: 22, title: 'forged token', col: C.red, glow: true, hl: { 0: C.red, 1: C.red }, hlW: 850 });
-        E.panel(c, 110, 500, 1700, 90, { tint: C.red, a: p1 });
-        tokenLine(c, [NONE_H, NONE_P, ''], 140, 545, 26, p1, [C.pink, C.violet, C.cyan]);
-        E.txt(c, '← ends in a dot: no signature', 1290, 545, { size: 20, w: 700, col: C.red, a: S.pw(1, 'empty signature', 0.5) });
-      }
-      // beat 2: the naive library
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        E.codeCard(c, [
-          'alg = header.alg                 // chosen by the token',
-          'if alg == "none": return claims  // no check at all',
-          'else: verify(alg, key, token)',
-        ], 110, 630, 1100, { a: p2, size: 22, title: 'naive verifier (pseudo-code)', col: C.red, hl: { 1: C.red }, hlW: 1060 });
-        const pa = S.pw(2, 'accepts', 0.6, 0, back);
-        pop(c, 1500, 740, pa, (a) => {
-          E.check(c, 1300, 740, 40, C.red, a, 1);
-          E.txt(c, 'admin: true  accepted', 1340, 740, { size: 30, w: 800, col: C.red, a });
-        });
-      }
-    },
-  };
-
-  // ================================================================ RS / HS CONFUSION
-  SC.confusion = {
-    head: '{RS256 / HS256} confusion',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      // the server and its public key
-      E.node(c, 1430, 230, 380, 140, 'API server', { col: C.violet, icon: '🖥️', a: a0 });
-      E.chip(c, 1620, 410, 'expects RS256, holds RSA public key', { col: C.violet, size: 18, a: a0 });
-      const pd = S.pw(0, 'anyone can download', 0.6);
-      E.panel(c, 110, 230, 520, 140, { tint: C.mint, a: pd });
-      E.txt(c, 'PUBLISHED', 140, 266, { size: 18, w: 800, col: C.mint, ls: 3, a: pd });
-      E.txt(c, 'RSA public key bytes', 140, 316, { size: 24, w: 700, mono: true, a: pd });
-      E.arrow(c, [[1420, 300], [640, 300]], pd, { col: rgba(C.mint, 0.6), lw: 2.5, dash: [10, 8], dashOff: -t * 30 });
-      // beat 1: attacker HMACs with the public key as the secret
-      const p1 = S.p(1, 0.6);
-      if (p1 > 0) {
-        E.panel(c, 110, 460, 860, 290, { tint: C.red, glow: C.red, glowA: 0.3 * p1, a: p1 });
-        E.emoji(c, '🕵️', 170, 520, 50, p1);
-        E.txt(c, 'ATTACKER', 220, 520, { size: 18, w: 800, col: C.red, ls: 3, a: p1 });
-        E.rich(c, [['header: ', C.dim, 600], ['{"alg":"HS256"}', C.red, 700]], 140, 590, { size: 26, a: S.pw(1, 'sets alg', 0.5) });
-        E.rich(c, [['tag = HMAC-SHA256(', C.ink, 600], ['key = public key bytes', C.mint, 700], [',', C.ink, 600]], 140, 650, { size: 26, a: S.pw(1, 'HMACs the token', 0.5) });
-        E.txt(c, '        header + "." + payload)', 140, 696, { size: 26, w: 600, a: S.pw(1, 'HMACs the token', 0.5) });
-        E.arrow(c, [[370, 380], [370, 455]], S.pw(1, 'public key as the secret', 0.5), { col: C.mint, lw: 2.5 });
-      }
-      // beat 2: the confused library
-      const p2 = S.p(2, 0.6);
-      if (p2 > 0) {
-        E.codeCard(c, [
-          'alg = header.alg            // "HS256", from the attacker',
-          'if alg == "RS256": rsaVerify(keyBytes, ...)',
-          'if alg == "HS256": hmacVerify(keyBytes, ...)',
-        ], 1010, 460, 800, { a: p2, size: 20, title: 'library verify(token, keyBytes)', col: C.violet, hl: { 2: C.red }, hlW: 760 });
-        const pm = S.pw(2, 'The tags match', 0.5);
-        E.arrow(c, [[975, 690], [1060, 640]], pm, { col: C.red, lw: 2.5 });
-        const pa = S.pw(2, 'accepted', 0.6, 0, back);
-        pop(c, 1400, 800, pa, (a) => {
-          E.check(c, 1160, 800, 36, C.red, a, 1);
-          E.txt(c, 'tags match: forgery accepted', 1200, 800, { size: 28, w: 800, col: C.red, a });
-        });
-        E.txt(c, 'same key bytes, now used as an HMAC secret', 540, 800, { size: 22, w: 600, al: 'center', col: C.gold, a: pm });
-      }
-    },
-  };
-
-  // ================================================================ JWT FIX
-  SC.jwtfix = {
-    head: 'Verify first, with a {fixed algorithm}',
-    draw(c, S) {
-      const t = S.t;
-      const a0 = S.at(0, 0.6);
-      const lines = [
-        '// configuration, not the token, decides',
-        'EXPECTED_ALG = "EdDSA";  KEY = trustedEd25519PublicKey',
-        '',
-        'h, p, sig = token.split(".")',
-        'if decode(h).alg != EXPECTED_ALG: reject',
-        'if !verify(KEY, bytes(h + "." + p), sig): reject',
-        '',
-        'claims = decode(p)                  // only now',
-        'reject unless claims.exp > now',
-        '   and claims.iss == ISSUER and claims.aud == ME',
+      c.save();
+      const ul = S.at(1.0, 1.2, ease.inOut);
+      const g = c.createLinearGradient(E.W / 2 - 560, 0, E.W / 2 + 560, 0);
+      g.addColorStop(0, rgba(C.cyan, 0)); g.addColorStop(0.5, rgba(C.gold, 0.9)); g.addColorStop(1, rgba(C.orange, 0));
+      c.fillStyle = g; c.fillRect(E.W / 2 - 560 * ul, 500, 1120 * ul, 3);
+      c.restore();
+      const qs = [
+        ['🔑', 'public key: a small key', 'small key', C.cyan],
+        ['📦', 'AEAD: the data', 'symmetric crypto', C.gold],
+        ['🧩', 'together: hybrid', 'hybrid encryption', C.orange],
       ];
-      const hl = {};
-      if (S.p(0, 0.3) > 0 && S.p(1, 0.3) < 1) { hl[0] = C.violet; hl[1] = C.violet; hl[4] = C.violet; }
-      if (S.p(1, 0.3) > 0 && S.p(2, 0.3) < 1) { hl[5] = C.mint; }
-      if (S.p(2, 0.3) > 0) { hl[7] = C.gold; hl[8] = C.gold; hl[9] = C.gold; }
-      E.codeCard(c, lines, 90, 215, 1140, { a: a0, size: 21, title: 'safe JWT check (pseudo-code)', col: C.mint, glow: true, hl, hlW: 1100 });
+      qs.forEach((q, i) => {
+        const p = back(clamp((t - S.w(0, q[2])) / 0.6));
+        pop(c, 390 + i * 570, 720, p, (a) => {
+          E.panel(c, -240, -80, 480, 160, { tint: q[3], glow: q[3], glowA: 0.6, a, r: 24 });
+          E.emoji(c, q[0], 0, -28, 52, a);
+          E.txt(c, q[1], 0, 42, { size: 27, w: 700, al: 'center', a });
+        });
+      });
+    },
+  };
+
+  // ================================================================ PROBLEM: slow and small
+  SC.problem = {
+    head: 'Public-key crypto is {slow} and takes only a {small} message',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      // beat 0: one RSA-3072 block
+      const p0 = S.p(0, 0.6);
+      const d0 = k === 0 ? 1 : 0.5;
+      const BX = 150, BY = 270, BW = 1620, BH = 84;
+      E.txt(c, 'ONE RSA-3072 OPERATION: A 384-BYTE BLOCK', BX, BY - 30, { size: 19, w: 800, col: S.col, ls: 3, a: p0 * d0 });
+      const use = 318 / 384;
+      cell(c, BX, BY, BW * use, BH, '', C.mint, p0 * d0, { fillA: 0.14, r: 12 });
+      cell(c, BX + BW * use + 4, BY, BW * (1 - use) - 4, BH, '', C.violet, p0 * d0, { fillA: 0.25, r: 12 });
+      E.txt(c, 'at most 318 bytes of message', BX + BW * use / 2, BY + BH / 2, { size: 28, w: 800, al: 'center', col: C.mint, a: S.pw(0, '318 bytes', 0.5) * d0 });
+      E.txt(c, '66: OAEP', BX + BW * use + (BW * (1 - use)) / 2, BY + BH / 2, { size: 22, w: 800, al: 'center', col: C.violet, a: p0 * d0 });
+      // beat 1: the speed race
+      const p1 = S.p(1, 0.6);
+      const d1 = k === 1 ? 1 : 0.5;
+      E.panel(c, 110, 400, 1700, 260, { tint: C.pink, a: p1 * d1, r: 22 });
+      E.txt(c, 'BYTES ENCRYPTED IN THE SAME TIME', 150, 440, { size: 19, w: 800, col: C.pink, ls: 3, a: p1 * d1 });
+      const race = S.pw(1, 'A E S G C M', 2.4, 0, ease.out);
+      const lanes = [['AES-GCM', C.mint, 1, 'about 7 GB/s'], ['RSA-3072', C.pink, 0.012, 'about 0.2 MB/s: 318 bytes per 1.6 ms']];
+      lanes.forEach((l, i) => {
+        const y = 500 + i * 92;
+        E.txt(c, l[0], 150, y + 4, { size: 26, w: 800, col: l[1], a: p1 * d1 });
+        cell(c, 380, y - 26, 1380, 52, '', l[1], p1 * d1, { fillA: 0.05, r: 12 });
+        const w = Math.max(14, 1380 * clamp(race * l[2] + (i ? 0.004 * Math.sin(t * 4) : 0)));
+        cell(c, 380, y - 26, w, 52, '', l[1], p1 * d1, { fillA: 0.55, r: 12, glow: 0.4 });
+        E.txt(c, l[3], i ? 420 + w : 1740, y + 2, { size: 21, w: 700, col: i ? C.pink : C.bg0, al: i ? 'left' : 'right', a: clamp(race * 3 - 0.5) * p1 * d1 });
+      });
+      // beat 2: X25519 only agrees a secret
+      const p2 = S.pw(2, "doesn't encrypt", 0.6, 0, back);
+      card(c, 960, 800, 1200, 140, 'X25519 (LECTURE 11)', 'fast, but it only agrees a 32-byte secret: no message goes in', C.cyan, p2, { size: 26, glow: true });
+    },
+  };
+
+  // ================================================================ IDEA: split the work
+  SC.idea = {
+    head: 'The hybrid idea: {split the work}',
+    draw(c, S) {
+      const t = S.t;
+      // top row: the key path
+      const p0 = S.pw(0, 'one small thing', 0.6);
+      E.txt(c, 'PUBLIC-KEY CRYPTO: ONE SMALL KEY', 120, 250, { size: 19, w: 800, col: S.col, ls: 3, a: p0 });
+      const pk = S.pw(0, 'fresh, random', 0.6, 0, back);
+      pop(c, 260, 340, pk, (a) => { keyChip(c, -120, -28, 240, 'K: 32 bytes', C.gold, a, { glow: 0.6, icon: '🎲' }); });
+      E.arrow(c, [[390, 340], [560, 340]], S.pw(0, 'fresh, random', 0.8, 0.4), { col: C.gold, lw: 3 });
+      opBox(c, 570, 290, 340, 100, 'public-key lock', "recipient's public key", S.col, p0, { mono: false, size: 24 });
+      E.emoji(c, '🔓', 880, 290, 30, p0);
+      E.arrow(c, [[920, 340], [1090, 340]], S.pw(0, '32-byte key', 0.8), { col: S.col, lw: 3 });
+      cell(c, 1100, 310, 260, 60, 'locked K', S.col, S.pw(0, '32-byte key', 0.5, 0.6), { size: 21 });
+      // bottom row: the data path
+      const p1 = S.pw(1, 'encrypt the data', 0.6);
+      E.txt(c, 'AN AEAD (LECTURE 9): THE DATA, ANY SIZE', 120, 500, { size: 19, w: 800, col: C.mint, ls: 3, a: S.p(1, 0.5) });
+      // the data: a tall stack of blocks
+      for (let i = 0; i < 6; i++) cell(c, 140, 540 + i * 46, 260, 40, i === 0 ? 'data' : '', C.ink, S.p(1, 0.4, i * 0.08), { fillA: 0.08, size: 20, mono: false });
+      E.arrow(c, [[300, 370], [300, 450], [740, 450], [740, 604]], p1, { col: C.gold, lw: 2, dash: [6, 6] });
+      E.arrow(c, [[410, 670], [560, 670]], p1, { col: C.mint, lw: 3 });
+      opBox(c, 570, 610, 340, 120, 'AES-GCM', 'key K · any size · a tag', C.mint, p1);
+      E.arrow(c, [[920, 670], [1090, 670]], S.pw(1, 'detect tampering', 0.8), { col: C.mint, lw: 3 });
+      for (let i = 0; i < 6; i++) cell(c, 1100, 540 + i * 46, 260, 40, i === 0 ? 'ciphertext' : '', C.cyan, S.pw(1, 'detect tampering', 0.4, i * 0.08), { size: 19 });
+      cell(c, 1370, 540 + 5 * 46, 90, 40, 'tag', C.mint, S.pw(1, 'detect tampering', 0.4, 0.6), { size: 18 });
+      // flow particles on the data path
+      if (p1 >= 1) for (let i = 0; i < 5; i++) { const u = ((t * 0.5 + i / 5) % 1); E.dot(c, lerp(410, 560, u), 670, 4, C.mint, 0.8); }
+      // used once, thrown away
+      const p2 = S.pw(1, 'thrown away', 0.6, 0, back);
+      pop(c, 1640, 340, p2, (a) => {
+        E.panel(c, -160, -70, 320, 140, { tint: C.red, a, r: 18 });
+        E.emoji(c, '🗑️', -100, 0, 44, a);
+        E.txt(c, 'K: one message,', 40, -16, { size: 22, w: 700, al: 'center', a });
+        E.txt(c, 'then deleted', 40, 18, { size: 22, w: 700, al: 'center', col: C.red, a });
+      });
+    },
+  };
+
+  // ================================================================ KEM AND DEM
+  SC.kemdem = {
+    head: '{KEM} for the key, {DEM} for the data',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      // sender side
+      const a0 = S.at(0, 0.6);
+      E.txt(c, 'SENDER', 110, 236, { size: 19, w: 800, col: S.col, ls: 3, a: a0 });
+      keyChip(c, 110, 290, 260, "Bob's public key", C.cyan, a0, { icon: '🔓', size: 19 });
+      E.arrow(c, [[380, 318], [450, 318]], S.p(0, 0.6, 0.4), { col: C.cyan, lw: 3 });
+      opBox(c, 460, 268, 260, 100, 'KEM', 'Encap(public key)', C.orange, S.pw(0, 'key encapsulation', 0.6), { glow: k === 0 || k === 1, size: 30 });
+      // outputs: K and the encapsulation
+      const p1 = S.pw(1, 'fresh key K', 0.6, 0, back);
+      E.arrow(c, [[730, 300], [810, 262]], p1, { col: C.gold, lw: 3 });
+      pop(c, 940, 258, p1, (a) => keyChip(c, -120, -28, 240, 'K (secret)', C.gold, a, { glow: 0.5 }));
+      const p1b = S.pw(1, 'an encapsulation', 0.6, 0, back);
+      E.arrow(c, [[730, 336], [810, 378]], p1b, { col: C.pink, lw: 3 });
+      pop(c, 940, 386, p1b, (a) => cell(c, -120, -28, 240, 56, 'encapsulation', C.pink, a, { size: 19 }));
+      E.txt(c, 'only the private key turns it back into K', 1080, 386, { size: 19, w: 600, col: C.dim, a: S.pw(1, 'only the private key', 0.5) * (k === 1 ? 1 : 0.6) });
+      // DEM
+      const p2 = S.pw(2, 'data encapsulation', 0.6);
+      cell(c, 110, 500, 260, 80, 'data', C.ink, p2, { fillA: 0.08, size: 24, mono: false, w: 700 });
+      E.arrow(c, [[380, 540], [450, 540]], p2, { col: C.mint, lw: 3 });
+      E.arrow(c, [[840, 280], [600, 486]], p2, { col: C.gold, lw: 2, dash: [6, 6] });
+      opBox(c, 460, 490, 260, 100, 'DEM', 'an AEAD, key K', C.mint, p2, { glow: k === 2, size: 30 });
+      E.arrow(c, [[730, 540], [810, 540]], S.pw(2, 'seals the data', 0.6), { col: C.mint, lw: 3 });
+      cell(c, 820, 512, 300, 56, 'ciphertext || tag', C.cyan, S.pw(2, 'seals the data', 0.5, 0.3), { size: 19 });
+      // beat 3: the package travels; K stays home
+      const p3 = S.pw(3, 'Send the encapsulation', 0.6, 0, back);
+      const mv = S.pw(3, 'never travels', 1.4, 0, ease.inOut);
+      const px = lerp(1380, 1560, mv);
+      pop(c, px, 560, p3, (a) => {
+        E.panel(c, -230, -66, 460, 132, { tint: S.col, glow: S.col, glowA: 0.4, a, r: 18 });
+        E.txt(c, 'SENT', -205, -38, { size: 16, w: 800, col: S.col, ls: 3, a });
+        cell(c, -205, -16, 170, 56, 'encapsulation', C.pink, a, { size: 16 });
+        cell(c, -28, -16, 230, 56, 'ciphertext || tag', C.cyan, a, { size: 16 });
+      });
+      const nv = S.pw(3, 'never travels', 0.5, 0, back);
+      if (nv > 0) { E.cross(c, 1080, 258, 22, C.red, clamp(nv), 1); E.txt(c, 'K is never sent', 1110, 258, { size: 20, w: 700, col: C.red, a: clamp(nv) }); }
+      // recipient
+      const p4 = S.pw(3, 'decapsulates', 0.6);
+      const RY = 720;
+      E.txt(c, 'RECIPIENT (BOB)', 110, 650, { size: 19, w: 800, col: S.col, ls: 3, a: p4 });
+      keyChip(c, 110, RY - 28, 260, "Bob's private key", C.gold, p4, { size: 19 });
+      E.arrow(c, [[380, RY], [450, RY]], p4, { col: C.gold, lw: 3 });
+      opBox(c, 460, RY - 50, 260, 100, 'Decap', '(private key, encapsulation)', C.orange, p4, { size: 28 });
+      const p5 = S.pw(3, 'same K', 0.6);
+      E.arrow(c, [[730, RY], [800, RY]], p5, { col: C.gold, lw: 3 });
+      keyChip(c, 810, RY - 28, 160, 'same K', C.gold, p5, { glow: 0.5 });
+      E.arrow(c, [[980, RY], [1050, RY]], S.pw(3, 'opens the data', 0.6), { col: C.mint, lw: 3 });
+      opBox(c, 1060, RY - 50, 250, 100, 'DEM open', 'check the tag', C.mint, S.pw(3, 'opens the data', 0.6), { size: 26 });
+      E.arrow(c, [[1320, RY], [1390, RY]], S.pw(3, 'opens the data', 0.6, 0.4), { col: C.mint, lw: 3 });
+      cell(c, 1400, RY - 30, 180, 60, 'data', C.mint, S.pw(3, 'opens the data', 0.5, 0.6), { size: 24, mono: false, w: 800 });
+      E.check(c, 1630, RY, 34, C.mint, S.pw(3, 'opens the data', 0.6, 0.8), 1);
+      void t;
+    },
+  };
+
+  // ================================================================ KEM 1: RSA KEY WRAPPING
+  const CODE_RSA = [
+    'Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");',
+    'rsa.init(Cipher.WRAP_MODE, recipientPub, oaep);   // explicit spec',
+    'byte[] enc = rsa.wrap(dek);                       // 384 bytes',
+    '// recipient:',
+    'rsa.init(Cipher.UNWRAP_MODE, myPriv, oaep);',
+    'Key dek = rsa.unwrap(enc, "AES", Cipher.SECRET_KEY);',
+  ];
+  SC.rsawrap = {
+    head: 'KEM one: {RSA-OAEP key wrapping}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      const d = k === 2 ? 0.5 : 1;
+      const Y = 330;
+      const p0 = S.pw(0, 'random A E S key', 0.6, 0, back);
+      pop(c, 250, Y, p0, (a) => keyChip(c, -140, -28, 280, 'AES key: 32 B', C.gold, a * d, { glow: 0.5, icon: '🎲' }));
+      const p0b = S.pw(0, 'encrypts it', 0.6);
+      E.arrow(c, [[400, Y], [500, Y]], p0b, { col: C.gold, lw: 3, a: d });
+      opBox(c, 510, Y - 60, 380, 120, 'RSA-OAEP', "recipient's public key", C.pink, p0b * d, { size: 30 });
+      E.emoji(c, '🔓', 860, Y - 62, 30, p0b * d);
+      E.arrow(c, [[900, Y], [1000, Y]], p0b, { col: C.pink, lw: 3, a: d });
+      // the 384-byte encapsulation, with the 32-byte key inside to scale
+      const p1 = S.pw(1, 'key wrapping', 0.7);
+      const grow = S.pw(1, '384 bytes', 1.0, 0, ease.out);
+      const W384 = 760;
+      cell(c, 1010, Y - 34, Math.max(80, W384 * grow), 68, grow > 0.6 ? 'encapsulation: 384 bytes' : '', C.pink, p1 * d, { size: 22, glow: 0.4 });
+      E.txt(c, 'key wrapping = key transport: the sender picks K and sends it, encrypted', 1010, Y + 74, { size: 20, w: 600, col: C.dim, a: p1 * d });
+      E.txt(c, 'the 32-byte key, to scale:', 1010, Y + 118, { size: 19, w: 600, col: C.dim, a: grow * d });
+      cell(c, 1260, Y + 100, W384 * 32 / 384, 36, '', C.gold, grow * d, { fillA: 0.5 });
+      // beat 2: Java
+      const p2 = S.p(2, 0.6);
+      const lens = CODE_RSA.map((l) => l.length + 1);
+      const reveal = Math.floor(lens.reduce((s, v) => s + v, 0) * clamp((t - S.b(2)) / 2.2));
+      const hl = k === 2 ? { 1: S.col, 2: S.col } : {};
+      E.codeCard(c, CODE_RSA, 110, 520, 1300, { size: 21, title: 'WrapKey.java', hl, hlW: 1260, col: S.col, glow: true, a: p2, reveal });
+      card(c, 1640, 640, 360, 150, 'LECTURE 12', 'explicit OAEPParameterSpec', C.violet, S.pw(2, 'explicit', 0.6, 0, back), { size: 21, line2: 'SHA-256 in both places' });
+    },
+  };
+
+  // ================================================================ KEM 2: EPHEMERAL ECDH
+  SC.ecdhkem = {
+    head: 'KEM two: an {ephemeral} Diffie–Hellman',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      const d = k === 3 ? 0.12 : 1;
+      // sender column (left) and recipient column (right)
+      const a0 = S.at(0, 0.6);
+      E.txt(c, 'SENDER', 140, 236, { size: 19, w: 800, col: S.col, ls: 3, a: a0 * d });
+      E.txt(c, 'RECIPIENT (BOB)', 1780, 236, { size: 19, w: 800, col: S.col, ls: 3, al: 'right', a: a0 * d });
+      keyChip(c, 1500, 270, 280, "Bob's public key", C.cyan, a0 * d, { icon: '🔓', size: 19 });
+      keyChip(c, 1500, 340, 280, "Bob's private key", C.gold, a0 * d, { size: 19 });
+      // ephemeral pair appears
+      const pe = S.pw(0, 'ephemeral', 0.6, 0, back);
+      const gone = S.pw(2, 'ephemeral public key', 0.6, 1.2);
+      pop(c, 280, 298, pe, (a) => keyChip(c, -140, -28, 280, 'ephemeral private', C.gold, a * d * (1 - 0.7 * gone), { size: 19 }));
+      pop(c, 280, 368, pe, (a) => keyChip(c, -140, -28, 280, 'ephemeral public', C.violet, a * d, { icon: '🔓', size: 19 }));
+      if (gone > 0) { E.cross(c, 440, 298, 18, C.red, gone, d); E.txt(c, 'deleted', 470, 298, { size: 18, w: 700, col: C.red, a: gone * d }); }
+      E.chip(c, 280, 440, 'fresh for this message', { col: C.violet, size: 18, a: pe * d });
+      // sender: DH -> HKDF -> K
+      const p1 = S.pw(1, 'combines', 0.8);
+      E.arrow(c, [[420, 300], [640, 540]], p1, { col: C.gold, lw: 2.5, a: d });
+      E.arrow(c, [[1490, 298], [760, 540]], p1, { col: C.cyan, lw: 2.5, dash: [6, 6], a: d });
+      opBox(c, 560, 540, 260, 80, 'X25519 (DH)', null, S.col, p1 * d, { size: 24 });
+      const p1b = S.pw(1, 'turns the result', 0.6);
+      E.arrow(c, [[690, 620], [690, 660]], p1b, { col: S.col, lw: 3, a: d });
+      opBox(c, 560, 664, 260, 70, 'HKDF', 'Lecture 10', C.blue, p1b * d, { size: 22 });
+      E.arrow(c, [[690, 734], [690, 770]], p1b, { col: C.gold, lw: 3, a: d });
+      keyChip(c, 590, 776, 200, 'K', C.gold, p1b * d, { glow: 0.5 });
+      // beat 2: ephemeral public key travels
+      const p2 = S.pw(2, 'encapsulation', 0.6);
+      const mv = S.pw(2, 'encapsulation', 1.6, 0.2, ease.inOut);
+      const ex = lerp(420, 1110, mv);
+      cell(c, ex, 380, 260, 50, 'encapsulation: 32 B', C.violet, p2 * d, { size: 18, glow: 0.4 });
+      // recipient: DH -> HKDF -> same K
+      const p3 = S.pw(2, 'combines it', 0.8);
+      E.arrow(c, [[1240, 432], [1220, 540]], p3, { col: C.violet, lw: 2.5, a: d });
+      E.arrow(c, [[1500, 368], [1300, 540]], p3, { col: C.gold, lw: 2.5, a: d });
+      opBox(c, 1100, 540, 260, 80, 'X25519 (DH)', null, S.col, p3 * d, { size: 24 });
+      E.arrow(c, [[1230, 620], [1230, 660]], p3, { col: S.col, lw: 3, a: d });
+      opBox(c, 1100, 664, 260, 70, 'HKDF', 'same inputs', C.blue, p3 * d, { size: 22 });
+      const p3b = S.pw(2, 'same K', 0.6);
+      E.arrow(c, [[1230, 734], [1230, 770]], p3b, { col: C.gold, lw: 3, a: d });
+      keyChip(c, 1130, 776, 200, 'same K', C.gold, p3b * d, { glow: 0.5 });
+      E.check(c, 960, 804, 30, C.mint, p3b, d);
+      // beat 3: no forward secrecy
+      const p4 = S.p(3, 0.6, 0, back);
+      card(c, 960, 520, 1300, 220, 'A CATCH, FOR BOTH KEMS', "Bob's long-term private key leaks later  →  every recorded message opens", C.red, p4, { size: 27, glow: true, line2: 'no forward secrecy (Lecture 11): the ephemeral key protects nothing once Bob\'s key is gone' });
+      void t;
+    },
+  };
+
+  // ================================================================ HPKE INTRO
+  SC.hpkeintro = {
+    head: '{HPKE}: the standard recipe (RFC 9180)',
+    draw(c, S) {
+      const t = S.t;
+      const p0 = S.at(0, 0.6);
+      // home-made glue, wobbling
+      const wob = (1 - S.pw(0, 'standard', 0.6));
+      for (let i = 0; i < 3; i++) {
+        const x = 300 + i * 320 + Math.sin(t * 3 + i) * 8 * wob;
+        cell(c, x, 300 + Math.cos(t * 2.5 + i) * 6 * wob, 260, 70, ['DH', 'KDF', 'AEAD'][i], C.dim, p0 * wob, { size: 24, dash: [6, 6] });
+      }
+      E.txt(c, 'your own glue: which inputs? which labels? which nonce?', 760, 420, { size: 22, w: 600, col: C.red, al: 'center', a: p0 * wob });
+      // the standard suite
+      const ps = S.pw(0, 'standard', 0.6, 0, back);
+      pop(c, 960, 330, ps, (a) => {
+        E.panel(c, -700, -90, 1400, 180, { tint: S.col, glow: S.col, glowA: 0.5, a, r: 24 });
+        E.txt(c, 'HPKE  ·  HYBRID PUBLIC KEY ENCRYPTION', 0, -40, { size: 24, w: 800, col: S.col, ls: 3, al: 'center', a });
+        E.txt(c, 'one reviewed recipe: a KEM, a KDF and an AEAD, glued the same way everywhere', 0, 20, { size: 26, w: 600, al: 'center', a });
+      });
+      const parts = [
+        ['KEM', 'DHKEM(X25519)', 'Lecture 11', C.cyan, 'common suite'],
+        ['KDF', 'HKDF-SHA256', 'Lecture 10', C.blue, 'H K D F S H A'],
+        ['AEAD', 'AES-128-GCM', 'Lecture 9', C.mint, 'A E S 128'],
+      ];
+      parts.forEach((q, i) => {
+        const p = S.pw(0, q[4], 0.6, 0, back);
+        pop(c, 440 + i * 520, 640, p, (a) => {
+          E.panel(c, -230, -110, 460, 220, { tint: q[3], glow: q[3], glowA: 0.4, a, r: 20 });
+          E.txt(c, q[0], 0, -60, { size: 22, w: 800, col: q[3], ls: 3, al: 'center', a });
+          E.txt(c, q[1], 0, 0, { size: 32, w: 800, mono: true, al: 'center', a });
+          E.txt(c, q[2], 0, 56, { size: 21, w: 600, col: C.dim, al: 'center', a });
+        });
+      });
+      E.txt(c, 'other suites: AES-256-GCM or ChaCha20-Poly1305 as the AEAD', 960, 820, { size: 21, w: 600, col: C.dim, al: 'center', a: S.pw(0, 'A E S 128', 0.6, 0.8) });
+    },
+  };
+
+  // ================================================================ HPKE: SENDER STEPS
+  SC.hpkesend = {
+    head: 'HPKE, {step by step}: the sender',
+    draw(c, S) {
+      const t = S.t;
       const steps = [
-        [0, 'picks the algorithm', '1', 'pin the algorithm + key type', C.violet],
-        [1, 'Verify the signature', '2', 'verify the exact signed bytes', C.mint],
-        [2, 'check expiry', '3', 'then check exp, iss, aud', C.gold],
+        [0, 'One:', '1', 'ephemeral key pair', 'skE (secret), pkE (public)'],
+        [0, 'Two:', '2', 'dh = X25519(skE, pkR)', '32 bytes, from Bob\'s public key pkR'],
+        [1, 'Three:', '3', 'shared secret = HKDF(dh, pkE || pkR)', 'tied to this exact exchange'],
+        [2, 'Four', '4', 'key, nonce = HKDF(shared secret, info)', 'the key schedule; info = your app\'s label'],
+        [3, 'Five:', '5', 'ciphertext || tag = AEAD seal(key, nonce, message)', 'then send pkE first'],
       ];
+      let active = -1;
+      steps.forEach((s, i) => { if (S.t >= S.w(s[0], s[1])) active = i; });
       steps.forEach((s, i) => {
         const p = S.pw(s[0], s[1], 0.6, 0, back);
         if (p <= 0) return;
-        const y = 260 + i * 150;
-        pop(c, 1520, y + 50, p, (a) => {
-          E.panel(c, 1270, y, 540, 110, { tint: s[4], glow: s[4], glowA: 0.3 * a, a, r: 20 });
-          E.txt(c, s[2], 1320, y + 55, { size: 44, w: 800, al: 'center', col: s[4], a });
-          E.txt(c, s[3], 1370, y + 55, { size: 24, w: 700, a });
+        const y = 228 + i * 104;
+        const on = i === active;
+        pop(c, 520, y + 44, p, (a) => {
+          E.panel(c, -430, -44, 860, 88, { tint: on ? S.col : C.dim, glow: on ? S.col : null, glowA: 0.5, a: a * (on ? 1 : 0.6), r: 16 });
+          E.txt(c, s[2], -390, 0, { size: 36, w: 800, col: S.col, al: 'center', a });
+          E.txt(c, s[3], -350, -14, { size: 22, w: 700, mono: true, a });
+          E.txt(c, s[4], -350, 20, { size: 18, w: 600, col: C.dim, a });
         });
       });
-      E.txt(c, 'never read claims before the signature checks out', 1540, 720, { size: 20, w: 600, al: 'center', col: C.dim, a: S.pw(1, 'before trusting', 0.5) });
-      lesson(c, 90, 790, 1720, 'RULE', 'the token never chooses how it is verified', C.mint, S.pw(0, 'Reject anything else', 0.6), 28);
+      // right: the evolving values
+      const RX = 1040;
+      const v = (i) => S.pw(steps[i][0], steps[i][1], 0.6, 0.3, back);
+      pop(c, RX + 150, 272, v(0), (a) => { keyChip(c, -150, -28, 200, 'skE', C.gold, a); keyChip(c, 70, -28, 200, 'pkE', C.violet, a, { icon: '🔓' }); });
+      pop(c, RX + 150, 376, v(1), (a) => cell(c, -150, -26, 420, 52, 'dh: 32 bytes', S.col, a, { size: 20 }));
+      pop(c, RX + 150, 480, v(2), (a) => cell(c, -150, -26, 420, 52, 'shared secret: 32 bytes', C.blue, a, { size: 20 }));
+      pop(c, RX + 150, 584, v(3), (a) => { keyChip(c, -150, -28, 240, 'AEAD key', C.gold, a, { glow: 0.4 }); cell(c, 110, -26, 160, 52, 'nonce', C.violet, a, { size: 20 }); });
+      // step 5: what is sent
+      const p5 = v(4);
+      E.txt(c, 'SENT TO BOB', RX - 40, 666, { size: 17, w: 800, col: S.col, ls: 3, a: p5 });
+      byteBar(c, RX - 40, 690, 760, 60, [[32, 'pkE: 32', C.violet], [60, 'ciphertext', C.cyan], [16, 'tag: 16', C.mint]], S.pw(4, 'Send the', 1.2), p5, { minW: 150, size: 18 });
+      E.txt(c, 'overhead: 32 + 16 = 48 bytes', RX - 40, 790, { size: 22, w: 800, col: C.gold, mono: true, a: S.pw(4, '16-byte tag', 0.5) });
+      // highlight mixing in both public keys
+      pop(c, RX + 640, 376, v(1), (a) => keyChip(c, -100, -28, 200, 'pkR (Bob)', C.cyan, a, { icon: '🔓' }));
+      const mix = S.pw(1, 'mixing in both', 0.5) * (1 - S.p(2, 0.4));
+      if (mix > 0) {
+        const pul = mix * (0.6 + 0.4 * Math.sin(t * 6));
+        cell(c, RX + 220 - 8, 244 - 8, 216, 72, '', C.violet, pul, { fillA: 0, glow: 1, r: 34 });
+        cell(c, RX + 540 - 8, 348 - 8, 216, 72, '', C.cyan, pul, { fillA: 0, glow: 1, r: 34 });
+      }
     },
   };
 
-  // ================================================================ WHERE YOU'LL MEET IT
-  SC.meet = {
-    head: "Where you'll {meet it}",
+  // ================================================================ HPKE: OPENING
+  SC.hpkeopen = {
+    head: 'Opening HPKE: the {same dh}, the same keys',
     draw(c, S) {
       const t = S.t;
-      const tiles = [
-        [0, 'JWTs', '🎫', 'Sign-in tokens', ['JWT / JWS access tokens', 'OpenID Connect ID tokens', 'SAML: signed XML assertions'], C.violet],
-        [1, 'Code and package', '📦', 'Code & packages', ['app stores, OS updates', 'Linux package repositories', 'Maven Central artifacts'], C.orange],
-        [2, 'Git', '🌿', 'Git commits', ['git commit -S', 'SSH or GPG signing key', 'a "Verified" mark'], C.mint],
-        [3, 'key exchange', '🔐', 'Key exchange', ['Diffie–Hellman alone: open to MITM', 'sign the exchange', 'so you know who you share keys with'], C.cyan],
+      const k = cur(S, 2);
+      const a0 = S.at(0, 0.6);
+      E.txt(c, 'BOB RECEIVES', 110, 236, { size: 19, w: 800, col: S.col, ls: 3, a: a0 });
+      byteBar(c, 110, 260, 760, 60, [[32, 'pkE: 32', C.violet], [60, 'ciphertext', C.cyan], [16, 'tag: 16', C.mint]], a0, a0, { minW: 150, size: 18 });
+      // DH with Bob's private key
+      const p0 = S.pw(0, 'runs Diffie Hellman', 0.6);
+      keyChip(c, 960, 262, 280, "Bob's private key", C.gold, p0, { size: 19 });
+      E.arrow(c, [[200, 330], [480, 420]], p0, { col: C.violet, lw: 2.5 });
+      E.arrow(c, [[1100, 330], [760, 420]], p0, { col: C.gold, lw: 2.5 });
+      opBox(c, 430, 420, 400, 80, 'X25519(skR, pkE)', null, S.col, p0, { size: 24 });
+      const p0b = S.pw(0, 'same D H', 0.6, 0, back);
+      E.arrow(c, [[840, 460], [930, 460]], p0b, { col: S.col, lw: 3 });
+      cell(c, 940, 434, 300, 52, 'dh: the same 32 bytes', S.col, clamp(p0b), { size: 19, glow: 0.5 });
+      E.check(c, 1290, 460, 28, C.mint, p0b, 1);
+      E.txt(c, 'X25519(skE, pkR) = X25519(skR, pkE)', 1340, 460, { size: 20, w: 600, mono: true, col: C.dim, a: clamp(p0b) });
+      // HKDF steps and AEAD open
+      const p1 = S.pw(1, 'same H K D F steps', 0.6);
+      opBox(c, 430, 560, 400, 80, 'HKDF, HKDF', 'shared secret, then key schedule', C.blue, p1, { size: 24 });
+      E.arrow(c, [[630, 500], [630, 556]], p1, { col: S.col, lw: 3 });
+      E.arrow(c, [[840, 600], [930, 600]], p1, { col: C.gold, lw: 3 });
+      keyChip(c, 940, 572, 200, 'key', C.gold, p1, { glow: 0.4 });
+      cell(c, 1150, 574, 130, 52, 'nonce', C.violet, p1, { size: 19 });
+      const p1b = S.pw(1, 'opens the message', 0.6);
+      opBox(c, 430, 690, 400, 80, 'AEAD open', null, C.mint, p1b * (1 - 0.5 * S.p(2)), { size: 24 });
+      E.arrow(c, [[840, 730], [930, 730]], p1b, { col: C.mint, lw: 3, a: 1 - 0.5 * S.p(2) });
+      cell(c, 940, 704, 220, 52, 'the message', C.mint, p1b * (1 - 0.5 * S.p(2)), { size: 20, mono: false, w: 700 });
+      E.check(c, 1200, 730, 26, C.mint, p1b, 1 - 0.5 * S.p(2));
+      const p1c = S.pw(1, 'throws', 0.6);
+      cell(c, 1260, 704, 250, 52, 'one bit changed', C.red, p1c * (1 - 0.5 * S.p(2)), { size: 18 });
+      E.cross(c, 1550, 730, 20, C.red, p1c, 1 - 0.5 * S.p(2));
+      // beat 2 (inside beat 1's tail): overhead comparison
+      const p2 = S.pw(1, 'Overhead', 0.6);
+      if (p2 > 0) {
+        const X = 110, Y = 822, BW = 1000;
+        E.txt(c, 'OVERHEAD', X, Y + 2, { size: 18, w: 800, col: S.col, ls: 3, a: p2 });
+        const g = S.pw(1, 'Overhead', 1.2, 0.2, ease.out);
+        const w1 = BW * 48 / 412 * g, w2 = BW * g;
+        cell(c, X + 140, Y - 34, w1 + 4, 34, '', C.mint, p2, { fillA: 0.5 });
+        E.txt(c, 'HPKE (X25519): 48 bytes', X + 160 + w1, Y - 17, { size: 20, w: 700, col: C.mint, a: p2 });
+        cell(c, X + 140, Y + 6, w2 + 4, 34, '', C.pink, p2, { fillA: 0.5 });
+        E.txt(c, 'RSA-3072 wrap + GCM nonce and tag: 412 bytes', X + 160 + w2, Y + 23, { size: 20, w: 700, col: C.pink, a: p2 });
+      }
+      void t; void k;
+    },
+  };
+
+  // ================================================================ HPKE'S IDEA IN JAVA
+  const CODE_H = [
+    '// Illustration of the HPKE idea on JDK 21: NOT wire-compatible HPKE',
+    'KeyPair eph = KeyPairGenerator.getInstance("X25519").generateKeyPair();',
+    'KeyAgreement ka = KeyAgreement.getInstance("X25519");',
+    'ka.init(eph.getPrivate());',
+    'ka.doPhase(recipientPub, true);',
+    'byte[] dh = ka.generateSecret();                    // 32 bytes',
+    'byte[] enc = eph.getPublic().getEncoded();          // sent along',
+    'byte[] info = concat(LABEL, enc, recipientPub.getEncoded());',
+    'byte[] okm = hkdf(dh, info, 44);                    // HKDF-SHA256 helper',
+    'SecretKeySpec key = new SecretKeySpec(okm, 0, 32, "AES");',
+    'byte[] nonce = Arrays.copyOfRange(okm, 32, 44);     // key used once',
+    'Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");',
+    'aes.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));',
+    'byte[] ct = aes.doFinal(plain);                     // send enc || ct',
+  ];
+  SC.javahpke = {
+    head: "HPKE's idea in {Java 21}",
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const k = cur(S, 4);
+      const ranges = [[0, 0], [1, 5], [6, 10], [11, 13]];
+      const hl = {};
+      for (let i = ranges[k][0]; i <= ranges[k][1]; i++) hl[i] = S.col;
+      const lens = CODE_H.map((l) => l.length + 1);
+      const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
+      const target = [upto(1), upto(6), upto(11), upto(14)];
+      const prev = k === 0 ? 0 : target[k - 1];
+      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.8)));
+      E.codeCard(c, CODE_H, 90, 212, 1220, { size: 21, lh: 1.5, title: 'HybridIllustration.java', hl, hlW: 1180, col: S.col, glow: true, a: a0, reveal });
+      const RX = 1580;
+      const notes = [
+        [0, 'An illustration', 'no HPKE API in JDK 21', 'illustration', C.red],
+        [1, 'Steps 1 and 2', 'ephemeral pair + X25519', 'Key Agreement', C.cyan],
+        [2, 'Steps 3 and 4', 'HKDF from HMAC (Lecture 10)', 'H K D F helper', C.blue],
+        [3, 'Step 5: AES-GCM', 'real HPKE: Tink, Bouncy Castle', 'Seal with', C.mint],
       ];
-      tiles.forEach((tl, i) => {
-        const p = S.pw(tl[0], tl[1], 0.6, 0, back);
-        if (p <= 0) return;
-        const x = 110 + i * 432, y = 240;
-        const bob = Math.sin(t * 1.6 + i) * 4;
-        pop(c, x + 195, y + 300, p, (a) => {
-          E.panel(c, x, y + bob, 390, 560, { tint: tl[5], glow: tl[5], glowA: 0.35 * a, a, r: 22 });
-          E.emoji(c, tl[2], x + 195, y + 90 + bob, 76, a);
-          E.txt(c, tl[3], x + 195, y + 190 + bob, { size: 30, w: 800, al: 'center', col: tl[5], a });
-          tl[4].forEach((l, j) => E.para(c, l, x + 30, y + 270 + j * 90 + bob, 330, { size: 22, w: 600, a: a * clamp((t - S.w(tl[0], tl[1]) - 0.3 - j * 0.25) / 0.4), lh: 1.25 }));
+      notes.forEach((n, i) => {
+        const p = S.pw(n[0], n[3], 0.5, 0, back);
+        pop(c, RX, 270 + i * 150, p, (a) => {
+          E.panel(c, -240, -60, 480, 120, { tint: n[4], a: a * (k === n[0] ? 1 : 0.55), r: 18, glow: k === n[0] ? n[4] : null, glowA: 0.4 });
+          E.txt(c, n[1], -210, -18, { size: 24, w: 800, col: n[4], a });
+          E.txt(c, n[2], -210, 22, { size: 19, w: 600, col: C.dim, a });
         });
+      });
+    },
+  };
+
+  // ================================================================ ENVELOPE ENCRYPTION
+  SC.envelope = {
+    head: '{Envelope encryption}: a data key per object, a master key in a KMS',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      // objects with their data keys
+      const objs = ['invoice.pdf', 'row 42', 'backup.tar'];
+      objs.forEach((o, i) => {
+        const p = S.pw(0, 'own random data key', 0.6, i * 0.2, back);
+        const y = 250 + i * 150;
+        pop(c, 400, y + 50, p, (a) => {
+          E.panel(c, -300, -58, 600, 116, { tint: S.col, a, r: 16 });
+          E.txt(c, o, -270, -22, { size: 22, w: 800, mono: true, a });
+          keyChip(c, -270, 0, 200, 'DEK ' + (i + 1), C.gold, a, { size: 18 });
+          cell(c, -50, 2, 320, 48, '', C.cyan, a, { size: 17 });
+          E.txt(c, 'ciphertext || tag', 110, 27, { size: 17, w: 600, mono: true, al: 'center', a });
+        });
+        // the wrapped DEK appears next to the ciphertext
+        const pw = S.pw(1, 'stored next to', 0.6, i * 0.2, back);
+        pop(c, 860, y + 50, pw, (a) => cell(c, -120, -24, 240, 48, 'wrapped DEK ' + (i + 1), C.pink, a, { size: 17 }));
+      });
+      // KMS with the master key
+      const pk = S.pw(1, 'master key', 0.6, 0, back);
+      pop(c, 1450, 400, pk, (a) => {
+        E.panel(c, -330, -170, 660, 340, { tint: C.violet, glow: C.violet, glowA: 0.4, a, r: 24 });
+        E.txt(c, 'KMS / HSM', -300, -132, { size: 20, w: 800, col: C.violet, ls: 3, a });
+        E.emoji(c, '🏛️', 260, -132, 34, a);
+        const ver = S.pw(3, 'Rotating', 0.6);
+        keyChip(c, -300, -90, 400, ver > 0.5 ? 'master key (KEK) v2' : 'master key (KEK)', C.violet, a, { glow: 0.5 + 0.3 * ver });
+        E.txt(c, 'never leaves', 130, -60, { size: 19, w: 700, col: C.violet, a: a * S.pw(2, 'never releases', 0.5) });
+        E.txt(c, 'wrap(DEK) → wrapped DEK', -300, 10, { size: 22, w: 600, mono: true, a });
+        E.txt(c, 'unwrap(wrapped DEK) → DEK', -300, 50, { size: 22, w: 600, mono: true, a });
+        E.txt(c, 'only 32-byte keys go in and out', -300, 110, { size: 20, w: 600, col: C.dim, a: a * S.pw(2, '32-byte data key', 0.5) });
+      });
+      // DEK travelling to the KMS and back wrapped
+      const tr = S.pw(1, 'wraps the data key', 1.4, 0, ease.inOut);
+      if (tr > 0 && tr < 1) {
+        const pts = [[560, 300], [1120, 300]];
+        const pt = E.pointAt(pts, tr);
+        E.dot(c, pt[0], pt[1], 9, C.gold, 1, true);
+      }
+      // rotation: re-wrap arrows only
+      const pr = S.pw(3, 'Rotating', 0.6);
+      if (pr > 0) {
+        for (let i = 0; i < 3; i++) {
+          const y = 300 + i * 150;
+          const u = ((t * 0.6 + i * 0.3) % 1);
+          E.arrow(c, [[1120, 330], [990, y]], pr, { col: C.violet, lw: 2, dash: [6, 6], dashOff: -t * 30 });
+          E.dot(c, lerp(1120, 990, u), lerp(330, y, u), 5, C.violet, pr);
+        }
+        card(c, 960, 800, 1300, 120, 'ROTATING THE MASTER KEY', 're-wrap three small DEKs; the ciphertexts are not touched', C.violet, S.pw(3, 'not terabytes', 0.6, 0, back), { size: 25, glow: true });
+      }
+      void k;
+    },
+  };
+
+  // ================================================================ MANY RECIPIENTS
+  SC.multi = {
+    head: 'Many recipients: {the data once}, the key once per recipient',
+    draw(c, S) {
+      const t = S.t;
+      const p0 = S.pw(0, 'encrypt the data once', 0.6);
+      E.txt(c, 'ONE MESSAGE FOR THREE RECIPIENTS', 110, 240, { size: 19, w: 800, col: S.col, ls: 3, a: S.at(0, 0.5) });
+      const who = [['👩', 'Alice'], ['👨', 'Bob'], ['🧑', 'Carol']];
+      who.forEach((w, i) => {
+        const q = S.pw(0, 'one encapsulated copy', 0.5, i * 0.25, back);
+        const x = 110 + i * 300;
+        E.emoji(c, w[0], x + 130, 310, 44, clamp(q));
+        cell(c, x, 350, 270, 70, 'key for ' + w[1], C.pink, clamp(q), { size: 19 });
+      });
+      cell(c, 1030, 350, 780, 70, 'nonce || ciphertext || tag  (the data, once)', C.cyan, p0, { size: 21, glow: 0.4 });
+            // beat 1: per-recipient sizes
+      const p1 = S.p(1, 0.6);
+      if (p1 > 0) {
+        const X = 110, Y = 520;
+        E.txt(c, 'BYTES PER RECIPIENT', X, Y, { size: 19, w: 800, col: S.col, ls: 3, a: p1 });
+        const sc = 1100 / 384;
+        const g1 = S.pw(1, '384 bytes', 1.0, 0, ease.out);
+        E.txt(c, 'RSA-3072', X, Y + 70, { size: 24, w: 800, col: C.pink, a: p1 });
+        cell(c, X + 220, Y + 44, 384 * sc * g1, 52, g1 > 0.5 ? '384: one RSA-OAEP block' : '', C.pink, p1, { size: 19 });
+        E.txt(c, 'X25519 KEM', X, Y + 170, { size: 24, w: 800, col: C.mint, a: S.pw(1, '80', 0.5) });
+        byteBar(c, X + 220, Y + 144, 80 * sc, 52, [[32, '32', C.violet], [32, '32', C.gold], [16, '16', C.mint]], S.pw(1, '80', 1.2), 1, { minW: 60, size: 18 });
+        const lab = [['ephemeral key', C.violet, 'ephemeral key'], ['data key, encrypted', C.gold, 'data key'], ['tag', C.mint, 'tag']];
+        lab.forEach((l, i) => E.chip(c, X + 560 + i * 250, Y + 170, l[0], { col: l[1], size: 18, a: S.pw(1, l[2], 0.5) }));
+        E.txt(c, '= 80 bytes', X + 1330, Y + 172, { size: 26, w: 800, mono: true, col: C.mint, a: S.pw(1, 'tag', 0.5, 0.4) });
+        E.txt(c, 'ten recipients: 3,840 bytes with RSA-3072, 800 with X25519; the data is still encrypted once', X, Y + 280, { size: 21, w: 600, col: C.dim, a: S.pw(1, 'tag', 0.6, 0.8) });
+      }
+    },
+  };
+
+  // ================================================================ NO SENDER AUTHENTICATION
+  SC.noauth = {
+    head: 'Hybrid encryption never says {who sent it}',
+    draw(c, S) {
+      const t = S.t;
+      const p0 = S.pw(0, 'Mallory', 0.6, 0, back);
+      // Mallory makes a message
+      pop(c, 300, 380, p0, (a) => {
+        E.panel(c, -200, -130, 400, 260, { tint: C.red, a, r: 20 });
+        E.emoji(c, '😈', 0, -70, 56, a);
+        E.txt(c, 'Mallory', 0, -10, { size: 24, w: 800, col: C.red, al: 'center', a });
+        cell(c, -170, 30, 340, 60, '"pay Mallory $900"', C.ink, a, { size: 19, fillA: 0.08 });
+      });
+      const p0b = S.pw(0, "Bob's public key is public", 0.6);
+      keyChip(c, 560, 260, 320, "Bob's public key", C.cyan, p0b, { icon: '🔓', size: 19 });
+      E.txt(c, 'anyone can have it', 600, 340, { size: 19, w: 600, col: C.dim, a: p0b });
+      const p0c = S.pw(0, 'encrypt her own message', 0.6);
+      E.arrow(c, [[500, 400], [640, 400]], p0c, { col: C.red, lw: 3 });
+      opBox(c, 650, 360, 300, 90, 'HPKE seal', 'to Bob', S.col, p0c, { size: 24 });
+      E.arrow(c, [[960, 400], [1100, 400]], p0c, { col: S.col, lw: 3 });
+      const p0d = S.pw(0, 'decrypts perfectly', 0.6, 0, back);
+      pop(c, 1400, 400, p0d, (a) => {
+        E.panel(c, -290, -130, 580, 260, { tint: C.mint, a, r: 20 });
+        E.emoji(c, '👨', -210, -60, 50, a);
+        E.txt(c, 'Bob: tag OK', -150, -60, { size: 26, w: 800, col: C.mint, a });
+        E.check(c, 200, -60, 28, C.mint, a, a);
+        E.txt(c, '"pay Mallory $900"', 0, 10, { size: 22, w: 600, mono: true, al: 'center', a });
+        E.txt(c, 'from whom? the tag can\'t say', 0, 70, { size: 22, w: 700, col: C.gold, al: 'center', a: a * S.pw(0, 'decrypts perfectly', 0.5, 0.8) });
+      });
+      // beat 1: the two fixes
+      const p1 = S.pw(1, 'digital signature', 0.6, 0, back);
+      card(c, 520, 720, 760, 170, 'A DIGITAL SIGNATURE', 'a tool that proves who sent it', C.gold, p1, { size: 25, glow: true, line2: "made with the sender's own private key" });
+      const p2 = S.pw(2, 'auth mode', 0.6, 0, back);
+      card(c, 1400, 720, 760, 170, "HPKE'S AUTH MODE", "the sender's static key joins the DH", S.col, p2, { size: 25, glow: true, line2: 'only that key\'s holder could have made the key' });
+      void t;
+    },
+  };
+
+  // ================================================================ KEY FORMATS
+  SC.formats = {
+    head: 'Key files come in {layers}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 4);
+      // nested boxes, inside out
+      const CX = 520, CY = 540;
+      const layers = [
+        [0, 'X twenty-five five nineteen', 'THE KEY', '32 raw key bytes', C.gold, 340, 100],
+        [1, 'names the algorithm', 'SPKI (public) / PKCS #8 (private)', 'algorithm ID (1.3.101.110 = X25519) + the key', C.blue, 620, 290],
+        [2, 'compact binary', 'DER BYTES: 12 HEADER + 32 KEY = 44', '30 2a 30 05 06 03 2b 65 6e 03 21 00 | 32 key bytes', C.violet, 800, 480],
+        [3, 'base sixty-four', 'PEM TEXT', 'Base64 of the DER, between BEGIN / END lines', S.col, 860, 660],
+      ];
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const L = layers[i];
+        const p = S.pw(L[0], L[1], 0.7, 0, back);
+        if (p <= 0) continue;
+        const w = L[5] * (0.9 + 0.1 * clamp(p)), h = L[6] * (0.9 + 0.1 * clamp(p));
+        const on = k === L[0];
+        E.panel(c, CX - w / 2, CY - h / 2, w, h, { tint: L[4], glow: on ? L[4] : null, glowA: 0.45, a: clamp(p) * (on ? 1 : 0.7), r: 18 });
+        if (i === 0) {
+          E.txt(c, L[2], CX, CY - 18, { size: 20, w: 800, col: L[4], ls: 3, al: 'center', a: clamp(p) });
+          E.txt(c, L[3], CX, CY + 18, { size: 24, w: 700, al: 'center', a: clamp(p) });
+        } else {
+          E.txt(c, L[2], CX - w / 2 + 24, CY - h / 2 + 30, { size: 20, w: 800, col: L[4], ls: 2, a: clamp(p) });
+          E.txt(c, L[3], CX - w / 2 + 24, CY - h / 2 + 60, { size: i === 2 ? 19 : 20, w: 600, col: C.dim, mono: i === 2, a: clamp(p) });
+        }
+      }
+      // right: the PEM file
+      const pp = S.pw(3, 'begin and end', 0.6, 0, back);
+      const RX = 1010, RY = 300;
+      pop(c, RX + 400, RY + 150, pp, (a) => {
+        E.panel(c, -400, -150, 800, 300, { fill: 'rgba(7,9,13,0.9)', a, r: 8, stroke: rgba(S.col, 0.5) });
+        E.txt(c, 'bob-x25519.pub.pem', -370, -122, { size: 16, w: 600, mono: true, col: C.dim, a });
+        E.txt(c, '-----BEGIN PUBLIC KEY-----', -370, -66, { size: 24, w: 600, mono: true, col: C.faint, a });
+        const hiA = S.pw(3, 'same 16 characters', 0.5);
+        E.txt(c, 'MCowBQYDK2VuAyEA', -370, -6, { size: 24, w: 800, mono: true, col: mixc(C.ink, C.gold, hiA), a, glow: hiA ? 16 * hiA : 0 });
+        E.txt(c, 'ATg3b43jvW2mpVcRNLw9GXuP', -370 + E.measure(c, 'MCowBQYDK2VuAyEA', 24, 800, true), -6, { size: 24, w: 600, mono: true, a });
+        E.txt(c, '8qCddH3qIJv0z9DaEm4=', -370, 42, { size: 24, w: 600, mono: true, a });
+        E.txt(c, '-----END PUBLIC KEY-----', -370, 100, { size: 24, w: 600, mono: true, col: C.faint, a });
+      });
+      const hi = S.pw(3, 'same 16 characters', 0.6, 0, back);
+      card(c, RX + 400, RY + 400, 800, 140, 'THE SAME 16 CHARACTERS, EVERY TIME', 'MCowBQYDK2VuAyEA = Base64 of the 12 header bytes', C.gold, hi, { size: 22, mono: true });
+      // labels for public / private
+      const pl = S.pw(1, 'S P K I for a public key', 0.6);
+      E.chip(c, RX + 200, 850, 'PUBLIC KEY = SPKI', { col: C.blue, size: 20, a: pl * (1 - 0.4 * S.p(3)) });
+      E.chip(c, RX + 600, 850, 'PRIVATE KEY = PKCS #8', { col: C.blue, size: 20, a: S.pw(1, 'P K C S 8', 0.6) * (1 - 0.4 * S.p(3)) });
+      void t;
+    },
+  };
+
+  // ================================================================ LOADING KEYS IN JAVA
+  const CODE_PEM = [
+    'String pem = Files.readString(Path.of("bob-x25519.pub.pem"));',
+    'String b64 = pem.replaceAll("-----[A-Z ]+-----", "").replaceAll("\\\\s", "");',
+    'byte[] der = Base64.getDecoder().decode(b64);            // SPKI bytes',
+    'PublicKey pub = KeyFactory.getInstance("X25519")',
+    '        .generatePublic(new X509EncodedKeySpec(der));',
+    '',
+    '// private key file ("PRIVATE KEY" = PKCS#8):',
+    '//   KeyFactory...generatePrivate(new PKCS8EncodedKeySpec(der))',
+  ];
+  SC.javaload = {
+    head: 'Loading keys in {Java}',
+    draw(c, S) {
+      const t = S.t;
+      const a0 = S.at(0, 0.6);
+      const k = cur(S, 2);
+      const hl = k === 0 ? { 1: S.col, 2: S.col, 3: S.col } : { 4: S.col, 6: S.col, 7: S.col };
+      const lens = CODE_PEM.map((l) => l.length + 1);
+      const upto = (n) => lens.slice(0, n).reduce((s, v) => s + v, 0);
+      const target = [upto(4), upto(8)];
+      const prev = k === 0 ? 0 : target[0];
+      const reveal = Math.floor(lerp(prev, target[k], clamp((t - S.b(k)) / 1.8)));
+      E.codeCard(c, CODE_PEM, 90, 212, 1290, { size: 20, lh: 1.5, title: 'LoadKey.java', hl, hlW: 1250, col: S.col, glow: true, a: a0, reveal });
+      // right: strip → decode → KeyFactory steps
+      const steps = [['strip the lines', 'strip the begin', C.faint], ['Base64-decode', 'decode the rest', C.violet], ['KeyFactory', 'Key Factory', S.col]];
+      steps.forEach((s, i) => {
+        const p = S.pw(0, s[1], 0.5, 0, back);
+        pop(c, 1610, 260 + i * 110, p, (a) => { cell(c, -200, -36, 400, 72, s[0], s[2], a * (k === 0 ? 1 : 0.5), { size: 22, mono: false, w: 700 }); });
+        if (i < 2) E.arrow(c, [[1610, 298 + i * 110], [1610, 330 + i * 110]], S.pw(0, steps[i + 1][1], 0.4), { col: C.dim, lw: 2.5 });
+      });
+      // beat 1: the label → spec table
+      const p1 = S.p(1, 0.6);
+      const rows = [
+        { cells: ['PUBLIC KEY', 'SPKI (X.509)', 'X509EncodedKeySpec'], a: S.pw(1, 'public keys', 0.5) },
+        { cells: ['PRIVATE KEY', 'PKCS #8', 'PKCS8EncodedKeySpec'], a: S.pw(1, 'private ones', 0.5) },
+        { cells: ['RSA PRIVATE KEY', 'PKCS #1 (older)', 'convert to PKCS #8 first'], a: S.pw(1, 'P K C S 1', 0.5), tc: C.gold },
+      ];
+      E.table(c, 110, 610, [{ w: 400 }, { w: 380 }, { w: 560 }], rows, { header: ['PEM LABEL', 'STRUCTURE', 'IN JAVA'], rh: 56, size: 23, a: p1, mono: false });
+      E.txt(c, 'openssl pkcs8 -topk8 -nocrypt -in old.pem', 1470, 872, { size: 18, w: 600, mono: true, col: C.gold, al: 'center', a: S.pw(1, 'convert it first', 0.5) });
+    },
+  };
+
+  // ================================================================ SECURITY LEVELS
+  SC.levels = {
+    head: 'Security levels {compared}',
+    draw(c, S) {
+      const t = S.t;
+      const k = cur(S, 3);
+      const a0 = S.at(0, 0.6);
+      const rows = [
+        ['112', '3DES (3-key)', '2048', '224', 'SHA-224'],
+        ['128', 'AES-128', '3072', '256: P-256, X25519', 'SHA-256'],
+        ['192', 'AES-192', '7680', '384: P-384', 'SHA-384'],
+        ['256', 'AES-256', '15360', '512+: P-521', 'SHA-512'],
+      ];
+      const colOn = (j) => k === 1 && j >= 1;
+      const tr = rows.map((r, i) => ({
+        cells: r,
+        hl: i === 1 ? S.col : null,
+        hlA: 0.08 + 0.06 * S.pw(0, '128-bit security', 0.5),
+        glow: 0,
+        a: S.at(0.2 + i * 0.15, 0.5),
+        cellCols: r.map((_, j) => (colOn(j) && i !== 1 ? C.gold : C.ink)),
+        w: i === 1 ? 800 : 600,
+      }));
+      E.table(c, 110, 230, [{ w: 200, al: 'center' }, { w: 320 }, { w: 300, al: 'center' }, { w: 440 }, { w: 300 }], tr,
+        { header: ['SECURITY BITS', 'SYMMETRIC KEY', 'RSA / DH (bits)', 'ELLIPTIC CURVE (bits)', 'HASH (collisions)'], rh: 64, size: 26, a: a0 });
+      E.txt(c, 'NIST SP 800-57 Part 1', 1770, 580, { size: 17, w: 600, col: C.faint, al: 'right', a: a0 });
+      // beat 0 notes
+      const n0 = S.pw(1, 'Lectures 3 and 11', 0.5, 0, back);
+      card(c, 520, 700, 760, 130, 'LECTURE 3: HASHES', 'collisions: half the output (birthday bound)', C.gold, n0 * (k === 1 ? 1 : 0.45), { size: 23 });
+      const n1 = S.pw(1, 'a 256-bit curve', 0.5, 0, back);
+      card(c, 1380, 700, 760, 130, 'LECTURE 11: RSA / DH vs CURVES', 'integers have special attacks; curves only ~√n', C.gold, n1 * (k === 1 ? 1 : 0.45), { size: 23 });
+      // beat 2: the weakest link
+      const p2 = S.p(2, 0.6);
+      if (p2 > 0) {
+        const Y = 830;
+        const g = S.pw(2, 'weakest part', 0.6, 0, back);
+        pop(c, 560, Y, g, (a) => cell(c, -240, -34, 480, 68, 'AES-256 data key: 256', C.mint, a, { size: 22 }));
+        pop(c, 1100, Y, S.pw(2, 'R S A 2048', 0.6, 0, back), (a) => cell(c, -230, -34, 460, 68, 'wrapped by RSA-2048: 112', C.red, a, { size: 22, glow: 0.6 }));
+        E.txt(c, '=  112 bits', 1380, Y, { size: 32, w: 800, mono: true, col: C.red, a: S.pw(2, 'gives 112', 0.5) });
+      }
+      void t;
+    },
+  };
+
+  // ================================================================ IN PRACTICE
+  SC.meet = {
+    head: "Where you'll {meet} it",
+    draw(c, S) {
+      const t = S.t;
+      const items = [
+        ['📄', 'For one recipient', 'a file, a secret, or a form field only one backend service can open', 0, 'encrypt a file', C.cyan],
+        ['☁️', 'Cloud storage', 'envelope encryption: data keys wrapped by a KMS master key', 0, 'envelope encryption', C.pink],
+        ['✉️', 'PGP and S/MIME', 'email: one session key, wrapped for each recipient', 1, 'P G P', C.gold],
+        ['🧩', 'HPKE inside protocols', 'MLS group messaging, Oblivious HTTP, TLS Encrypted Client Hello', 1, 'H P K E sits', C.mint],
+      ];
+      items.forEach((it, i) => {
+        const p = S.pw(it[3], it[4], 0.6, 0, back);
+        if (p <= 0) return;
+        const x = 110 + i * 432, y = 250;
+        c.save(); c.translate(x + 200, y + 280); c.scale(0.8 + 0.2 * p, 0.8 + 0.2 * p);
+        E.panel(c, -200, -280, 400, 560, { tint: it[5], glow: it[5], glowA: 0.4, a: clamp(p), r: 22 });
+        E.emoji(c, it[0], 0, -180, 64, clamp(p));
+        E.txt(c, it[1], 0, -90, { size: 27, w: 800, al: 'center', a: clamp(p), col: it[5] });
+        E.para(c, it[2], -170, -40, 340, { size: 25, w: 600, col: C.dim, a: clamp(p), lh: 1.4 });
+        const u = ((t + i * 0.7) % 3) / 3;
+        E.ring(c, 0, 190, 34, it[5], 2.5, clamp(p) * (0.5 + 0.5 * Math.sin(u * Math.PI * 2)));
+        E.emoji(c, '🔑', 0, 190, 30, clamp(p));
+        c.restore();
       });
     },
   };
 
   // ================================================================ RECAP
   SC.recap = {
-    head: 'Recap',
+    head: '{Recap}',
     draw(c, S) {
       const t = S.t;
+      hexRain(c, t, { a: 0.35, n: 22 });
       const items = [
-        [0, 'Private key signs', 'SIGN', 'private key signs, public key verifies: anyone checks, only the holder signs', C.cyan],
-        [1, 'Prefer Ed25519', 'CHOOSE', 'Ed25519 first; never reuse an ECDSA nonce; set PSSParameterSpec explicitly', C.pink],
-        [2, 'fix the algorithm', 'JWT', 'pin alg and key server-side; verify before trusting any claim', C.violet],
+        ['🧩', 'KEM / DEM', 'public-key crypto carries a fresh key; an AEAD carries the data', C.orange, 'carries a fresh key'],
+        ['📮', 'HPKE', 'X25519 + HKDF + AEAD, from a library; 48 bytes of overhead', C.gold, 'Prefer H P K E'],
+        ['📄', 'Key formats', 'PEM = Base64 of DER; SPKI for public, PKCS #8 for private keys', C.violet, 'know your key formats'],
+        ['❓', 'No sender proof', 'anyone can encrypt to a public key: decrypting proves nothing about who sent it', C.pink, 'remember'],
       ];
       items.forEach((it, i) => {
-        const p = S.pw(it[0], it[1], 0.6);
+        const p = back(clamp((t - S.w(0, it[4]) - 0.1) / 0.6));
         if (p <= 0) return;
-        const y = 250 + i * 150;
-        E.panel(c, 110 + (1 - ease.out(p)) * 50, y, 1700, 116, { tint: it[4], glow: it[4], glowA: 0.4 * p, a: p, r: 30 });
-        E.txt(c, it[2], 150, y + 58, { size: 24, w: 800, col: it[4], ls: 3, a: p });
-        E.txt(c, it[3], 330, y + 58, { size: 28, w: 700, a: p });
+        const y = 222 + i * 150;
+        c.save(); c.translate(960, y + 65); c.scale(0.85 + 0.15 * p, 0.85 + 0.15 * p);
+        E.panel(c, -820, -64, 1640, 128, { tint: it[3], glow: it[3], glowA: 0.5, a: clamp(p), r: 22 });
+        E.emoji(c, it[0], -740, 0, 56, clamp(p));
+        E.txt(c, it[1], -660, -24, { size: 23, w: 800, col: it[3], ls: 3, a: clamp(p) });
+        E.txt(c, it[2], -660, 20, { size: 28, w: 700, a: clamp(p) });
+        c.restore();
       });
-      const pe = S.pw(2, "That's digital signatures", 0.8);
-      E.txt(c, 'Digital Signatures', E.W / 2, 790, { size: 56, w: 800, al: 'center', grad: [C.cyan, C.mint, C.gold], a: pe, glow: 20 });
+      const fin = S.at(S.dur - 2.6, 0.8);
+      E.txt(c, 'Cryptography for Programmers  ·  Lecture 13  ·  Hybrid Encryption', E.W / 2, 860, { size: 24, w: 600, al: 'center', col: C.dim, a: fin, ls: 2 });
     },
   };
 })();

@@ -1,85 +1,99 @@
-<!-- Lecture 22: Blockchain & Cryptocurrency -->
-# The Chain
-## Hash-Linked Blocks
-- A blockchain is an **append-only log** copied by many nodes; each block's header contains the **hash of the previous header**
-- Change any old block and its hash changes, so the next block's "previous hash" no longer matches; repairing that link changes the next block's hash, and so on up to the newest block: tampering is **evident**
-- The transactions in a block are summarised by a **Merkle root** in the header (Lecture 3): a light client checks that its transaction is included with log₂(n) sibling hashes
-- Bitcoin hashes headers and Merkle nodes with **double SHA-256** (SHA-256 of SHA-256)
-| Header field (Bitcoin) | Purpose |
+<!-- Lecture 22: Payments & Banking Crypto -->
+# Cards and Chips
+## Card Data and PCI DSS Scope
+- **PCI DSS** (from the PCI Security Standards Council, set up by the card brands) applies to every system that **stores, processes or transmits** card data, and to the systems connected to them: that set is your **scope**
+- The **PAN** (primary account number, the long card number) is the core of cardholder data; when stored it must be **unreadable**: strong encryption with managed keys, truncation, a token, or a **keyed** hash
+- **Sensitive authentication data** (full track or chip data, the CVV2 on the back, PINs and PIN blocks) must **not be stored after authorisation, even encrypted**
+- A plain hash of a PAN is weak: the first digits (the issuer range) and the **Luhn** check digit are known, so the few unknown digits can be guessed (Lecture 3, Lecture 10)
+- The cheapest scope reduction is not touching card data at all: a provider's hosted payment page or fields, and **tokens** in your own systems
+| Data | May you store it after authorisation? |
 |---|---|
-| Previous block hash | Links the chain |
-| Merkle root | Commits to every transaction in the block |
-| Time, target | When, and how hard the puzzle is |
-| Nonce | The counter miners change |
+| PAN | Yes, but only rendered unreadable |
+| Cardholder name, expiry date | Yes, protected along with the PAN |
+| Full track / chip data, CVV2 | **No** |
+| PIN, PIN block | **No** |
 
-## Proof of Work
-- **Mining:** try nonce after nonce until **hash(header) < target**; the only known method is guessing, like a preimage search (Lecture 3)
-- Each try succeeds with probability **target / 2^256**, so the expected number of hashes is **2^256 / target**: k leading zero bits cost about **2^k** hashes
-- Checking takes **one hash**; the network adjusts the target (Bitcoin: every 2016 blocks, aiming for about 10 minutes per block)
-- Rewriting history means **redoing the work** of every later block and overtaking the honest miners, so an attacker needs most of the hash power (a "51% attack")
-- **Proof of stake** (Ethereum since 2022) replaces work with validators who lock up coins and sign blocks, and lose part of that stake if caught signing conflicting blocks
-| Leading zero bits | Expected hashes |
-|---|---|
-| 16 | 2^16 ≈ 65,000 (a laptop: instant) |
-| 32 | 2^32 ≈ 4.3 billion |
-| Bitcoin today | well over 2^70 per block: the whole network's specialised hardware needs about 10 minutes |
-
-# Keys and Addresses
-## Signatures Authorize Spending
-- A coin is locked to a **public key**; spending it needs a **signature** from the matching private key over the new transaction (Lecture 13)
-- Bitcoin and Ethereum use **ECDSA on the curve secp256k1** (Lecture 14); Bitcoin's Taproot upgrade added **Schnorr signatures** (BIP 340): 64 bytes, 32-byte keys, and keys can be combined (MuSig2) so a group signs as one key
-- There's no password reset: **whoever holds the private key owns the coins**, and a confirmed transfer can't be reversed
-- Every signature stays **public forever**, so scanners search the chain for repeated ECDSA `r` values; a reused or biased nonce has emptied real wallets (Lecture 13)
-- Java: stock OpenJDK 21's SunEC no longer offers `secp256k1`; wallet code uses Bouncy Castle or the C library libsecp256k1
-
-## Addresses Are Hashes of Public Keys
-| Chain | Address is | Encoding |
+## EMV Chips: The ARQC Cryptogram
+- The magnetic stripe holds **static** data (PAN, expiry, a static check value): skim it once and you can **clone** the card
+- An **EMV chip** holds a **secret key unique to the card** (the issuer derives it from an issuer master key and the PAN) in tamper-resistant hardware; it never leaves the chip
+- For each purchase the card derives a **session key** from its key and its **transaction counter**, then computes the **ARQC** (authorisation request cryptogram): a **MAC** (Lecture 5) over the amount, currency, date, the counter and a terminal **unpredictable number**
+- The issuer's HSM re-derives the key, checks the ARQC, and returns an **ARPC** (authorisation response cryptogram) that the card checks, so the card knows the answer came from its issuer
+- Replaying an old cryptogram fails (new counter, new number), and copying the readable data doesn't copy the key; many cards also carry an **RSA** key and certificate (Lecture 14, Lecture 16) so terminals can check them offline
+| | Magnetic stripe | EMV chip (contact or contactless) |
 |---|---|---|
-| **Bitcoin** (classic) | **RIPEMD-160(SHA-256(public key))**, 20 bytes ("hash160") | Base58Check (`1…`) or Bech32 (`bc1…`), both with a checksum |
-| **Ethereum** | **last 20 bytes of Keccak-256**(64-byte public key x‖y) | Hex `0x…`, with an optional mixed-case checksum (EIP-55) |
-- A short address is easier to share, and with classic Bitcoin addresses the public key itself only appears when the coins are spent
-- **Keccak-256 ≠ SHA3-256:** Ethereum adopted Keccak before NIST finalised SHA-3, and FIPS 202 changed the padding, so the outputs differ
-- Empty input: SHA3-256 = `a7ffc6f8…`, Keccak-256 = `c5d24601…`; `MessageDigest.getInstance("SHA3-256")` gives **wrong** Ethereum addresses
-- JDK 21 has neither RIPEMD-160 nor Keccak-256: use Bouncy Castle (`RIPEMD160Digest`, `KeccakDigest(256)`)
+| What it sends | The same data every time | A fresh cryptogram per transaction |
+| Cloning | Copy the stripe | Needs the key inside the chip |
+| Replay | Works | Fails: counter and unpredictable number change |
 
-# Wallets
-## BIP39 Seed Phrases
-- Generate **128–256 bits** of entropy with `SecureRandom`, append a short checksum (the first bits of its SHA-256), and split into **11-bit** chunks, each a word from a 2048-word list
-- 12 words = 128 bits + 4 checksum bits; 24 words = 256 + 8. The checksum catches a mistyped word
-- **Seed = PBKDF2-HMAC-SHA512**(password = the words, salt = `"mnemonic"` + optional passphrase, **2048** iterations, 64 bytes) (Lecture 10)
-- 2048 rounds is light by Lecture 10's standards: the security comes from the **128+ random bits**, not the stretching. A different passphrase silently gives a **different wallet**
-- Java: `SecretKeyFactory.getInstance("PBKDF2WithHmacSHA512")` with `new PBEKeySpec(words, salt, 2048, 512)` (NFKD-normalise both strings); check against the official test vectors
-
-## BIP32 Hierarchical Derivation
-- **Master key:** `HMAC-SHA512(key = "Bitcoin seed", seed)`; the left 32 bytes are the master private key, the right 32 bytes the **chain code**
-- **Child keys:** HMAC-SHA512 keyed by the parent's chain code over the parent key and an index; one seed gives a whole tree of keys (paths like `m/44'/0'/0'/0/0`)
-- **Normal** children can be derived from the parent **public** key (an `xpub`): a server can make fresh receiving addresses without any private key
-- **Hardened** children (`'`, index ≥ 2^31) need the parent private key; use them at the top levels, because a leaked normal child private key plus the parent `xpub` reveals the parent private key
-- One backup (the seed phrase) recovers every key, which also means one leak exposes them all
-
-## Custody
-| Approach | How it works | Main risk |
-|---|---|---|
-| Hot wallet | Keys on an online server or phone | Malware, server compromise |
-| **Hardware wallet** | Key stays in a small device that signs inside and shows the transaction on its own screen | Losing the device and the seed backup |
-| **Multisig** | The chain itself requires m of n signatures (e.g. 2-of-3) | More complex setup; visible on-chain |
-| **Threshold signing** | Parties hold key **shares** and jointly make one ordinary signature (e.g. FROST for Schnorr); no one ever holds the whole key | Complex protocols; implementation bugs |
-- Nonce-reuse thefts are a custody failure too: in 2013 a flaw in Android's random generator gave some Bitcoin wallet apps repeated ECDSA nonces, and coins were stolen
-- Back up the seed **offline**; never type it into a website or store it in plain cloud notes
-
-# What It Gives
-## What a Blockchain Gives and Doesn't
-| Gives | Doesn't give |
+# PINs
+## ISO 9564 PIN Blocks
+- A PIN never travels alone: it's packed into a **PIN block**, which is encrypted at once
+- **Format 0** (8 bytes, one DES block): PIN field = `0`, PIN length, PIN digits, then `F` fill; PAN field = `0000` + the **rightmost 12 PAN digits, excluding the check digit**; PIN block = PIN field **XOR** PAN field
+- Worked example, PIN `1234`, PAN `43219876543210987`: the 12 digits are `987654321098`
+- Format 0 is **deterministic**: the same PIN and PAN under the same key give the same encrypted block; format 3 uses random fill, and **format 4** is a 16-byte block for **AES** with random fill, combining the PIN and PAN fields through two AES encryptions
+| Field | Hex digits |
 |---|---|
-| **Tamper evidence** through hash links, made costly to rewrite by work (or stake) | **Privacy**: every transaction is public; addresses are **pseudonymous**, and chain analysis links them |
-| Agreement on one history among parties who don't trust one operator | **Truth** of the data put in ("garbage in, forever") |
-| Anyone can verify signatures and work | Recovery of lost keys or reversal of mistaken transfers |
-| Censorship resistance (to a degree) | Speed or cheap storage: every node keeps everything |
-- Finality under proof of work is **probabilistic**: wait for several blocks on top before treating a payment as final
-- If one organisation runs the system anyway, a **signed, Merkle-tree append-only log** (like Certificate Transparency) usually gives the same tamper evidence far more cheaply
+| PIN field | `04 12 34 FF FF FF FF FF` |
+| PAN field | `00 00 98 76 54 32 10 98` |
+| XOR = PIN block | `04 12 AC 89 AB CD EF 67` |
+
+## PIN Pads, HSMs and PIN Translation
+- A **hardware security module (HSM)** is a tamper-resistant box that holds keys and runs crypto **inside**; keys stored outside it are encrypted under its master key
+- The PIN pad builds and encrypts the PIN block **inside its secure hardware**, before anything leaves it; from then on it's only ever **decrypted inside an HSM**
+- Each hop has its own key: the acquirer's HSM **translates** the block (decrypt under the terminal key, re-encrypt under a key shared with the card network) in one command, so the PIN never appears in memory, logs or databases
+- The issuer's HSM **verifies** the PIN and returns yes or no; payment HSM commands are built so that clear PINs don't come out
+| Hop | The PIN block is encrypted under |
+|---|---|
+| PIN pad → acquirer | The terminal's key (often a DUKPT key) |
+| Acquirer → card network | A zone PIN key shared by the two |
+| Network → issuer | Another zone PIN key; the issuer's HSM verifies |
+
+# Payment Keys
+## DUKPT: A Fresh Key per Transaction
+- **DUKPT** (derived unique key per transaction, ANSI X9.24): the processor's HSM holds a **base derivation key (BDK)**; each terminal is injected with an **initial key** derived from the BDK and its serial number, **never the BDK itself**
+- For every transaction the terminal derives a **new key** by one-way steps from its current state, and **erases** the keys it has used
+- It sends a **key serial number** (its serial plus a transaction counter) in the clear; the host derives the same key from BDK + serial number
+- A stolen terminal reveals **neither past transaction keys nor the BDK**; one terminal's keys say nothing about another's
+- The classic version uses 3DES (X9.24-1); an AES version exists (X9.24-3); the real algorithm derives keys along a tree of counter bits, not a simple chain like the lecture's toy
+| Holder | Holds | Can derive |
+|---|---|---|
+| Host HSM | The BDK | Any terminal's key for any counter |
+| Terminal | Its current key state only | Future keys, not past ones |
+| Eavesdropper | The key serial number | Nothing |
+
+## Key Blocks, Components and Dual Control
+- **Key blocks** (ASC X9 **TR-31**): a key is exported as a header (key **usage**, algorithm, mode of use, exportability) + the encrypted key + a **MAC over both**, under a key-block protection key
+- The MAC **binds** the key to its use: an old-style bare wrapped key could be imported as the wrong type (say a PIN key as a data-decryption key) and then misused; PCI PIN now requires key blocks
+- Keys are typed into a new HSM as **components**: key = C₁ ⊕ C₂ ⊕ C₃, each held by a different custodian; one component alone reveals nothing (like the one-time pad, Lecture 1)
+- **Split knowledge** (nobody knows the whole key) and **dual control** (no one person can do the operation alone)
+- A **key check value** (for 3DES, encrypt a zero block and keep the first 6 hex digits) lets custodians confirm the right key loaded without revealing it
+
+## Why 3DES Lasted, and the Move to AES
+- A format 0 PIN block is **8 bytes**, exactly one DES block; DES and then 3DES (often two-key) were built into cards, PIN pads, HSMs and message formats for decades
+- The **64-bit block** limit from Lecture 7 matters most for large volumes under one key; payment messages are short and keys change often (DUKPT), which kept 3DES workable for longer
+- But every key size and block-size margin is shrinking, so the standards now have AES versions: **format 4** PIN blocks, **AES DUKPT**, AES key blocks, and AES-based EMV cryptograms
+- Migration is slow because **every device in the chain** (cards, terminals, HSMs, networks) must support the new algorithm before the old one can go
+| | Classic | AES-era |
+|---|---|---|
+| PIN block | ISO 9564 format 0 (8 bytes) | Format 4 (16 bytes) |
+| Terminal keys | 3DES DUKPT (X9.24-1) | AES DUKPT (X9.24-3) |
+| Key exchange | 3DES key blocks | AES key blocks |
+
+# Paying Online
+## Tokens and 3-D Secure
+- **Vault tokens:** your payment provider (or your own token service) swaps the PAN for a random token and keeps the mapping in a guarded vault; your systems store only the token, which is useless anywhere else
+- **Network tokens:** the card network issues a token that replaces the PAN **through the whole payment chain**, limited to one merchant or one device, with a **per-transaction cryptogram**; phone wallets and contactless phones pay with these
+- **3-D Secure** (EMV 3DS) authenticates the cardholder **online**: the merchant sends transaction and device data to the issuer, which approves silently (frictionless) or asks for a **challenge** (a code, the banking app)
+- A successful 3DS check yields an **authentication value** from the issuer's side that rides along in the authorisation, and fraud liability usually moves to the issuer; Europe's strong customer authentication rules made it common
+| | Vault token | Network token |
+|---|---|---|
+| Issued by | Your provider or token service | The card network |
+| Valid | Only with that provider | Across the network, limited to a merchant or device |
+| Updates when the card is reissued | No | Yes, the network keeps it current |
 
 ## In Practice
-- **Crypto-wallet integrations:** derive receiving addresses from an `xpub` on the server, keep signing keys in hardware or a threshold service, and check every hash and encoding against test vectors
-- **"Blockchain" proposals:** ask who must be prevented from rewriting what; a signed append-only log often suffices
-- **Key-custody design:** seed backups, hardware wallets, multisig and threshold signing, and deterministic or well-tested nonces
-- **Code review:** SHA3-256 where Keccak-256 is needed, `new Random()` for wallet entropy, a missing `"mnemonic"` salt prefix, and treating addresses as anonymous
+- **Payment integrations:** hosted fields and provider SDKs keep the PAN off your servers; store the provider's token, never the CVV2
+- **PCI audits:** scope diagrams, "where could a PAN be logged?", key custodians, dual control and key-block requirements
+- **Test cards:** test PANs pass the Luhn check but aren't real accounts; EMV test cards use **test keys**, so their cryptograms verify only against test hosts
+- **Terminal and in-person payments:** DUKPT key injection, key serial numbers in your logs, PIN pads certified so PINs never reach your app
+- **Code review:** look for PANs in logs, unkeyed hashes of PANs, stored CVV2s, and a PIN block decrypted in application code

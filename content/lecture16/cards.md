@@ -1,102 +1,93 @@
-<!-- Lecture 16: How SSH Works -->
-# The Protocol
-## Three Layers and Channels
-- SSH (RFC 4251–4254) gives you a **remote shell**, file copies (`scp`, `sftp`) and tunnels over **one encrypted TCP connection**, usually to port 22
-- It stacks **three layers**: each one runs inside the one below it
-- The client and the server first swap version strings, then a **KEXINIT** list of algorithms each supports; for each slot, the client's first choice that the server also supports wins
-- **Port forwarding** is just more channels: `ssh -L 5432:db.internal:5432 bastion` carries your local port 5432 to the bastion, which connects on to `db.internal:5432`; `-R` forwards a server port back to you; `-D 1080` is a local SOCKS proxy
-- Only the SSH leg is encrypted: from the bastion to `db.internal` the traffic is whatever the application uses; servers can switch forwarding off (`AllowTcpForwarding no`)
-| Layer | RFC | Job | Built from |
-|---|---|---|---|
-| **Transport** | 4253 | Key exchange, **server authentication** with the host key, then encryption and integrity for every packet | Ephemeral DH (Lecture 11), a signature (Lecture 13), AEAD (Lecture 9) or encrypt-then-MAC (Lecture 5) |
-| **User authentication** | 4252 | Proves **who the user is**: password, public key, or other methods | Signatures, inside the encrypted transport |
-| **Connection** | 4254 | Multiplexes **channels**: shells, commands, `sftp`, port forwarding | Flow-controlled streams over the one connection |
+<!-- Lecture 16: Certificates, PKI & TLS -->
+# Certificates
+## X.509 Certificates
+- Key exchange needs authentication (Lecture 11), and a signature only proves who holds a private key (Lecture 14); a **certificate** is a signed statement: "this **public key** belongs to **this name**"
+- The **issuer** (a CA) signs every field; change one byte and the signature check fails
+- Clients match the host name against the **SAN** list, not the subject's CN; a wildcard `*.example.com` covers `api.example.com`, but not `example.com` or `a.b.example.com`
+- A certificate is **public**: it holds no secret; the matching **private key** stays on the server
+| Field | Holds | Example |
+|---|---|---|
+| Subject | The owner | `CN=api.example.com` |
+| Subject Alternative Names (SAN) | Every name it's valid for | `DNS: api.example.com, www.example.com` |
+| Public key | The owner's key | EC P-256, RSA 2048+, Ed25519 |
+| Issuer | Who vouches for it | `CN=Demo Intermediate CA` |
+| Validity | Not before / not after | a window of weeks or months |
+| Extensions | Limits on its use | `CA: false`, key usage, `serverAuth` / `clientAuth` |
+| Signature | The issuer's signature over all of the above | ECDSA-SHA256, RSA-PSS |
 
-## The Key Exchange and the Session ID
-- A widely used key exchange is **`curve25519-sha256`** (RFC 8731): an ephemeral **X25519** exchange (Lecture 11) hashed with SHA-256; older servers use finite-field groups such as `diffie-hellman-group14-sha256`
-- The **exchange hash H** covers both version strings, both KEXINIT lists, the server's **host key**, both ephemeral public keys and the shared secret; the server **signs H** with its host private key
-- The first H becomes the **session ID**; the encryption and integrity keys for each direction are hashed from the shared secret, H and the session ID with a different letter per key
-- Ciphers in use today: `chacha20-poly1305@openssh.com`, `aes128-gcm@openssh.com` / `aes256-gcm@openssh.com`, or AES-CTR with an encrypt-then-MAC HMAC (`hmac-sha2-256-etm@openssh.com`)
-- Long connections **re-key** (a fresh exchange after enough data or time); the session ID stays the first H
+## Chains, Roots and CAs
+- The client holds a **trust store** of root certificates (from the OS, the browser, or the JDK's `cacerts`); roots are **self-signed** and kept offline
+- **Root → intermediate → leaf**: each certificate is signed by the next one up; the server sends its **leaf + intermediates** (the root is already on the client)
+- **Path validation:** every signature up to a trusted root, every date window, `CA: true` on each issuer (a leaf can't sign other certificates), key usage, and the **host name** in the leaf's SAN; one bad link and the handshake fails
+- A public CA issues only after **domain validation** (a token served over HTTP or a DNS record); **ACME** (as used by Let's Encrypt) automates issuing and renewal
+- The weak point: **any** trusted CA can issue for **any** name, so one careless or compromised CA can mint a valid certificate for your domain
+
+# Keeping Trust Honest
+## Revocation, Short Lifetimes and Certificate Transparency
+- A leaked private key means the certificate must die **before** its not-after date: **revocation**
+- Many clients **soft-fail** (carry on if no revocation answer arrives), so **short lifetimes** with automated renewal do much of the work
+- **Certificate Transparency** (CT): CAs submit every certificate to public **append-only logs** (Merkle trees of hashes, Lecture 3); major browsers reject certificates without proof of logging
+- CT doesn't block a mis-issued certificate; it makes it **visible**: domain owners **monitor** the logs for certificates they never requested
+| Mechanism | How it works | Weakness |
+|---|---|---|
+| **CRL** | The CA publishes a signed list of revoked serial numbers | Lists grow large; clients download them rarely |
+| **OCSP** | The client asks the CA about one certificate | Extra round trip; tells the CA which sites you visit; often soft-fails |
+| **OCSP stapling** | The server attaches a fresh, CA-signed OCSP answer to the handshake | Only helps if the server staples |
+| **Short lifetimes** | A leaked key is only useful until the certificate expires | Needs reliable automated renewal |
+| **CT logs** | Every issued certificate is public | Detects, doesn't prevent |
+
+# TLS 1.3
+## The TLS 1.3 Handshake
+- **One round trip** (RFC 8446), built from earlier lectures: ephemeral key exchange (Lecture 11), HKDF (Lecture 10), signatures (Lecture 14), HMAC (Lecture 5), AEAD (Lecture 9)
+- Everything after ServerHello is **encrypted**, including the certificate; the server name in ClientHello is still visible
+- **CertificateVerify** binds the certificate to **this** handshake: a man in the middle who swaps a key share can't produce a valid signature without the server's private key
+- TLS 1.3 removed RSA key transport and static DH (so **every** full handshake uses a fresh (EC)DHE key share and has forward secrecy; a resumption using only a pre-shared key adds none), CBC and RC4; only AEAD suites remain, and the three in common use (and in the JDK) are `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` and `TLS_CHACHA20_POLY1305_SHA256` (RFC 8446 also defines two rarely used AES-CCM suites)
 | Step | Message | What it does |
 |---|---|---|
-| 1 | Client → `KEX_ECDH_INIT` | The client's ephemeral X25519 public key |
-| 2 | Server → `KEX_ECDH_REPLY` | The server's **host key**, its ephemeral public key, and its **signature over H** |
-| 3 | Client checks | The signature verifies with the host key, **and** the host key is the right one for this server (`known_hosts`) |
-| 4 | Both → `NEWKEYS` | Switch to the derived keys; everything after this is encrypted |
+| 1 | ClientHello | Random value, cipher suites, server name, **key share** (an ephemeral X25519 public key) |
+| 2 | ServerHello | The server's key share; both sides compute the shared secret and derive handshake keys with HKDF |
+| 3 | Certificate | The server's chain; the client validates it (chain, dates, SAN) |
+| 4 | CertificateVerify | A signature with the certificate's private key over a hash of the handshake so far |
+| 5 | Finished (both sides) | An HMAC over the transcript: proves nothing was altered |
+| 6 | Application data | Encrypted with the AEAD under traffic keys from HKDF |
 
-# Trusting the Server
-## Host Keys, known_hosts and Trust on First Use
-- The signature over H only proves the server holds **some** private key; the client must also decide that this **host key** belongs to this server, the problem certificates solve in TLS (Lecture 15)
-- Plain SSH uses **trust on first use** (TOFU): on the first connect it shows the key's **fingerprint** and asks; if you say yes, it saves the key in `~/.ssh/known_hosts`
-- Later connects compare the key with `known_hosts`; a mismatch gives **"REMOTE HOST IDENTIFICATION HAS CHANGED!"** and the connection stops
-- That warning is either a **rebuilt server** or a **man in the middle**: check the new fingerprint through another channel (the console, the provider, the admin) before `ssh-keygen -R host` removes the old line
-- Never "fix" it with `StrictHostKeyChecking=no`: that turns off server authentication; in scripts, pre-load `known_hosts` instead (`accept-new` still trusts the first key blindly)
-| | SSH trust on first use | TLS with X.509 (Lecture 15) |
-|---|---|---|
-| Who vouches for the key | You, the first time you connect | A CA, through a chain to a root in your trust store |
-| First connection | Unprotected unless you check the fingerprint | Protected from the start |
-| Key changes | Loud warning on every client | A new certificate from the CA; clients don't notice |
-| Infrastructure | None | CAs, revocation, CT logs |
-
-## Fingerprints
-- A public-key line in `known_hosts`, `authorized_keys` or a `.pub` file is `type Base64(blob) comment`; the **blob** is length-prefixed fields: the key type, then the key itself (Ed25519: a 51-byte blob holding the 32-byte key)
-- The **fingerprint** is **SHA-256 of the decoded blob**, written as `SHA256:` + unpadded Base64 (43 characters); old tools showed MD5 as colon-separated hex
-- `ssh-keygen -lf key.pub` prints it; the server's console or provider shows the same value, so compare it on first connect or after a warning
-- Java: `Base64.getDecoder().decode(parts[1])`, `MessageDigest.getInstance("SHA-256").digest(blob)`, then `Base64.getEncoder().withoutPadding()`
-- Hash the **decoded blob**, not the Base64 text or the whole line; with padding left on, the string won't match
-
-# Logging In
-## Password and Public-Key Login
-- User authentication runs **inside** the encrypted transport, after the server has been authenticated
-- **Password:** the password travels encrypted, but the server **sees it**: accept a fake host key once and the attacker gets the password itself
-- **Public key:** the server lists allowed keys in `~/.ssh/authorized_keys`; the client **signs** data that includes the **session ID**, the user name and the public key, and the server verifies it
-- The session ID depends on both ephemeral keys, so a signature is valid for **this connection only**: a man in the middle runs a different session and can't replay it, and the server never learns a secret
-- Generate keys with `ssh-keygen -t ed25519`; protect the private key file with a **passphrase** (encrypted with a slow KDF, Lecture 10); servers often disable passwords with `PasswordAuthentication no`
-
-## The Agent, Agent Forwarding and ProxyJump
-- **`ssh-agent`** holds decrypted private keys in memory and **signs on request** through a local socket (`SSH_AUTH_SOCK`); the keys never leave it, and you type the passphrase once
-- **Agent forwarding** (`ssh -A`, `ForwardAgent yes`) gives the remote host a socket to **your** agent: while you're connected, anyone with root there can make it sign logins **as you** to other servers (they can't copy the key, but they don't need to)
-- **ProxyJump** (`ssh -J bastion target`) is the safer way through a bastion: the client tunnels a **separate end-to-end SSH session** to the target through the bastion, which only relays encrypted bytes and holds none of your keys
-- If you must forward, use `ssh-add -c` (confirm every use) and a key that only opens the servers you need
-| Way through a bastion | What the bastion can do |
+## Mutual TLS and Pinning
+- **mTLS:** the server also sends a **CertificateRequest**; the client answers with its own Certificate + CertificateVerify, so **both** sides prove who they are
+- Typical for **service-to-service** calls: a **private CA** (often run by a service mesh) issues short-lived certificates naming each service; the server must **require** a client certificate and check which service it names
+- **Pinning:** the client accepts only known public keys, usually the **SHA-256 of the public key (SPKI)**, whatever CA signed the certificate
+- Browsers dropped pinning for websites because sites locked their own users out; if you pin (in a mobile app you control), pin **public keys**, ship a **backup pin**, and plan the rotation
+| Pinning | |
 |---|---|
-| Copy your private key to it | Steal it: never do this |
-| Agent forwarding (`-A`) | Use your agent while you're connected |
-| **ProxyJump** (`-J`) | Relay ciphertext only |
+| **Pro** | A mis-issued certificate from another CA (or a CA installed on the device) is rejected |
+| **Con** | Rotating the key without shipping a new pin locks every client out |
+| **Con** | Old app versions keep the old pins for years |
+| **Usually better** | Default validation + CT monitoring + short-lived certificates |
 
-# Certificates
-## SSH Certificates
-- At scale, TOFU and copying keys into `authorized_keys` on every server break down; OpenSSH has its own **certificates** (a simpler format than X.509)
-- An **SSH CA** is just a key pair: `ssh-keygen -s ca_key -I alice -n alice,deploy -V +8h id_ed25519.pub` signs a **user** key; add `-h` to sign a **host** key
-- A certificate holds the key, a **key ID**, the **principals** (allowed user names or host names), a **validity window**, and options such as `force-command` or `source-address`
-- Servers trust user certificates with `TrustedUserCAKeys` in `sshd_config`; clients trust host certificates with a `@cert-authority *.example.com ssh-ed25519 AAAA…` line in `known_hosts`, which ends TOFU prompts for those hosts
-- There are **no chains**: one CA signs each certificate directly; **short lifetimes** (hours) do most of the revocation work, and `RevokedKeys` blocks specific keys
-| | Plain keys | SSH certificates |
-|---|---|---|
-| Server trusts a user | One `authorized_keys` line per user per server | One CA key in `sshd_config` |
-| Client trusts a server | TOFU per host | One `@cert-authority` line |
-| Removing access | Edit every server | Let it expire, or revoke it |
+# TLS in Java
+## TLS in Java
+- Public sites: `HttpClient.newHttpClient()` already uses the JDK trust store (`cacerts`), validates the chain and **checks the host name**; don't change it
+- **Read a certificate:** `CertificateFactory.getInstance("X.509").generateCertificate(in)` → `X509Certificate` (`getSubjectX500Principal()`, `getSubjectAlternativeNames()`, `getNotAfter()`, `checkValidity()`)
+- **Private CA:** `keytool -importcert -alias root -file ca.pem -keystore truststore.p12`, then `KeyStore.getInstance("PKCS12")` → `TrustManagerFactory` → `SSLContext.getInstance("TLSv1.3")` → `HttpClient.newBuilder().sslContext(ctx)`
+- **mTLS client:** add `KeyManagerFactory.init(clientKeyStore, password)` and pass `kmf.getKeyManagers()` to `ctx.init`; an mTLS server calls `setNeedClientAuth(true)` (`setWantClientAuth` makes the certificate optional)
+- **Raw `SSLSocket` / `SSLEngine`:** no host-name check unless you call `setEndpointIdentificationAlgorithm("HTTPS")` on its `SSLParameters`
 
-# Key Types
-## Key Types: Ed25519, rsa-sha2-256 and the End of ssh-rsa
-- **`ssh-ed25519`** (Lecture 13): small keys, fast, derived nonces; the usual choice for new user and host keys
-- `ecdsa-sha2-nistp256` works but needs a good random nonce for every signature (Lecture 13); `ssh-dss` (DSA) is gone
-- RSA keys stay usable with the **`rsa-sha2-256`** / **`rsa-sha2-512`** signature algorithms (RFC 8332); the key line in `authorized_keys` still says `ssh-rsa`, because that names the **key format**
-- The **`ssh-rsa` signature algorithm** means RSA over **SHA-1**; once SHA-1 collisions became practical (Lecture 3), OpenSSH disabled it by default (in 2021), so old clients and servers that only speak it fail to connect
-- An error like "no matching host key type found" usually means one side only offers `ssh-rsa`; **upgrade** that side rather than re-enabling SHA-1
-| Name you'll see | What it is | Use it? |
+## Classic TLS Bugs
+- Most TLS bugs **switch a check off** to make an error go away; the connection stays encrypted, but possibly **to an attacker**
+- Encryption without authentication only stops eavesdroppers (Lecture 11): a man in the middle just runs two handshakes
+- "Only for tests" switches leak into production: keep test certificates in a test trust store instead
+| Bug | What happens | Fix |
 |---|---|---|
-| `ssh-ed25519` | Ed25519 key and signature | **Yes**, the default |
-| `rsa-sha2-256`, `rsa-sha2-512` | RSA key, SHA-2 signature | Yes, for RSA keys (3072 bits for new ones) |
-| `ecdsa-sha2-nistp256` | ECDSA P-256 | Acceptable |
-| `ssh-rsa` (as a signature algorithm) | RSA with SHA-1 | No: disabled by default |
-| `ssh-dss` | DSA | No: removed |
+| Trust-all `X509TrustManager` (empty `checkServerTrusted`) | Any certificate passes, even a self-signed one: a man in the middle reads everything | Import the private CA into a trust store; never disable checks |
+| `setHostnameVerifier((h, s) -> true)` | A valid certificate for **any** domain passes | Keep the default verifier; fix the certificate's SAN |
+| Raw `SSLSocket` without endpoint identification | Same: the chain is checked, the name isn't | `setEndpointIdentificationAlgorithm("HTTPS")`, or use `HttpClient` |
+| Server sends only the leaf | Some browsers fill in the missing intermediate; Java fails with "PKIX path building failed" | Configure the server with the full chain |
+| Expired certificate | "certificate expired" outage, often of an internal service | Automate renewal (ACME); alert on every not-after date weeks ahead |
+| Clock wrong on the client | Valid certificates look "not yet valid" or expired | Sync clocks (NTP) |
 
 # In Practice
 ## In Practice
-- **Git over SSH:** `git@host:org/repo.git`; the key you sign with picks your account, and the host's fingerprint is published by the hosting site so you can check it on first connect
-- **CI deploy keys:** a per-repository key (read-only unless you allow writes) stored as a CI secret, with the host key **pinned** in a pre-filled `known_hosts`, never `StrictHostKeyChecking=no`
-- **Bastion hosts:** `ProxyJump` instead of agent forwarding; short-lived SSH certificates from a CA instead of long-lived keys in `authorized_keys`
-- **Rotating host keys:** a rebuilt server gets new keys and every client warns; host certificates, or publishing the new fingerprints first, keep that from becoming a habit of clicking "yes"
-- **Code review:** look for `StrictHostKeyChecking=no`, `UserKnownHostsFile=/dev/null`, private keys committed to repositories or baked into images, `ForwardAgent yes` in shared configs, and re-enabled `ssh-rsa`
+- **HTTPS everywhere:** browsers, public APIs, every `HttpClient` call; certificates from ACME CAs such as Let's Encrypt, renewed automatically
+- **Service-to-service mTLS:** service meshes, private CAs, client certificates for partner APIs and internal admin endpoints
+- **Java trust stores:** `keytool`, PKCS #12 files, `-Djavax.net.ssl.trustStore=…`, and the errors `PKIX path building failed` and `No subject alternative DNS name matching … found`
+- **Operations:** "certificate expired" outages, CT monitoring alerts, certificate inventory and renewal dashboards
+- **Code review:** look for trust-all TrustManagers, host-name verifiers returning `true`, raw `SSLSocket`s without endpoint identification, and old protocols such as `TLSv1` in `SSLParameters`

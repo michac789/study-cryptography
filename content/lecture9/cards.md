@@ -1,9 +1,9 @@
 <!-- Lecture 9: Authenticated Encryption -->
 # AEAD Basics
 ## Encryption Needs Authentication
-- Encryption alone is **malleable** (Lectures 6 and 8): flip a CTR or ChaCha20 ciphertext bit and the same plaintext bit flips, with no error. A MAC (Lecture 5) detects changes but hides nothing; real systems need **both**, on every message
+- Encryption alone is **malleable** (Lectures 7 and 6): flip a CTR or ChaCha20 ciphertext bit and the same plaintext bit flips, with no error. A MAC (Lecture 5) detects changes but hides nothing; real systems need **both**, on every message
 - **Encrypt-then-MAC** (the older recipe): encrypt with key K₁, then HMAC the **IV ‖ ciphertext** with a separate key K₂; the receiver checks the tag (in constant time) **before** decrypting, so forged bytes never reach the decryptor
-- **MAC-then-encrypt** (old TLS CBC suites): the MAC sits *inside* the encryption, so the receiver must decrypt and **remove the padding before** it can even find the MAC. A padding error and a MAC error then differ (by message or by timing): that's Lecture 6's **padding oracle**. **Lucky 13** (2013) needed no error message at all: the MAC check takes slightly more or less time depending on how much padding was removed
+- **MAC-then-encrypt** (old TLS CBC suites): the MAC sits *inside* the encryption, so the receiver must decrypt and **remove the padding before** it can even find the MAC. A padding error and a MAC error then differ (by message or by timing): that's Lecture 7's **padding oracle**. **Lucky 13** (2013) needed no error message at all: the MAC check takes slightly more or less time depending on how much padding was removed
 - **Encrypt-and-MAC:** the MAC of the **plaintext** travels in the clear. A MAC is deterministic, so the same plaintext always gets the same tag, and an eavesdropper sees **which messages are equal**
 - Two keys, two steps and the right order are easy to get wrong: that's why one primitive should do it all
 | Order | What the receiver does first | What leaks |
@@ -23,7 +23,7 @@
 
 # GCM and ChaCha20-Poly1305
 ## AES-GCM: Counter Blocks and a One-Time Mask
-- **AES-GCM** (NIST SP 800-38D) = AES in **counter mode** (Lecture 6) for secrecy + **GHASH**, a polynomial MAC, for the tag
+- **AES-GCM** (NIST SP 800-38D) = AES in **counter mode** (Lecture 7) for secrecy + **GHASH**, a polynomial MAC, for the tag
 - **The counter block:** the 96-bit nonce ‖ a **32-bit counter**. Counter **1** is set aside for the tag; the data uses counters **2, 3, 4, …**
 - **Limit per message:** a 32-bit counter minus the 2 values not used for data gives (2³² − 2) blocks × 16 bytes = 68,719,476,704 bytes ≈ **64 GB**
 - **The tag** = GHASH(AAD, ciphertext) ⊕ **AES_K(nonce ‖ 1)**. That AES output is a **one-time mask**: a fresh nonce gives a fresh mask, which hides GHASH's value (like Poly1305's s in Lecture 5)
@@ -34,7 +34,7 @@
 - **The hash key** H = **AES_K(0¹²⁸)**, AES of an all-zero block: secret, and the same for every message under the key
 - **The coefficients:** the AAD, then the ciphertext (each zero-padded to 16-byte blocks), then a **length block** (the AAD's and the ciphertext's lengths in bits, 64 bits each)
 - **The value:** with blocks X₁ … Xₘ, GHASH = **X₁·Hᵐ ⊕ X₂·Hᵐ⁻¹ ⊕ … ⊕ Xₘ·H**: a polynomial evaluated at the secret point H, exactly the shape of Poly1305's c₁·rⁿ + … + cₙ·r
-- **The arithmetic** is in **GF(2¹²⁸)**: "plus" is XOR, and "times" is **multiplication of 128-bit blocks**, the same idea as Lecture 7's bytes as polynomials, but with 128 bits instead of 8 (reduced by x¹²⁸ + x⁷ + x² + x + 1)
+- **The arithmetic** is in **GF(2¹²⁸)**: "plus" is XOR, and "times" is **multiplication of 128-bit blocks**, the same idea as Lecture 8's bytes as polynomials, but with 128 bits instead of 8 (reduced by x¹²⁸ + x⁷ + x² + x + 1)
 - **Computed as a chain:** Y = 0, then for each block Y = (Y ⊕ Xᵢ)·H. One multiply per block, which CPUs speed up with carry-less multiply instructions
 | | Poly1305 (Lecture 5) | GHASH (in GCM) |
 |---|---|---|
@@ -44,7 +44,7 @@
 | Mask | s | AES_K(nonce ‖ 1) |
 
 ## ChaCha20-Poly1305: A Fresh Poly1305 Key per Message
-- **RFC 8439:** Lecture 8's ChaCha20 stream cipher + Lecture 5's Poly1305, with a **one-time key derived per message**
+- **RFC 8439:** Lecture 6's ChaCha20 stream cipher + Lecture 5's Poly1305, with a **one-time key derived per message**
 - **Key derivation:** run ChaCha20 with the key, the nonce and **block counter 0**; the **first 32 bytes** of that 64-byte block are the Poly1305 key (r = bytes 0–15, s = bytes 16–31); the other 32 are thrown away
 - **Encryption** uses block counters **1, 2, 3, …**; then Poly1305 covers **AAD ‖ pad ‖ ciphertext ‖ pad ‖ len(AAD) ‖ len(ciphertext)**: each pad is zeros up to a 16-byte boundary, each length 8 bytes, little-endian
 - Both AEADs are safe defaults; pick by platform speed, not by security
@@ -72,10 +72,10 @@
 
 # Nonces and Java
 ## A Nonce Is Unique per Key: the Numbers
-- **Never encrypt twice with the same (key, nonce)**. The nonce is public and stored next to the ciphertext; it must be **unique, not unpredictable** (Lecture 6)
+- **Never encrypt twice with the same (key, nonce)**. The nonce is public and stored next to the ciphertext; it must be **unique, not unpredictable** (Lecture 7)
 - **Random 96-bit nonces:** by the birthday bound (Lecture 3), the chance that n random values contain a repeat is about **n² / (2 · 2⁹⁶) = n² / 2⁹⁷**
 - **Worked:** n = 2³² gives 2⁶⁴ / 2⁹⁷ = **2⁻³³**, about 1 in 8.6 billion: that's why NIST SP 800-38D caps random nonces at **2³² messages per key**. At n = 2⁴⁸ the formula gives 2⁻¹: a repeat is likely (about 39%)
-- **Borderline at scale:** 2³² is only 5 days at 10,000 messages a second. So use **counter nonces** (if the counter survives restarts and isn't shared between servers), rotate the key before the limit, or **XChaCha20-Poly1305**, whose 192-bit nonce (Lecture 8) makes random nonces safe
+- **Borderline at scale:** 2³² is only 5 days at 10,000 messages a second. So use **counter nonces** (if the counter survives restarts and isn't shared between servers), rotate the key before the limit, or **XChaCha20-Poly1305**, whose 192-bit nonce (Lecture 6) makes random nonces safe
 | Nonce strategy | Pros | Risk |
 |---|---|---|
 | Random 12 bytes from `SecureRandom` | Stateless, easy | Birthday bound: ≤ 2³² messages per key |
@@ -84,7 +84,7 @@
 | Fixed or reused | — | **Breaks everything** |
 
 ## What Nonce Reuse Breaks
-- **Secrecy:** same key + nonce → **same keystream**: c₁ ⊕ c₂ = p₁ ⊕ p₂, Lecture 8's two-time pad; one known message reveals the other
+- **Secrecy:** same key + nonce → **same keystream**: c₁ ⊕ c₂ = p₁ ⊕ p₂, Lecture 6's two-time pad; one known message reveals the other
 - **GCM's mask cancels:** write Gᵢ(H) for message i's GHASH. Then tag₁ = G₁(H) ⊕ M and tag₂ = G₂(H) ⊕ M with the **same** mask M, so **tag₁ ⊕ tag₂ = G₁(H) ⊕ G₂(H)**: a polynomial equation in H whose coefficients (the AADs and ciphertexts) are public. Solving it gives a few candidates for H, then M = tag₁ ⊕ G₁(H), and **any tag can be forged**
 - **The mod-13 toy of Lecture 5, again:** tags 9 = 2r + s and 5 = 5r + s; subtracting cancels s and leaves 3r ≡ 9, so r = 3, s = 3. GCM is the same move, with H for r and the mask for s
 - **ChaCha20-Poly1305:** same nonce → same block 0 → the **same r and s** for two messages → exactly the Lecture 5 forgery
@@ -93,7 +93,7 @@
 
 # CBC-MAC and CMAC
 ## MACs From a Block Cipher: CBC-MAC and CMAC
-- **CBC-MAC:** run AES in CBC mode (Lecture 6) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
+- **CBC-MAC:** run AES in CBC mode (Lecture 7) with IV = 0 and keep only the **last block** as the tag: sᵢ = AES_K(sᵢ₋₁ ⊕ mᵢ). It is safe **only** when every message has the same fixed length
 - **The forgery:** from tags t₁, t₂ of one-block messages m₁, m₂, the two-block message **m₁ ‖ (m₂ ⊕ t₁)** gets tag **t₂**: after m₁ the chain holds t₁, and XORing t₁ in again cancels it. Also never use a random IV, or the encryption key, for CBC-MAC
 - **CMAC** (NIST SP 800-38B, RFC 4493) fixes it: two subkeys come from AES_K(0), and the **last block** is XORed with K₁ (if full) or K₂ (after padding with `80 00…`), so a published tag is never a state anyone can keep chaining from. 16-byte tag; not in JDK 21, Bouncy Castle has `CMac`
 - **AES-CCM** = CTR encryption + CBC-MAC over an input that **starts with the lengths**, which makes CBC-MAC safe: the AEAD in Wi-Fi WPA2 (CCMP) and Bluetooth LE. You'll meet CMAC in payment HSMs, smart cards and 4G/5G integrity checks

@@ -1,92 +1,93 @@
-<!-- Lecture 7: Inside AES -->
-# AES at a Glance
-## The State and the Rounds
-- Lecture 6 used AES as a black box: a **keyed permutation** of one 16-byte block, with an inverse. Here we open it
-- The 16 bytes form the **state**, a 4×4 grid filled **column by column**: byte i goes to row i mod 4, column i / 4 (rounded down)
-- First XOR **round key 0**; then every round runs **SubBytes → ShiftRows → MixColumns → AddRoundKey**, and the **last round skips MixColumns**
-- Why skip it: MixColumns is **linear** (it respects XOR: f(a ⊕ b) = f(a) ⊕ f(b)) and uses no key, so right before the final key XOR anyone could undo it (it adds no security there); leaving it out also lets decryption mirror encryption step for step
-- Why more rounds for longer keys: a 256-bit key promises 2²⁵⁶ work instead of 2¹²⁸, so the cipher needs a bigger **security margin**; the known shortcut attacks only break versions with fewer rounds
-| Key | Rounds | Round keys (16 bytes each) |
-|---|---|---|
-| AES-128 | **10** | 11 |
-| AES-192 | **12** | 13 |
-| AES-256 | **14** | 15 |
-![The AES round structure: AddRoundKey with round key 0, then rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, and a last round without MixColumns](diagrams/round-structure.svg)
+<!-- Lecture 7: Block Ciphers -->
+# Block Ciphers
+## Symmetric Encryption and Block Ciphers
+- **Symmetric**, as in Lecture 6: one shared secret key K encrypts and decrypts
+- A **block cipher** E(K, ·) turns one fixed-size block (AES: **16 bytes**) into another block of the same size; change one input bit and the whole output block changes
+- For each key it's a **fixed scrambling table** (a permutation): every input block has its own output block, so the table can be read backwards with **D(K, ·)**, and D(K, E(K, P)) = P
+- Without K the table looks random; with K both directions are fast. AES's table has 2¹²⁸ rows, so it's computed, never stored
+- **Block vs stream:** Lecture 6's stream ciphers XOR the data with a keystream; a block cipher scrambles whole blocks, and a **mode** says how to use it on longer data
+![A toy block cipher on 2-bit blocks: key K1 and key K2 each map the four blocks 00, 01, 10, 11 to the four outputs in a different order, and D follows the lines back](diagrams/keyed-permutation.svg)
 
-## Confusion and Diffusion
-- **Confusion** (Shannon): the link between key and ciphertext is tangled and **non-linear**, so you can't write AES as simple equations and solve for the key
-- **Diffusion:** every input bit affects **many output bits**; after **2 rounds** every output byte depends on every input byte
-- Together they give the avalanche effect of Lecture 3: flip one plaintext bit and about half the ciphertext bits flip
-- One round is weak on its own; 10 rounds, each with its own round key, make AES strong
-| Step | Linear? | Uses the key? | Job |
-|---|---|---|---|
-| **SubBytes** | **No**: the only non-linear step | No | Confusion |
-| **ShiftRows** | Yes | No | Moves bytes into other columns |
-| **MixColumns** | Yes | No | Mixes the 4 bytes of a column |
-| **AddRoundKey** | Yes (XOR) | **Yes** | Brings in the key |
-
-# Inside a Round
-## Bytes as Polynomials: GF(2⁸)
-- A byte's 8 bits are the **coefficients of a polynomial**: `0x57` = 0101 0111 = x⁶ + x⁴ + x² + x + 1 (bit k is the coefficient of xᵏ)
-- **Adding** two bytes adds coefficients mod 2 (1 + 1 = 0), which is just **XOR**: `57` ⊕ `83` = `d4`. These 256 values with this add and a matching multiply form the **field GF(2⁸)**: you can add, multiply and divide, because every non-zero byte has an inverse (which the S-box needs)
-- **xtime** = multiply by x (by `02`): shift left one bit; if bit 7 was set, the x⁸ term is reduced with the AES polynomial x⁸ + x⁴ + x³ + x + 1 (`0x11b`): drop bit 8 and **XOR `0x1b`**. So `57` → `ae` (no overflow), and `ae` → `5c` ⊕ `1b` = `47` (overflow)
-- **Any constant** is a sum of powers of 2: `13` = `10` ⊕ `02` ⊕ `01`, so `57` · `13` = `07` ⊕ `ae` ⊕ `57` = **`fe`** (FIPS 197's own example)
-| ×01 | ×02 | ×04 | ×08 | ×10 |
+## From DES to AES
+- **DES** (1970s): 64-bit blocks, a **56-bit key**; 2⁵⁶ keys at 10¹² keys a second take about **20 hours**, and by the late 1990s purpose-built hardware found DES keys in days
+- **Double DES** (encrypt with K₁, then with K₂) gains almost nothing, because of **meet-in-the-middle**: take one known pair (P, C), encrypt P under all 2⁵⁶ keys K₁ and store the middle values, then decrypt C under all 2⁵⁶ keys K₂ and look each result up. A match gives both keys after about 2 × 2⁵⁶ = 2⁵⁷ steps, not 2¹¹²
+- **3DES** runs DES three times (encrypt, decrypt, encrypt) with three keys (168 key bits); meet-in-the-middle still cuts that to about **112 bits** of security. It's slow and keeps **64-bit blocks**
+- **64-bit blocks wear out:** by the birthday bound (Lecture 3), two equal ciphertext blocks become likely after about 2³² blocks = 2³² × 8 bytes = **32 GB** under one key
+- **AES** (FIPS 197, 2001): **128-bit blocks**, 128/192/256-bit keys, hardware instructions in modern CPUs: **the default block cipher**
+| Cipher | Block | Key | Security | Status |
 |---|---|---|---|---|
-| `57` | `ae` | `47` | `8e` | `07` |
+| DES | 64 bits | 56 bits | 2⁵⁶: ≈ 20 hours at 10¹² keys/s | Broken |
+| 3DES | 64 bits | 168 bits | ≈ 112 bits (meet-in-the-middle) | Retired, legacy only |
+| **AES** | **128 bits** | **128 / 192 / 256 bits** | 2¹²⁸: ≈ 10¹⁹ years at 10¹² keys/s | **Use it** |
 
-## SubBytes: The S-Box
-- Every byte b is replaced by **S-box[b]**, a fixed 256-entry table, the same for all 16 bytes and all rounds
-- How the table is built: (1) take the **inverse** of b in GF(2⁸), the byte c with b · c = `01` (`00` has none and maps to `00`); (2) apply a fixed **affine map**: XOR the result with its rotations by 1, 2, 3 and 4 bits, then XOR `0x63`
-- Worked: `53` → inverse `ca` (`53` · `ca` = `01`) → affine map → **`ed`**; and `00` → `00` → **`63`**. In the printed table, row 5, column 3 holds `ed`
-- Inversion is very **non-linear**, which makes SubBytes the **only non-linear step**: without it, all of AES would be linear, and a few known plaintext–ciphertext pairs would give equations that reveal the key
-- The affine map breaks the inverse's neat algebra and leaves no fixed point: no byte maps to itself
+# ECB and CBC
+## Why a Mode? ECB and the Penguin
+- AES encrypts exactly 16 bytes; a **mode of operation** says how to encrypt a longer message with it
+- **ECB** (Electronic Codebook), the naive mode: cut the message into 16-byte blocks and encrypt each one **on its own**
+- **Equal plaintext blocks give equal ciphertext blocks:** encrypt a bitmap of the Linux penguin and the penguin is still visible; blocks can also be cut, swapped and replayed
+- **Never use ECB** for data; in the JDK, `Cipher.getInstance("AES")` means `AES/ECB/PKCS5Padding`
+![Four plaintext blocks YES NO YES YES: ECB gives three equal ciphertext blocks, CBC gives four different ones](diagrams/ecb-vs-cbc.svg)
 
-## ShiftRows: Moving Bytes Between Columns
-- Row r rotates **left by r** bytes: row 0 stays, row 1 moves 1, row 2 moves 2, row 3 moves 3
-- Effect: the 4 bytes of one column land in **4 different columns**, so the next MixColumns mixes bytes that started apart
-- Worked (FIPS 197, round 1): row 1 `ca 53 60 70` → `53 60 70 ca`; the new column 0 is `63 53 e0 8c`
-- Linear and keyless; **InvShiftRows** rotates right by r
-![The 4×4 state filled column by column, and ShiftRows rotating row r left by r](diagrams/shiftrows.svg)
+## CBC: Chaining Blocks, and the IV
+- **Encrypt:** XOR each plaintext block with the previous ciphertext block, then encrypt: **Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁)**, with the IV as C₀. **Decrypt:** undo E, then the XOR: **Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁**. Encryption is sequential; decryption can run in parallel
+- **Bit flips:** by the decryption formula, flipping a bit of Cᵢ₋₁ flips **the same bit of Pᵢ** (and turns Pᵢ₋₁ into garbage); flipping a bit of the IV changes P₁ with nothing garbled
+- **Sweet32, the 64-bit problem:** if Cᵢ = Cⱼ, then Pᵢ ⊕ Cᵢ₋₁ = Pⱼ ⊕ Cⱼ₋₁ (E gives equal outputs only for equal inputs), so **Pᵢ ⊕ Pⱼ = Cᵢ₋₁ ⊕ Cⱼ₋₁**, which anyone can compute
+- **Why an IV:** without one, the same message always gives the same ciphertext, so repeats show. The IV is **16 bytes, not secret**, stored in front of the ciphertext, **fresh from a CSPRNG for every message** (Lecture 2)
+- **Unpredictable, not just unique:** if an attacker knows the next IV and can get her own block encrypted, she submits G ⊕ Cⱼ₋₁ ⊕ IV_next; CBC encrypts E(K, G ⊕ Cⱼ₋₁), which equals Cⱼ exactly when her guess G = Pⱼ. That's **BEAST** (TLS 1.0 used the previous record's last ciphertext block as the next IV). So no counters or timestamps
+![CBC encryption: each P is XORed with the previous C (the IV first) and then encrypted. CBC decryption: each C is decrypted with D and then XORed with the previous C](diagrams/cbc-enc-dec.svg)
 
-## MixColumns: Matrix Times Column
-- Each column of 4 bytes is multiplied by a fixed matrix, using GF(2⁸) arithmetic (multiply with xtime, add with XOR)
-- Each row of the matrix is the one above it **shifted right by one** (2 3 1 1, then 1 2 3 1, …)
-- Worked (FIPS 197's test column `db 13 53 45`): first byte = 2·`db` ⊕ 3·`13` ⊕ `53` ⊕ `45` = `ad` ⊕ `35` ⊕ `53` ⊕ `45` = **`8e`**; the whole column → `8e 4d a1 bc`
-- Only **×1, ×2, ×3**: ×1 is free, ×2 is one xtime, ×3 = xtime(x) ⊕ x; cheap, yet changing any one input byte changes **all 4** output bytes
-- **Linear over XOR**: Mix(a ⊕ b) = Mix(a) ⊕ Mix(b); it spreads bytes, but only SubBytes stops AES from being solved like equations
-![MixColumns: the fixed matrix times one column gives 8e 4d a1 bc](diagrams/mixcolumns.svg)
+## Padding: PKCS #7
+- CBC handles only whole 16-byte blocks, so the last block is **padded**: add n bytes, each with the value n (Java calls it `PKCS5Padding`)
+- **Always at least one byte**, so the receiver can read the last byte and strip that many; a message that fills its blocks gets a whole extra block
+- After decrypting, the receiver **checks** the padding: the last byte n is 1 to 16, and the last n bytes all equal n. Valid endings: `01`, `02 02`, `03 03 03`, …; `05 03` is invalid ("bad padding")
+| Message | Padding added | Padded length |
+|---|---|---|
+| 13 bytes | `03 03 03` | 16 bytes |
+| 20 bytes | twelve bytes `0c` (12) | 32 bytes |
+| 16 bytes | a full block of sixteen `10` (16) | 32 bytes |
 
-## AddRoundKey and the Key Schedule
-- **AddRoundKey** XORs the state with a 16-byte round key; XOR undoes itself, so decryption uses the same step
-- The **key schedule** makes 4-byte words w[0], w[1], …; the first **Nk words are the key** (Nk = 4, 6, 8 for AES-128/192/256)
-- Then **w[i] = w[i−Nk] ⊕ temp**, with temp = w[i−1]; when i mod Nk = 0, temp = **SubWord(RotWord(w[i−1])) ⊕ Rcon**; AES-256 also uses temp = SubWord(w[i−1]) when i mod 8 = 4
-- RotWord rotates the 4 bytes left by one; SubWord runs each byte through the S-box; Rcon = [rc, 00, 00, 00] with rc = `01 02 04 08 10 20 40 80 1b 36` (each the xtime of the one before)
-- Worked, FIPS 197 key `000102…0f`: w[3] = `0c0d0e0f` → RotWord `0d0e0f0c` → SubWord `d7ab76fe` → ⊕ Rcon `d6ab76fe` → ⊕ w[0] `00010203` → **w[4] = `d6aa74fd`**
-| Key | Nk | Words = 4 × (rounds + 1) | Round keys |
-|---|---|---|---|
-| AES-128 | 4 | **44** | 11 |
-| AES-192 | 6 | **52** | 13 |
-| AES-256 | 8 | **60** | 15 |
-![The key-schedule rule: each word is the word four back XOR temp, with RotWord, SubWord and Rcon when i is a multiple of 4](diagrams/key-schedule.svg)
+## The Padding Oracle Attack
+- **The oracle:** a server that decrypts CBC data and reveals whether the **padding was valid** (a different error message, status code or timing)
+- **Byte 1:** to read block Cᵢ, the attacker sends a fake previous block C′ followed by Cᵢ; the server computes D(K, Cᵢ) ⊕ C′. She tries all 256 values g for the **last byte of C′**. When the padding is valid, that byte decrypted to **0x01**, so the last byte of D(K, Cᵢ) = g ⊕ 0x01, and the plaintext byte = that ⊕ the **real** Cᵢ₋₁ byte
+- **Byte 2:** she sets C′'s last byte so it decrypts to 0x02, then tries the second-to-last byte until the ending is `02 02`; then `03 03 03`, and so on: **at most 256 tries per byte**, never the key
+- **The lesson:** equal error messages help, but the real fix is to **detect tampering before decrypting** (an integrity check, like the MACs of Lecture 5, verified first). POODLE broke SSL 3.0 this way
+- **Toy run** (AES-128 in Java; secret block `session=8f3k2q7z`, IV `00 01 … 0f`, so C′ takes the IV's place):
+| Step | Valid g | D(K, C₁) byte | ⊕ real IV byte | Plaintext |
+|---|---|---|---|---|
+| Last byte gives `01` | `0x74` (her 117th try) | 0x74 ⊕ 0x01 = `0x75` | ⊕ `0x0f` | `0x7a` = `z` |
+| Last byte set to 0x75 ⊕ 0x02 = `0x77`; next gives `02 02` | `0x3b` | 0x3b ⊕ 0x02 = `0x39` | ⊕ `0x0e` | `0x37` = `7` |
+![Padding oracle in two steps with the toy values: step 1 finds g = 0x74 giving 0x01, so the plaintext byte is z; step 2 fixes the last byte to 0x77 and finds g = 0x3b giving 02 02, so the next byte is 7](diagrams/padding-oracle.svg)
 
-# Decryption
-## Decryption and a Toy AES Check
-- Decryption undoes the steps **in reverse order**, with the round keys **last one first**: AddRoundKey with the last key, then each round runs **InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns** (the final round has no InvMixColumns)
-- InvSubBytes uses the inverse table (InvS[`ed`] = `53`); InvMixColumns uses the matrix row `0e 0b 0d 09`, which costs more than 1, 2, 3; **CTR mode** (Lecture 6) only runs AES forwards, so it never needs any of this
-- A plain-Java toy AES built from these steps matches `Cipher.getInstance("AES/ECB/NoPadding")` on FIPS 197 C.1: key `000102…0f`, plaintext `00112233…ff` → `69c4e0d86a7b0430d8cdb78070b4c55a` (ECB only to test one raw block; Lecture 6)
-- Toy AES is for learning and test vectors; real code always calls `Cipher`
-| Encrypt step | Undone by |
-|---|---|
-| SubBytes | InvSubBytes (the inverse table) |
-| ShiftRows | InvShiftRows (rotate right by r) |
-| MixColumns | InvMixColumns (matrix row `0e 0b 0d 09`) |
-| AddRoundKey | AddRoundKey (the same XOR) |
+# CTR Mode
+## CTR: A Block Cipher as a Stream Cipher
+- **Counter mode** turns a block cipher into a stream cipher like Lecture 6's: keystream block i = **E(K, nonce ‖ counter i)**, XORed with the data. Decrypting is the same XOR, so CTR **only uses E**, never D
+- **The counter block layout:** a common split is a **12-byte nonce + a 4-byte counter** (2³² blocks × 16 bytes = 64 GB per nonce), or 8 + 8. Java's `AES/CTR/NoPadding` takes the whole first block as the IV and adds 1 to **all 128 bits**
+- **No padding** (output as long as input), **parallel**, and **random access**: block 5000 needs only counter 5000
+- **Lecture 6's rules apply:** never repeat a nonce under one key (the two-time pad), and the ciphertext is malleable. The nonce needs only **uniqueness**, unlike a CBC IV: the attacker's data never goes into E, so a predictable nonce lets her test nothing
+- **AES-CTR or ChaCha20?** Mostly a hardware question: with AES CPU instructions AES-CTR is fastest; without them ChaCha20 is faster in plain software
+| | AES-CTR | ChaCha20 (Lecture 6) |
+|---|---|---|
+| Keystream block | 16 B | 64 B |
+| Nonce | e.g. 12 B + 4 B counter | 12 B (96 bits) |
+| Per-nonce limit | 2³² × 16 B = **64 GB** | 2³² × 64 B = **256 GB** |
+| With AES CPU instructions | **Fastest** | Fast |
+| Without them | Slower in plain software | **Fast** |
+![The 16-byte counter block, 12 nonce bytes then 4 counter bytes; nonce with counter 0, 1, 2 each go through E(K) to make keystream blocks, which are XORed with 16 data bytes each](diagrams/ctr-counter-block.svg)
+
+## Modes Compared, in Java
+- **Key:** `KeyGenerator.getInstance("AES")` + `init(256)` gives a random `SecretKey` (never a password or a string's bytes)
+- **CBC:** `Cipher.getInstance("AES/CBC/PKCS5Padding")` with `new IvParameterSpec(iv)`, where `iv` is 16 fresh bytes from `SecureRandom`; store the IV in front of the ciphertext
+- **CTR:** `Cipher.getInstance("AES/CTR/NoPadding")`; the 16-byte `IvParameterSpec` is the first counter block (a unique nonce, then a zero counter)
+- **Pitfalls:** `"AES"` alone (= ECB), a fixed or zero IV, a reused CTR nonce, a different "bad padding" error, no integrity check; `"DESede"` (3DES) for legacy data only
+| Mode | Equal blocks visible? | Padding? | Parallel? | Uses D? | IV / nonce rule |
+|---|---|---|---|---|---|
+| ECB | **Yes** | Yes | Yes | Yes | None (that's the problem) |
+| CBC | No | Yes | Decryption only | Yes | **Random and unpredictable** per message |
+| CTR | No | No | Yes | No | **Unique** per message under the key |
 
 # In Practice
 ## In Practice
-- **"Hardware-accelerated AES"** in CPU specs and benchmarks: AES-NI-style round instructions
-- **Known-answer tests:** checking a crypto provider, a hardware security module or a port against the FIPS 197 vectors (`69c4e0d8…`)
-- **Choosing AES-128 vs AES-256:** 10 vs 14 rounds, so AES-256 costs roughly 40% more per block; both are far beyond brute force
-- **Code review:** a hand-written AES in an app is a red flag; use the platform's `Cipher`
-- **Side channels:** fast software AES looks up tables at secret-dependent positions, and cache timing can reveal key bytes; **AES-NI** (x86) and ARMv8 crypto instructions run rounds in hardware, fast and constant-time, and the JDK uses them automatically
+- **Disk and file encryption:** full-disk encryption uses AES in a disk mode (often XTS) so any sector can be read on its own
+- **Databases and backups:** encrypted columns, data files and archives (AES with a random IV per file)
+- **Security scanners:** findings like "3DES / 64-bit block cipher (Sweet32)" or "CBC padding oracle" on old servers
+- **Legacy CBC code:** look for `"AES"` (ECB), a fixed or zero IV, a key from a string, distinct "bad padding" errors, and no integrity check

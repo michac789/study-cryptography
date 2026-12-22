@@ -1,0 +1,21 @@
+<svg viewBox="0 0 640 200">
+  <text x="10" y="20" class="h">One key signs, anyone verifies</text>
+  <rect class="z" x="6" y="32" width="300" height="160" rx="8"/>
+  <rect class="z" x="334" y="32" width="300" height="160" rx="8"/>
+  <text x="156" y="52" text-anchor="middle" class="h">Alice signs</text>
+  <text x="484" y="52" text-anchor="middle" class="h">Anyone verifies</text>
+  <rect class="b" x="20" y="66" width="120" height="28" rx="5"/><text x="80" y="85" text-anchor="middle" class="s">"pay Bob 10"</text>
+  <rect class="a" x="20" y="104" width="120" height="28" rx="5"/><text x="80" y="123" text-anchor="middle" class="s">private key</text>
+  <path class="ln" d="M 142 80 L 176 98 M 142 118 L 176 102" marker-end="url(#ar)"/>
+  <rect class="y" x="180" y="84" width="60" height="32" rx="5"/><text x="210" y="105" text-anchor="middle" class="h">sign</text>
+  <path class="ln acc" d="M 210 118 L 210 146" marker-end="url(#ara)"/>
+  <rect class="a" x="146" y="150" width="128" height="28" rx="5"/><text x="210" y="169" text-anchor="middle" class="s">signature (64 B)</text>
+  <rect class="b" x="348" y="62" width="120" height="26" rx="5"/><text x="408" y="80" text-anchor="middle" class="s">message</text>
+  <rect class="a" x="348" y="96" width="120" height="26" rx="5"/><text x="408" y="114" text-anchor="middle" class="s">signature</text>
+  <rect class="g" x="348" y="130" width="120" height="26" rx="5"/><text x="408" y="148" text-anchor="middle" class="s">Alice's public key</text>
+  <path class="ln" d="M 470 75 L 500 104 M 470 109 L 500 109 M 470 143 L 500 114" marker-end="url(#ar)"/>
+  <rect class="g" x="504" y="92" width="64" height="34" rx="5"/><text x="536" y="114" text-anchor="middle" class="h">verify</text>
+  <text x="600" y="106" text-anchor="middle" class="s gd">true</text>
+  <text x="600" y="122" text-anchor="middle" class="s">/ false</text>
+  <text x="484" y="180" text-anchor="middle" class="s">the public key can't sign</text>
+</svg>

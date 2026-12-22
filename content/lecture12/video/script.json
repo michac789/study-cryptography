@@ -1,9 +1,9 @@
 {
-  "title": "Public-Key Crypto II: RSA & Hybrid Encryption",
+  "title": "RSA",
   "chapters": [
     {
       "id": "intro",
-      "title": "Encrypt with a public key",
+      "title": "The public padlock",
       "color": "#5cc8e0"
     },
     {
@@ -12,19 +12,19 @@
       "color": "#f08a4b"
     },
     {
+      "id": "real",
+      "title": "Real keys",
+      "color": "#f0b349"
+    },
+    {
       "id": "broken",
       "title": "Textbook RSA is broken",
       "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "hybrid",
-      "title": "Hybrid encryption",
-      "color": "#f0b349"
-    },
-    {
-      "id": "java",
-      "title": "RSA in Java",
+      "id": "oaep",
+      "title": "OAEP",
       "color": "#a99bf5"
     },
     {
@@ -41,8 +41,8 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Lock a message for someone using only their public key. That's RSA, and hybrid encryption.",
-          "tts": "Lock a message for someone using only their public key. That's R S A, and hybrid encryption."
+          "text": "Lock a message for someone using only their public key. That's RSA.",
+          "tts": "Lock a message for someone using only their public key. That's R S A."
         }
       ]
     },
@@ -73,18 +73,43 @@
           "tts": "Let's build a toy R S A key. Pick two secret primes: p is 5, and q is 11."
         },
         {
-          "text": "Multiply them: n is 55. That's the public modulus."
+          "text": "Multiply them: n is 55, the public modulus."
         },
         {
-          "text": "Phi of n is p minus 1, times q minus 1: 4 times 10, which is 40.",
-          "tts": "Fye of n is p minus 1, times q minus 1: 4 times 10, which is 40."
+          "text": "Phi of n is p minus 1, times q minus 1: 4 times 10, which is 40. Only someone who knows p and q can work it out.",
+          "tts": "Fye of n is p minus 1, times q minus 1: 4 times 10, which is 40. Only someone who knows p and q can work it out."
         },
         {
-          "text": "Pick a public exponent e of 3, which shares no factor with 40. Then find d, so that e times d is 1, mod 40. d is 27, because 3 times 27 is 81."
+          "text": "Pick a public exponent e of 3, which shares no factor with 40."
         },
         {
-          "text": "The public key is n and e: 55 and 3. The private key is d: 27. Keep p and q secret too.",
+          "text": "The public key is n and e: 55 and 3. The private key is a number d that undoes e.",
           "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "inverse",
+      "chapter": "toy",
+      "title": "The modular inverse",
+      "beats": [
+        {
+          "text": "We need d with 3 times d equal to 1, mod 40. There are no fractions mod 40, so d plays the role of one third: the inverse of 3."
+        },
+        {
+          "text": "You could search: try d equals 1, 2, 3 and so on. 3 times 27 is 81, which is 1 mod 40. So d is 27."
+        },
+        {
+          "text": "But a real d has about 3072 bits, so that search is hopeless. The extended Euclidean algorithm is fast; here one division does it: 40 is 13 threes, plus 1."
+        },
+        {
+          "text": "So 3 times minus 13 is 1, mod 40, and minus 13 plus 40 is 27. In Java, BigInteger's modInverse does this.",
+          "tts": "So 3 times minus 13 is 1, mod 40, and minus 13 plus 40 is 27. In Java, Big Integer's mod inverse does this.",
+          "hold": 0.3
+        },
+        {
+          "text": "An inverse exists only if the numbers share no factor. 2 has none mod 40: 2 times anything is even. That's why e must share no factor with phi of n.",
+          "tts": "An inverse exists only if the numbers share no factor. 2 has none mod 40: 2 times anything is even. That's why e must share no factor with fye of n."
         }
       ]
     },
@@ -97,32 +122,86 @@
           "text": "To encrypt the message 7, raise it to the power e, mod n. 7 cubed is 343."
         },
         {
-          "text": "And 343 mod 55 is 13. The ciphertext is 13."
+          "text": "343 goes six times around the clock of 55, and lands on 13. The ciphertext is 13."
         },
         {
           "text": "To decrypt, raise 13 to the power d. 13 to the 27, mod 55, gives back 7.",
           "hold": 0.3
         },
         {
-          "text": "Real keys do the same, with numbers hundreds of digits long, and e is usually 65537.",
-          "tts": "Real keys do the same, with numbers hundreds of digits long, and e is usually six five five three seven."
+          "text": "Big powers like this are quick with square-and-multiply, from Lecture 11."
+        }
+      ]
+    },
+    {
+      "id": "why",
+      "chapter": "toy",
+      "title": "Why decryption works",
+      "beats": [
+        {
+          "text": "Why does it come back? Decrypting computes 7 to the e times d, and e times d is 81: that's 1, plus 2 times 40."
+        },
+        {
+          "text": "Euler's theorem says a number to the power phi of n is 1, mod n. Here, 7 to the 40, mod 55, is indeed 1.",
+          "tts": "Oilers theorem says a number to the power fye of n is 1, mod n. Here, 7 to the 40, mod 55, is indeed 1."
+        },
+        {
+          "text": "So 7 to the 81 is 7, times 1, times 1. Every extra 40 in the exponent does nothing, and you land back on 7.",
+          "hold": 0.4
+        }
+      ]
+    },
+    {
+      "id": "realgen",
+      "chapter": "real",
+      "title": "Generating real primes",
+      "beats": [
+        {
+          "text": "Real keys need huge random primes. For a 3072-bit key, SecureRandom picks a random odd 1536-bit number.",
+          "tts": "Real keys need huge random primes. For a 3072-bit key, Secure Random picks a random odd 1536-bit number."
+        },
+        {
+          "text": "A fast random test, Miller–Rabin, checks if it's prime. About 1 in 530 is, so the generator tries a few hundred candidates.",
+          "tts": "A fast random test, Miller Rabin, checks if it's prime. About 1 in 530 is, so the generator tries a few hundred candidates."
+        },
+        {
+          "text": "Do it twice, for p and q, and make sure they differ: if p equals q, n is p squared, and a square root gives p away."
+        },
+        {
+          "text": "Then n is p times q, and d is the modular inverse, just like the toy."
+        }
+      ]
+    },
+    {
+      "id": "e65537",
+      "chapter": "real",
+      "title": "Why e is 65537",
+      "beats": [
+        {
+          "text": "The public exponent is almost always 65537: 2 to the 16, plus 1, and prime.",
+          "tts": "The public exponent is almost always six five five three seven: 2 to the 16, plus 1, and prime."
+        },
+        {
+          "text": "In binary it's a 1, fifteen zeros and a 1, so square-and-multiply needs just 16 squarings and one multiply. In Java, KeyPairGenerator does all of this.",
+          "tts": "In binary it's a 1, fifteen zeros and a 1, so square-and-multiply needs just 16 squarings and one multiply. In Java, Key Pair Generator does all of this."
         }
       ]
     },
     {
       "id": "factoring",
-      "chapter": "toy",
-      "title": "Why it's hard to break",
+      "chapter": "real",
+      "title": "Factoring and key sizes",
       "beats": [
         {
-          "text": "Everyone sees n. To find d, you need phi of n, and for that you need p and q. So RSA's security rests on factoring n.",
-          "tts": "Everyone sees n. To find d, you need fye of n, and for that you need p and q. So R S A's security rests on factoring n."
+          "text": "Everyone sees n. Finding d needs phi of n, which needs p and q. So RSA's security rests on factoring n.",
+          "tts": "Everyone sees n. Finding d needs fye of n, which needs p and q. So R S A's security rests on factoring n."
         },
         {
-          "text": "Factoring 55 is instant. Factoring a 2048-bit modulus, two 1024-bit primes multiplied, is far beyond any known method."
+          "text": "Factoring 55 is instant. A 3072-bit n has 925 digits, and the best known methods are hopeless at that size."
         },
         {
-          "text": "2048 bits is today's minimum, about 112-bit security; 3072 bits gives 128. 1024-bit keys are retired."
+          "text": "2048 bits is today's minimum, about 112-bit security; 3072 gives 128. 1024 is retired. And size costs speed: one RSA-3072 decryption takes a millisecond or two.",
+          "tts": "2048 bits is today's minimum, about 112-bit security; 3072 gives 128. 1024 is retired. And size costs speed: one R S A thirty seventy-two decryption takes a millisecond or two."
         }
       ]
     },
@@ -132,8 +211,8 @@
       "title": "Deterministic",
       "beats": [
         {
-          "text": "What we just did is textbook RSA. Never use it as it is. Problem one: it's deterministic.",
-          "tts": "What we just did is textbook R S A. Never use it as it is. Problem one: it's deterministic."
+          "text": "What we did by hand is textbook RSA. Never use it as it is, at any key size. Problem one: it's deterministic.",
+          "tts": "What we did by hand is textbook R S A. Never use it as it is, at any key size. Problem one: it's deterministic."
         },
         {
           "text": "The same message always gives the same ciphertext. If the answer is yes or no, an attacker encrypts both with the public key and compares.",
@@ -154,113 +233,90 @@
           "hold": 0.3
         },
         {
-          "text": "She changed the plaintext predictably, and nothing noticed, just like CTR mode in Lecture 6.",
-          "tts": "She changed the plaintext predictably, and nothing noticed, just like C T R mode in Lecture 6."
+          "text": "She changed the plaintext predictably, and nothing noticed, just like CTR bit flips in Lecture 7.",
+          "tts": "She changed the plaintext predictably, and nothing noticed, just like C T R bit flips in Lecture 7."
         }
       ]
     },
     {
-      "id": "oaep",
+      "id": "smallm",
       "chapter": "broken",
-      "title": "OAEP",
+      "title": "Small messages",
       "beats": [
         {
-          "text": "The fix is padding. OAEP mixes the message with fresh random bytes, through a hash-based mask, before the RSA step.",
-          "tts": "The fix is padding. O A E P mixes the message with fresh random bytes, through a hash-based mask, before the R S A step."
+          "text": "Problem three: small messages. With e of 3, the message 3 gives 27. That's below 55, so the mod never wraps."
         },
         {
-          "text": "Encrypt yes twice, and you get two different ciphertexts. Change the ciphertext, and the padding check fails."
-        },
-        {
-          "text": "The older PKCS #1 version 1.5 padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use OAEP.",
-          "tts": "The older P K C S one, version one point five padding is the cautionary tale: its errors enabled Bleichenbacher's padding-oracle attack in 1998. Use O A E P."
-        }
-      ]
-    },
-    {
-      "id": "slow",
-      "chapter": "hybrid",
-      "title": "RSA is slow and small",
-      "beats": [
-        {
-          "text": "Even with OAEP, RSA is a poor way to encrypt data: each private-key operation is orders of magnitude slower than AES.",
-          "tts": "Even with O A E P, R S A is a poor way to encrypt data: each private-key operation is orders of magnitude slower than A E S."
-        },
-        {
-          "text": "And it only takes a small message: with a 3072-bit key and SHA-256, at most 318 bytes.",
-          "tts": "And it only takes a small message: with a 3072-bit key and S H A two fifty-six, at most 318 bytes."
-        },
-        {
-          "text": "But 32 bytes is exactly the size of an AES-256 key.",
-          "tts": "But 32 bytes is exactly the size of an A E S two fifty-six key.",
+          "text": "A plain cube root of 27 gives back 3, no key needed. That's why real keys never use a tiny e.",
           "hold": 0.3
         }
       ]
     },
     {
-      "id": "hybrid",
-      "chapter": "hybrid",
-      "title": "Hybrid encryption",
+      "id": "oaep",
+      "chapter": "oaep",
+      "title": "OAEP in three steps",
       "beats": [
         {
-          "text": "So we combine them. First, make a fresh random AES key, just for this message.",
-          "tts": "So we combine them. First, make a fresh random A E S key, just for this message."
+          "text": "The fix is padding. OAEP turns every message into a full-size block that looks random, using masks.",
+          "tts": "The fix is padding. O A E P turns every message into a full-size block that looks random, using masks."
         },
         {
-          "text": "Encrypt the data with AES-GCM, as in Lecture 9: fast, any size, and tamper-evident.",
-          "tts": "Encrypt the data with A E S G C M, as in Lecture 9: fast, any size, and tamper-evident."
+          "text": "A mask is pseudo-random bytes, XORed on, like the one-time pad. MGF1 makes them by hashing its input with a counter.",
+          "tts": "A mask is pseudo-random bytes, X ORed on, like the one-time pad. M G F one makes them by hashing its input with a counter."
         },
         {
-          "text": "Then encrypt only that 32-byte key with the recipient's RSA public key, and send the wrapped key along with the ciphertext.",
-          "tts": "Then encrypt only that 32-byte key with the recipient's R S A public key, and send the wrapped key along with the ciphertext."
+          "text": "Step one: a fresh random seed, and a data block: a hash, zeros, a 01 byte, then the message."
         },
         {
-          "text": "The recipient unwraps the key, then decrypts the data. The two halves are called a KEM, for the key, and a DEM, for the data.",
-          "tts": "The recipient unwraps the key, then decrypts the data. The two halves are called a kem, for the key, and a dem, for the data."
+          "text": "Step two: mask the data block with MGF1 of the seed.",
+          "tts": "Step two: mask the data block with M G F one of the seed."
         },
         {
-          "text": "For several recipients, wrap the same data key once for each."
+          "text": "Step three: mask the seed with MGF1 of the masked block. Then the whole block goes through RSA.",
+          "tts": "Step three: mask the seed with M G F one of the masked block. Then the whole block goes through R S A.",
+          "hold": 0.3
+        }
+      ]
+    },
+    {
+      "id": "oaepcheck",
+      "chapter": "oaep",
+      "title": "What OAEP buys",
+      "beats": [
+        {
+          "text": "Decryption undoes RSA, then the masks in reverse, and checks the hash, the zeros and the 01.",
+          "tts": "Decryption undoes R S A, then the masks in reverse, and checks the hash, the zeros and the 01."
+        },
+        {
+          "text": "A fresh seed means yes encrypts differently every time. A changed ciphertext decrypts to garbage that fails the check."
+        },
+        {
+          "text": "But OAEP isn't sender authentication: anyone with the public key can make a valid ciphertext.",
+          "tts": "But O A E P isn't sender authentication: anyone with the public key can make a valid ciphertext."
+        },
+        {
+          "text": "The older PKCS 1 version 1.5 padding leaked whether it was valid, and Bleichenbacher's attack used that to decrypt. Use OAEP.",
+          "tts": "The older P K C S one, version one point five padding leaked whether it was valid, and Bleichenbacher's attack used that to decrypt. Use O A E P."
         }
       ]
     },
     {
       "id": "javaoaep",
-      "chapter": "java",
+      "chapter": "oaep",
       "title": "RSA-OAEP in Java",
       "beats": [
         {
-          "text": "In Java, ask KeyPairGenerator for RSA, initialised to 3072 bits.",
-          "tts": "In Java, ask Key Pair Generator for R S A, initialised to 3072 bits."
+          "text": "In Java: KeyPairGenerator for RSA, at 3072 bits. The cipher is RSA, ECB, OAEP with SHA-256 and MGF1; the ECB is just a historical label.",
+          "tts": "In Java: Key Pair Generator for R S A, at 3072 bits. The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one; the E C B is just a historical label."
         },
         {
-          "text": "The cipher is RSA, ECB, OAEP with SHA-256 and MGF1 padding. The ECB is a historical label; it isn't ECB mode.",
-          "tts": "The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one padding. The E C B is a historical label; it isn't E C B mode."
+          "text": "Always pass an explicit OAEPParameterSpec: the JDK's default uses SHA-1 inside MGF1, others use SHA-256, and the two sides can't decrypt each other.",
+          "tts": "Always pass an explicit O A E P Parameter Spec: the J D K's default uses S H A one inside M G F one, others use S H A two fifty-six, and the two sides can't decrypt each other."
         },
         {
-          "text": "Always pass an explicit OAEPParameterSpec. The JDK's default here uses SHA-1 inside MGF1, other libraries use SHA-256, and the two sides can't decrypt each other.",
-          "tts": "Always pass an explicit O A E P Parameter Spec. The J D K's default here uses S H A one inside M G F one, other libraries use S H A two fifty-six, and the two sides can't decrypt each other."
-        }
-      ]
-    },
-    {
-      "id": "javahybrid",
-      "chapter": "java",
-      "title": "Hybrid encryption in Java",
-      "beats": [
-        {
-          "text": "Here's the hybrid recipe. Generate a 256-bit AES key and a fresh nonce, and seal the data with GCM.",
-          "tts": "Here's the hybrid recipe. Generate a 256-bit A E S key and a fresh nonce, and seal the data with G C M."
-        },
-        {
-          "text": "Then wrap the AES key with the RSA cipher in wrap mode, and store the wrapped key, nonce and ciphertext together.",
-          "tts": "Then wrap the A E S key with the R S A cipher in wrap mode, and store the wrapped key, nonce and ciphertext together."
-        },
-        {
-          "text": "With a 3072-bit key, that adds 384 bytes of wrapped key, 12 of nonce and 16 of tag: 412 bytes, for a file of any size."
-        },
-        {
-          "text": "To open it, unwrap the key, then decrypt. Tampering still throws AEADBadTagException.",
-          "tts": "To open it, unwrap the key, then decrypt. Tampering still throws an A E A D Bad Tag Exception."
+          "text": "With a 3072-bit key, at most 318 bytes go in. One more, and doFinal throws.",
+          "tts": "With a 3072-bit key, at most 318 bytes go in. One more, and do final throws."
         }
       ]
     },
@@ -270,15 +326,16 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this as envelope encryption: data sealed with a data key, and that key wrapped by another."
+          "text": "Use RSA-OAEP for a small secret: a token, a password, a symmetric key. It encrypts only a few hundred bytes.",
+          "tts": "Use R S A O A E P for a small secret: a token, a password, a symmetric key. It encrypts only a few hundred bytes."
         },
         {
-          "text": "In PGP and S/MIME email, where a random session key is wrapped for each recipient's public key.",
-          "tts": "In P G P and S mime email, where a random session key is wrapped for each recipient's public key."
+          "text": "In code review, flag plain RSA in getInstance, OAEP without explicit parameters, and keys under 2048 bits.",
+          "tts": "In code review, flag plain R S A in get instance, O A E P without explicit parameters, and keys under 2048 bits."
         },
         {
-          "text": "And in older TLS, which wrapped the session key with the server's RSA key. TLS 1.3 dropped that: no forward secrecy.",
-          "tts": "And in older T L S, which wrapped the session key with the server's R S A key. T L S one point three dropped that: no forward secrecy."
+          "text": "Older TLS encrypted the session secret to the server's RSA key. TLS 1.3 dropped that: no forward secrecy.",
+          "tts": "Older T L S encrypted the session secret to the server's R S A key. T L S one point three dropped that: no forward secrecy."
         }
       ]
     },
@@ -288,8 +345,8 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "RSA: n is p times q; encrypt with e, decrypt with d. Use OAEP with explicit parameters and 3072-bit keys, and wrap an AES-GCM key instead of encrypting the data.",
-          "tts": "R S A: n is p times q; encrypt with e, decrypt with d. Use O A E P with explicit parameters and 3072-bit keys, and wrap an A E S G C M key instead of encrypting the data.",
+          "text": "RSA: n is p times q, and d is the inverse of e. Use 3072-bit keys from KeyPairGenerator, never textbook RSA, and OAEP with explicit parameters.",
+          "tts": "R S A: n is p times q, and d is the inverse of e. Use 3072-bit keys from Key Pair Generator, never textbook R S A, and O A E P with explicit parameters.",
           "hold": 1.5
         }
       ]

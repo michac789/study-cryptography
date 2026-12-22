@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of post-quantum cryptography (Shor and Grover, harvest now decrypt later, the NIST standards ML-KEM, ML-DSA and SLH-DSA, KEMs, sizes, hybrid TLS and Java 21 with Bouncy Castle).
+description: Definitions and one-step applications of qubits (amplitudes, measurement, H, X, CNOT, Bell pairs), Shor's period finding and gcd step for N = 15, Grover's round count, and physical vs logical qubits.
 questions:
-  - question: Which of these would a large quantum computer running Shor's algorithm break?
+  - question: A qubit is in the state α|0⟩ + β|1⟩. What is the probability that measuring it gives 1?
     kind: Definition
     options:
-      - text: AES-256 encryption, because Shor speeds up every key search
-        explanation: Shor attacks factoring and discrete logarithms. AES has neither structure; only Grover's generic search applies, and AES-256 keeps about 128-bit security.
-      - text: RSA, Diffie–Hellman and elliptic curves (X25519, ECDSA, Ed25519)
+      - text: β itself, the amplitude of 1
+        explanation: Amplitudes can be negative or complex, so they can't be probabilities themselves. The probability is the squared size of the amplitude.
+      - text: "|β|², the squared size of the amplitude"
         correct: true
-        explanation: Their security rests on factoring (RSA) or discrete logarithms (DH and elliptic curves), which Shor's algorithm solves efficiently.
-      - text: SHA-256 hashing, because Shor finds collisions in any hash
-        explanation: Hash functions aren't built on factoring or discrete logs. Grover gives at most a square-root speed-up on preimages, so SHA-256 stays fine.
-      - text: HMAC-SHA256, because its shared key works like Diffie–Hellman
-        explanation: HMAC is a symmetric construction; Shor doesn't apply, and a 256-bit key keeps about 128 bits against Grover.
+        explanation: The measurement rule is |α|² for 0 and |β|² for 1, and the two always add up to 1.
+      - text: 1/2, because a qubit is always a fair coin
+        explanation: Only an equal superposition, such as H|0⟩, is a fair coin. The amplitudes decide the odds.
+      - text: The product α × β of the two amplitudes
+        explanation: The product of the two amplitudes isn't a probability. Each outcome's probability depends only on its own amplitude.
 
-  - question: Grover's algorithm searches N possible keys in about √N steps. What is the approximate security of AES-128 against an attacker running it?
+  - question: A qubit has amplitudes α = 0.6 and β = 0.8i. What are the probabilities of measuring 0 and 1?
     kind: Calculation
     options:
-      - text: About 127 bits
-        explanation: That would be a tiny loss. Grover takes a square root of the search space, which halves the number of bits.
-      - text: About 32 bits
-        explanation: That would be a fourth root. √(2¹²⁸) = 2⁶⁴.
-      - text: About 64 bits
+      - text: 60% and 80%
+        explanation: Those are the amplitudes, not probabilities; they don't even add up to 100%.
+      - text: 36% and −64%, because i² = −1
+        explanation: The probability uses the squared size |β|² = 0.8² = 0.64, which is never negative. The phase i doesn't change it.
+      - text: 50% and 50%
+        explanation: That would need equal-sized amplitudes. Here |α|² = 0.36 and |β|² = 0.64.
+      - text: 36% and 64%
         correct: true
-        explanation: √(2¹²⁸) = 2⁶⁴, so AES-128 drops to about 64-bit security, which is why AES-256 is the post-quantum recommendation for long-lived data.
-      - text: Zero bits; AES-128 is completely broken
-        explanation: Grover only weakens symmetric ciphers; it doesn't break them the way Shor breaks RSA.
+        explanation: "|0.6|² = 0.36 and |0.8i|² = 0.64, and 0.36 + 0.64 = 1, as it must."
 
-  - question: You want about 128-bit security for a symmetric key even against a quantum attacker using Grover. What key length should you use?
-    kind: Application
-    options:
-      - text: 256 bits, such as AES-256
-        correct: true
-        explanation: Grover halves the bits, so a 256-bit key leaves about 2¹²⁸ steps. This is the "double the key length" rule.
-      - text: 128 bits, since Grover only matters for hashes
-        explanation: Grover is a generic search; it applies to any key search, ciphers included, so 128-bit keys drop to about 64 bits.
-      - text: 3072 bits, like an RSA key
-        explanation: That is an RSA modulus size (Lecture 12), unrelated to symmetric keys; and RSA itself falls to Shor at any size.
-      - text: 512 bits, because Grover quarters the security
-        explanation: Grover takes a square root, which halves the bits; 256 bits is enough. AES doesn't offer 512-bit keys anyway.
-
-  - question: What does "harvest now, decrypt later" mean?
+  - question: What does the Hadamard gate H do to a qubit in state |0⟩?
     kind: Definition
     options:
-      - text: Stealing password hashes now and cracking them later with faster GPUs
-        explanation: That is offline password guessing (Lecture 10), unrelated to quantum computers.
-      - text: Servers caching TLS session keys so that old traffic can be decrypted for debugging
-        explanation: That describes key logging, not an attack model.
-      - text: Encrypting data now and rotating its key at some later date
-        explanation: That is key rotation (Lecture 25), not an attack.
-      - text: Recording encrypted traffic now, to decrypt it if a quantum computer arrives later
+      - text: It gives the equal superposition (|0⟩ + |1⟩)/√2, so measuring gives 0 or 1 with 50% each
         correct: true
-        explanation: The recording contains the classical key exchange (e.g. X25519), which Shor could break later, exposing the session keys and every recorded message.
+        explanation: H = (1/√2)·[[1, 1], [1, −1]] maps |0⟩ to both amplitudes 1/√2, and (1/√2)² = 1/2.
+      - text: It flips it to |1⟩
+        explanation: That is the X gate, the quantum NOT, which swaps the two amplitudes.
+      - text: It measures the qubit
+        explanation: A gate is a matrix applied to the amplitudes; it doesn't measure or collapse anything.
+      - text: It copies the qubit into a second qubit
+        explanation: No gate copies an arbitrary qubit. A CNOT on a superposition entangles two qubits instead.
 
-  - question: Which NIST standard defines ML-KEM, the post-quantum key-encapsulation mechanism derived from Kyber?
-    kind: Definition
-    options:
-      - text: FIPS 197
-        explanation: FIPS 197 is AES.
-      - text: FIPS 203
-        correct: true
-        explanation: FIPS 203 (2024) is ML-KEM. FIPS 204 is ML-DSA and FIPS 205 is SLH-DSA.
-      - text: FIPS 204
-        explanation: FIPS 204 is ML-DSA, the lattice-based signature scheme from Dilithium.
-      - text: FIPS 205
-        explanation: FIPS 205 is SLH-DSA, the hash-based signature scheme from SPHINCS+.
-
-  - question: What is SLH-DSA (FIPS 205) built from, and why is it there alongside ML-DSA?
-    kind: Definition
-    options:
-      - text: Elliptic curves, because they give the smallest signatures
-        explanation: Elliptic-curve schemes are exactly what Shor breaks.
-      - text: Lattices, like ML-DSA, but with smaller signatures
-        explanation: SLH-DSA isn't lattice-based, and its signatures are larger (about 7.8 KB at the smallest), not smaller.
-      - text: Only hash functions; a conservative backup in case lattices fall
-        correct: true
-        explanation: Its security rests only on the hash function, which is well understood; the price is large signatures and slow signing.
-      - text: Large prime numbers, as a quantum-safe version of RSA
-        explanation: Any scheme based on factoring falls to Shor; SLH-DSA uses no number theory at all.
-
-  - question: In ML-KEM, what does Alice get when she encapsulates to Bob's public key?
-    kind: Definition
-    options:
-      - text: Bob's private key, encrypted
-        explanation: Private keys never travel. Bob keeps his private key and uses it to decapsulate.
-      - text: A fresh 32-byte shared secret, plus a ciphertext to send to Bob
-        correct: true
-        explanation: That is the KEM pattern from Lecture 12's KEM/DEM. The shared secret then keys an AEAD such as AES-GCM.
-      - text: A signature over her message
-        explanation: Signing is ML-DSA's job. A KEM establishes a shared key; it doesn't sign.
-      - text: Her own public key, which Bob combines with his, as in Diffie–Hellman
-        explanation: ML-KEM isn't a Diffie–Hellman exchange; only Bob's key pair is involved. Alice sends a ciphertext, not a public key.
-
-  - question: Roughly how big is an ML-DSA-65 signature, compared with an Ed25519 signature?
-    kind: Definition
-    options:
-      - text: The same, 64 bytes
-        explanation: Post-quantum signatures are much bigger; ML-DSA-65 produces 3309 bytes.
-      - text: About 128 bytes, twice Ed25519
-        explanation: "Far bigger than that: about 50 times."
-      - text: About 1 MB
-        explanation: Far too big. ML-DSA-65 signatures are about 3.3 KB.
-      - text: 3309 bytes, versus 64 bytes for Ed25519
-        correct: true
-        explanation: Post-quantum schemes are fast, but keys and signatures grow from tens of bytes to kilobytes. Its public key is 1952 bytes, versus 32 for Ed25519.
-
-  - question: TLS libraries and browsers deploy a hybrid key exchange, X25519 + ML-KEM-768. What does an attacker need to break to learn the session keys?
-    kind: Application
-    options:
-      - text: Both, because both shared secrets feed the key schedule
-        correct: true
-        explanation: X25519 needs a quantum computer, and ML-KEM would need a new mathematical attack (or a broken implementation). Either one alone still protects the session.
-      - text: Either one; the weaker of the two decides
-        explanation: Hybrid combines the secrets, so the stronger one decides, which is the point of the design.
-      - text: Only X25519, because ML-KEM is used just for the signature
-        explanation: ML-KEM is a KEM, not a signature. Both parts contribute to the key.
-      - text: Only ML-KEM-768, because X25519 is sent unencrypted
-        explanation: Every key share is public by design; that isn't a weakness. The X25519 secret still needs a discrete-log break.
-
-  - question: "True or false: a Java 21 program can reliably use ML-KEM by calling `KEM.getInstance(\"ML-KEM\")` with no extra library."
+  - question: "True or false: a quantum computer speeds things up by trying every possible answer at once and then reading off the right one."
     kind: True / False
     options:
-      - text: True, because Java 21 introduced the KEM API specifically for ML-KEM
-        explanation: The `javax.crypto.KEM` API exists in Java 21, but the baseline release doesn't promise an ML-KEM implementation behind it.
-      - text: True, because all JDK providers have supported ML-KEM since Java 8
-        explanation: ML-KEM was only standardised in 2024; older JDKs certainly don't have it.
-      - text: False, because you can't count on it in Java 21; use Bouncy Castle's "BC" provider
+      - text: True, because n qubits hold 2ⁿ values in superposition, so all answers are checked in parallel
+        explanation: The state does have 2ⁿ amplitudes, but you can't read them out; a measurement returns one random outcome.
+      - text: True, because measuring a superposition returns the best answer
+        explanation: Measuring returns an outcome at random, with probabilities |amplitude|². Nothing picks out the best one.
+      - text: "False: measuring gives one random outcome, so algorithms rely on interference"
         correct: true
-        explanation: Register `BouncyCastleProvider` and call `KEM.getInstance("ML-KEM", "BC")` with an `MLKEMParameterSpec.ml_kem_768` key pair. The same JDK APIs carry the built-in versions in newer JDKs.
-      - text: False, because Java can't do key encapsulation at all; you must call a native library
-        explanation: Java 21 has the `KEM` API, and Bouncy Castle provides ML-KEM behind it in pure Java.
+        explanation: Shor and Grover arrange for the amplitudes of wrong answers to cancel and the right ones to grow, which only works for problems with special structure.
+      - text: False, because qubits can only hold 0 or 1, like bits
+        explanation: Qubits can be in superposition; the myth is about what you can read out, not about what the state holds.
+
+  - question: How many complex amplitudes does a classical state-vector simulator need for 20 qubits?
+    kind: Calculation
+    options:
+      - text: "40"
+        explanation: That would be 2 per qubit, as if each qubit were separate. n qubits together need one amplitude per bit string.
+      - text: "400"
+        explanation: That is 20², but the count grows exponentially, not quadratically.
+      - text: 2²⁰ = 1,048,576
+        correct: true
+        explanation: One amplitude per 20-bit string. Every added qubit doubles the count, which is why classical simulation stops at a few dozen qubits.
+      - text: "20"
+        explanation: One number per qubit is enough for classical bits, not for a quantum state.
+
+  - question: Starting from |00⟩, you apply H to the first qubit and then a CNOT with the first qubit as control. What do measurements of both qubits give?
+    kind: Application
+    options:
+      - text: 00, 01, 10 and 11, each 25% of the time
+        explanation: That would be H on both qubits, with no CNOT. The CNOT ties the second qubit to the first.
+      - text: Always 11
+        explanation: The first qubit is in superposition after H, so the result isn't fixed.
+      - text: 01 or 10, each half the time
+        explanation: The CNOT flips the second qubit only when the first is 1, so the two bits always agree.
+      - text: 00 or 11, each half the time
+        correct: true
+        explanation: The result is the Bell pair (|00⟩ + |11⟩)/√2. The qubits are entangled; measuring one tells you the other.
+
+  - question: In Shor's algorithm for N = 15 with a = 7, what is the period r of 7ˣ mod 15?
+    kind: Calculation
+    options:
+      - text: "4"
+        correct: true
+        explanation: 7⁰ = 1, 7¹ = 7, 7² = 49 = 4, 7³ = 343 = 13 and 7⁴ = 2401 = 1 (mod 15), so the values repeat every 4 steps.
+      - text: "2"
+        explanation: 7² = 49 = 4 mod 15, not 1, so the period isn't 2.
+      - text: "15"
+        explanation: 15 is N itself, not the period of 7ˣ mod 15.
+      - text: "7"
+        explanation: 7 is the base a. The sequence 1, 7, 4, 13 repeats every 4 steps.
+
+  - question: With N = 15, a = 7 and the period r = 4, the classical step computes h = 7² mod 15 = 4. Which calculation gives the factors?
+    kind: Application
+    options:
+      - text: 15 / 4 and 15 mod 4
+        explanation: Dividing by h doesn't give factors. The factors come from gcds.
+      - text: gcd(4, 15) and gcd(7, 15)
+        explanation: Both are 1. The step uses h − 1 and h + 1.
+      - text: gcd(4 − 1, 15) and gcd(4 + 1, 15)
+        correct: true
+        explanation: Because h² = 1 mod N, N divides (h − 1)(h + 1), so the gcds split it. In Java that's `BigInteger.gcd`.
+      - text: √15, rounded to 4, then trial division
+        explanation: Trial division is the slow classical method that Shor avoids; it doesn't use the period at all.
+
+  - question: Grover's algorithm searches N items in about (π/4)·√N rounds. About how many rounds does it need for N = 2²⁰ (about a million) items?
+    kind: Calculation
+    options:
+      - text: About 524,000 (N / 2)
+        explanation: N/2 is the average for a classical brute-force search. Grover needs a square root.
+      - text: About 800
+        correct: true
+        explanation: √(2²⁰) = 1024 and (π/4) × 1024 ≈ 804 rounds.
+      - text: About 20 (log₂ N)
+        explanation: A logarithmic count would be a far bigger speed-up than Grover gives; it is a square root.
+      - text: One, because the oracle marks the answer
+        explanation: The oracle only flips the sign of the right amplitude; it takes about (π/4)·√N oracle-plus-diffusion rounds to make it likely.
+
+  - question: What is the difference between a physical qubit and a logical qubit?
+    kind: Definition
+    options:
+      - text: A logical qubit is a simulated qubit in software; a physical qubit is real hardware
+        explanation: Both are about hardware. A logical qubit is built from physical qubits by error correction.
+      - text: There is no difference; vendors use the words interchangeably
+        explanation: The distinction matters a lot when reading claims; a thousand physical qubits might make only a handful of logical ones.
+      - text: A physical qubit stores one bit and a logical qubit stores many
+        explanation: Each still holds one qubit's state; the logical one is just far more reliable.
+      - text: A reliable qubit built from many noisy physical qubits by error correction
+        correct: true
+        explanation: Physical qubits pick up errors with every gate; error correction combines many (often hundreds or more) into one logical qubit, which Shor needs at scale.

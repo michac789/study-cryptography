@@ -1,5 +1,5 @@
 {
-  "title": "Public-Key Crypto I: Key Exchange",
+  "title": "Key Exchange",
   "chapters": [
     {
       "id": "intro",
@@ -7,9 +7,15 @@
       "color": "#5cc8e0"
     },
     {
+      "id": "mod",
+      "title": "Clock arithmetic",
+      "color": "#f08a4b",
+      "music": "fault"
+    },
+    {
       "id": "dh",
       "title": "Diffie–Hellman",
-      "color": "#f08a4b"
+      "color": "#f0b349"
     },
     {
       "id": "mitm",
@@ -19,13 +25,13 @@
     {
       "id": "ec",
       "title": "Elliptic curves and X25519",
-      "color": "#f0b349",
+      "color": "#a99bf5",
       "music": "fault"
     },
     {
       "id": "fs",
       "title": "Forward secrecy",
-      "color": "#a99bf5"
+      "color": "#7aa7f5"
     },
     {
       "id": "wrap",
@@ -59,6 +65,71 @@
         },
         {
           "text": "And on the internet, an eavesdropper, Eve, can read every message. We need to agree on a key while she listens."
+        },
+        {
+          "text": "Part 2 was symmetric crypto: both sides share one secret key. Now comes asymmetric, or public-key, crypto: each party has a key pair, a public key anyone may know and a private key only it holds."
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "chapter": "mod",
+      "title": "Clock arithmetic",
+      "beats": [
+        {
+          "text": "First, one maths tool from Lecture 5's mod 13 toy: arithmetic mod a number, like a clock."
+        },
+        {
+          "text": "On a 12-hour clock, 9 + 5 lands on 2: 14 leaves remainder 2. We write 14 ≡ 2 (mod 12).",
+          "tts": "On a twelve hour clock, 9 plus 5 lands on 2: 14 leaves remainder 2. We write 14 is congruent to 2, mod 12."
+        },
+        {
+          "text": "Today's clock has 23 positions, 0 to 22. So 25 ≡ 2 and 100 ≡ 8 (mod 23).",
+          "tts": "Today's clock has 23 positions, 0 to 22. So 25 is congruent to 2, and 100 is congruent to 8, mod 23."
+        },
+        {
+          "text": "Multiplying works the same way: multiply, keep the remainder, and the numbers stay small."
+        }
+      ]
+    },
+    {
+      "id": "squaremul",
+      "chapter": "mod",
+      "title": "Square-and-multiply",
+      "beats": [
+        {
+          "text": "Key exchange needs powers like 5^6 mod 23. With 2048-bit exponents, multiplying by 5 again and again would never finish.",
+          "tts": "Key exchange needs powers like 5 to the 6, mod 23. With 2048 bit exponents, multiplying by 5 again and again would never finish."
+        },
+        {
+          "text": "Instead, keep squaring: 5, then 25 ≡ 2, then 4, then 16. Those are 5 to the 1, 2, 4 and 8.",
+          "tts": "Instead, keep squaring: 5, then 25, which is 2, then 4, then 16. Those are 5 to the 1, 2, 4 and 8."
+        },
+        {
+          "text": "6 = 4 + 2, so 5^6 = 4 × 2 = 8. And 15 = 8 + 4 + 2 + 1, so 5^15 = 16 × 4 × 2 × 5 ≡ 19.",
+          "tts": "6 is 4 plus 2, so 5 to the 6 is 4 times 2: 8. And 15 is 8 plus 4 plus 2 plus 1, so 5 to the 15 is 16 times 4 times 2 times 5: 19."
+        },
+        {
+          "text": "That's square-and-multiply: a 2048-bit exponent takes a few thousand steps, not 2^2048. Forward is fast.",
+          "tts": "That's square and multiply: a 2048 bit exponent takes a few thousand steps, not two to the 2048. Forward is fast."
+        }
+      ]
+    },
+    {
+      "id": "generator",
+      "chapter": "mod",
+      "title": "Generators",
+      "beats": [
+        {
+          "text": "Now the powers of 5 mod 23: 5, 2, 10, 4, 20, 8, and on. They visit all 22 values, scrambled, then repeat. So 5 is a generator.",
+          "tts": "Now the powers of 5, mod 23: 5, 2, 10, 4, 20, 8, and on. They visit all 22 values, scrambled, then repeat. So 5 is a generator."
+        },
+        {
+          "text": "Not every number is: the powers of 2 visit only 11 values. And p is prime on purpose; mod 15, no number visits them all."
+        },
+        {
+          "text": "Forward, from x to 5^x, is fast. Going back, from 8 to the power that made it, is the discrete logarithm.",
+          "tts": "Forward, from x to 5 to the x, is fast. Going back, from 8 to the power that made it, is the discrete logarithm."
         }
       ]
     },
@@ -105,30 +176,27 @@
           "tts": "Alice computes 19 to the 6, mod 23. Bob computes 8 to the 15, mod 23. Both get 2: the shared secret."
         },
         {
-          "text": "It works because both equal 5 to the power 6 × 15, mod 23.",
-          "tts": "It works because both equal 5 to the power 6 times 15, mod 23.",
-          "hold": 0.5
+          "text": "It works because both equal 5 to the 6 × 15, mod 23. The 2 was never sent.",
+          "tts": "It works because both equal 5 to the 6 times 15, mod 23. The 2 was never sent.",
+          "hold": 0.4
         }
       ]
     },
     {
       "id": "dlog",
       "chapter": "dh",
-      "title": "The discrete logarithm",
+      "title": "Eve's problem",
       "beats": [
         {
-          "text": "Eve sees 23, 5, 8 and 19. To get the secret she needs a or b: which power of 5 gives 8?"
+          "text": "Eve sees 23, 5, 8 and 19. To get the secret, she needs the discrete log of 8: which power of 5 gives 8?"
         },
         {
-          "text": "That's the discrete logarithm problem. Powers of 5 mod 23 jump around with no pattern, so she has to search.",
-          "tts": "That's the discrete logarithm problem. Powers of 5, mod 23, jump around with no pattern, so she has to search."
+          "text": "Mod 23 she just tries powers, and finds a = 6 on the sixth try.",
+          "tts": "Mod 23 she just tries powers, and finds a equals 6 on the sixth try."
         },
         {
-          "text": "With 23 that takes a moment. Real Diffie–Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time.",
-          "tts": "With 23 that takes a moment. Real Diffie Hellman uses primes of 2048 bits or more, and no known method finds the exponent in practical time."
-        },
-        {
-          "text": "Forward is fast; backward is infeasible. That one-way step is what public-key crypto is built on."
+          "text": "Real groups use standard primes of 2048 or 3072 bits, such as RFC 7919's. No known method finds the exponent in practical time.",
+          "tts": "Real groups use standard primes of 2048 or 3072 bits, such as R F C 7919's. No known method finds the exponent in practical time."
         }
       ]
     },
@@ -158,18 +226,18 @@
       "title": "Authenticate the exchange",
       "beats": [
         {
-          "text": "So a key exchange must be authenticated: each side checks that the public value really came from the other."
+          "text": "So the exchange must be authenticated. A public value alone proves nothing: anyone can send one."
         },
         {
-          "text": "SSH remembers a server's key the first time you connect, and warns loudly if it ever changes.",
-          "tts": "S S H remembers a server's key the first time you connect, and warns loudly if it ever changes."
+          "text": "The server must prove it holds the private key for a public key the client already trusts."
         },
         {
-          "text": "Messengers let you compare safety numbers. On the web, a trusted third party vouches for the server's key."
+          "text": "SSH remembers a server's key on first connect, and warns loudly if it changes.",
+          "tts": "S S H remembers a server's key on first connect, and warns loudly if it changes."
         },
         {
-          "text": "Without authentication, Diffie–Hellman only stops eavesdroppers.",
-          "tts": "Without authentication, Diffie Hellman only stops eavesdroppers."
+          "text": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie–Hellman only stops eavesdroppers.",
+          "tts": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie Hellman only stops eavesdroppers."
         }
       ]
     },
@@ -179,18 +247,18 @@
       "title": "Elliptic curves",
       "beats": [
         {
-          "text": "Diffie–Hellman with a prime needs big numbers: about 3072 bits for 128-bit security.",
-          "tts": "Diffie Hellman with a prime needs big numbers: about 3072 bits for one twenty-eight bit security."
+          "text": "Elliptic curves play the same game with points on a curve; for today, a black box. From a point P, computing n times P is fast. Getting n back is hard."
         },
         {
-          "text": "Elliptic curves play the same game with points on a curve. Adding a point to itself many times is fast; finding how many times is hard."
+          "text": "Mod-p Diffie–Hellman needs about 3072 bits for 128-bit security; a good curve needs only 256.",
+          "tts": "Mod p Diffie Hellman needs about 3072 bits for one twenty-eight bit security; a good curve needs only 256."
         },
         {
-          "text": "The best known attacks are much slower here, so a 256-bit key gives about 128-bit security, with far less work.",
-          "tts": "The best known attacks are much slower here, so a 256 bit key gives about one twenty-eight bit security, with far less work."
+          "text": "Ordinary numbers split into small prime factors, and the best mod-p attacks exploit that structure."
         },
         {
-          "text": "You don't need the maths. You need a good, standard curve."
+          "text": "A good curve has no shortcut: the best attack is a generic search of about the square root of the group size, like Lecture 3's birthday bound.",
+          "tts": "A good curve has no shortcut: the best attack is a generic search of about the square root of the group size, like Lecture 3's birthday bound."
         }
       ]
     },
@@ -200,14 +268,15 @@
       "title": "X25519",
       "beats": [
         {
-          "text": "Today's default is X25519: Diffie–Hellman on Curve25519, from RFC 7748.",
-          "tts": "Today's default is X twenty-five five nineteen: Diffie Hellman on Curve twenty-five five nineteen, from R F C 7748."
+          "text": "Today's default is X25519: Diffie–Hellman on Curve25519, from RFC 7748, with 32-byte keys.",
+          "tts": "Today's default is X twenty-five five nineteen: Diffie Hellman on Curve twenty-five five nineteen, from R F C 7748, with 32-byte keys."
         },
         {
-          "text": "Private and public keys are just 32 bytes, and it's fast."
+          "text": "It's hard to get wrong: constant-time code comes naturally, and any 32-byte string is safe to process."
         },
         {
-          "text": "It was designed to be hard to get wrong: constant-time code is natural, and every 32-byte string is a valid public key, so there's no on-curve check to forget."
+          "text": "A few low-order inputs make the secret all zeros; Java rejects those with an InvalidKeyException.",
+          "tts": "A few low-order inputs make the secret all zeros; Java rejects those with an Invalid Key Exception."
         }
       ]
     },
@@ -236,17 +305,14 @@
       "title": "Forward secrecy",
       "beats": [
         {
-          "text": "One more choice: how long a key pair lives. Suppose a server reuses one static key for years."
+          "text": "One more choice: how long a key pair lives. An attacker records traffic today; years later a static key leaks, and every recorded session opens."
         },
         {
-          "text": "An attacker records the traffic today. Years later the static key leaks, and every recorded session can be decrypted."
+          "text": "With ephemeral keys, each session uses a fresh key pair, deleted afterwards. A later leak reveals nothing. That's forward secrecy."
         },
         {
-          "text": "With ephemeral keys, every session uses a fresh key pair, deleted afterwards. A later leak reveals no past session. That's forward secrecy."
-        },
-        {
-          "text": "The long-term key then only authenticates. TLS 1.3 dropped static key exchange, so certificate handshakes always use ephemeral Diffie–Hellman.",
-          "tts": "The long-term key then only authenticates. T L S one point three dropped static key exchange, so certificate handshakes always use ephemeral Diffie Hellman."
+          "text": "The long-term key only authenticates. TLS 1.3's certificate handshakes always use ephemeral Diffie–Hellman.",
+          "tts": "The long-term key only authenticates. T L S one point three's certificate handshakes always use ephemeral Diffie Hellman."
         }
       ]
     },
@@ -256,12 +322,8 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet key exchange in every TLS handshake: browsers and servers typically send X25519 key shares.",
-          "tts": "You'll meet key exchange in every T L S handshake: browsers and servers typically send X twenty-five five nineteen key shares."
-        },
-        {
-          "text": "In SSH, where curve25519 is widely used, and in VPNs such as WireGuard.",
-          "tts": "In S S H, where curve twenty-five five nineteen is widely used, and in V P Ns such as Wire Guard."
+          "text": "You'll meet key exchange in every TLS handshake, as X25519 key shares, in SSH, and in WireGuard VPNs.",
+          "tts": "You'll meet key exchange in every T L S handshake, as X twenty-five five nineteen key shares, in S S H, and in Wire Guard V P Ns."
         },
         {
           "text": "And in end-to-end encrypted messengers, which keep running fresh exchanges as you chat."
@@ -274,8 +336,12 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Diffie–Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X25519, derive keys with HKDF, and keep keys ephemeral.",
-          "tts": "Diffie Hellman agrees a key in public, protected by the discrete log. Authenticate it, use X twenty-five five nineteen, derive keys with H K D F, and keep keys ephemeral.",
+          "text": "Square-and-multiply makes powers fast; the discrete log keeps them one-way. Diffie–Hellman agrees a key in public.",
+          "tts": "Square and multiply makes powers fast; the discrete log keeps them one-way. Diffie Hellman agrees a key in public."
+        },
+        {
+          "text": "Authenticate it, use X25519, derive keys with HKDF, and keep keys ephemeral.",
+          "tts": "Authenticate it, use X twenty-five five nineteen, derive keys with H K D F, and keep keys ephemeral.",
           "hold": 1.5
         }
       ]

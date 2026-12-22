@@ -1,63 +1,101 @@
-<!-- Lecture 26: Inside the Quantum Threat: Qubits, Shor & Grover -->
-# Qubits
-## A Qubit Is Two Amplitudes
-- A qubit's state is a vector of two **complex amplitudes**: α|0⟩ + β|1⟩
-- **Measuring** gives 0 with probability |α|² and 1 with probability |β|², and |α|² + |β|² = 1 (e.g. α = 0.6, β = 0.8i gives 36% and 64%)
-- Measurement **collapses** the state: afterwards the qubit simply is the value you saw
-- **n qubits need 2ⁿ amplitudes**, one per bit string: 2 qubits have 4, 50 qubits about 10¹⁵ (around 18 PB as `double` pairs), which is why classical simulation stops at a few dozen qubits
+<!-- Lecture 26: Crypto in Production: Keys & Secrets -->
+# Keys in Production
+## The Key Lifecycle
+- By **Kerckhoffs's principle** (Lecture 1) the algorithm is public, so **all the security sits in the key**: a leaked key defeats the best algorithm
+- Every key goes through the same stages; NIST SP 800-57 calls a key's allowed lifetime its **cryptoperiod**
+- **One key, one purpose:** don't reuse an encryption key as a MAC key or across services; derive separate keys with HKDF (Lecture 10) if needed
+| Stage | What good looks like |
+|---|---|
+| Generate | `KeyGenerator` / `SecureRandom` (Lecture 2), full length (AES-256), never typed in or derived from a guessable string |
+| Store | In a KMS or HSM, or wrapped by a key that is; never next to the data in plaintext |
+| Use | One purpose, as few callers as possible, access checked and logged |
+| Rotate | A new **version** on a schedule or after an incident; old versions stay for decryption only |
+| Retire, then destroy | No new encryptions; destroy once no data needs it (and backups have aged out) |
 
-## Gates Are Small Matrices
-- A gate multiplies the amplitude vector by a small matrix; a **state-vector simulator** in plain Java is two `double[]` arrays (real and imaginary parts) updated pair by pair
-- **H twice is the identity:** the two paths into |1⟩ carry +½ and −½ and **cancel**; that cancellation is **interference**
-| Gate | Matrix | Effect |
+## KMS and HSM
+- A **hardware security module (HSM)** is a tamper-resistant device that generates and uses keys **inside**: data goes in, results come out, and the key bytes **never leave**, not even to an administrator
+- A **key management service (KMS)** puts HSM-backed keys behind an API with **access control and audit logs**; common examples are AWS KMS, Google Cloud KMS, Azure Key Vault and HashiCorp Vault; on-premises HSMs usually speak **PKCS #11**
+- The catch: every call is a **network round trip**, with **small input size limits** and rate limits, so you can't send bulk data through it
+| Where the key lives | Can the key be copied? | Typical use |
 |---|---|---|
-| X (NOT) | [[0, 1], [1, 0]] | Swaps the two amplitudes: 0 becomes 1 |
-| H (Hadamard) | (1/√2)·[[1, 1], [1, −1]] | 0 becomes an equal mix of 0 and 1 (amplitudes 1/√2): a fair coin |
-| CNOT (2 qubits) | 4×4 | Flips the second qubit when the first is 1 |
+| Hard-coded in source | Yes, by anyone with the repo or the binary | Never |
+| Config file or environment variable | Yes, by anyone who reads the host | Small apps; better with a secret manager |
+| Password-protected keystore file (PKCS #12) | Yes, with the file and its password | A single service, no KMS available |
+| KMS / HSM | **No:** you ask it to use the key | Master keys (KEKs), signing keys |
 
-## Entanglement and Interference
-- **H then CNOT** on |00⟩ gives the **Bell pair** (|00⟩ + |11⟩)/√2: you measure 00 or 11, each half the time, never 01 or 10
-- The qubits are **entangled**: measuring the first tells you the second, though neither had a definite value before
-- **Not "every answer at once":** a superposition holds many values, but measuring returns only **one random outcome**
-- Quantum speed-ups come from **interference**: an algorithm arranges for wrong answers' amplitudes to cancel and the right ones to grow, which works only for problems with special structure
+# Envelope Encryption
+## Envelope Encryption: DEK and KEK
+- Generate a fresh **data encryption key (DEK)** locally for each object, and seal the data with **AES-GCM** (Lecture 9), with the record's ID as AAD
+- Send only the 32-byte DEK to the KMS, which **wraps** it under a **key-encryption key (KEK)** that never leaves; store the **wrapped DEK** next to the ciphertext and drop the plaintext DEK
+- To read: the KMS unwraps the DEK, then you decrypt locally; it's the **hybrid encryption** pattern from Lecture 12, with a symmetric KMS key in the RSA key's place
+- Java: hide the KMS behind a small interface (`wrap` / `unwrap` with a key ID); a test stand-in can use AES key wrap (RFC 3394): `Cipher.getInstance("AES/KW/NoPadding")`, `init(Cipher.WRAP_MODE, kek)`, `wrap(dek)` gives 40 bytes
+- **Wins:** bulk data never crosses the network; one leaked DEK exposes one object; **crypto-shredding**: destroy a customer's KEK and all their wrapped DEKs, even in old backups, become unreadable
+| Stored record | Size |
+|---|---|
+| KEK ID | a few bytes |
+| Wrapped DEK (AES key wrap) | 40 bytes |
+| Nonce | 12 bytes |
+| Ciphertext + tag | data length + 16 bytes |
 
-# Shor's Algorithm
-## Shor: Factoring by Period Finding
-- Factoring N reduces to finding the **period r** of aˣ mod N (the smallest r > 0 with aʳ = 1 mod N); classically that is as hard as factoring
-- **Quantum part:** put every x in superposition, compute aˣ mod N alongside, then a **quantum Fourier transform** (QFT) makes the amplitudes interfere so that only outcomes matching the period survive
-- **N = 15, a = 7:** with 16 values of x, the QFT gives y = 0, 4, 8 or 12 (25% each), the multiples of 16/r; y = 4 or 12 gives r = 16/gcd(y, 16) = 4, while y = 0 and y = 8 (which gives 2, and 7² ≠ 1 mod 15) mean "run again"
-- Real runs use a register of about 2·log₂ N qubits and a continued-fraction step to read r; the work grows only polynomially in the key size, so bigger RSA keys (Lecture 12) or curves (Lecture 14) don't buy safety
-| x | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-|---|---|---|---|---|---|---|---|---|
-| 7ˣ mod 15 | 1 | 7 | 4 | 13 | 1 | 7 | 4 | 13 |
+## Rotation, Key IDs and Crypto Agility
+- **Rotate** on a schedule, when someone with access leaves, after a suspected leak, or before a usage limit (Lecture 9: at most 2^32 random GCM nonces per key)
+- Rotation adds a **new version** as the **primary** for new writes; old versions stay **decrypt-only** until a background job has re-encrypted their data; then retire and destroy them
+- Every ciphertext must say which key made it: a **format byte + 4-byte key ID** header (Tink uses the same 5-byte prefix); decrypt looks the key up by ID
+- **Crypto agility:** the format byte also names the algorithm, so a new algorithm can be rolled in while readers accept both; MD5, SHA-1, DES and RC4 all had to be replaced, and today's algorithms won't be the last to go
+| Event | What to do |
+|---|---|
+| KEK rotated on schedule | **Rewrap** the DEKs (small and fast); the bulk data is untouched |
+| A DEK leaked | **Re-encrypt** that data under a new DEK |
+| A KEK leaked | New KEK, rewrap every DEK, and treat the data as exposed if the wrapped DEKs leaked too |
+| Old key version has no data left | Retire it, then destroy it |
 
-## The Classical gcd Step
-- With r even, compute h = a^(r/2) mod N; then **gcd(h − 1, N)** and **gcd(h + 1, N)** are factors
-- **N = 15, a = 7, r = 4:** h = 7² = 49 = 4 mod 15; gcd(3, 15) = 3 and gcd(5, 15) = 5, so 15 = 3 × 5
-- **Retry with another a** if r is odd or h = −1 mod N: a = 14 has r = 2 and h = 14, giving only the trivial 1 and 15
-- In Java it's plain `BigInteger`: `a.modPow(BigInteger.valueOf(r / 2), n)`, then `h.subtract(BigInteger.ONE).gcd(n)` and `h.add(BigInteger.ONE).gcd(n)`
+# Secrets Out of Code
+## Secrets Out of Code, Logs and Images
+- API tokens, database passwords and signing keys are **secrets** too, and leak in the same places as keys
+- **Git history:** a secret committed once stays in history after you delete it; **logs:** a request dumped with its `Authorization` header; **container images:** a file deleted in a later layer is still in the earlier one; also CI output and crash or heap dumps
+- **If it leaked, rotate it.** Rewriting history doesn't help once anyone may have copied it
+- Inject secrets **at runtime** from a secret manager or a mounted file; run secret scanners in CI; keep secrets out of `toString()` and log statements
+- Java: a `KeyStore.getInstance("PKCS12")` file made with `keytool -genseckey`, loaded with a password from the environment: `ks.load(in, pw)`, `(SecretKey) ks.getKey("data-key", pw)`, then `Arrays.fill(pw, '\0')`; an HSM plugs in the same way as a PKCS #11 `KeyStore`
 
-# Grover's Algorithm
-## Grover: Amplitude Amplification
-- Searches N items with no structure: start with all amplitudes equal (1/√N each)
-- **One round:** the **oracle** flips the sign of the right answer's amplitude; the **diffusion** step reflects every amplitude about the mean, so the marked one grows
-- After about **(π/4)·√N rounds**, measuring finds the answer with high probability: N = 8 takes 2 rounds (about 94.5%); more rounds overshoot and the probability falls again
-- For an n-bit key, √N = 2^(n/2), so Grover **halves the key bits**: AES-128 to about 64, AES-256 to about 128
-- Rounds are **sequential**, and splitting the search over k machines gives only a √k speed-up (a million machines, only 1000× faster), so AES-256 stays far out of reach
-
-# Reality Check
-## Physical vs Logical Qubits
-- Physical qubits are **noisy**: every gate and every moment of waiting adds a small chance of error
-- **Error correction** combines many physical qubits (often hundreds or more) into one reliable **logical qubit**
-- Shor on RSA-2048 needs on the order of a thousand or more logical qubits and billions of gate operations
-- Published estimates keep falling, while today's machines are still far smaller and noisier; demonstrations of Shor have factored only toy numbers such as 15 and 21
-| Estimate for RSA-2048 (approximate) | Noisy physical qubits | Running time |
+# Choosing the Tools
+## Don't Roll Your Own: The Library Landscape
+- **Don't roll your own crypto:** neither your own cipher nor your own protocol; ECB, reused nonces, padding oracles, timing leaks and `alg: none` all passed their authors' tests
+- **Plain JCA:** put the safe choices (AES-256-GCM, fresh random nonces, a versioned format with key IDs) in **one small class**, so the rest of the code calls `seal` / `open` and never touches `Cipher`; **Tink**'s `Aead` (`encrypt(plaintext, associatedData)`) already works this way, with keys in a `KeysetHandle` that a KMS can wrap
+- **FIPS 140-3 validated** means a specific **module version** was tested by an accredited lab and listed by NIST's validation program; "uses AES" isn't enough, and the module must run in its approved mode
+- Under your code, the TLS and crypto work is usually done by one of a handful of libraries
+| Library | What it is | Where you'll meet it |
 |---|---|---|
-| Gidney & Ekerå (2019) | about 20 million | about 8 hours |
-| Gidney (2025) | under 1 million | under a week |
+| **OpenSSL** | The classic C library for TLS and crypto | Linux distributions, web servers, many language runtimes |
+| **BoringSSL** | Google's fork of OpenSSL, built for its own products | Chrome, Android |
+| **AWS-LC** | AWS's library based on BoringSSL, with FIPS-validated builds | AWS SDKs and services |
+| **libsodium** | A small C library with safe choices made (`crypto_secretbox_easy`, `crypto_sign`) | Bindings for many languages |
+| **Google Tink** | High-level, hard-to-misuse APIs (`Aead`, `KeysetHandle`) | Java, Go, C++ and Python apps |
+| **JCA providers** | The JDK's pluggable providers (SunJCE, SunEC) behind `Cipher` and `Signature`; **Bouncy Castle** adds algorithms the JDK lacks | Every Java app |
+
+## Code and Supply-Chain Signing
+- Software reaches users through builds, registries and mirrors; **signing** the artifacts (Lecture 14) lets anyone check who published them and that nothing changed on the way
+- **Package signatures:** Maven Central requires a PGP signature (`.asc`) for every artifact, Linux package managers check signed repository metadata, and operating systems check code-signing certificates
+- **Sigstore / cosign:** sign container images and artifacts with a short-lived certificate tied to the CI job's or the developer's identity, and record each signing in a public **transparency log**, a Merkle tree (Lecture 3) like Certificate Transparency (Lecture 16), so a signing can't be hidden
+- **Reproducible builds:** rebuilding the same source gives byte-identical output, so anyone can check that a release's digest matches its source
+- In the pipeline: **verify** signatures before deploying, pin images by digest (`@sha256:…`), and keep signing keys in a KMS or HSM, not on a laptop or a CI disk
+
+## Which Primitive? (The Course as a Cheat Sheet)
+| If you need… | Use | Java 21 | Lecture |
+|---|---|---|---|
+| Random tokens, IDs, keys | CSPRNG | `SecureRandom` | 2 |
+| A fingerprint or checksum | SHA-256 | `MessageDigest.getInstance("SHA-256")` | 3 |
+| A tag with a shared key | HMAC-SHA256 | `Mac.getInstance("HmacSHA256")`, `MessageDigest.isEqual` | 4 |
+| To encrypt data | AES-GCM or ChaCha20-Poly1305 | `Cipher.getInstance("AES/GCM/NoPadding")` | 7 |
+| To store passwords | Argon2id, bcrypt or PBKDF2 | `SecretKeyFactory` (PBKDF2WithHmacSHA256), Bouncy Castle Argon2 | 8 |
+| To agree a key | X25519, then HKDF | `KeyAgreement.getInstance("X25519")` | 9, 8 |
+| To encrypt to a recipient | RSA-OAEP + AES-GCM (hybrid) | `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` | 10 |
+| To prove who signed | Ed25519 | `Signature.getInstance("Ed25519")` | 11 |
+| To secure a connection | TLS 1.3 | `SSLContext`, `HttpClient` | 13 |
+| To encrypt lots of data under a KMS key | Envelope encryption | AES-GCM with a DEK, wrapped by a KMS-held KEK | 23 |
 
 ## In Practice
-- **Reading "quantum breaks RSA" headlines:** ask whether the count is physical or logical qubits, what the error rates are, and what was actually factored
-- **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–15) takes, with resource estimates that keep falling
-- **Choosing key sizes:** Grover is why long-lived data gets AES-256 and SHA-256 or better, not a new symmetric algorithm
-- **Reviewing vendor claims:** "quantum-safe" must mean new algorithms built on problems Shor doesn't solve, not bigger RSA or curve keys
+- **Cloud KMS and secret managers:** encryption keys and database passwords fetched at runtime, every use audited; config files with wrapped values (`db_password: ENC[…]`) only the KMS can open
+- **CI secrets:** deploy tokens masked in build logs, scoped to one environment, and short-lived where the platform allows
+- **Picking a library and signing releases:** FIPS requirements in contracts, which TLS library your runtime ships, signed packages and images in the deploy pipeline
+- **Storage encryption:** cloud disks, buckets and databases "encrypted at rest" use envelope encryption with a KMS key behind the scenes
+- **Code review:** look for keys and passwords in source, secrets in log lines, ciphertexts with no key ID, a single key that "can never be rotated", and home-made ciphers

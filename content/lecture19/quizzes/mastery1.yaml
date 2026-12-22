@@ -1,163 +1,155 @@
 title: Mastery 1
 level: mastery
-description: Reviewing JOSE verification, JWKS and OAuth callback code, rotation, bound tokens, passkey phishing resistance and token formats, plus 2 open-ended questions.
+description: Reasoning about secure messaging, with Java code reviews of a KDF chain and skipped-key handling, compromise scenarios, safety-number warnings, metadata, backups, choosing a group design, plus 2 open-ended questions.
 questions:
   - question: |
-      A service verifies ES256 ID tokens from its identity provider. `issuerKey` is the provider's P-256 public key from its JWKS. Every valid token is rejected. Why?
+      A team writes its own double-ratchet chain step. What is the most serious problem?
 
       ```java
-      static boolean verifyEs256(String jws, PublicKey issuerKey) throws Exception {
-          String[] p = jws.split("\\.");
-          byte[] input = (p[0] + "." + p[1]).getBytes(StandardCharsets.US_ASCII);
-          byte[] sig = B64URL.decode(p[2]);          // 64 bytes from the token
-          Signature v = Signature.getInstance("SHA256withECDSA");
-          v.initVerify(issuerKey);
-          v.update(input);
-          return v.verify(sig);
+      private byte[] chainKey;
+
+      byte[] nextMessageKey() throws GeneralSecurityException {
+          Mac mac = Mac.getInstance("HmacSHA256");
+          mac.init(new SecretKeySpec(chainKey, "HmacSHA256"));
+          byte[] messageKey = mac.doFinal(new byte[] { 0x01 });
+          chainKey = mac.doFinal(new byte[] { 0x01 });   // step the chain
+          return messageKey;
       }
       ```
     kind: Code review
     options:
-      - text: The signing input must be the decoded JSON of header and payload, not the base64url text
-        explanation: The JWS signing input is the base64url text exactly as received, joined by a dot. This line is right.
-      - text: JOSE's ES256 signature is raw r ‖ s, but `SHA256withECDSA` expects DER
+      - text: "`Mac` objects can't be reused after `doFinal`, so the second call throws"
+        explanation: "`doFinal` resets the `Mac` to its initialised state, so a second call with the same key works. That's actually how the bug happens quietly."
+      - text: HMAC-SHA256 output is only 32 bytes, which is too short to serve as a chain key for a long conversation
+        explanation: 32 bytes is the standard chain-key and message-key length; it gives 256-bit keys.
+      - text: The message key equals the next chain key, so one leaked message key reveals all later keys
         correct: true
-        explanation: It throws a `SignatureException`; use `SHA256withECDSAinP1363Format`. JWS (RFC 7518) defines the ES256 signature as the two 32-byte integers side by side. Java's default ECDSA format is ASN.1 DER, about 70–72 bytes.
-      - text: ES256 needs an RSA key, so `issuerKey` is the wrong type
-        explanation: ES256 is ECDSA on P-256 with SHA-256; an EC public key is correct. RS256 is the RSA one.
-      - text: "`split(\"\\\\.\")` drops the signature part, so `p[2]` is always empty"
-        explanation: The regex `\\.` splits on literal dots, giving three parts for a JWS.
+        explanation: Both are HMAC(chain key, 0x01). A single leaked message key (logged, cached, sent to a crash reporter) is then the next chain key, and the whole rest of the chain follows. Use different constants (0x01 for the message key, 0x02 for the chain key) so the two outputs are independent.
+      - text: The old chain key should be kept so that the message can be decrypted again later
+        explanation: Keeping old keys is exactly what forward secrecy forbids. The app stores the decrypted message, not the key.
 
   - question: |
-      A gateway selects the verification key for incoming JWTs with this helper. `header` is the token's decoded header. What is wrong?
+      This receiver handles out-of-order messages. Each header carries the message number from the sender. What should the review flag?
 
       ```java
-      static PublicKey keyFor(Map<String, String> header) {
-          URI jwksUrl = URI.create(header.get("jku"));
-          Jwks jwks = Jwks.fetch(jwksUrl);           // download the key set
-          return jwks.byKid(header.get("kid"));
+      private final Map<Integer, byte[]> skipped = new HashMap<>();
+      private int received = 0;
+
+      byte[] keyFor(Header h) throws Exception {
+          if (skipped.containsKey(h.number())) return skipped.remove(h.number());
+          while (received < h.number()) {               // messages that haven't arrived yet
+              skipped.put(received++, receivingChain.nextMessageKey());
+          }
+          received++;
+          return receivingChain.nextMessageKey();
       }
       ```
     kind: Code review
     options:
-      - text: Nothing, as long as the download uses HTTPS
-        explanation: HTTPS only proves the attacker's server is the attacker's server. The problem is whose keys they are.
-      - text: "`kid` should be parsed as an integer and range-checked before the lookup"
-        explanation: "`kid` is an arbitrary string; the format isn't the issue."
-      - text: The token picks where keys come from; `jku` can point to the attacker's JWKS
+      - text: Skipped keys should never be stored; out-of-order messages must be dropped
+        explanation: Storing skipped keys is the standard way to handle messages that arrive late or out of order. The problem is storing them without bounds.
+      - text: There's no limit on how far ahead it skips, so a huge message number exhausts memory
         correct: true
-        explanation: The attacker signs with their own key and publishes it. Fetch the JWKS from the issuer URL in your configuration (or its discovery document), and use `kid` only to select a key from it.
-      - text: Fetching on every request is slow, but it's secure
-        explanation: Caching is worth doing, but the real flaw is trusting a key location chosen by the token.
+        explanation: A corrupted or malicious header (number 2,000,000,000) turns into a CPU and memory denial of service. Reject headers that skip more than a fixed maximum, and expire stored skipped keys after a while, since every stored key is also something a later device theft could reveal.
+      - text: "`skipped.remove` deletes the key, so a late message can't be decrypted"
+        explanation: Removing the key after use is right. Each message key is used once, then deleted.
+      - text: "`HashMap` isn't thread-safe, so two messages arriving at once can corrupt the stored keys, which is the main security risk"
+        explanation: Thread safety may matter, but it isn't the security flaw in this code.
 
-  - question: |
-      An app's OAuth callback handler is below. It stored a random `state` and a PKCE verifier in the session before redirecting. What is missing?
-
-      ```java
-      static Map<String, String> onCallback(Map<String, String> query, Session session, TokenClient idp) {
-          String code = query.get("code");
-          String verifier = session.get("pkce_verifier");
-          session.remove("pkce_verifier");
-          Map<String, String> tokens = idp.exchange(code, verifier);
-          return tokens;      // then verify the ID token and log the user in
-      }
-      ```
-    kind: Code review
-    options:
-      - text: It never checks the returned `state` against the session (login CSRF)
-        correct: true
-        explanation: Without comparing `query.get("state")` with the stored value, an attacker can send a victim to the callback with the attacker's own code (login CSRF). Compare, reject on mismatch, and then delete the stored state.
-      - text: The verifier must be hashed with SHA-256 before it is sent to the token endpoint
-        explanation: The app sends the raw verifier at the token step; the provider does the hashing and compares it with the challenge.
-      - text: The authorization code should be verified as a JWS before it is exchanged
-        explanation: The code is opaque. The provider checks it when the app exchanges it.
-      - text: Removing the verifier from the session breaks PKCE for the next login
-        explanation: The verifier is single-use; each login makes a fresh one. Removing it is correct.
-
-  - question: An identity provider rotates its signing key. At 10:00 it starts signing with new key `k2`, and adds `k2` to its JWKS in the same deployment. Its ID tokens live for 1 hour, and relying parties cache the JWKS for 6 hours and don't refetch on an unknown `kid`. What happens?
-    kind: Application
-    options:
-      - text: Nothing breaks, because every token carries its own public key
-        explanation: Tokens don't (and mustn't) carry the key that verifies them.
-      - text: Old `k1` tokens stop verifying at 10:00, but new ones work
-        explanation: "`k1` is still in the cached JWKS, so old tokens keep verifying. The failure is the other way round."
-      - text: Relying parties start accepting tokens signed by any key
-        explanation: An unknown `kid` makes a correct verifier reject the token, not accept it.
-      - text: New `k2` tokens fail for up to 6 hours where the old JWKS is cached
-        correct: true
-        explanation: Publish `k2` first, wait out the cache, then switch signing. Rotation order is publish, then sign, then retire the old key after its last tokens expire. Refetching on an unknown `kid` (rate-limited) also helps.
-
-  - question: Your company's admin API uses 30-minute bearer access tokens. A security review finds that tokens sometimes appear in a proxy's debug logs. Which change makes a leaked token useless by itself?
-    kind: Application
-    options:
-      - text: Encrypt the access tokens as JWE
-        explanation: An encrypted token is still a bearer token. Whoever copies it can present it.
-      - text: Sender-constrained tokens (DPoP or mTLS-bound)
-        correct: true
-        explanation: Each request must also prove possession of the client's key. With DPoP (RFC 9449) or mTLS binding (RFC 8705), the token names a key; without the private key, a copied token fails.
-      - text: Sign the tokens with RS256 instead of ES256
-        explanation: The signature algorithm proves who issued the token. It does nothing about who presents it.
-      - text: Add a `nonce` claim to every access token
-        explanation: "`nonce` binds an ID token to a login. It doesn't stop a stolen access token from being reused."
-      - text: Make the tokens longer, 64 random bytes instead of a JWT
-        explanation: Longer tokens are harder to guess, but this one wasn't guessed; it was copied.
-
-  - question: "True or false: a passkey user who is tricked into visiting `examp1e.com`, a perfect copy of `example.com`, can still be phished if the fake site relays the real site's challenge to them."
-    kind: True / False
-    options:
-      - text: True, because the authenticator signs whatever challenge the page gives it
-        explanation: It signs the challenge together with data the attacker can't control, which is the point.
-      - text: False, because the passkey is scoped to `example.com` and signatures cover the true origin
-        correct: true
-        explanation: The browser won't offer the `example.com` passkey on `examp1e.com`. WebAuthn binds the credential to the RP ID and puts the origin in `clientDataJSON`. The real server checks both, so a relayed signature fails.
-      - text: True, because the user types the passkey's PIN on the fake site
-        explanation: A local PIN or biometric only unlocks the authenticator on the device; nothing is typed into the website.
-      - text: False, because passkeys are only used on sites with an EV certificate
-        explanation: Certificate type doesn't matter. Origin binding is what stops phishing.
-
-  - question: An app makes its PKCE `code_verifier` from 32 bytes of `SecureRandom` encoded as base64url without padding. How long is the verifier, and does it meet RFC 7636's 43–128 character rule?
-    kind: Calculation
-    options:
-      - text: 32 characters; too short
-        explanation: Base64 turns every 3 bytes into 4 characters, so 32 bytes become more than 32 characters.
-      - text: 44 characters, including one `=`; it fits, padding included
-        explanation: With padding it would be 44 characters, but the verifier is unpadded, and `=` isn't allowed in a verifier.
-      - text: 43 characters; it fits exactly, with 256 bits of randomness
-        correct: true
-        explanation: 32 bytes = 256 bits; 256 / 6 ≈ 42.7, so 43 base64url characters. This is the RFC's own recommended construction.
-      - text: 64 characters; it fits
-        explanation: 64 characters would be hex encoding (2 characters per byte), not base64url.
-
-  - question: A service must hand a partner a token carrying a customer's account number. The partner must be sure the service issued it, and the account number mustn't be readable by the browser that carries the token. Which format fits?
+  - question: An attacker copies all the keys from Bob's phone once, right after Bob receives Alice's message 3, then only records the traffic. Alice sends messages 4 and 5 before Bob replies, and the conversation then goes on for several round trips. Which statement is right?
     kind: Integrative
     options:
-      - text: A JWS signed with the service's Ed25519 key
-        explanation: A JWS proves who issued it, but its payload is only base64url, so the browser can read the account number.
-      - text: A JWT with `alg` set to `none`, sent over TLS
-        explanation: Unsigned, so anyone could forge it, and still readable. TLS doesn't protect it from the browser carrying it.
-      - text: A JWE encrypted to the partner, wrapping a JWS
+      - text: The attacker reads all messages, before and after the theft
+        explanation: Old message and chain keys were deleted (forward secrecy), and the later DH ratchet steps mix in secrets the attacker doesn't have.
+      - text: The attacker reads nothing at all, because the double ratchet changes the message key with every single message
+        explanation: The symmetric chain is predictable to whoever holds its chain key. Holding Bob's receiving chain key lets the attacker step it forward.
+      - text: The attacker reads messages 1 to 3 only, because those keys were on the phone
+        explanation: Those message keys were deleted after use, and HMAC can't be run backwards from the current chain key.
+      - text: It reads 4 and 5, not 1 to 3, and loses access once new ratchet keys are in use
         correct: true
-        explanation: The inner JWS gives authenticity; the outer JWE (wrapped key + AEAD) hides the claims from everyone except the partner.
-      - text: A `v4.public` PASETO
-        explanation: "`public` PASETOs are signed and readable. They prove the issuer but don't hide the account number."
+        explanation: With Bob's current receiving chain key the attacker derives the keys for 4 and 5 (and may follow the next chain or so, built from ratchet keys it copied). Earlier keys are gone (forward secrecy). Once the phones switch to ratchet key pairs generated after the theft, the new DH outputs are unknown to a passive attacker, so later chains heal (post-compromise security).
 
-  - question: A team is adding "Sign in with our identity provider" to a single-page web app using OpenID Connect. List what the app should generate, send and check, from the redirect to trusting the user's identity, and say which attack each step stops.
-    kind: Open-ended
-    answer: "(1) Before redirecting, generate three random values with a CSPRNG: state, nonce and a PKCE code_verifier (e.g. 32 bytes, base64url, 43 characters); store them with the user's session. (2) Redirect to the provider with response_type=code, client_id, redirect_uri, state, nonce and code_challenge = base64url(SHA-256(verifier)) with method S256 (not plain). (3) On the callback, compare the returned state with the stored one and reject on mismatch; this stops login CSRF (an attacker's code injected into the victim's session). (4) Exchange the code at the token endpoint over TLS, sending the code_verifier; a code stolen on the way back is useless without it. (5) Verify the ID token: algorithm pinned to what the provider uses, key chosen by kid from the provider's JWKS (fetched from the configured issuer, never from the token), signature over the received header.payload bytes. (6) Then check iss (the provider), aud (this client ID), exp, and nonce equal to the stored nonce, which stops replay or injection of an old ID token. (7) Delete the single-use values. Only then treat sub as the user's identity."
-    points:
-      - Random state, nonce and PKCE verifier from a CSPRNG, stored per login
-      - Authorize with code_challenge = base64url(SHA-256(verifier)), method S256
-      - Check state on the callback (stops CSRF / code injection)
-      - Send the verifier at the token step (a stolen code is useless)
-      - Verify the ID token signature with a pinned alg and a JWKS key by kid
-      - "Then check iss, aud, exp and nonce (stops replay)"
+  - question: Your company needs end-to-end encrypted group chat for channels of up to 5,000 members, with people joining and leaving every day, and a security team that wants groups to recover after a device is compromised. Which design fits best?
+    kind: Application
+    options:
+      - text: Pairwise 1:1 double-ratchet sessions between every two members
+        explanation: Every message would be encrypted 4,999 times. That's fine for a handful of people, not for 5,000.
+      - text: MLS (RFC 9420), with its tree of keys
+        correct: true
+        explanation: Each message is encrypted once for the epoch, and an add, remove or update re-keys one path of about log₂(5000) ≈ 13 nodes, giving post-compromise security after updates.
+      - text: Sender keys, re-sent by every member on every removal
+        explanation: Sender keys encrypt once per message, but they heal poorly and every removal means each member re-sends a new sender key over pairwise sessions, which grows quickly with daily churn.
+      - text: One AES-GCM key per channel, stored by the server and handed to members at login
+        explanation: The server could read every channel, so this isn't end to end, and a removed member keeps the key.
 
-  - question: Compare a password with a passkey for signing in to a website. Explain what the site stores, what an attacker gains from a database breach and from a convincing phishing site in each case, and what role the browser plays.
+  - question: Your messenger shows "Your safety number with Dana has changed." What is the most sensible response?
+    kind: Application
+    options:
+      - text: Ignore it; it's only a routine notice that the messaging server has rotated its TLS certificate
+        explanation: Safety numbers come from the two users' identity keys, not the server's certificate.
+      - text: Treat it as proof of an attack and block Dana
+        explanation: The most common cause is a new phone or a reinstall, which gives a new identity key. It needs checking, not panic.
+      - text: Uninstall the app, because the end-to-end encryption has failed
+        explanation: The warning means the app is doing its job by surfacing a key change.
+      - text: Compare the new safety number with Dana out of band before sending anything sensitive
+        correct: true
+        explanation: A changed key is what both a new device and a man-in-the-middle look like. Only an out-of-band comparison tells them apart.
+
+  - question: True or false. Because a messenger is end-to-end encrypted, a court order to the provider can reveal nothing about a conversation.
+    kind: True / False
+    options:
+      - text: True, because the provider never has the keys
+        explanation: It doesn't have the content keys, but content is only part of what it knows.
+      - text: False, because the provider still sees metadata such as who talked to whom and when
+        correct: true
+        explanation: E2E protects content. Metadata (contacts, timing, sizes, IP addresses, account details) is usually visible to the server unless the app goes out of its way to reduce it, as with Signal's sealed sender.
+      - text: True, because the double ratchet also hides the message headers, and with them every routing detail, from the server
+        explanation: Some variants encrypt headers between the two users, but the server still sees the routing information it needs to deliver the message.
+      - text: False, because the provider can decrypt any message whose one-time prekey it still holds
+        explanation: The server only stores public prekeys; the private halves stay on the recipient's phone.
+
+  - question: A chat app uses the Signal protocol between devices, and offers "secure cloud backup" of the history. The backup is encrypted with AES-GCM under a key generated and stored by the app's backend. What is the main problem?
+    kind: Why not?
+    options:
+      - text: The provider holds the backup key, so it can read the whole history
+        correct: true
+        explanation: So can anyone who breaches or compels the provider, which undoes the end-to-end protection. Backups are a classic weak point. Either encrypt them with a key only the user controls (for example derived from a strong passphrase with a slow KDF, Lecture 10, or held in device hardware) or make the risk explicit.
+      - text: AES-GCM isn't strong enough to protect a long chat history at rest
+        explanation: AES-GCM (Lecture 9) is a fine choice. The issue is who holds the key.
+      - text: The backup breaks forward secrecy, because AES-GCM keys can never be deleted once they've been used
+        explanation: AES keys can be deleted. The problem is that a readable copy of every old message exists on a server.
+      - text: Backups make the double ratchet desynchronise
+        explanation: The backup holds message history, not the live ratchet state, so it doesn't affect the sessions.
+
+  - question: Bob's one-time prekeys have all been used up, and the server has none left to hand out. Alice starts a new conversation with X3DH. What happens?
+    kind: Integrative
+    options:
+      - text: Alice can't contact Bob until he comes online and uploads more
+        explanation: X3DH is designed to work without a one-time prekey. Bob's app uploads more when it's next online.
+      - text: Alice falls back to a single exchange with Bob's identity key alone, with no ephemeral key
+        explanation: Alice still uses her ephemeral key EK_A and Bob's signed prekey.
+      - text: It runs with DH1 to DH3 only; it works, but the first message is less protected
+        correct: true
+        explanation: DH1–DH3 still give mutual authentication and a shared key. The first message has weaker replay protection, and its forward secrecy relies on Bob replacing and deleting his signed prekey. The one-time prekey's extra protection for the very first message is what's lost, which is why apps upload fresh batches regularly.
+      - text: The server generates a one-time prekey on Bob's behalf
+        explanation: Then the server would know the private half, which defeats the point. Only Bob's device makes his keys.
+
+  - question: Explain the double ratchet to a teammate. Describe the two ratchets, what each one uses as input and how often it turns, and show how together they give forward secrecy and post-compromise security. Include what the receiver does about messages that arrive out of order, and one thing these properties do not protect against.
     kind: Open-ended
-    answer: "Password: the site stores a slow, salted hash (Lecture 10). A breach gives offline guessing at the hashes; weak or reused passwords fall. A phishing site simply asks for the password, and the user types it; the attacker can then replay it on the real site, because a password works from any origin. Passkey: at registration the authenticator creates a key pair for that one site (the RP ID); the site stores only a credential ID and the public key. A breach gives public keys, which can't be used to sign in. At sign-in, the server sends a random challenge; the browser builds clientDataJSON with the challenge and the real origin, and the authenticator signs it together with authenticatorData (containing a hash of the RP ID). The server checks challenge, origin, RP ID hash and signature. On a phishing site the browser won't offer the real site's passkey, and a signature relayed from it would name the wrong origin, so the real server rejects it. Nothing secret is typed, so there's nothing to steal. The browser is the trusted party that reports the true origin and enforces the RP ID; that's what makes the scheme phishing-resistant."
+    answer: "After X3DH gives Alice and Bob a shared root key, the double ratchet keeps changing keys. The symmetric ratchet is a KDF chain per sending direction: for every message, message key = HMAC(chain key, 0x01) and next chain key = HMAC(chain key, 0x02). The message key encrypts one message with an AEAD and is deleted, and the old chain key is deleted too. Because HMAC is one-way, a stolen chain key reveals later keys of that chain but nothing earlier: that's forward secrecy. The Diffie–Hellman ratchet turns whenever the conversation changes direction: the new sender generates a fresh X25519 ratchet key pair and puts the public key in the message header; both sides mix the new DH output into the root key with a KDF to start fresh sending and receiving chains. An attacker who stole the keys once but is no longer on the device doesn't know the new private ratchet keys, so within about a round trip, once the compromised device uses a fresh ratchet key, the chains are unknown to them again: post-compromise security, or self-healing. Each header also carries the message number (and the previous chain's length), so a receiver that gets message 5 before 3 steps the chain forward, stores the skipped message keys for 3 and 4 up to a fixed limit (to stop denial of service), and deletes each once used. Limits: none of this helps against an attacker who keeps control of the device, malware or screenshots, readable backups, a man in the middle whose key nobody verified with safety numbers, or the metadata the server sees."
     points:
-      - "Password: site stores a salted slow hash; a breach allows offline guessing"
-      - "Password: a phishing site collects it and it replays anywhere"
-      - "Passkey: per-site key pair; site stores only the public key, so a breach gives nothing usable"
-      - Sign-in signs a fresh challenge plus the origin and RP ID hash
-      - The browser reports the true origin and enforces the RP ID, so a relayed signature fails
+      - "Symmetric ratchet: per message, message key and next chain key from HMAC of the chain key with different constants; used keys deleted"
+      - "DH ratchet: per change of speaker, a fresh X25519 ratchet key in the header, mixed into the root key to make new chains"
+      - Forward secrecy from deleting old keys with a one-way chain; post-compromise security from fresh DH secrets the attacker lacks
+      - Out of order handled by message numbers and stored skipped keys, with a maximum and deletion after use
+      - At least one limit, such as a persistent attacker on the device, backups, unverified keys or metadata
+
+  - question: Your product team wants to add "end-to-end encrypted" direct and group messaging to an app with millions of users, many of whom use a phone and a laptop. Describe the design you would recommend. Cover the threat model, what you'd build on, how keys are distributed and verified, groups, multiple devices, backups, and what you would honestly tell users the server can still see.
+    kind: Open-ended
+    answer: "Threat model: the server is untrusted for content. It relays ciphertext and stores public keys, and may be breached or compelled, so only users' devices ever hold private keys. Don't design a protocol: build on a vetted library, such as libsignal for the Signal protocol (X3DH-style prekeys plus the double ratchet) for 1:1 chats, and an MLS (RFC 9420) implementation for groups, especially large or frequently changing ones; smaller groups could use pairwise sessions or sender keys, with the trade-off that sender keys heal poorly and need re-keying on every removal. Key distribution: each device generates an identity key, a signed prekey and a batch of one-time prekeys and uploads the public halves; the server hands them out (deleting each one-time prekey after use), and clients check the prekey signature. Verification: show safety numbers or QR codes users can compare, warn clearly on identity-key changes, and consider key transparency so a lying server could be detected. Multi-device: every device has its own keys and senders encrypt to each device; linking a device needs a strong confirmation step on an existing device, and users should be able to see and remove linked devices. Backups: either none, or encrypted on the client with a key only the user controls (a strong passphrase through a slow KDF, or hardware-held keys); never a key the backend keeps. Tell users honestly: the server can't read messages or attachments, but it typically sees metadata (who talks to whom, when, message sizes, IP addresses, perhaps contact lists) unless extra measures such as sealed sender are used, and the protection ends at the endpoints (malware, screenshots, the other person forwarding)."
+    points:
+      - Threat model with an untrusted server; private keys only on devices
+      - Vetted libraries (Signal protocol for 1:1, MLS for groups) instead of a home-made protocol, with a reason for the group choice
+      - Prekey upload and distribution, signature checks, safety numbers and warnings on key changes
+      - Per-device keys and encryption to every device, with control over linked devices
+      - Backups encrypted under a user-held key, and honesty about metadata and endpoint limits

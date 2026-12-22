@@ -1,160 +1,164 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about signature code, trusted keys, nonce reuse, deterministic signatures, replays and JWT verification, plus 2 open-ended questions.
+description: Reasoning about hybrid encryption, with per-recipient size calculations, Java code reviews of ephemeral keys, key derivation and key loading, forward-secrecy and envelope scenarios, security levels, plus 2 open-ended questions.
 questions:
+  - question: A release is encrypted once and sent to 5 recipients. How many bytes of per-recipient key copies does it carry with RSA-3072 wrapping, and with an HPKE-style X25519 KEM that encrypts a 32-byte data key for each recipient?
+    kind: Calculation
+    options:
+      - text: 1,920 bytes with RSA-3072, and 400 bytes with X25519
+        correct: true
+        explanation: RSA-3072 gives 5 × 384 = 1,920. Each X25519 copy is 32 (ephemeral public key) + 32 (the encrypted data key) + 16 (tag) = 80, so 5 × 80 = 400. The data itself is encrypted only once.
+      - text: 1,590 bytes with RSA-3072, and 160 bytes with X25519
+        explanation: That uses 318 (RSA-OAEP's input limit) and 32 per recipient. The RSA output is always 384 bytes, and the X25519 copy also carries the encrypted key and a tag.
+      - text: 384 bytes with RSA-3072, and 80 bytes with X25519, because one copy serves everyone
+        explanation: Each recipient has a different private key, so each needs their own copy of the data key.
+      - text: 5 × the size of the data, because each recipient needs their own copy of the ciphertext
+        explanation: The point of the data key is that the data is encrypted once; only the small key is copied per recipient.
+
   - question: |
-      A service accepts signed orders from a partner. `partnerKey` is the partner's Ed25519 public key, loaded from configuration. What is the bug?
+      A team "optimised" their HPKE-style illustration code. What is the most serious problem?
 
       ```java
-      static String acceptOrder(byte[] body, byte[] sig, PublicKey partnerKey) throws Exception {
-          Signature v = Signature.getInstance("Ed25519");
-          v.initVerify(partnerKey);
-          v.update(body);
-          v.verify(sig);
-          return new String(body, UTF_8);   // hand the order to the next step
+      private static final KeyPair EPH = newX25519KeyPair();   // made once, at startup
+
+      static byte[][] seal(PublicKey bob, byte[] plain) throws GeneralSecurityException {
+          KeyAgreement ka = KeyAgreement.getInstance("X25519");
+          ka.init(EPH.getPrivate());
+          ka.doPhase(bob, true);
+          byte[] enc = EPH.getPublic().getEncoded();
+          byte[] okm = hkdf(ka.generateSecret(), concat(LABEL, enc, bob.getEncoded()), 44);
+          Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+          aes.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(okm, 0, 32, "AES"),
+                   new GCMParameterSpec(128, okm, 32, 12));
+          return new byte[][] { enc, aes.doFinal(plain) };
       }
       ```
     kind: Code review
     options:
-      - text: Ed25519 needs a `PSSParameterSpec` to be set before calling `initVerify`
-        explanation: Parameter specs are needed for RSASSA-PSS. Ed25519 has no parameters to set.
-      - text: "`initVerify` should be given the partner's private key"
-        explanation: A verifier never has the private key; the public key is right here.
-      - text: The result of `verify` is ignored, so any signature is accepted
+      - text: The HKDF output of 44 bytes is too short to give both a 32-byte key and a nonce, so the last bytes are reused
+        explanation: 32 + 12 = 44, so the split is exact. The length is fine.
+      - text: "`getEncoded()` returns 44 bytes, not 32, so Bob can't rebuild the ephemeral public key"
+        explanation: Bob can rebuild it with `X509EncodedKeySpec`; the encoding is the standard SPKI form.
+      - text: Every message to Bob gets the same key and the same derived nonce, so AES-GCM's nonce is reused
         correct: true
-        explanation: "`verify` reports a bad signature by returning false. Use `if (!v.verify(sig)) throw new SecurityException(...)` before touching the body."
-      - text: "`update` must be called after `verify`, not before"
-        explanation: The message bytes go in with `update` first; `verify` then checks the signature over them.
+        explanation: With a fixed ephemeral key, the DH secret, HKDF output, key and nonce repeat for every message to Bob. Nonce reuse leaks the XOR of plaintexts and lets tags be forged (Lecture 9). Generate a fresh ephemeral key pair per message.
+      - text: An X25519 key agreement must be run by both parties at the same time, so an offline Bob can't decrypt
+        explanation: Bob only needs the ephemeral public key, which travels with the ciphertext. That's what makes this a KEM.
 
   - question: |
-      An upload endpoint receives a file, a signature and the publisher's public key in the same request, and runs this check. What is the problem?
+      What is wrong with how this code turns the X25519 result into an AES key?
 
       ```java
-      static boolean checkUpload(byte[] file, byte[] sig, byte[] publicKeyBytes) throws Exception {
-          KeyFactory kf = KeyFactory.getInstance("Ed25519");
-          PublicKey pub = kf.generatePublic(new X509EncodedKeySpec(publicKeyBytes));
-          Signature v = Signature.getInstance("Ed25519");
-          v.initVerify(pub);
-          v.update(file);
-          return v.verify(sig);
-      }
+      KeyAgreement ka = KeyAgreement.getInstance("X25519");
+      ka.init(ephemeral.getPrivate());
+      ka.doPhase(recipientPub, true);
+      SecretKeySpec key = new SecretKeySpec(ka.generateSecret(), "AES");   // 32 bytes
+      byte[] nonce = new byte[12];
+      RNG.nextBytes(nonce);
+      Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+      aes.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
       ```
     kind: Code review
     options:
-      - text: An attacker signs their own file with their own key pair and sends that public key; the check passes
+      - text: AES-GCM can't use a 32-byte key; it needs exactly 16 bytes
+        explanation: AES-GCM accepts 16-, 24- or 32-byte keys; AES-256 uses 32.
+      - text: The raw DH output is used directly as a key; run it through HKDF with a label and both public keys first
         correct: true
-        explanation: A signature only proves "the holder of this key signed it". Verify against a publisher key you trust in advance (from configuration or a signed statement binding a name to a key), never one that arrives with the data.
-      - text: "`X509EncodedKeySpec` is for certificates only, so this throws for every upload"
-        explanation: "`X509EncodedKeySpec` is the standard encoding of a public key (SubjectPublicKeyInfo) and works for Ed25519 keys."
-      - text: Ed25519 can't verify files larger than 64 bytes
-        explanation: The signature is 64 bytes; the signed message can be any length.
-      - text: The method should compare the signature bytes with `MessageDigest.isEqual` instead of calling `verify`
-        explanation: "`verify` is the correct check; there's no expected signature to compare against when you don't hold the private key."
+        explanation: A raw shared secret isn't a uniformly random key and isn't tied to the context (Lectures 10 and 11). HPKE derives the key with HKDF over the DH output, both public keys and an info label.
+      - text: The nonce must be derived from the DH secret too, because random nonces are never allowed with GCM
+        explanation: Random 12-byte nonces are fine with GCM within the birthday limits of Lecture 9. Deriving the nonce is an option, not a requirement.
+      - text: "`generateSecret()` returns the recipient's private key, which is now exposed in memory"
+        explanation: It returns the shared DH secret. The recipient's private key never reaches the sender.
 
-  - question: An auditor collects ECDSA signatures from a device and notices that two signatures over different firmware images have exactly the same r value. What can an attacker do with these two signatures, the two images and the public key?
+  - question: A company encrypts customer messages to its server's long-term X25519 public key with HPKE (a fresh ephemeral key per message). An attacker records every message for a year, then steals the server's private key. What can the attacker read?
     kind: Integrative
     options:
-      - text: Nothing, because r is a public part of every signature and leaks no information
-        explanation: A repeated r means a repeated nonce k, and that is the leak.
-      - text: Only replay the two existing firmware signatures
-        explanation: Much worse is possible. Replay was possible even before.
-      - text: Find a collision in SHA-256, because the same r means the same hash
-        explanation: r depends only on k, not on the message hash. The hashes are different here.
-      - text: Recover k from the two signatures, then the private key, and sign any firmware
+      - text: Nothing, because each message used a fresh ephemeral key that the sender deleted straight after sending it
+        explanation: The deleted key was the sender's. The other half of each DH is the server's long-term key, which the attacker now has.
+      - text: Only messages sent after the theft, because forward secrecy protects the past
+        explanation: Forward secrecy (Lecture 11) needs both sides' DH keys to be ephemeral. Here the recipient's key is long-term.
+      - text: Only the messages whose ephemeral public keys the attacker can factor
+        explanation: X25519 keys aren't factored, and the attacker doesn't need to break anything once they hold the server's private key.
+      - text: Every recorded message, since each DH secret can be recomputed from its ephemeral public key and the stolen key
         correct: true
-        explanation: "With s1 = (z1 + r·d)/k and s2 = (z2 + r·d)/k, k = (z1 − z2)/(s1 − s2) mod n, and then d = (s1·k − z1)/r mod n. This is how the PlayStation 3 signing key was recovered."
+        explanation: X25519(skR, pkE) gives each message's dh, then the same HKDF steps give its key. Hybrid encryption to a long-term key has no forward secrecy; limit the damage by rotating recipient keys and keeping them in an HSM.
 
-  - question: An identity provider issues access tokens that 30 services, run by different teams, must validate. Each team should be able to check tokens but not to mint them. Which setup fits?
-    kind: Application
+  - question: Why does HPKE feed the ephemeral public key and the recipient's public key into HKDF along with the DH output, instead of using the DH output alone?
+    kind: Why not?
     options:
-      - text: HS256 JWTs, with the HMAC secret copied to all 30 services
-        explanation: Every service holding the HMAC secret could mint valid tokens for every other service.
-      - text: "EdDSA or RS256 JWTs: the provider signs, services verify with its public key"
+      - text: To tie the derived key to these exact two keys, not just to a 32-byte value that could turn up elsewhere
         correct: true
-        explanation: Only the provider can sign; the public key can be published to every service without letting them forge.
-      - text: Unsigned JWTs, since all 30 services sit on a private network
-        explanation: Anyone who can reach a service could then create a token claiming any identity; a network boundary is not a signature.
-      - text: Encrypt the tokens with AES-GCM under one key that is shared by all 30 services
-        explanation: Every service with the key could create valid tokens, and the provider gains no non-repudiation.
+        explanation: Binding pkE and pkR (and the info label) into the derivation means the same DH value used with different keys or by another application gives a different key.
+      - text: Because HKDF needs at least 96 bytes of input key material before it can produce any output at all
+        explanation: HKDF accepts input of any length, even a few bytes.
+      - text: So the recipient can decrypt without their private key, using the public keys alone
+        explanation: The public keys are public; without the private key, nobody can compute the DH output.
+      - text: To make the encapsulation smaller, since the keys are then not sent
+        explanation: The ephemeral public key is still sent; it's the encapsulation.
 
   - question: |
-      A service verifies JWTs with a generic helper. `SERVER_PUBLIC_KEY_PEM` is the RSA public key published at a well-known URL. An attacker sends a token with header `{"alg":"HS256"}`, MACed with HMAC-SHA256 using the exact PEM text as the key. Why does this pseudo-code accept it?
+      This loads a key from `server-key.pem`, which starts with `-----BEGIN PRIVATE KEY-----`. It throws `InvalidKeySpecException`. Why?
 
-      ```
-      verify(token, key):
-          h, p, sig = token.split(".")
-          alg = decode(h).alg
-          if alg == "RS256": return rsaVerify(key, h + "." + p, sig)
-          if alg == "HS256": return hmacSha256(key, h + "." + p) == sig
-      verify(token, SERVER_PUBLIC_KEY_PEM)
+      ```java
+      String pem = Files.readString(Path.of("server-key.pem"));
+      String b64 = pem.replaceAll("-----[A-Z ]+-----", "").replaceAll("\\s", "");
+      byte[] der = Base64.getDecoder().decode(b64);
+      PublicKey key = KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der));
       ```
     kind: Code review
     options:
-      - text: HMAC-SHA256 is broken, so the attacker can forge any tag
-        explanation: HMAC-SHA256 is sound. The attacker knows the key here because it's public.
-      - text: The token picks the algorithm, so the public key becomes a known HMAC secret
+      - text: The Base64 decoder can't handle the line breaks inside a PEM file
+        explanation: The code removes all whitespace before decoding, so the line breaks are gone.
+      - text: "`KeyFactory` needs the BEGIN and END label lines kept in the bytes, so that it can tell which algorithm the key uses"
+        explanation: The algorithm identifier is inside the DER itself; the PEM labels must be stripped.
+      - text: RSA keys can't be stored in PEM; they need a Java KeyStore
+        explanation: RSA keys are commonly stored in PEM. A KeyStore is another option, not a requirement.
+      - text: It's a PKCS #8 private key parsed as an SPKI public key; use `PKCS8EncodedKeySpec` and `generatePrivate`
         correct: true
-        explanation: "Pin the algorithm in configuration (for example `RS256` only), bind it to the key type, and reject everything else. (The `==` on the tag should also be constant-time, but that's not the forgery here.)"
-      - text: The RSA key is too short; 4096 bits would stop it
-        explanation: Key size is irrelevant; RSA verification is never called.
-      - text: The token isn't encrypted, so the attacker can read the claims and copy the signature
-        explanation: Readable claims are normal for a JWT; the problem is that a forged token verifies.
+        explanation: "`PRIVATE KEY` means PKCS #8, and `PUBLIC KEY` means SPKI, read with `X509EncodedKeySpec`. The spec must match what the label says."
 
-  - question: "True or false: like ECDSA, Ed25519 needs a high-quality random number generator every time it signs, or the private key can leak."
-    kind: True / False
-    options:
-      - text: True, because every elliptic-curve signature uses a random nonce
-        explanation: That's true of ECDSA as usually implemented, not of EdDSA.
-      - text: True, because Ed25519 signatures are randomised, so signing the same message twice gives different results
-        explanation: "Ed25519 is deterministic: the same key and message always give the same signature."
-      - text: False, because Ed25519 doesn't use a nonce at all
-        explanation: It does use one; it just derives it instead of drawing it at random.
-      - text: False, because Ed25519 derives its nonce by hashing a secret key prefix with the message
-        correct: true
-        explanation: Per RFC 8032 the nonce is SHA-512(prefix || message), so there's no per-signature random generator to get wrong; randomness is needed only to generate the key. RFC 6979 gives ECDSA the same protection.
-
-  - question: A teammate notices that signing the same message twice with Ed25519 gives byte-for-byte identical signatures, while ECDSA and RSA-PSS give a different one each time. They want to file a security bug against Ed25519. What is the best response?
-    kind: Why not?
-    options:
-      - text: It's a real bug; switch to ECDSA, whose random signatures are stronger
-        explanation: Random ECDSA nonces are its biggest weakness, not a strength.
-      - text: It's a real bug; add a random salt to the message before signing, so repeats are hidden
-        explanation: That adds complexity for no security gain.
-      - text: It's by design; it only reveals a repeated message, and signed messages aren't secret
-        correct: true
-        explanation: Deterministic signing removes the random-nonce failure mode. A signature never hides its message, so identical signatures over identical messages give nothing away.
-      - text: It's by design, because Ed25519 doesn't hash the message
-        explanation: Ed25519 hashes with SHA-512 internally. Determinism comes from the derived nonce.
-
-  - question: A payments API accepts Ed25519-signed requests such as `{"to":"bob","amount":100}`. Mallory records one valid request and sends it again ten times; every copy verifies. What is the right fix?
+  - question: Your object store holds 50 TB, encrypted with envelope encryption (one data key per object, wrapped by a KMS master key). Policy says the master key must be rotated. What work does that take?
     kind: Application
     options:
-      - text: Switch to RSA-PSS, whose random salt makes each signature unique
-        explanation: The copies are byte-identical replays of one valid signature; any scheme verifies them.
-      - text: Encrypt the request so Mallory can't read it
-        explanation: Mallory doesn't need to read it to replay it.
-      - text: Verify the signature twice
-        explanation: A valid signature verifies every time.
-      - text: Sign a unique request ID and an expiry, and reject expired or repeated IDs
+      - text: Decrypt all 50 TB and encrypt it again with new data keys, which are then wrapped under the new master key
+        explanation: That is what envelope encryption avoids. The data keys don't have to change when the master key does.
+      - text: Unwrap each object's data key with the old master key and wrap it again with the new one; the 50 TB of data stays untouched
         correct: true
-        explanation: A signature proves who signed the bytes, not when or how often they were sent. Freshness must be signed in and checked.
+        explanation: Only the small wrapped data keys change (a KMS can often do this re-wrap internally). Re-encrypting data is only needed if a data key itself may be exposed.
+      - text: Nothing, because the master key is never used for objects that already exist
+        explanation: Existing wrapped data keys depend on the old master key; until they're re-wrapped, the old key must be kept.
+      - text: Download the master key from the KMS, then encrypt it with the new master key
+        explanation: The master key never leaves the KMS or HSM, and wrapping one master key with another doesn't change how the data keys are protected.
 
-  - question: Explain why reusing the same nonce k for two ECDSA signatures (over different messages) reveals the private key. Then give two ways to avoid the problem.
-    kind: Open-ended
-    answer: "An ECDSA signature is (r, s) with r taken from k·G, so it depends only on k, and s = (z + r·d) / k mod n, where z is the message hash and d is the private key. If k repeats, r repeats, and the attacker has s1 = (z1 + r·d)/k and s2 = (z2 + r·d)/k with z1, z2, r, s1 and s2 all known. Subtracting gives s1 − s2 = (z1 − z2)/k, so k = (z1 − z2)/(s1 − s2) mod n, and then d = (s1·k − z1)/r mod n. With d the attacker can sign anything; this is how the PlayStation 3's signing key was recovered. Even a biased k, over many signatures, can leak d. To avoid it: (1) use Ed25519, whose nonce is derived by hashing a secret prefix with the message (RFC 8032); (2) use deterministic ECDSA (RFC 6979), which derives k from the private key and message hash with HMAC; (3) at the very least use a well-tested library with a good SecureRandom, never your own nonce code."
-    points:
-      - "s = (z + r·d) / k, and r depends only on k"
-      - A reused k gives the same r and two equations with two unknowns
-      - Solve k = (z1 − z2) / (s1 − s2), then d = (s1·k − z1) / r
-      - "Avoid it with Ed25519 (derived nonce, RFC 8032)"
-      - "Or deterministic ECDSA (RFC 6979), or a trusted library with a good SecureRandom"
+  - question: A system seals files with AES-256-GCM and wraps each file's data key with the recipient's RSA-2048 public key. What is the overall security level, and what is the simplest way to reach 128 bits?
+    kind: Calculation
+    options:
+      - text: 256 bits, because the data is protected by AES-256
+        explanation: An attacker can attack the weakest part. Breaking the RSA-2048 wrap gives the data key, and the data with it.
+      - text: 128 bits already, because 256 and 112 average to about 184
+        explanation: Security levels don't average; the weakest part sets the level.
+      - text: About 112 bits, set by RSA-2048; use RSA-3072 or an X25519 KEM for the key
+        correct: true
+        explanation: RSA-2048 is rated at 112-bit security (NIST SP 800-57), so recovering the data key costs about 2¹¹². RSA-3072 or X25519 reaches 128.
+      - text: About 80 bits, because RSA-2048 has been retired
+        explanation: 1024-bit RSA (about 80 bits) is retired. 2048 bits is still the minimum, at 112-bit security.
 
-  - question: Your service receives JWTs signed by an identity provider with EdDSA. Describe the steps your verification code should take before it trusts the user identity in the token, and explain which attack each step stops.
+  - question: A mobile app must encrypt a user's tax ID in a form so that only one backend service can read it, even though the request passes through several proxies and queues. Design the scheme. Say which primitives you'd use, what the app holds, what is sent, what the backend does, what the scheme does not give you, and how you'd handle that.
     kind: Open-ended
-    answer: "(1) Configure the expected algorithm (EdDSA) and the provider's public key on the server, from a trusted source; never take the key from the token. (2) Split the token into header, payload and signature; reject anything malformed. (3) Reject the token if the header's alg is anything other than the configured one, which blocks alg none (unsigned tokens) and RS/HS confusion (HMAC with the public key as the secret). (4) Verify the signature over the exact bytes header + \".\" + payload with the configured public key, and reject if verify returns false. (5) Only then decode the payload and check the claims: exp (not expired, which limits replay), iss (the expected provider) and aud (this service, so tokens for other services aren't accepted). (6) Remember that the payload is readable by anyone, so it must not hold secrets."
+    answer: "Use hybrid encryption, ideally HPKE (RFC 9180) from a library such as Tink, with the suite DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-128-GCM or AES-256-GCM. The backend has a long-term X25519 key pair; the private key stays in an HSM or KMS (or at least only on that service). The app ships with, or securely fetches, the backend's public key (as SPKI/PEM) plus a key ID. For each field, the app runs HPKE base mode: a fresh ephemeral key pair, X25519 with the backend's public key, HKDF over the DH output and both public keys, then the key schedule with an info label such as \"taxid-v1\" to get the AEAD key and nonce, and seals the tax ID with associated data such as the user ID and field name. It sends key ID ‖ the 32-byte ephemeral public key ‖ ciphertext ‖ 16-byte tag (48 bytes of overhead). Proxies and queues see only that blob. The backend looks up its private key by key ID, recomputes the same DH output, derives the same key and nonce, and opens the field; any change to the blob or the AAD makes the tag check fail. What it doesn't give: sender authentication (anyone with the public key can send a valid blob), so the request must also be authenticated, for example by the user's session over TLS or by HPKE's auth mode or a signature; and no forward secrecy towards the backend key, so if that private key leaks, every recorded field opens, which is why it lives in an HSM and is rotated (key IDs allow overlap). Don't hand-roll the format, don't reuse ephemeral keys, and don't use the raw DH output as a key."
     points:
-      - Pin the algorithm and key in configuration, not from the token
-      - "Reject alg none and any other alg (blocks RS/HS confusion)"
-      - Verify the signature over header + "." + payload, and act on the boolean
-      - "Only then read claims and check exp, iss, aud"
-      - The payload is readable, so it holds no secrets
+      - HPKE (X25519 KEM + HKDF + AEAD) from a library, with the backend's X25519 key pair and the private key in an HSM/KMS
+      - The app holds only the backend's public key (and a key ID); a fresh ephemeral key per field, an info label and AAD such as user ID and field name
+      - Sent is key ID, the 32-byte ephemeral public key, the ciphertext and the 16-byte tag; the backend recomputes DH, runs the same HKDF steps and checks the tag
+      - No sender authentication, so authenticate the request separately (session over TLS, a signature or HPKE auth mode)
+      - No forward secrecy towards the backend key, so protect and rotate it; never reuse ephemeral keys or use the raw DH output directly
+
+  - question: "A colleague proposes: \"For large files we'll split the data into 318-byte chunks and RSA-OAEP-encrypt each chunk with the partner's 3072-bit public key. And because only the partner can decrypt, every file they open is guaranteed to come from us.\" Explain both problems and what you'd do instead."
+    kind: Open-ended
+    answer: "First, chunked RSA is the wrong tool. Each RSA-OAEP operation takes at most 318 bytes (RSA-3072, SHA-256) and produces 384, so the file grows by about 20%, and each chunk costs a private-key operation (around a millisecond or more) on the partner's side, which is tens of thousands of times slower than AES-GCM. Worse, nothing ties the chunks together: an attacker can drop, repeat or reorder chunks, and each one still decrypts. Use hybrid encryption instead: a fresh random 256-bit data key, AES-GCM (an AEAD) over the file (chunked AEAD with chunk numbers in the AAD for very large files), and the data key wrapped once with RSA-OAEP with an explicit OAEPParameterSpec, or better, HPKE with X25519 from a library; the overhead is a few hundred bytes for RSA-3072 (48 with HPKE), whatever the file size. Second, encryption doesn't prove the sender. The partner's public key is public, so anyone can encrypt a file that decrypts perfectly; a valid padding check or tag only means nobody changed the ciphertext after it was made. To show the file came from us, we must also sign it with our own private key (the partner checks it with our public key, which they trust), or use HPKE's auth mode, which mixes our static key into the DH."
+    points:
+      - Chunked RSA-OAEP is slow and bloated (318 bytes in, 384 out per chunk, a private-key operation each)
+      - Independent chunks can be dropped, repeated or reordered without detection
+      - "Fix: hybrid encryption with a fresh data key, AES-GCM (chunked with indices in the AAD if needed) and one RSA-OAEP or HPKE key encapsulation"
+      - Anyone with the partner's public key can make a valid ciphertext, so decryption doesn't prove the sender
+      - Authenticate the sender with a signature over the file, or with HPKE's auth mode

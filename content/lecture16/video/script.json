@@ -1,31 +1,31 @@
 {
-  "title": "How SSH Works",
+  "title": "Certificates, PKI & TLS",
   "chapters": [
     {
       "id": "intro",
-      "title": "One connection, three layers",
+      "title": "Whose key is this?",
       "color": "#5cc8e0"
     },
     {
-      "id": "kex",
-      "title": "The key exchange",
+      "id": "certs",
+      "title": "Certificates and chains",
       "color": "#f08a4b"
     },
     {
       "id": "trust",
-      "title": "Trusting the server",
+      "title": "Revocation and transparency",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "login",
-      "title": "Logging in",
+      "id": "tls",
+      "title": "The TLS 1.3 handshake",
       "color": "#a99bf5"
     },
     {
-      "id": "more",
-      "title": "Tunnels and key types",
-      "color": "#7aa7f5"
+      "id": "java",
+      "title": "TLS in Java, and its classic bugs",
+      "color": "#ee86b4"
     },
     {
       "id": "wrap",
@@ -41,226 +41,271 @@
       "title": "Title",
       "beats": [
         {
-          "text": "You type ssh, and seconds later you have a shell on a machine across the world. Today: how SSH does it, step by step.",
-          "tts": "You type S S H, and seconds later you have a shell on a machine across the world. Today: how S S H does it, step by step."
+          "text": "Whose public key is this? Every HTTPS connection asks. Today: certificates, PKI and TLS.",
+          "tts": "Whose public key is this? Every H T T P S connection asks. Today: certificates, P K I and T L S."
         }
       ]
     },
     {
-      "id": "layers",
+      "id": "problem",
       "chapter": "intro",
-      "title": "Three layers",
+      "title": "A name for a key",
       "beats": [
         {
-          "text": "SSH runs over one TCP connection, in three layers.",
-          "tts": "S S H runs over one T C P connection, in three layers."
+          "text": "Lecture 11 left a gap: Diffie–Hellman needs authentication, or Mallory sits in the middle.",
+          "tts": "Lecture 11 left a gap: Diffie Hellman needs authentication, or Mallory sits in the middle."
         },
         {
-          "text": "The transport layer does the key exchange, authenticates the server, and encrypts every packet."
+          "text": "And a signature, from Lecture 14, proves who holds a private key, but not whose name goes with it."
         },
         {
-          "text": "Inside it, the user authentication layer proves who you are."
-        },
-        {
-          "text": "And the connection layer carries channels: your shell, sftp, and forwarded ports, all side by side.",
-          "tts": "And the connection layer carries channels: your shell, S F T P, and forwarded ports, all side by side."
+          "text": "A certificate closes the gap: a signed statement that this public key belongs to api.example.com, from someone you already trust.",
+          "tts": "A certificate closes the gap: a signed statement that this public key belongs to A P I dot example dot com, from someone you already trust."
         }
       ]
     },
     {
-      "id": "kex",
-      "chapter": "kex",
-      "title": "curve25519-sha256",
+      "id": "x509",
+      "chapter": "certs",
+      "title": "Inside an X.509 certificate",
       "beats": [
         {
-          "text": "First, both sides send a KEXINIT list of algorithms. For each slot, the client's first choice the server also supports wins.",
-          "tts": "First, both sides send a kex init list of algorithms. For each slot, the client's first choice the server also supports wins."
+          "text": "Certificates use the X.509 format. The subject names the owner; the subject alternative names, or SAN, list every host name it covers.",
+          "tts": "Certificates use the X five oh nine format. The subject names the owner; the subject alternative names, or san, list every host name it covers."
         },
         {
-          "text": "A widely used choice is curve25519-sha256: the client sends a fresh X25519 public key, just as in Lecture 11.",
-          "tts": "A widely used choice is curve twenty-five five nineteen, S H A two fifty-six: the client sends a fresh X twenty-five five nineteen public key, just as in Lecture 11."
+          "text": "Then the public key, the issuer, and a validity window: not before, not after."
         },
         {
-          "text": "The server answers with its own ephemeral key, its long-term host key, and a signature."
-        },
-        {
-          "text": "Both sides now share a secret, and the eavesdropper has only seen public keys."
+          "text": "Extensions say whether it may act as a CA. Last comes the issuer's signature over all of it.",
+          "tts": "Extensions say whether it may act as a C A. Last comes the issuer's signature over all of it."
         }
       ]
     },
     {
-      "id": "sessionid",
-      "chapter": "kex",
-      "title": "The exchange hash and session ID",
+      "id": "chain",
+      "chapter": "certs",
+      "title": "A chain to a root",
       "beats": [
         {
-          "text": "What does the server sign? The exchange hash, H: a SHA-256 over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret.",
-          "tts": "What does the server sign? The exchange hash, H: a S H A two fifty-six over both version strings, both algorithm lists, the host key, both ephemeral keys and the shared secret."
+          "text": "Your client can't know every server. Instead, it ships with a trust store: the root certificates it trusts."
         },
         {
-          "text": "The first H becomes the session ID. It's unique to this connection, and it never changes, even when the connection re-keys."
+          "text": "Roots sign intermediate CAs, and an intermediate signs the server's leaf certificate.",
+          "tts": "Roots sign intermediate C As, and an intermediate signs the server's leaf certificate."
         },
         {
-          "text": "The keys for each direction are hashed from the secret and H. Then packets go out under an AEAD such as ChaCha20-Poly1305.",
-          "tts": "The keys for each direction are hashed from the secret and H. Then packets go out under an A E A D such as ChaCha twenty Poly thirteen oh five."
+          "text": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the CA flags and the host name. One bad link, and the connection fails.",
+          "tts": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the C A flags and the host name. One bad link, and the connection fails."
         }
       ]
     },
     {
-      "id": "tofu",
+      "id": "ca",
+      "chapter": "certs",
+      "title": "What a CA checks",
+      "beats": [
+        {
+          "text": "A public CA first checks that you control the domain, say with a token over HTTP or a DNS record. The ACME protocol automates it.",
+          "tts": "A public C A first checks that you control the domain, say with a token over H T T P or a D N S record. The acme protocol automates it."
+        },
+        {
+          "text": "The weak point: any trusted CA can issue for any name. One careless CA can mint a valid certificate for your domain.",
+          "tts": "The weak point: any trusted C A can issue for any name. One careless C A can mint a valid certificate for your domain."
+        }
+      ]
+    },
+    {
+      "id": "revoke",
       "chapter": "trust",
-      "title": "Trust on first use",
+      "title": "Revocation",
       "beats": [
         {
-          "text": "The signature proves the server holds some private key. But is that host key really this server's?"
+          "text": "If a server's key leaks, its certificate must die early. That's revocation."
         },
         {
-          "text": "TLS asks a CA, through a chain to a root. Plain SSH asks you.",
-          "tts": "T L S asks a C A, through a chain to a root. Plain S S H asks you."
+          "text": "A CRL is a signed list of revoked serial numbers. OCSP asks the CA about one certificate; with stapling, the server attaches the answer.",
+          "tts": "A C R L is a signed list of revoked serial numbers. O C S P asks the C A about one certificate; with stapling, the server attaches the answer."
         },
         {
-          "text": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known_hosts.",
-          "tts": "On the first connect it shows a fingerprint and asks: yes or no? Say yes, and the key is saved in known hosts."
-        },
-        {
-          "text": "Every later connect must present the same key. That's trust on first use: only the first connection is unprotected."
+          "text": "But many clients soft-fail when no answer arrives, so short lifetimes matter more."
         }
       ]
     },
     {
-      "id": "changed",
+      "id": "ct",
       "chapter": "trust",
-      "title": "Host key changed",
+      "title": "Certificate Transparency",
       "beats": [
         {
-          "text": "If the key ever differs, SSH stops: remote host identification has changed.",
-          "tts": "If the key ever differs, S S H stops: remote host identification has changed."
+          "text": "Certificate Transparency makes issuing public: certificates go into append-only logs, and browsers require proof of logging."
         },
         {
-          "text": "Either the server was rebuilt, or someone is in the middle. Check the new fingerprint through another channel before you accept it."
-        },
-        {
-          "text": "And never silence it with StrictHostKeyChecking=no. That switches off server authentication.",
-          "tts": "And never silence it with strict host key checking equals no. That switches off server authentication."
+          "text": "Domain owners watch the logs, and spot certificates they never asked for."
         }
       ]
     },
     {
-      "id": "fingerprint",
-      "chapter": "trust",
-      "title": "Computing a fingerprint",
+      "id": "hello",
+      "chapter": "tls",
+      "title": "Hello and key shares",
       "beats": [
         {
-          "text": "A public key line has three fields: the type, a Base64 blob, and a comment.",
-          "tts": "A public key line has three fields: the type, a base sixty-four blob, and a comment."
+          "text": "Now the TLS 1.3 handshake. ClientHello carries a random value, cipher suites, the server name, and a key share.",
+          "tts": "Now the T L S one point three handshake. Client Hello carries a random value, cipher suites, the server name, and a key share."
         },
         {
-          "text": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed25519 key.",
-          "tts": "Decode the blob: 51 bytes, holding the type name and the 32-byte Ed twenty-five five nineteen key."
+          "text": "The key share is an ephemeral X25519 public key: the key exchange from Lecture 11.",
+          "tts": "The key share is an ephemeral X twenty-five five nineteen public key: the key exchange from Lecture 11."
         },
         {
-          "text": "Hash it with SHA-256, and write the hash in Base64 without padding.",
-          "tts": "Hash it with S H A two fifty-six, and write the hash in base sixty-four without padding."
-        },
-        {
-          "text": "Five lines of Java, and the result matches ssh-keygen exactly.",
-          "tts": "Five lines of Java, and the result matches S S H keygen exactly."
+          "text": "ServerHello returns the server's key share. Both sides compute the shared secret, and HKDF derives handshake keys. From here on, everything is encrypted with an AEAD, from Lecture 9.",
+          "tts": "Server Hello returns the server's key share. Both sides compute the shared secret, and H K D F derives handshake keys. From here on, everything is encrypted with an A E A D, from Lecture 9."
         }
       ]
     },
     {
-      "id": "userauth",
-      "chapter": "login",
-      "title": "Password vs public key",
+      "id": "proof",
+      "chapter": "tls",
+      "title": "Certificate, CertificateVerify, Finished",
       "beats": [
         {
-          "text": "Now the user. With a password, it travels encrypted, but the server sees it. Trust a fake host key once, and the attacker has your password."
+          "text": "Next, the server sends its Certificate chain, which the client validates."
         },
         {
-          "text": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized_keys.",
-          "tts": "With a public key, the client signs data that includes the session ID, and the server checks it against authorized keys."
+          "text": "Then CertificateVerify: a signature, as in Lecture 14, over a hash of the handshake so far, made with the certificate's private key.",
+          "tts": "Then Certificate Verify: a signature, as in Lecture 14, over a hash of the handshake so far, made with the certificate's private key."
         },
         {
-          "text": "No secret is sent, and a man in the middle has a different session ID, so he can't replay the signature."
+          "text": "It proves the server holds that key and signed these key shares. Mallory can't swap hers in."
+        },
+        {
+          "text": "Finished is an HMAC over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data.",
+          "tts": "Finished is an H mack over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data."
         }
       ]
     },
     {
-      "id": "agent",
-      "chapter": "login",
-      "title": "Agent forwarding vs ProxyJump",
+      "id": "removed",
+      "chapter": "tls",
+      "title": "What TLS 1.3 removed",
       "beats": [
         {
-          "text": "ssh-agent keeps your decrypted keys in memory and signs on request. The keys never leave it.",
-          "tts": "S S H agent keeps your decrypted keys in memory and signs on request. The keys never leave it."
-        },
-        {
-          "text": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you.",
-          "tts": "Agent forwarding hands a bastion a socket to your agent. While you're connected, root on that bastion can sign logins as you."
-        },
-        {
-          "text": "ProxyJump is the safer path: your client tunnels its own SSH session to the target, and the bastion only relays ciphertext.",
-          "tts": "Proxy jump is the safer path: your client tunnels its own S S H session to the target, and the bastion only relays ciphertext."
+          "text": "TLS 1.3 also dropped RSA key transport, so every full handshake has forward secrecy, plus CBC and RC4. Three AEAD suites are in common use, and newer key exchanges are coming.",
+          "tts": "T L S one point three also dropped R S A key transport, so every full handshake has forward secrecy, plus C B C and R C 4. Three A E A D suites are in common use, and newer key exchanges are coming."
         }
       ]
     },
     {
-      "id": "certs",
-      "chapter": "login",
-      "title": "SSH certificates",
+      "id": "mtls",
+      "chapter": "tls",
+      "title": "Mutual TLS",
       "beats": [
         {
-          "text": "With hundreds of servers, copying keys and trusting on first use don't scale. So OpenSSH has certificates."
+          "text": "In mutual TLS, the server also sends a CertificateRequest, and the client answers with its own Certificate and CertificateVerify.",
+          "tts": "In mutual T L S, the server also sends a Certificate Request, and the client answers with its own Certificate and Certificate Verify."
         },
         {
-          "text": "An SSH CA is just a key pair. It signs a user's key with a key ID, principals, the allowed login names, and a validity window of hours.",
-          "tts": "An S S H C A is just a key pair. It signs a user's key with a key I D, principals, the allowed login names, and a validity window of hours."
-        },
-        {
-          "text": "Servers trust one CA key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts.",
-          "tts": "Servers trust one C A key instead of every user's key. Host certificates do the same for clients, and end the first-use prompts."
-        },
-        {
-          "text": "There are no chains: one CA signs directly, and short lifetimes do most of the revocation.",
-          "tts": "There are no chains: one C A signs directly, and short lifetimes do most of the revocation."
+          "text": "Now the payments service knows the caller really is the orders service. A private CA issues these certificates.",
+          "tts": "Now the payments service knows the caller really is the orders service. A private C A issues these certificates."
         }
       ]
     },
     {
-      "id": "forward",
-      "chapter": "more",
-      "title": "Channels and port forwarding",
+      "id": "javacert",
+      "chapter": "java",
+      "title": "Reading a certificate",
       "beats": [
         {
-          "text": "Port forwarding is just more channels. With ssh -L, your local port 5432 is carried through the tunnel to the bastion.",
-          "tts": "Port forwarding is just more channels. With S S H dash L, your local port fifty-four thirty-two is carried through the tunnel to the bastion."
+          "text": "In Java, CertificateFactory parses a PEM file into an X509Certificate.",
+          "tts": "In Java, Certificate Factory parses a pem file into an X five oh nine Certificate."
         },
         {
-          "text": "The bastion opens the connection on to the database. That last hop isn't protected by SSH.",
-          "tts": "The bastion opens the connection on to the database. That last hop isn't protected by S S H."
-        },
-        {
-          "text": "Dash R forwards the other way, and dash D gives you a local SOCKS proxy.",
-          "tts": "Dash R forwards the other way, and dash D gives you a local socks proxy."
+          "text": "Getters return the subject, issuer, SAN list and dates. checkValidity throws if it has expired.",
+          "tts": "Getters return the subject, issuer, san list and dates. check Validity throws if it has expired."
         }
       ]
     },
     {
-      "id": "keytypes",
-      "chapter": "more",
-      "title": "Key types",
+      "id": "javatls",
+      "chapter": "java",
+      "title": "HttpClient with TLS 1.3",
       "beats": [
         {
-          "text": "For new keys, pick Ed25519: small, fast, with no random nonce to get wrong.",
-          "tts": "For new keys, pick Ed twenty-five five nineteen: small, fast, with no random nonce to get wrong."
+          "text": "For public sites, a plain HttpClient already checks chains and host names against the JDK's trust store.",
+          "tts": "For public sites, a plain H T T P Client already checks chains and host names against the J D K's trust store."
         },
         {
-          "text": "RSA keys still work, signing with rsa-sha2-256 or 512.",
-          "tts": "R S A keys still work, signing with R S A S H A two, two fifty-six, or five twelve."
+          "text": "For a private CA, import its root with keytool, load it into a TrustManagerFactory, and give HttpClient a TLS 1.3 SSLContext.",
+          "tts": "For a private C A, import its root with key tool, load it into a Trust Manager Factory, and give H T T P Client a T L S one point three S S L Context."
         },
         {
-          "text": "But the old ssh-rsa signature means SHA-1. Once SHA-1 collisions became practical, OpenSSH switched it off by default. Upgrade the old side; don't re-enable it.",
-          "tts": "But the old S S H R S A signature means S H A one. Once S H A one collisions became practical, open S S H switched it off by default. Upgrade the old side; don't re-enable it."
+          "text": "For mutual TLS, add a KeyManagerFactory holding your own certificate and key.",
+          "tts": "For mutual T L S, add a Key Manager Factory holding your own certificate and key."
+        }
+      ]
+    },
+    {
+      "id": "trustall",
+      "chapter": "java",
+      "title": "The trust-all TrustManager",
+      "beats": [
+        {
+          "text": "Now code to reject in review: a TrustManager with empty check methods accepts any certificate.",
+          "tts": "Now code to reject in review: a Trust Manager with empty check methods accepts any certificate."
+        },
+        {
+          "text": "Mallory presents a self-signed certificate, and the handshake succeeds. Encrypted, yes, but to her.",
+          "hold": 0.3
+        },
+        {
+          "text": "Never switch the checks off. Add the private CA to a trust store instead.",
+          "tts": "Never switch the checks off. Add the private C A to a trust store instead."
+        }
+      ]
+    },
+    {
+      "id": "hostname",
+      "chapter": "java",
+      "title": "Host name verification",
+      "beats": [
+        {
+          "text": "A valid chain isn't enough: it must name your host. Mallory can get a valid certificate for her own domain."
+        },
+        {
+          "text": "A verifier that always returns true accepts it. And a raw SSLSocket checks no name unless you set the endpoint identification algorithm to HTTPS.",
+          "tts": "A verifier that always returns true accepts it. And a raw S S L Socket checks no name unless you set the endpoint identification algorithm to H T T P S."
+        }
+      ]
+    },
+    {
+      "id": "pinning",
+      "chapter": "java",
+      "title": "Pinning",
+      "beats": [
+        {
+          "text": "Pinning goes further: accept only a known public key, by its SHA-256 hash, whoever signed the certificate.",
+          "tts": "Pinning goes further: accept only a known public key, by its S H A two fifty-six hash, whoever signed the certificate."
+        },
+        {
+          "text": "The cost: change that key without a new pin, and every client is locked out."
+        },
+        {
+          "text": "Browsers dropped website pinning for that reason. If you do pin, keep a backup pin."
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "chapter": "wrap",
+      "title": "Certificate expired",
+      "beats": [
+        {
+          "text": "Many TLS outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder.",
+          "tts": "Many T L S outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder."
+        },
+        {
+          "text": "Automate renewal, and alert on every not-after date weeks ahead, internal certificates included."
         }
       ]
     },
@@ -270,15 +315,8 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "Git over SSH: the key you sign with picks your account. Check the host's published fingerprint on first connect.",
-          "tts": "Git over S S H: the key you sign with picks your account. Check the host's published fingerprint on first connect."
-        },
-        {
-          "text": "CI deploy keys, with a pinned known_hosts file. Bastions, with ProxyJump and short-lived certificates.",
-          "tts": "C I deploy keys, with a pinned known hosts file. Bastions, with proxy jump and short-lived certificates."
-        },
-        {
-          "text": "And rotating host keys: plan it, so people don't learn to click yes."
+          "text": "You'll meet this in HTTPS everywhere, in service-to-service mutual TLS, and in Java trust stores and keytool whenever a private CA appears.",
+          "tts": "You'll meet this in H T T P S everywhere, in service-to-service mutual T L S, and in Java trust stores and key tool whenever a private C A appears."
         }
       ]
     },
@@ -288,12 +326,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Recap: an ephemeral X25519 exchange, a host key signature over H, and H as the session ID.",
-          "tts": "Recap: an ephemeral X twenty-five five nineteen exchange, a host key signature over H, and H as the session ID."
-        },
-        {
-          "text": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use ProxyJump, not agent forwarding; certificates at scale.",
-          "tts": "Trust on first use, fingerprints, and the warning you must never ignore. Users sign the session ID; use proxy jump, not agent forwarding; certificates at scale."
+          "text": "A certificate binds a name to a key, chained to a root you trust. TLS 1.3 adds ephemeral key exchange, a signature and an AEAD. Never trust all; always check the host name.",
+          "tts": "A certificate binds a name to a key, chained to a root you trust. T L S one point three adds ephemeral key exchange, a signature and an A E A D. Never trust all; always check the host name.",
+          "hold": 1.0
         }
       ]
     }

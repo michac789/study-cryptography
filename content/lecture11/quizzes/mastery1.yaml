@@ -1,6 +1,6 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about key exchange in real systems, with a Diffie–Hellman calculation, Java code reviews of X25519 handshakes, man-in-the-middle and forward-secrecy scenarios, choosing a design, plus 2 open-ended questions.
+description: Reasoning about key exchange in real systems, with Diffie–Hellman and square-and-multiply calculations, Java code reviews of X25519 handshakes, man-in-the-middle and key-size scenarios, plus 2 open-ended questions.
 questions:
   - question: With the public values p = 23 and g = 5, Alice's secret is a = 6, so she sends A = 8. Bob picks b = 3 and sends B = 5^3 mod 23 = 10. What shared secret do they both compute?
     kind: Calculation
@@ -16,6 +16,19 @@ questions:
         explanation: That's A × B mod 23 = 80 mod 23 = 11, which equals 5^(a+b) = 5^9 mod 23. The shared secret is 5^(ab).
       - text: "10"
         explanation: That's Bob's public value B, which Eve also sees.
+
+  - question: "Mod 23, the squares of 5 are 5^1 ≡ 5, 5^2 ≡ 2, 5^4 ≡ 4 and 5^8 ≡ 16. Use square-and-multiply to compute 5^13 mod 23."
+    kind: Calculation
+    options:
+      - text: "18"
+        explanation: That's 5^8 × 5^4 = 5^12. Thirteen is 8 + 4 + 1, so the 5^1 factor is missing.
+      - text: "2"
+        explanation: That's 16 + 4 + 5 = 25 ≡ 2. Adding exponents means multiplying the matching powers, not adding them.
+      - text: "21"
+        correct: true
+        explanation: 13 = 8 + 4 + 1 (binary 1101), so 5^13 = 5^8 × 5^4 × 5^1 ≡ 16 × 4 × 5. Reducing as you go, 16 × 4 = 64 ≡ 18, then 18 × 5 = 90 ≡ 21.
+      - text: "19"
+        explanation: That's 5 × 13 = 65 ≡ 19. A power multiplies 5 by itself 13 times; it doesn't multiply 5 by 13.
 
   - question: |
       A chat server does its key exchange like this. Clients generate a fresh X25519 key pair for every connection, and the server's identity is checked separately. What is the main weakness?
@@ -41,12 +54,12 @@ questions:
     kind: Code review
     options:
       - text: X25519 keys are too short; the server should use a 3072-bit key
-        explanation: 32-byte X25519 keys give about 128-bit security. 3072 bits is the size for prime-field Diffie–Hellman.
-      - text: Running HKDF on the shared secret throws away entropy and weakens the key
-        explanation: HKDF is the right step; it turns the raw shared secret into uniform, labelled keys.
+        explanation: 32-byte X25519 keys give about 128-bit security. 3072 bits is the size for Diffie–Hellman mod a prime.
       - text: The server reuses one key pair for every session, so there is no forward secrecy
         correct: true
         explanation: Every session key depends on the same server private key. An attacker who records traffic and later steals that key (from a memory dump, a backup, a compromised host) can recompute every past session key. Generate a fresh server key pair per handshake and discard it, and use the long-term key only to authenticate.
+      - text: Running HKDF on the shared secret throws away entropy and weakens the key
+        explanation: HKDF is the right step; it turns the raw shared secret into uniform, labelled keys.
       - text: "`KeyAgreement` must be initialised with the client's public key, not the server's private key"
         explanation: It's the other way round. `init` takes your own private key and `doPhase` takes the other side's public key, as here.
 
@@ -65,95 +78,97 @@ questions:
     options:
       - text: "32 bytes is too long for an AES key; truncate it to 16 bytes"
         explanation: AES-256 takes a 32-byte key. Truncating doesn't address the real issue.
-      - text: Run the shared secret through HKDF, with one info label per direction, instead of using the raw bytes
-        correct: true
-        explanation: The raw X25519 output isn't a uniformly random key, and one key in both directions lets both sides' nonces collide (for example two counters both starting at 0), which breaks GCM (Lecture 9). HKDF (Lecture 10) with labels such as "client to server" and "server to client" gives independent keys.
       - text: Compare the two sides' shared secrets with `MessageDigest.isEqual` before using them
         explanation: The secrets are never sent, so there's nothing to compare. A wrong secret simply makes the GCM tag check fail.
       - text: Switch to `KeyAgreement.getInstance("DH")`, because AES can't use a key that comes from an elliptic curve
-        explanation: AES doesn't care where its key bytes come from. Prime-field DH would need the same HKDF step.
+        explanation: AES doesn't care where its key bytes come from. Diffie–Hellman mod a prime would need the same HKDF step.
+      - text: Run the shared secret through HKDF with one info label per direction, instead of using the raw bytes
+        correct: true
+        explanation: The raw X25519 output isn't a uniformly random key, and one key in both directions lets both sides' nonces collide (for example two counters both starting at 0), which breaks GCM (Lecture 9). HKDF (Lecture 10) with labels such as "client to server" and "server to client" gives independent keys.
 
   - question: A smart-home device and its cloud server run an X25519 exchange over the internet, then use AES-GCM with the derived key. Neither side checks who sent the public key it received. An attacker controls the café Wi-Fi the device's owner is using. What can the attacker do?
     kind: Application
     options:
+      - text: Swap in her own public keys and read or change everything she relays
+        correct: true
+        explanation: This is the man-in-the-middle attack. AES-GCM's tags verify only against the key each side holds, which is Mallory's. The fix is to authenticate the exchange, for example by pinning the server's long-term public key in the device firmware and having the server prove it holds the matching private key.
       - text: Nothing, because X25519 keys can't be broken without solving the discrete logarithm
         explanation: She doesn't need to break anything. She runs her own exchange with each side.
       - text: Only read the public keys, which reveal nothing useful
         explanation: That's all a passive eavesdropper gets. This attacker can also change messages.
-      - text: Learn the device's private key from its public key
+      - text: Learn the device's private key from its public key, then impersonate the device to the server
         explanation: That would require solving the elliptic-curve discrete logarithm, which isn't feasible.
-      - text: Swap in her own public keys, share one key with each side, and read or change every message she relays
-        correct: true
-        explanation: This is the man-in-the-middle attack. AES-GCM's tags verify only against the key each side holds, which is Mallory's. The fix is to authenticate the exchange, for example by pinning the server's long-term public key in the device firmware and checking it during the handshake.
-
-  - question: A spy agency records all traffic to a web service for years. Later it steals the service's long-term private key. Which design would have kept the recorded sessions secret?
-    kind: Application
-    options:
-      - text: Fresh ephemeral Diffie–Hellman keys for every session, with the long-term key used only to authenticate
-        correct: true
-        explanation: That's forward secrecy. The session keys came from ephemeral secrets that were deleted, so the stolen long-term key can't recompute them. TLS 1.3's certificate handshakes always work this way.
-      - text: Encrypting the traffic with AES-256 instead of AES-128, so the recorded ciphertext takes longer to break
-        explanation: The cipher isn't the weak point. If the attacker can rebuild the session key from the stolen key, any key length falls.
-      - text: Adding an HMAC to every message
-        explanation: An HMAC protects integrity; it doesn't hide the content once the keys are known.
-      - text: Storing the long-term private key with a salt
-        explanation: Salts are for password hashing (Lecture 10). They don't change what the stolen key can decrypt.
-
-  - question: "True or false: Eve sees A = g^a mod p and B = g^b mod p, so she can compute A × B mod p, and that is the shared secret."
-    kind: True / False
-    options:
-      - text: True, because the shared secret is the product of the two public values
-        explanation: Multiplying gives g^(a+b), which isn't what Alice and Bob compute.
-      - text: True, but only when p is small
-        explanation: A × B mod p is easy for any p, but it's still the wrong value.
-      - text: False, because A × B = g^(a+b) mod p, while the shared secret is g^(ab) mod p
-        correct: true
-        explanation: With the lecture's numbers, 8 × 19 mod 23 = 14, but the secret is 2. Getting g^(ab) from g^a and g^b without knowing a or b is believed to be as hard as the discrete logarithm.
-      - text: False, because A and B are encrypted before they are sent
-        explanation: The public values travel in the clear; that's the point of Diffie–Hellman.
-
-  - question: Two of your backend services need a fresh shared AES key for each connection. Which design fits best?
-    kind: Integrative
-    options:
-      - text: Hard-code one AES key in both services' source code and reuse it forever
-        explanation: Secrets in code leak with every copy of the repository, and there's no forward secrecy or rotation.
-      - text: Derive the key with HKDF from both services' host names
-        explanation: Host names are public, so anyone can derive the same key. HKDF needs a secret input.
-      - text: A Diffie–Hellman exchange over a 64-bit prime, chosen because it's fast
-        explanation: A 64-bit discrete logarithm is easy to compute. Prime-field groups need 2048 bits or more.
-      - text: An ephemeral X25519 exchange with each side's public key checked, then HKDF to AES-GCM keys
-        correct: true
-        explanation: X25519 gives a fresh shared secret per connection (forward secrecy), the check stops a man in the middle, and HKDF (Lecture 10) turns the raw secret into separate, labelled keys for AES-GCM (Lecture 9).
 
   - question: Your SSH client prints "WARNING - REMOTE HOST IDENTIFICATION HAS CHANGED!" when you connect to a server you've used for months. What is the right reaction?
     kind: Application
     options:
       - text: Delete the server's line from known_hosts and reconnect, because keys change all the time
         explanation: That accepts whatever key is offered, which is exactly what a man in the middle would want.
-      - text: Stop, and confirm the new key's fingerprint through another channel before connecting
-        correct: true
-        explanation: Ask the server's admin or check its config management. SSH authenticates the exchange by remembering the server's key. A changed key means either a legitimate reinstall or someone in the middle; only an independent check tells you which.
       - text: Ignore it, because the Diffie–Hellman exchange still encrypts the session
         explanation: The session would be encrypted to whoever is in the middle. Encryption without authentication only stops eavesdroppers.
+      - text: Stop, and confirm the new key's fingerprint through another channel before connecting
+        correct: true
+        explanation: Ask the server's admin or check its config management. SSH authenticates the exchange with the key it remembered on first connect. A changed key means either a legitimate reinstall or someone in the middle; only an independent check tells you which.
       - text: Switch from key exchange to typing your password, which is safer
         explanation: Logging in with a password over a session with an impostor hands your password to the impostor.
 
-  - question: A colleague says, "Our protocol uses Diffie–Hellman, so nobody can read our traffic." Explain when this is true and when it isn't. Cover what an eavesdropper sees and why she can't compute the key, what an active attacker can do, how the exchange should be authenticated, and what else the protocol needs (key sizes or curves, deriving keys, and key lifetime).
+  - question: "A teammate proposes Diffie–Hellman mod a fresh 256-bit prime: \"X25519 keys are 256 bits and give 128-bit security, so a 256-bit prime will too, and the numbers stay small.\" Why is this wrong?"
+    kind: Why not?
+    options:
+      - text: Primes of exactly 256 bits can't have a generator
+        explanation: Every prime has a generator; that isn't the problem.
+      - text: Square-and-multiply is too slow for 256-bit numbers
+        explanation: It's fast for 256-bit and 3072-bit numbers alike. The problem is security, not speed.
+      - text: It's fine, because the discrete logarithm is equally hard in every group whose elements have the same size
+        explanation: It isn't. Mod-p groups have structure that special attacks exploit; curves don't.
+      - text: Mod-p numbers have structure the best attacks exploit, so 128-bit security needs about 3072 bits
+        correct: true
+        explanation: A good curve allows only a generic search of about √(group size), so 256 bits give about 2^128. Mod p, the special attacks are far faster than that, so a 256-bit prime is weak. Use X25519, or a standard group such as RFC 7919's ffdhe3072, never home-made parameters.
+
+  - question: |
+      A server's handshake code handles odd public keys like this. What is the best review comment?
+
+      ```java
+      static byte[] sharedSecret(PrivateKey mine, PublicKey theirs) throws GeneralSecurityException {
+          KeyAgreement ka = KeyAgreement.getInstance("X25519");
+          ka.init(mine);
+          try {
+              ka.doPhase(theirs, true);
+              return ka.generateSecret();
+          } catch (InvalidKeyException e) {
+              System.err.println("odd peer key, continuing: " + e);
+              return new byte[32];   // keep the handshake going
+          }
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Check that the public key is a valid curve point before `doPhase`, because X25519 can't process arbitrary bytes
+        explanation: X25519 is designed so any 32-byte string is safe to process. The danger here is what happens after the JDK rejects a key.
+      - text: Abort the handshake instead; the all-zero fallback is a "secret" the attacker already knows
+        correct: true
+        explanation: The JDK throws InvalidKeyException for low-order public keys, which would make the shared secret all zeros. Returning 32 zero bytes recreates exactly that weak secret, so whoever sent the key can compute every derived key. Let the exception end the handshake.
+      - text: Return 64 zero bytes instead, so the key is long enough for HKDF
+        explanation: The length isn't the problem. Any fixed value is known to the attacker.
+      - text: Catch `GeneralSecurityException` instead, to cover more error cases
+        explanation: Catching more errors and continuing with a fixed key makes it worse, not better.
+
+  - question: A colleague says, "Our protocol uses Diffie–Hellman, so nobody can read our traffic." Explain when this is true and when it isn't. Cover what an eavesdropper sees and why she can't compute the key, what an active attacker can do, how the exchange should be authenticated, and what else the protocol needs (group or curve, deriving keys, and key lifetime).
     kind: Open-ended
-    answer: "Against a passive eavesdropper it holds: she sees p, g and the public values A = g^a mod p and B = g^b mod p, but computing the shared secret g^(ab) needs a or b, which means solving the discrete logarithm, infeasible for a 2048-bit-plus prime or a good curve (such as X25519). Against an active attacker it doesn't: plain Diffie–Hellman doesn't say who sent a public value, so Mallory can replace both, share one key with each side, and decrypt, read, change and re-encrypt everything (a man-in-the-middle attack). The exchange must be authenticated: each side checks that the other's public value really comes from it, e.g. by a key remembered on first use and verified out of band (SSH known_hosts), compared safety numbers (messengers), a public key pinned in the client, or a trusted third party vouching for the server's key (the web). The protocol also needs a strong group (X25519, or at least 2048-bit, preferably 3072-bit, standard prime groups, never small or home-made parameters), secrets from SecureRandom, the raw shared secret run through HKDF with labels to get separate keys (e.g. per direction) for an AEAD such as AES-GCM with correct nonces, and fresh ephemeral key pairs per session, deleted afterwards, so that a later key leak doesn't expose recorded traffic (forward secrecy)."
+    answer: "Against a passive eavesdropper it holds: she sees p, g and the public values A = g^a mod p and B = g^b mod p, but computing the shared secret g^(ab) needs a or b, which means solving the discrete logarithm, infeasible for a standard 2048-bit-plus prime or a good curve such as X25519 (computing the powers is fast for Alice and Bob thanks to square-and-multiply). Against an active attacker it doesn't: plain Diffie–Hellman doesn't say who sent a public value, so Mallory can replace both, share one key with each side, and decrypt, read, change and re-encrypt everything (a man-in-the-middle attack). The exchange must be authenticated: a public value alone proves nothing, so the server must prove it holds the private key for a public key the client already trusts, e.g. a key remembered on first use and checked out of band (SSH known_hosts), compared safety numbers (messengers), a key pinned in the client, or a trusted third party vouching for the server's key (the web). The protocol also needs a strong, standard group (X25519, or a standard prime group of at least 2048, preferably 3072 bits such as RFC 7919's, never small or home-made parameters, because mod-p groups face special attacks), secrets from SecureRandom, the raw shared secret run through HKDF with labels to get separate keys (e.g. per direction) for an AEAD such as AES-GCM with correct nonces, and fresh ephemeral key pairs per session, deleted afterwards, so that a later key leak doesn't expose recorded traffic (forward secrecy)."
     points:
       - A passive eavesdropper sees only p, g, A and B; getting g^(ab) means solving the discrete logarithm, infeasible at proper sizes
       - An active man in the middle replaces both public values and relays everything, so plain Diffie–Hellman fails against her
-      - Authenticate the exchange (pinned or remembered keys checked out of band, safety numbers, a trusted third party vouching for the key)
-      - Use X25519 or a large standard group, and derive the actual keys with HKDF and labels for an AEAD
+      - Authenticate the exchange (the server proves it holds the private key for a trusted public key; remembered or pinned keys, safety numbers, a trusted third party)
+      - Use X25519 or a large standard group (about 3072 bits mod p), and derive the actual keys with HKDF and labels for an AEAD
       - Use ephemeral keys per session for forward secrecy
 
-  - question: You are adding an encrypted channel between a mobile app and your server, using Java on the server. Describe the handshake step by step, from key generation to the first encrypted message. Name the Java classes you'd use, say what each side sends, how you'd stop a man in the middle, how you'd turn the shared secret into keys, and why you'd generate new key pairs for every session.
+  - question: You are adding an encrypted channel between a mobile app and your server, using Java on the server. Describe the handshake step by step, from key generation to the first encrypted message. Name the Java classes you'd use, say what each side sends, how you'd stop a man in the middle, what you'd do if a public key is rejected, how you'd turn the shared secret into keys, and why you'd generate new key pairs for every session.
     kind: Open-ended
-    answer: "1) For each session, each side generates a fresh X25519 key pair: KeyPairGenerator.getInstance(\"X25519\").generateKeyPair(). 2) Each side sends only its public key (getPublic().getEncoded(), the X.509 form; the receiver rebuilds it with KeyFactory.getInstance(\"X25519\").generatePublic(new X509EncodedKeySpec(bytes))). Private keys never leave the device. 3) Authentication: the app must check that the server's public value really comes from the server, e.g. the server's long-term public key is pinned in the app and the handshake is verified against it, or a trusted third party vouches for it; otherwise a man in the middle can swap keys. 4) Each side runs KeyAgreement.getInstance(\"X25519\"): init(myPrivate), doPhase(theirPublic, true), generateSecret(), giving the same 32 bytes (the JDK rejects degenerate small-order keys). 5) Never use those bytes as the key: run HKDF (extract, then expand with labels, e.g. \"app v1 client-to-server\" and \"app v1 server-to-client\", ideally binding both public keys) to get separate 256-bit keys per direction. 6) Encrypt with AES-GCM using unique nonces per key (e.g. a counter per direction). 7) Delete the ephemeral private keys and shared secret after deriving the keys. New key pairs per session give forward secrecy: if the server's long-term key or a device is compromised later, previously recorded sessions can't be decrypted, because their ephemeral secrets no longer exist."
+    answer: "1) For each session, each side generates a fresh X25519 key pair: KeyPairGenerator.getInstance(\"X25519\").generateKeyPair(). 2) Each side sends only its public key (getPublic().getEncoded(), the 44-byte X.509 form; the receiver rebuilds it with KeyFactory.getInstance(\"X25519\").generatePublic(new X509EncodedKeySpec(bytes))). Private keys never leave the device. 3) Authentication: a public value alone proves nothing, so the server must prove it holds the private key for a public key the app already trusts, e.g. a long-term key pinned in the app, or one a trusted third party vouches for; otherwise a man in the middle can swap keys. 4) Each side runs KeyAgreement.getInstance(\"X25519\"): init(myPrivate), doPhase(theirPublic, true), generateSecret(), giving the same 32 bytes. If the JDK throws InvalidKeyException (a low-order key that would give an all-zero secret), abort the handshake; never fall back to a fixed value. 5) Never use those bytes as the key: run HKDF (extract, then expand with labels, e.g. \"app v1 client-to-server\" and \"app v1 server-to-client\") to get separate 256-bit keys per direction. 6) Encrypt with AES-GCM using unique nonces per key (e.g. a counter per direction). 7) Delete the ephemeral private keys and shared secret after deriving the keys. New key pairs per session give forward secrecy: if the server's long-term key or a device is compromised later, previously recorded sessions can't be decrypted, because their ephemeral secrets no longer exist."
     points:
       - Fresh X25519 key pairs per session with KeyPairGenerator; only public keys are sent (encoded and rebuilt with KeyFactory and X509EncodedKeySpec)
-      - Authenticate the server's key (pinned long-term key or trusted third party) to stop a man in the middle
-      - KeyAgreement init / doPhase / generateSecret gives the same 32-byte shared secret on both sides
+      - Authenticate the server (it proves it holds the private key for a pinned or vouched-for public key) to stop a man in the middle
+      - KeyAgreement init / doPhase / generateSecret gives the same 32-byte shared secret; an InvalidKeyException aborts the handshake
       - HKDF with labels derives separate keys (per direction) for AES-GCM with unique nonces; never the raw secret
       - Ephemeral keys deleted after use give forward secrecy

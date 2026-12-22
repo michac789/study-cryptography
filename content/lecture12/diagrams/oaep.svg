@@ -1,0 +1,35 @@
+<svg viewBox="0 0 640 290">
+  <text x="10" y="20" class="h">OAEP for RSA-3072 with SHA-256 (384-byte block)</text>
+  <text x="10" y="51" class="h ac">1</text>
+  <rect class="a" x="30" y="32" width="120" height="28" rx="5"/>
+  <text x="90" y="51" text-anchor="middle">seed (32, random)</text>
+  <rect class="b" x="170" y="32" width="460" height="28" rx="5"/>
+  <text x="180" y="51" class="s">data block (351):</text>
+  <text x="290" y="51">hash · 00 00 … 00 · 01 · message</text>
+  <text x="10" y="102" class="h ac">2</text>
+  <path class="ln acc" d="M 90 60 L 90 92 L 166 92" marker-end="url(#ara)"/>
+  <rect class="z" x="170" y="80" width="110" height="24" rx="5"/>
+  <text x="225" y="97" text-anchor="middle" class="s">MGF1(seed)</text>
+  <text x="290" y="97" class="h">XOR data block, gives</text>
+  <rect class="g" x="450" y="80" width="180" height="24" rx="5"/>
+  <text x="540" y="97" text-anchor="middle">masked data block</text>
+  <text x="10" y="152" class="h ac">3</text>
+  <path class="ln gl" d="M 540 104 L 540 118 L 100 118 L 100 132" marker-end="url(#ar)"/>
+  <rect class="z" x="30" y="134" width="170" height="24" rx="5"/>
+  <text x="115" y="151" text-anchor="middle" class="s">MGF1(masked data block)</text>
+  <text x="210" y="151" class="h">XOR seed, gives</text>
+  <rect class="g" x="450" y="134" width="180" height="24" rx="5"/>
+  <text x="540" y="151" text-anchor="middle">masked seed</text>
+  <text x="10" y="196" class="s">the block x (384 bytes), then RSA:</text>
+  <rect class="b" x="30" y="206" width="30" height="28" rx="5"/>
+  <text x="45" y="225" text-anchor="middle">00</text>
+  <rect class="g" x="64" y="206" width="130" height="28" rx="5"/>
+  <text x="129" y="225" text-anchor="middle">masked seed</text>
+  <rect class="g" x="198" y="206" width="260" height="28" rx="5"/>
+  <text x="328" y="225" text-anchor="middle">masked data block</text>
+  <path class="ln" d="M 462 220 L 500 220" marker-end="url(#ar)"/>
+  <rect class="a" x="504" y="206" width="126" height="28" rx="5"/>
+  <text x="567" y="225" text-anchor="middle" class="h">c = xᵉ mod n</text>
+  <text x="30" y="258" class="s">The block looks random and is different every time. Decrypt: undo step 3, then step 2,</text>
+  <text x="30" y="274" class="s">then check the hash, zeros and 01: a tampered ciphertext gives garbage and fails.</text>
+</svg>

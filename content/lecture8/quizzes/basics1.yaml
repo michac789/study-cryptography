@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Keystreams, the two-time pad, RC4 and the parts of ChaCha20.
+description: Definitions and one-step applications of the AES state, rounds per key size, GF(2⁸) addition and xtime, the S-box, ShiftRows, the key schedule's word count, the shorter last round and the decryption order.
 questions:
-  - question: What does a stream cipher such as ChaCha20 do with a key and a nonce?
+  - question: AES loads a 16-byte block into its 4×4 state. Where does byte number i (counting from 0) go?
     kind: Definition
     options:
-      - text: It encrypts the data in fixed 16-byte blocks and pads the last block
-        explanation: That describes a block cipher in a mode like CBC. A stream cipher needs no padding; the ciphertext has the plaintext's length.
-      - text: It generates a long pseudo-random keystream that is XORed with the data
+      - text: Row i ÷ 4 (rounded down), column i mod 4, so the bytes fill the grid row by row
+        explanation: That's row by row. AES fills the state the other way round.
+      - text: Row i mod 4, column i ÷ 4 (rounded down), so the bytes fill the grid column by column
         correct: true
-        explanation: "C = P ⊕ keystream, and P = C ⊕ keystream to decrypt. It's a one-time pad whose pad is generated from a short key and a nonce."
-      - text: It hashes the data with the key, so the result can't be reversed
-        explanation: Encryption must be reversible by the key holder; a keyed hash is a MAC (Lecture 5), not encryption.
-      - text: It stores a random pad as long as the message, shared ahead of time
-        explanation: That's the one-time pad of Lecture 1. The point of a stream cipher is to avoid storing that long pad.
+        explanation: Bytes 0–3 form column 0, bytes 4–7 column 1, and so on. That's why FIPS 197's plaintext 00 11 22 33 … appears down the first column.
+      - text: Wherever the key says; the key decides the layout
+        explanation: The layout is fixed and public. The key enters only through AddRoundKey.
+      - text: Along the diagonals, starting at the top-left corner, so that ShiftRows isn't needed any more
+        explanation: There's no diagonal filling. ShiftRows is still one of the four steps.
 
-  - question: "Two messages were encrypted with the same key and the same nonce. At position 0, the ciphertext bytes are `5d` and `58`, and the first plaintext byte is known to be `'a'` (`0x61`). What is the second plaintext's first byte?"
+  - question: How many rounds does AES-256 run?
+    kind: Definition
+    options:
+      - text: "10"
+        explanation: That's AES-128.
+      - text: "12"
+        explanation: That's AES-192.
+      - text: 16, two more than AES-192 because the key grows by 64 bits
+        explanation: AES never runs 16 rounds. The counts are 10, 12 and 14.
+      - text: "14"
+        correct: true
+        explanation: AES-128, AES-192 and AES-256 run 10, 12 and 14 rounds. A longer key promises more security, so it gets a bigger safety margin of rounds.
+
+  - question: How many 4-byte words does the AES-128 key schedule produce in total?
     kind: Calculation
     options:
-      - text: "`0x05`, the XOR of the two ciphertext bytes"
-        explanation: "`5d ⊕ 58 = 05` is P₁ ⊕ P₂, not P₂ itself; one more XOR with P₁ is needed."
-      - text: "`0x3c`, the keystream byte"
-        explanation: "The keystream byte is `5d ⊕ 61 = 3c`, which is a useful step, but the question asks for the second plaintext byte."
-      - text: "`0x64`, the letter `'d'`"
+      - text: 44, i.e. 4 words for each of the 11 round keys
         correct: true
-        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ = `05`, so P₂ = `05 ⊕ 61` = `64` = 'd'. The keystream cancelled without ever being needed."
-      - text: It can't be found without the key
-        explanation: Reusing the keystream removes the key from the equation, which is exactly why a nonce must never repeat.
+        explanation: 10 rounds need 11 round keys (one before round 1, then one per round), and each round key is 4 words. 4 × 11 = 44.
+      - text: 40, i.e. 4 words for each of the 10 rounds
+        explanation: That forgets round key 0, which is XORed in before the first round.
+      - text: 4, because the key itself is all you need
+        explanation: The key is only the first 4 words. The schedule stretches it to one round key per round, plus one.
+      - text: 60
+        explanation: "That's AES-256: 15 round keys × 4 words."
 
-  - question: What is the best-known bias in RC4's output?
+  - question: Using xtime (shift left one bit; if bit 7 was set, XOR `0x1b`), what is xtime(`0x57`)?
+    kind: Calculation
+    options:
+      - text: "`0x2b`"
+        explanation: That's a shift to the right. xtime shifts left.
+      - text: "`0x4c`, because the shifted byte is always XORed with `0x1b`"
+        explanation: That XORs 0x1b although bit 7 of 0x57 is 0. Reduction only happens when a bit falls off the top.
+      - text: "`0xae`"
+        correct: true
+        explanation: 0x57 = 0101 0111. Shifted left it is 1010 1110 = 0xae. Bit 7 was 0, so there's nothing to reduce.
+      - text: "`0x57`"
+        explanation: That's the input. xtime multiplies by 2, which changes every non-zero byte.
+
+  - question: In GF(2⁸), what does adding two bytes mean?
     kind: Definition
     options:
-      - text: The second output byte is 0 about twice as often as it should be
+      - text: Ordinary addition mod 256
+        explanation: Ordinary addition has carries. Polynomial coefficients are added mod 2, with no carries.
+      - text: XOR, because coefficients are added mod 2 and 1 + 1 = 0
         correct: true
-        explanation: "A fair byte is 0 with probability 1/256. A simulation over a million random keys gives about 1.98/256 for RC4's second byte."
-      - text: Every output byte is even, so half of the 256 possible values never appear at all
-        explanation: All 256 values appear; the problem is that some appear slightly more often than they should.
-      - text: The keystream repeats itself after exactly 256 bytes of output, whatever the key
-        explanation: RC4's state is a permutation of 256 values plus two indexes; its keystream doesn't repeat that quickly. The problem is bias, not a short period.
-      - text: The first output byte always equals the first key byte
-        explanation: The key setup shuffles the whole table, so no output byte simply copies a key byte.
+        explanation: Each bit is a coefficient. Adding mod 2 per bit is exactly XOR, so 0x57 + 0x83 = 0x57 ⊕ 0x83 = 0xd4.
+      - text: OR, because a coefficient of the sum is set whenever either of the two bytes has it set
+        explanation: With OR, 1 + 1 would be 1. In GF(2⁸), 1 + 1 = 0.
+      - text: Multiplying the two bytes and reducing by `0x11b`
+        explanation: That's multiplication. The polynomial 0x11b is only needed to keep a product inside one byte.
 
-  - question: In the ChaCha20 state of RFC 8439, what does word 12 hold?
-    kind: Definition
-    options:
-      - text: The first of the three nonce words
-        explanation: The nonce occupies words 13, 14 and 15.
-      - text: The last word of the 256-bit key
-        explanation: The key fills words 4 to 11.
-      - text: A fixed constant from the text "expand 32-byte k"
-        explanation: The constants are words 0 to 3.
-      - text: The 32-bit block counter
-        correct: true
-        explanation: Word 12 counts 64-byte blocks; it goes up by one for each block of the same message.
-
-  - question: "The ChaCha20 constant starts with the bytes `65 78 70 61` (\"expa\"). Which 32-bit word does ChaCha20 read from them?"
+  - question: FIPS 197 gives S-box[`00`] = `63`. Why isn't it `00`?
     kind: Application
     options:
-      - text: "`0x65787061`, the bytes in the order they appear"
-        explanation: That would be big-endian. ChaCha20 reads words little-endian.
-      - text: "`0x61707865`, because the first byte is the lowest part of the word"
+      - text: "`00` has no inverse, so the first step keeps it `00`; the affine map then XORs in the constant `0x63`"
         correct: true
-        explanation: Little-endian puts byte 0 (65) in the lowest 8 bits, so the word reads 61 70 78 65 from the top down.
-      - text: "`0x56870716`, each byte with its hex digits swapped"
-        explanation: Endianness reorders whole bytes; the two hex digits inside a byte stay together.
-      - text: "`0x00000065`, only the first byte"
-        explanation: A 32-bit word holds four bytes, so all four are used.
+        explanation: The S-box is the GF(2⁸) inverse followed by an affine map that ends with XOR 0x63. For 00, only that constant is left.
+      - text: The S-box adds the round number to every byte
+        explanation: The S-box is the same fixed table in every round. It never uses the round number.
+      - text: "`63` is the inverse of `00` in GF(2⁸)"
+        explanation: 00 has no inverse at all (nothing times 0 gives 1). AES maps it to 00 before the affine step.
+      - text: The S-box first XORs each byte with the first byte of the current round key, and only then looks the result up in the fixed table
+        explanation: The S-box uses no key. The key enters only in AddRoundKey.
 
-  - question: Which operations does the ChaCha20 quarter-round use?
+  - question: What does ShiftRows do to row 2 of the state?
     kind: Definition
     options:
-      - text: Addition mod 2³², rotation and XOR (ARX)
+      - text: Leaves it unchanged
+        explanation: Only row 0 stays put.
+      - text: Rotates it left by one byte
+        explanation: That's row 1.
+      - text: Swaps it with row 1, so the bytes of the two middle rows change places
+        explanation: Rows never swap. Each row rotates within itself.
+      - text: Rotates it left by two bytes
         correct: true
-        explanation: "`a += b; d ^= a; d <<<= 16;` and so on, with rotations 16, 12, 8 and 7. No tables and no multiplications."
-      - text: An S-box lookup, a row shift and a column mix
-        explanation: Those are AES's steps (Lecture 7). ChaCha20 uses no lookup tables at all.
-      - text: Multiplication mod a prime, then a modular inverse
-        explanation: Nothing like that appears in ChaCha20; it only adds, rotates and XORs 32-bit words.
-      - text: XOR with the key only, repeated 20 times
-        explanation: XOR alone is linear and easy to undo; ChaCha20 needs addition's carries for non-linearity.
+        explanation: Row r rotates left by r bytes, so row 2 moves by two. In FIPS 197's round 1, row 2 `b7 d0 e0 e1` becomes `e0 e1 b7 d0`.
 
-  - question: How are ChaCha20's 20 rounds organised?
+  - question: Which step does the last AES round leave out?
     kind: Definition
     options:
-      - text: 20 quarter-rounds, each on all 16 words at once
-        explanation: A quarter-round works on 4 words; a round applies it 4 times.
-      - text: 5 rounds of the quarter-round, then 15 rounds of key mixing
-        explanation: All 20 rounds use the same quarter-round; there's no separate key-mixing round.
-      - text: 10 double rounds, each a column round followed by a diagonal round
+      - text: SubBytes
+        explanation: SubBytes is the non-linear step and is in every round, including the last.
+      - text: AddRoundKey
+        explanation: The last round ends with AddRoundKey, using the last round key. Without it the final steps would be keyless.
+      - text: MixColumns
         correct: true
-        explanation: "The column round runs QR(0,4,8,12) … QR(3,7,11,15); the diagonal round runs QR(0,5,10,15), QR(1,6,11,12), QR(2,7,8,13), QR(3,4,9,14)."
-      - text: 20 rounds on the key alone, then one XOR with the nonce
-        explanation: The whole 16-word state (constants, key, counter, nonce) is mixed in every round.
+        explanation: Just before the final key XOR, a linear, keyless step adds no security, and leaving it out lets decryption mirror encryption.
+      - text: ShiftRows
+        explanation: ShiftRows is in every round, including the last.
 
-  - question: "True or false: ChaCha20 on its own detects any change to the ciphertext."
-    kind: True / False
-    options:
-      - text: True, because the 20 rounds make every output bit depend on every input bit
-        explanation: That diffusion is inside the keystream generator. The data is only XORed with the keystream, so a flipped ciphertext bit flips one plaintext bit.
-      - text: True, because the add-back acts as a checksum
-        explanation: The add-back stops the keystream from revealing the key; it doesn't check the data.
-      - text: True, because the JDK throws an exception when decrypting tampered data
-        explanation: Plain `ChaCha20` in the JDK decrypts tampered data without complaint.
-      - text: False, because plain ChaCha20 is malleable and needs a MAC for integrity
-        correct: true
-        explanation: "As Lecture 6 showed, flipping a ciphertext bit flips the same plaintext bit, with no error. A MAC (Lecture 5) is needed to detect changes."
-
-  - question: What does XChaCha20 change compared with ChaCha20?
+  - question: After XORing the last round key, what order of steps does one AES decryption round use (FIPS 197)?
     kind: Definition
     options:
-      - text: It doubles the key to 512 bits
-        explanation: The key stays 256 bits; the change is in the nonce.
-      - text: It uses a 192-bit nonce, so nonces can be picked at random
+      - text: SubBytes, ShiftRows, MixColumns, AddRoundKey
+        explanation: That's the encryption order with the forward steps. Decryption needs the inverse steps.
+      - text: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns
         correct: true
-        explanation: A repeat among random 192-bit nonces needs around 2⁹⁶ messages (birthday bound), so random choice is safe.
-      - text: It adds a built-in MAC to every block
-        explanation: XChaCha20 is still a plain stream cipher without integrity.
-      - text: It runs 40 rounds instead of 20 for extra security
-        explanation: It runs the normal ChaCha20 rounds, after deriving a subkey with HChaCha20.
+        explanation: Each step is undone in reverse order with its inverse, and the round keys are used from last to first.
+      - text: InvMixColumns, InvShiftRows, InvSubBytes, then nothing else
+        explanation: That leaves out the round key. Every decryption round XORs one in.
+      - text: The same four forward steps, with the round keys in reverse order
+        explanation: SubBytes, ShiftRows and MixColumns aren't their own inverses; only the XOR of AddRoundKey is.
 
-  - question: In Java (JDK 11+), what passes the nonce and the starting block counter to a `ChaCha20` cipher?
-    kind: Application
+  - question: Which AES step is the only non-linear one?
+    kind: Definition
     options:
-      - text: "`new IvParameterSpec(nonce)`"
-        explanation: "`IvParameterSpec` is for modes like CBC and CTR; `ChaCha20` expects its own parameter spec with a counter."
-      - text: "`new SecureRandom(nonce)`"
-        explanation: "`SecureRandom` generates random bytes (it can make the nonce); it doesn't pass a nonce or counter to a `Cipher`."
-      - text: "`new ChaCha20ParameterSpec(nonce, counter)`"
+      - text: SubBytes
         correct: true
-        explanation: "A 12-byte nonce plus an `int` counter, passed to `cipher.init(Cipher.ENCRYPT_MODE, key, spec)`."
-      - text: "`new SecretKeySpec(nonce, \"ChaCha20\")`"
-        explanation: "`SecretKeySpec` wraps key bytes, not the nonce."
+        explanation: The S-box is built from the GF(2⁸) inverse, which is highly non-linear. ShiftRows, MixColumns and AddRoundKey are all linear over XOR.
+      - text: MixColumns
+        explanation: "MixColumns is a matrix over GF(2⁸): Mix(a ⊕ b) = Mix(a) ⊕ Mix(b), so it's linear."
+      - text: AddRoundKey
+        explanation: XOR with a key is linear.
+      - text: ShiftRows
+        explanation: Moving bytes around is linear.

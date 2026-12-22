@@ -1,94 +1,105 @@
-<!-- Lecture 14: Elliptic Curves for Real -->
-# The Curve
-## Curves Over a Prime Field
-- An elliptic curve used in crypto is the set of points (x, y) with **y² = x³ + ax + b mod p** for a prime p, plus one extra point **O** (the "point at infinity"), which acts as zero: P + O = P
-- Over the real numbers it's a smooth curve; mod p it's a scatter of dots, mirrored about the middle: if (x, y) is a point, so is (x, p − y), which is **−P**
-- **The toy curve:** y² = x³ + 2x + 2 mod 17 has 18 points plus O, so **19 points in all**
-- Check a point by plugging it in: (5, 1) gives 1² = 1 and 5³ + 2·5 + 2 = 137 ≡ 1 (mod 17), so it's on the curve; "≡" means "equal mod p"
-- Lecture 11 treated this as a black box (d × G is easy, undoing it is hard); this lecture opens the box
+<!-- Lecture 14: Digital Signatures -->
 
-## Point Addition and Doubling
-- **Add** P + Q: draw the line through them, find the third point where it meets the curve, and flip it over the x-axis
-- **Double** P + P: the same, with the **tangent** line at P. **P + (−P) = O** (the line is vertical)
-- Mod p, "divide" means **multiply by a modular inverse**: 2⁻¹ ≡ 9 (mod 17) because 2 · 9 = 18 ≡ 1; `BigInteger.modInverse` computes it
-| Step | Slope m | x₃ = m² − x₁ − x₂ | y₃ = m(x₁ − x₃) − y₁ | Result |
+# Sign and Verify
+## How Signatures Work
+- Generate a **key pair**: the **private key** signs and stays secret; the **public key** verifies and can be published
+- **sign(private key, message) → signature**; **verify(public key, message, signature) → true / false**
+- Change one bit of the message (or the signature) and verification fails; without the private key nobody can make a new valid signature
+- A signature is **not encryption**: the message stays readable. Hybrid encryption (Lecture 13) hides a message but doesn't prove who sent it; a signature does
+![Alice signs with her private key; anyone verifies the message and signature with her public key](diagrams/sign-verify.svg)
+
+## Signatures vs MACs
+- A MAC (Lecture 5) uses **one shared key**, so every verifier can also forge, and nobody else can tell who made a tag
+- A signature splits the roles: only the private-key holder can sign, anyone with the public key can check
+- That gives **non-repudiation** (Lecture 2): a third party can be shown that Alice signed, as long as her private key stayed private
+- Signatures are slower and bigger, so between two services that already share a secret, HMAC is still the right tool
+| | MAC (HMAC-SHA256) | Signature (Ed25519) |
+|---|---|---|
+| Keys | One shared secret | Private key + public key |
+| Who can verify | Only key holders | Anyone with the public key |
+| Who can create | Everyone who can verify | Only the private-key holder |
+| Non-repudiation | No | Yes |
+| Size | 32-byte tag | 64-byte signature |
+
+## What a Signature Proves
+- **Exactly this:** the holder of this private key signed these exact bytes
+- **Not who** the holder is: you need a public key you already trust, or a signed statement binding a name to a key
+- **Not when:** an old signed message replays fine, so put an expiry, timestamp or unique ID **inside** the signed data and check it
+- **Not that you checked it:** `Signature.verify` returns a **boolean**; code that ignores it accepts anything
+- Verify against a key **you** chose in advance, never a key that arrives with the message
+
+# RSA Signatures
+## A Toy RSA Signature
+- Same maths as Lecture 12 with the roles swapped: **sign** s = h^d mod n with the private d; **verify** s^e mod n and compare it with the hash h
+- h is the message's **hash** (here a pretend toy value); RSA and ECDSA hash first and sign the hash, so the hash must resist collisions (Lecture 3)
+- A forger needs d, and computing d needs the factors of n (here 5 × 11): easy for 55, infeasible for a 3072-bit n
+- **Raw** RSA signatures are forgeable: pick any s, compute s^e, and s "signs" that value (2³ mod 55 = 8, so 2 signs the hash 8). Padding stops this
+| Step | Toy value (n = 55, e = 3, d = 27) |
+|---|---|
+| Toy hash of "pay Bob 10" | h = **9** |
+| Sign: 9²⁷ mod 55 | s = **4** |
+| Verify: 4³ = 64 = 55 + 9 | **9** = h, valid |
+| Edited message, hash 10 | 4³ mod 55 = 9 ≠ 10, **rejected** |
+
+## Padding: PKCS #1 v1.5 and PSS
+- **PKCS #1 v1.5** puts the hash in a fixed layout, `00 01 FF … FF 00` + the hash algorithm's ID + the hash, filling the whole modulus; a random s^e essentially never fits it
+- v1.5 signatures (`SHA256withRSA`, JWT `RS256`) are **deterministic** and still considered secure, unlike v1.5 **encryption** padding (Bleichenbacher, Lecture 12); verifiers must check the layout strictly
+- **PSS** (RSA-PSS, RFC 8017) mixes a fresh **random salt** with the hash and masks the block with MGF1, like OAEP: each signature differs, and it has a security proof
+- With a salt length of **0**, PSS is deterministic too; prefer PSS for new designs, and expect v1.5 in existing systems
+![PKCS #1 v1.5 uses a fixed byte pattern; PSS hashes the message hash with a random salt and masks the block](diagrams/rsa-padding.svg)
+
+# ECDSA and Ed25519
+## Random vs Derived Nonces
+- Every ECDSA and Ed25519 signature uses a secret one-time number, the **nonce**; it must never repeat for two messages, and never leak
+- **ECDSA** (usually on P-256) draws a fresh **random** nonce k per signature: a weak random generator is fatal
+- **Nonce reuse:** two signatures with the same k share the same r (the signature's first half) and give two equations in two unknowns, k and the private key. The **PlayStation 3** used one fixed k, and its signing key was computed from public signatures
+- **Ed25519** (RFC 8032) **derives** its nonce by hashing a secret prefix (from the private key) with the message. Deterministic ECDSA (RFC 6979) derives k with HMAC from the key and message hash
+- Ed25519 also hashes its fresh nonce point into the signature, so a hash collision found in advance doesn't help a forger. For new code prefer **Ed25519**; use ECDSA P-256 or RSA-PSS when a standard or partner requires it
+![ECDSA takes a random nonce from a generator; Ed25519 hashes a secret prefix with the message](diagrams/nonce-sources.svg)
+| Scheme | Public key | Signature | Nonce | JWT `alg` |
 |---|---|---|---|---|
-| G + 2G = (5, 1) + (6, 3) | (3 − 1)/(6 − 5) = **2** | 4 − 5 − 6 ≡ 10 | 2(5 − 10) − 1 ≡ 6 | **(10, 6) = 3G** |
-| G + G = 2 · (5, 1) | (3·5² + a)/(2·1) = 77/2 ≡ 9 · 9 ≡ **13** | 169 − 10 ≡ 6 | 13(5 − 6) − 1 ≡ 3 | **(6, 3) = 2G** |
-- The formulas use **a but never b**; that detail matters for invalid-curve attacks below
+| RSA-PSS, 3072-bit | 384 bytes | 384 bytes | Random salt | `PS256` |
+| ECDSA P-256 | 64 bytes raw (x‖y; 65 with the `04` prefix) | 64 bytes (up to 72 as DER) | Random k, every signature | `ES256` |
+| Ed25519 | 32 bytes | 64 bytes | Derived from prefix + message | `EdDSA` |
 
-## Multiples of G and the Discrete Log
-- Adding G = (5, 1) to itself visits **all 18 points, then 19G = O**: G has **order n = 19**, and scalars work mod n (20G = G)
-| k | kG | k | kG | k | kG |
-|---|---|---|---|---|---|
-| 1 | (5, 1) | 8 | (13, 7) | 15 | (3, 16) |
-| 2 | (6, 3) | 9 | (7, 6) | 16 | (10, 11) |
-| 3 | (10, 6) | 10 | (7, 11) | 17 | (6, 14) |
-| 4 | (3, 1) | 11 | (13, 10) | 18 | (5, 16) |
-| 5 | (9, 16) | 12 | (0, 11) | 19 | O |
-| 6 | (16, 13) | 13 | (16, 4) | | |
-| 7 | (0, 6) | 14 | (9, 1) | | |
-- **Double-and-add** computes d × G from d's bits: double for every bit, also add G for a 1. 13 = 1101₂: G → 2G → 3G → 6G → 12G → **13G = (16, 4)**, 5 operations instead of 12; a 256-bit d takes about 256 doublings and 128 additions
-- **The elliptic-curve discrete log:** given Q = (0, 6), find d with d × G = Q. Here, try all 19: d = 7. On a 256-bit curve the best known attacks take about **√n ≈ 2¹²⁸** steps, so a 256-bit curve gives about 128-bit security, like 3072-bit RSA
-- Plain double-and-add **branches on secret bits**, so its timing can leak the key (the timing-attack idea from Lecture 5); real libraries use constant-time methods such as the Montgomery ladder
+# Signatures in Java
+## Signatures in Java
+- One class for all schemes: `Signature.getInstance("Ed25519")`, then `initSign(privateKey)`, `update(msg)`, `sign()` (64 bytes)
+- Verify: `initVerify(publicKey)`, `update(msg)`, `verify(sig)`; **check the boolean** it returns
+- ECDSA: `KeyPairGenerator.getInstance("EC")` with `new ECGenParameterSpec("secp256r1")`, then `Signature.getInstance("SHA256withECDSA")` (DER output; `SHA256withECDSAinP1363Format` gives the raw 64 bytes that JWS expects)
+- RSA-PSS: `Signature.getInstance("RSASSA-PSS")` plus `setParameter(new PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1))`; without parameters, signing throws a `SignatureException`
+- Sign the same message twice: ECDSA and PSS give **different** signatures (both valid); Ed25519 and `SHA256withRSA` give the **same** one
 
-# Named Curves
-## P-256, secp256k1, Curve25519, Ed25519
-- Real systems use a handful of **named curves** with fixed, published parameters; never invent your own
-| Curve | Equation (mod p) | Prime p | Cofactor | Used for | Java 21 |
-|---|---|---|---|---|---|
-| **P-256** (secp256r1) | y² = x³ − 3x + b | 2²⁵⁶ − 2²²⁴ + 2¹⁹² + 2⁹⁶ − 1 | 1 | ECDSA, ECDH; JWT `ES256` | `ECGenParameterSpec("secp256r1")` |
-| **secp256k1** | y² = x³ + 7 | 2²⁵⁶ − 2³² − 977 | 1 | Bitcoin and Ethereum signatures | Not in the built-in provider; use Bouncy Castle |
-| **Curve25519** (Montgomery form) | y² = x³ + 486662x² + x | 2²⁵⁵ − 19 | 8 | **X25519** key exchange (RFC 7748) | `"X25519"` |
-| **edwards25519** (twisted Edwards form) | −x² + y² = 1 + d·x²y² | 2²⁵⁵ − 19 | 8 | **Ed25519** signatures (RFC 8032) | `"Ed25519"` |
-- P-256 and secp256k1 use the same y² = x³ + ax + b shape as the toy curve, so the toy formulas apply unchanged
-- On a plain JDK 21, `KeyPairGenerator.getInstance("EC")` with `"secp256k1"` throws `InvalidAlgorithmParameterException: Curve not supported`; Bouncy Castle's provider supports it
+# Signatures in Protocols
+## Authenticated Key Exchange
+- Plain Diffie–Hellman (Lecture 11) can't tell whose public value arrived, so a man in the middle can swap it
+- **Fix:** the server has a **long-term signing key**, and the client trusts its public key in advance; the server **signs both ephemeral DH public values** (A and B) and sends the signature
+- The client verifies before using B: a swapped value has no valid signature, so the client aborts; signing A too binds the signature to **this session**, so an old one can't be replayed
+- The DH keys stay **ephemeral**, so forward secrecy (Lecture 11) holds: the long-term key only authenticates. TLS and SSH work this way
+- Java: X25519 `KeyAgreement` for the exchange, `Signature.getInstance("Ed25519")` over both encoded public keys
+![The client sends A = 8, the server replies B = 19 with a signature over 8 and 19; a value swapped by Mallory fails verification](diagrams/signed-dh.svg)
 
-## X25519 and Ed25519 Under the Hood
-- **X25519** works with **x-coordinates only** and multiplies with the **Montgomery ladder**: two running points R0, R1 with R1 − R0 = G, and for **every** bit one add and one double, so 0 bits and 1 bits cost the same
-- Curve25519 has **8 × ℓ points** (ℓ a prime near 2²⁵²): a **cofactor of 8**. X25519 clears the private key's low three bits (and fixes its top bits), so small-subgroup parts of a point are wiped out
-- Curve25519 was also chosen so that its **"twist"** (where x values that aren't on the curve land) is secure too, which is why **any 32-byte string** works as an X25519 public key (Lecture 11)
-- **Ed25519** uses the same curve in **twisted Edwards form**, whose addition formula is **complete**: one formula covers adding, doubling and O, with no special cases to get wrong
-- An Ed25519 public key is a **compressed point**: 255 bits of y plus one bit for the sign of x, 32 bytes; x is recomputed from the curve equation
+## Sign the Exact Bytes
+- A signature covers **bytes**, not meaning: `{"to":"bob","amount":10}` and `{"amount":10,"to":"bob"}` are different messages to a signature
+- Parsing and re-serialising before verifying breaks genuine messages; **canonicalisation** (one agreed byte form) exists for this, and is subtle to get right
+- The worse failure is when the check and the code read **different parts**: in **XML signature wrapping** the signature covers one element by ID, and the app reads an injected unsigned copy; it has broken SAML logins
+- **Rule:** verify the raw bytes you received, then parse those same bytes, and use only what was signed
 
-# ECDSA
-## ECDSA's Equations on the Toy Curve
-- **Keys:** private d in [1, n − 1]; public **Q = d × G**. Toy: n = 19, d = 7, Q = 7G = (0, 6)
-- **Sign hash z:** pick a secret nonce k; **r = x(k × G) mod n**; **s = k⁻¹ (z + r·d) mod n**; the signature is (r, s)
-- **Verify:** w = s⁻¹, u₁ = z·w, u₂ = r·w; accept if x(u₁G + u₂Q) mod n = r. It needs only Q, never d
-| Toy value | Message 1 | Message 2 |
+## JWT Pitfalls
+- A JWT (RFC 7519) is `base64url(header).base64url(payload).base64url(signature)`; the signature covers the exact bytes `header + "." + payload`
+- The payload is **encoded, not encrypted**: anyone holding the token can read the claims
+- The header, `alg` included, is written by **whoever made the token**, possibly the attacker
+- **Safe check:** pin the algorithm and key in server config, reject any other `alg`, verify the signature, and only then read the claims and check `exp`, `iss` and `aud`
+| Pitfall | What the attacker does | Fix |
 |---|---|---|
-| Hash z (toy; really SHA-256 of the message) | 4 | 11 |
-| Nonce k (reused!) | 3 | 3 |
-| r = x(3G) = x(10, 6) | 10 | 10 |
-| s = 3⁻¹(z + 10·7) mod 19, with 3⁻¹ = 13 | 13 · 74 ≡ **12** | 13 · 81 ≡ **8** |
-| Verify: u₁G + u₂Q | 13G + 4Q = (10, 6) ✓ | 18G + 6Q = (10, 6) ✓ |
-- **Malleability:** (r, n − s) also verifies (toy: (10, 7) is valid too), so never use a signature's bytes as a unique ID; Bitcoin insists on the smaller ("low-s") value
+| `alg: none` | Sends an unsigned token (`{"alg":"none"}`, empty signature) | Never accept `none`; require the configured algorithm |
+| RS / HS confusion | Sets `alg: HS256` and HMACs the token with the server's **RSA public key** as the secret | Pin the algorithm and the key type; never let the header choose |
+| Claims before verify | Edits claims a sloppy service reads before (or without) verifying | Verify first, then decode and check `exp`, `iss`, `aud` |
 
-## Nonce Reuse Recovers the Private Key
-- Two signatures with the **same r** mean the **same k**, and the attacker knows z₁, z₂, s₁, s₂ and r. Subtracting the two s equations gives **k = (z₁ − z₂) / (s₁ − s₂)**, then **d = (s₁·k − z₁) / r**, all mod n
-- **By hand on the toy curve** (signatures (10, 12) and (10, 8), hashes 4 and 11):
-| Step | Working mod 19 | Result |
-|---|---|---|
-| z₁ − z₂, s₁ − s₂ | 4 − 11 = −7 ≡ 12;  12 − 8 = 4 | 12 / 4 |
-| 4⁻¹ | 4 · 5 = 20 ≡ 1 | 5 |
-| **k** | 12 · 5 = 60 ≡ 3 | **3** |
-| s₁·k − z₁ | 12 · 3 − 4 = 32 ≡ 13 | 13 / 10 |
-| 10⁻¹ | 10 · 2 = 20 ≡ 1 | 2 |
-| **d** | 13 · 2 = 26 ≡ 7 | **7**; check 7G = (0, 6) = Q |
-- In Java it's two lines: `k = z1.subtract(z2).multiply(s1.subtract(s2).modInverse(n)).mod(n)` and `d = s1.multiply(k).subtract(z1).multiply(r.modInverse(n)).mod(n)`; the same lines break a real P-256 or secp256k1 key
-- This is the game-console failure from Lecture 13, and how wallets with bad random generators lost coins: anyone scanning public signatures for a repeated r can do it. Fix: deterministic nonces (RFC 6979) or Ed25519
-
-# Attacks
-## Invalid-Curve Attacks and the Cofactor
-- Because the formulas never use b, code that skips validation will happily compute with a point from a **different curve** chosen by the attacker, often one with a **tiny order**
-- **Toy attack on Bob (d = 7):** P = (8, 1) isn't on our curve (1 ≠ 8³ + 2·8 + 2 ≡ 3) but lies on y² = x³ + 2x, where it has **order 5**. Bob returns 7 · P = (9, 4) = 2P, so **d ≡ 2 (mod 5)**; the point (7, 1), of order 3, gives **d ≡ 1 (mod 3)**; together d ≡ 7 (mod 15). Real attacks repeat this with many small orders and combine the answers
-- **Defence: validate every received point:** check y² ≡ x³ + ax + b (mod p), reject O, and (when the cofactor isn't 1) make sure it's in the prime-order subgroup
-- In JDK 21's built-in provider, `KeyFactory` accepts an off-curve `ECPoint`, but ECDH's `doPhase` rejects it (`InvalidKeyException: Point is not on curve`); hand-written curve maths gets no such check
-- **The cofactor in one line:** number of points = cofactor × n; it's 1 for P-256, secp256k1 and the toy curve, and 8 for Curve25519/Ed25519, which is why X25519 clears the key's low three bits
-
+# In Practice
 ## In Practice
-- **Choosing a curve:** Ed25519 for signatures and X25519 for key exchange in new designs; P-256 when a standard, partner or compliance rule requires it; secp256k1 only for blockchain work
-- **Key formats:** a P-256 point is 65 bytes uncompressed (`04 ‖ x ‖ y`) or 33 compressed (`02`/`03` ‖ x), and 91 bytes as Java's `getEncoded()`; X25519 and Ed25519 raw keys are 32 bytes (44 with Java's X.509 header)
-- **Wallet and signing bugs:** a repeated r across signatures, a nonce from `Random` or a counter, or a biased nonce gives away the key
-- **Code review:** flag hand-written elliptic-curve maths, points decoded from untrusted bytes without an on-curve check, and "is the signature unique?" assumptions that ignore malleability
+- **Sign-in tokens:** JWT / JWS access tokens, **OpenID Connect** ID tokens, **SAML** assertions (signed XML from an identity provider)
+- **Code and package signing:** app stores, OS updates, Linux package repositories and Maven Central check signatures before installing; `git commit -S` signs a commit
+- **Secure connections:** the server signs its ephemeral key exchange with a long-term key, as in TLS and SSH
+- **Sign and encrypt:** hybrid encryption (Lecture 13) for secrecy, a signature for who sent it
+- **Code review:** look for an ignored `verify()` result, `alg` read from the token, a verification key taken from the message, a re-serialised body being verified, and `RSASSA-PSS` without `setParameter`

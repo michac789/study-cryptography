@@ -19,7 +19,7 @@ questions:
     kind: Application
     options:
       - text: The plaintext with the same single bit flipped, as in CTR mode
-        explanation: That is what plain CTR does (Lectures 6 and 8). GCM's tag check catches the change first.
+        explanation: That is what plain CTR does (Lectures 7 and 6). GCM's tag check catches the change first.
       - text: The plaintext with one 16-byte block garbled and every other block intact
         explanation: That describes CBC tampering. GCM releases no plaintext at all when the tag fails.
       - text: The correct plaintext, because GCM corrects single-bit errors
@@ -74,7 +74,7 @@ questions:
         correct: true
         explanation: GCM is a stream-style mode, so no padding; the spec carries the tag length in bits and the nonce.
       - text: '`Cipher.getInstance("AES")` with `new IvParameterSpec(nonce)`'
-        explanation: '`"AES"` alone means ECB (Lecture 6), and ECB takes no IV at all.'
+        explanation: '`"AES"` alone means ECB (Lecture 7), and ECB takes no IV at all.'
       - text: '`Cipher.getInstance("AES/GCM/PKCS5Padding")` with `new GCMParameterSpec(16, nonce)`'
         explanation: GCM uses no padding, and the tag length is given in bits (128), not bytes.
       - text: '`Cipher.getInstance("AES/CBC/PKCS5Padding")` followed by `updateAAD(aad)`'
@@ -97,7 +97,7 @@ questions:
     kind: Definition
     options:
       - text: Decrypts the ciphertext, then checks that the plaintext looks valid
-        explanation: Decrypting before checking is how padding oracles happen (Lecture 6).
+        explanation: Decrypting before checking is how padding oracles happen (Lecture 7).
       - text: Computes a MAC over the decrypted plaintext and compares it
         explanation: That is MAC-then-encrypt, the fragile order.
       - text: Recomputes the HMAC of IV and ciphertext, compares in constant time

@@ -1,0 +1,19 @@
+<svg viewBox="0 0 640 230">
+  <text x="10" y="20" class="h">What gets raised to d: two paddings</text>
+  <text x="10" y="44" class="s">PKCS #1 v1.5 (deterministic): a fixed pattern, then the hash</text>
+  <rect class="b" x="10" y="54" width="52" height="30" rx="4"/><text x="36" y="74" text-anchor="middle" class="s">00 01</text>
+  <rect class="a" x="66" y="54" width="250" height="30" rx="4"/><text x="191" y="74" text-anchor="middle" class="s">FF FF FF … FF</text>
+  <rect class="b" x="320" y="54" width="30" height="30" rx="4"/><text x="335" y="74" text-anchor="middle" class="s">00</text>
+  <rect class="b" x="354" y="54" width="120" height="30" rx="4"/><text x="414" y="74" text-anchor="middle" class="s">SHA-256 ID</text>
+  <rect class="g" x="478" y="54" width="152" height="30" rx="4"/><text x="554" y="74" text-anchor="middle" class="s">hash of message</text>
+  <text x="10" y="102" class="s">the verifier computes s^e mod n and checks this exact layout</text>
+  <text x="10" y="136" class="s">PSS (randomised): salt in, then a hash-based mask</text>
+  <rect class="g" x="10" y="148" width="100" height="30" rx="4"/><text x="60" y="168" text-anchor="middle" class="s">hash(m)</text>
+  <rect class="a" x="130" y="148" width="110" height="30" rx="4"/><text x="185" y="168" text-anchor="middle" class="s">+ random salt</text>
+  <rect class="b" x="260" y="148" width="100" height="30" rx="4"/><text x="310" y="168" text-anchor="middle" class="s">hash again</text>
+  <rect class="b" x="380" y="148" width="110" height="30" rx="4"/><text x="435" y="168" text-anchor="middle" class="s">mask (MGF1)</text>
+  <rect class="y" x="510" y="148" width="120" height="30" rx="4"/><text x="570" y="168" text-anchor="middle" class="s">raise to d</text>
+  <path class="ln" d="M 112 163 L 126 163 M 242 163 L 256 163 M 362 163 L 376 163 M 492 163 L 506 163" marker-end="url(#ar)"/>
+  <text x="10" y="200" class="s">each signature differs; the verifier unmasks, recovers the salt and re-checks</text>
+  <text x="10" y="220" class="s ac">salt length 0 makes PSS deterministic too</text>
+</svg>

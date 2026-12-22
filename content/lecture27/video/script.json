@@ -1,30 +1,30 @@
 {
-  "title": "Post-Quantum Cryptography",
+  "title": "Inside the Quantum Threat: Qubits, Shor & Grover",
   "chapters": [
     {
       "id": "intro",
-      "title": "The quantum threat",
+      "title": "Why look inside?",
       "color": "#5cc8e0"
     },
     {
-      "id": "threat",
-      "title": "Break or weaken?",
+      "id": "qubits",
+      "title": "Qubits and gates",
+      "color": "#a99bf5"
+    },
+    {
+      "id": "shor",
+      "title": "Shor: factoring by period finding",
       "color": "#f08a4b",
       "music": "fault"
     },
     {
-      "id": "nist",
-      "title": "The new standards",
+      "id": "grover",
+      "title": "Grover: amplitude amplification",
       "color": "#f0b349"
     },
     {
-      "id": "java",
-      "title": "Post-quantum in Java",
-      "color": "#a99bf5"
-    },
-    {
-      "id": "migrate",
-      "title": "Hybrid TLS and migration",
+      "id": "reality",
+      "title": "Reality check",
       "color": "#ee86b4"
     },
     {
@@ -41,236 +41,206 @@
       "title": "Title",
       "beats": [
         {
-          "text": "A large quantum computer would break most of today's public-key crypto. Here's what breaks, what survives, and what replaces it."
+          "text": "Shor's algorithm would break the RSA, Diffie-Hellman and elliptic curves of Lectures 11 to 15, and Grover's would weaken AES. Now let's look inside: qubits, the two algorithms, and how far away the threat really is.",
+          "tts": "Shor's algorithm would break the R S A, Diffie-Hellman and elliptic curves of Lectures 11 to 15, and Grover's would weaken A E S. Now let's look inside: qubits, the two algorithms, and how far away the threat really is."
         }
       ]
     },
     {
-      "id": "machine",
+      "id": "myth",
       "chapter": "intro",
-      "title": "Not a faster laptop",
+      "title": "Not every answer at once",
       "beats": [
         {
-          "text": "A quantum computer isn't a faster laptop. It runs a few special algorithms far better, and two matter to us."
+          "text": "A popular story says a quantum computer tries every answer at once. That's wrong."
         },
         {
-          "text": "Breaking real keys needs a large, error-corrected machine. Today's are far too small, and nobody knows when, or whether, one will exist."
+          "text": "Measuring gives you one random outcome. The trick is interference: arranging for wrong answers to cancel and the right one to grow."
         }
       ]
     },
     {
-      "id": "shor",
-      "chapter": "threat",
-      "title": "Shor's algorithm",
+      "id": "qubit",
+      "chapter": "qubits",
+      "title": "A qubit",
       "beats": [
         {
-          "text": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently.",
-          "tts": "The first is Shor's algorithm. It solves factoring and discrete logarithms efficiently."
+          "text": "A qubit is a vector of two complex numbers, alpha and beta, called amplitudes: one for zero and one for one."
         },
         {
-          "text": "Those are exactly the hard problems behind RSA, Diffie–Hellman and elliptic curves: X25519, ECDSA and Ed25519.",
-          "tts": "Those are exactly the hard problems behind R S A, Diffie Hellman and elliptic curves: X twenty-five five nineteen, E C D S A and Ed twenty-five five nineteen."
+          "text": "When you measure, you get zero with probability alpha squared, and one with probability beta squared. They always add up to one.",
+          "tts": "When you measure, you get zero with probability, the size of alpha, squared, and one with probability, the size of beta, squared. They always add up to one."
         },
         {
-          "text": "Bigger keys barely help, so these schemes are broken, not just weakened."
+          "text": "Measurement also collapses the qubit: afterwards it simply is the value you saw."
+        }
+      ]
+    },
+    {
+      "id": "gates",
+      "chapter": "qubits",
+      "title": "Gates are matrices",
+      "beats": [
+        {
+          "text": "Gates are small matrices that multiply the vector. X swaps the two amplitudes: it's a quantum NOT."
+        },
+        {
+          "text": "The Hadamard gate, H, turns zero into an equal superposition: both amplitudes one over root two, so a fifty-fifty coin."
+        },
+        {
+          "text": "Apply H again and you get zero, every time. The two paths to one have opposite signs, so they cancel. That's interference."
+        }
+      ]
+    },
+    {
+      "id": "bell",
+      "chapter": "qubits",
+      "title": "Entanglement",
+      "beats": [
+        {
+          "text": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n.",
+          "tts": "Two qubits need four amplitudes, for zero zero, zero one, one zero and one one. And n qubits need two to the n."
+        },
+        {
+          "text": "Apply H to the first qubit, then a CNOT, which flips the second qubit when the first is one.",
+          "tts": "Apply H to the first qubit, then a C NOT, which flips the second qubit when the first is one."
+        },
+        {
+          "text": "The result is a Bell pair: half zero zero, half one one. Measure one qubit, and you know the other. That's entanglement."
+        }
+      ]
+    },
+    {
+      "id": "simcode",
+      "chapter": "qubits",
+      "title": "A simulator in Java",
+      "beats": [
+        {
+          "text": "You can simulate this in plain Java: two double arrays for the real and imaginary parts, two to the n entries each."
+        },
+        {
+          "text": "H mixes each pair of amplitudes into their sum and difference over root two. Probabilities are the squared sizes."
+        },
+        {
+          "text": "The catch is memory: fifty qubits already need about two to the fifty amplitudes. That's why real quantum hardware matters."
+        }
+      ]
+    },
+    {
+      "id": "reduce",
+      "chapter": "shor",
+      "title": "Factoring becomes period finding",
+      "beats": [
+        {
+          "text": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N.",
+          "tts": "Shor's insight: factoring N reduces to finding the period of a to the x, mod N."
+        },
+        {
+          "text": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats.",
+          "tts": "Take N equals fifteen and a equals seven. Seven to the x, mod fifteen, goes one, seven, four, thirteen, then repeats."
+        },
+        {
+          "text": "So the period r is four. Classically, finding the period of a huge N is as hard as factoring it."
+        }
+      ]
+    },
+    {
+      "id": "qft",
+      "chapter": "shor",
+      "title": "The quantum Fourier transform",
+      "beats": [
+        {
+          "text": "The quantum part puts every x from zero to fifteen in superposition, and computes seven to the x, mod fifteen, alongside."
+        },
+        {
+          "text": "Then the quantum Fourier transform makes the amplitudes interfere. Only rhythms that match the period survive."
+        },
+        {
+          "text": "Measuring gives zero, four, eight or twelve, each a quarter of the time: multiples of sixteen over r. From four or twelve, r equals four."
+        }
+      ]
+    },
+    {
+      "id": "gcd",
+      "chapter": "shor",
+      "title": "The classical gcd step",
+      "beats": [
+        {
+          "text": "The rest is classical. With r equals four, compute seven squared, mod fifteen: that's four."
+        },
+        {
+          "text": "Then gcd of three and fifteen is three, and gcd of five and fifteen is five. Fifteen is three times five.",
+          "tts": "Then the G C D of three and fifteen is three, and the G C D of five and fifteen is five. Fifteen is three times five."
+        },
+        {
+          "text": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few BigInteger calls.",
+          "tts": "If r is odd, or a to the r over two is minus one, mod N, pick another a and run again. In Java it's a few Big Integer calls."
         }
       ]
     },
     {
       "id": "grover",
-      "chapter": "threat",
-      "title": "Grover's algorithm",
+      "chapter": "grover",
+      "title": "Amplitude amplification",
       "beats": [
         {
-          "text": "The second is Grover's algorithm: a quantum brute-force search. 2¹²⁸ keys take about 2⁶⁴ steps.",
-          "tts": "The second is Grover's algorithm: a quantum brute-force search. Two to the one twenty-eight keys take about two to the sixty-four steps."
+          "text": "Grover searches N items with no structure. Start with all amplitudes equal."
         },
         {
-          "text": "A square root halves the security bits: AES-128 drops to about 64.",
-          "tts": "A square root halves the security bits: A E S one twenty-eight drops to about 64."
+          "text": "The oracle flips the sign of the right answer. Then the diffusion step reflects every amplitude about the mean."
         },
         {
-          "text": "So double the key length. AES-256 keeps about 128 bits, and SHA-256 stays fine too.",
-          "tts": "So double the key length. A E S two fifty-six keeps about 128 bits, and S H A two fifty-six stays fine too."
+          "text": "Each round, the marked amplitude grows. After about pi over four times root N rounds, measuring finds it with high probability."
         }
       ]
     },
     {
-      "id": "map",
-      "chapter": "threat",
-      "title": "The threat map",
+      "id": "halves",
+      "chapter": "grover",
+      "title": "Why it only halves key bits",
       "beats": [
         {
-          "text": "The threat map. Broken: every public-key scheme in this course, for key exchange, encryption and signatures."
+          "text": "For a key of n bits, root N is two to the n over two. So AES-128 drops to about sixty-four bits.",
+          "tts": "For a key of n bits, root N is two to the n over two. So A E S one twenty-eight drops to about sixty-four bits."
         },
         {
-          "text": "Weakened: 128-bit symmetric keys. Fine: AES-256, ChaCha20, SHA-256, HMAC and Argon2.",
-          "tts": "Weakened: 128-bit symmetric keys. Fine: A E S two fifty-six, Cha Cha twenty, S H A two fifty-six, H MAC and Argon two."
+          "text": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. AES-256 stays fine.",
+          "tts": "The rounds run one after another, and splitting them across many machines helps far less than it does classically. A E S two fifty-six stays fine."
         }
       ]
     },
     {
-      "id": "harvest",
-      "chapter": "threat",
-      "title": "Harvest now, decrypt later",
+      "id": "logical",
+      "chapter": "reality",
+      "title": "Physical vs logical qubits",
       "beats": [
         {
-          "text": "Why act now? Harvest now, decrypt later: an attacker records encrypted traffic today and stores it."
+          "text": "Real qubits are noisy: every gate, and every moment of waiting, adds a small chance of error."
         },
         {
-          "text": "If a quantum computer arrives later, they break the recorded X25519 exchange, and every session key falls with it.",
-          "tts": "If a quantum computer arrives later, they break the recorded X twenty-five five nineteen exchange, and every session key falls with it."
+          "text": "Error correction combines many physical qubits into one reliable logical qubit, often hundreds or more each."
         },
         {
-          "text": "So what matters is how long your secrets must stay secret. Signatures are different: forging one needs the machine at the time."
+          "text": "Shor on RSA-2048 needs on the order of a thousand or more logical qubits, and billions of gate operations.",
+          "tts": "Shor on R S A twenty forty-eight needs on the order of a thousand or more logical qubits, and billions of gate operations."
         }
       ]
     },
     {
-      "id": "standards",
-      "chapter": "nist",
-      "title": "FIPS 203, 204 and 205",
+      "id": "estimates",
+      "chapter": "reality",
+      "title": "How big a machine?",
       "beats": [
         {
-          "text": "After an open, multi-year competition, NIST published three standards in 2024.",
-          "tts": "After an open, multi-year competition, nist published three standards in 2024."
+          "text": "Published estimates keep falling. In 2019, Gidney and Ekerå estimated about twenty million noisy physical qubits, for about eight hours.",
+          "tts": "Published estimates keep falling. In twenty nineteen, Gidney and Ekera estimated about twenty million noisy physical qubits, for about eight hours."
         },
         {
-          "text": "FIPS 203 is ML-KEM, from Kyber, for key establishment.",
-          "tts": "Fips two oh three is M L KEM, from Kyber, for key establishment."
+          "text": "In 2025, Gidney estimated under a million noisy qubits, running for under a week.",
+          "tts": "In twenty twenty-five, Gidney estimated under a million noisy qubits, running for under a week."
         },
         {
-          "text": "FIPS 204 is ML-DSA, from Dilithium, the main signature scheme.",
-          "tts": "Fips two oh four is M L D S A, from Dilithium, the main signature scheme."
-        },
-        {
-          "text": "FIPS 205 is SLH-DSA, from SPHINCS+, a backup signature built only from hashes.",
-          "tts": "Fips two oh five is S L H D S A, from sphinks plus, a backup signature built only from hashes."
-        }
-      ]
-    },
-    {
-      "id": "lattice",
-      "chapter": "nist",
-      "title": "Noisy equations",
-      "beats": [
-        {
-          "text": "ML-KEM and ML-DSA rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once.",
-          "tts": "M L KEM and M L D S A rest on lattice problems. Picture equations in a secret s. Without noise, ordinary elimination solves them at once."
-        },
-        {
-          "text": "Add a small random error to each, and recovering s becomes hard: as far as anyone knows, even for quantum computers.",
-          "hold": 0.3
-        }
-      ]
-    },
-    {
-      "id": "kem",
-      "chapter": "nist",
-      "title": "A KEM, not Diffie–Hellman",
-      "beats": [
-        {
-          "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 12. Bob publishes a public key.",
-          "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 12. Bob publishes a public key."
-        },
-        {
-          "text": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob."
-        },
-        {
-          "text": "Bob decapsulates with his private key and gets the same secret. Then AES-GCM takes over.",
-          "tts": "Bob decapsulates with his private key and gets the same secret. Then A E S G C M takes over."
-        }
-      ]
-    },
-    {
-      "id": "sizes",
-      "chapter": "nist",
-      "title": "Bigger keys and signatures",
-      "beats": [
-        {
-          "text": "The catch is size. An X25519 public key is 32 bytes; ML-KEM-768's is 1184, plus a 1088-byte ciphertext.",
-          "tts": "The catch is size. An X twenty-five five nineteen public key is 32 bytes; M L KEM seven sixty-eight's is eleven eighty-four, plus a ten eighty-eight byte ciphertext."
-        },
-        {
-          "text": "An Ed25519 signature is 64 bytes; an ML-DSA-65 signature is 3309.",
-          "tts": "An Ed twenty-five five nineteen signature is 64 bytes; an M L D S A sixty-five signature is thirty-three oh nine."
-        },
-        {
-          "text": "SLH-DSA signatures start at about 7.8 kilobytes. Speed is fine; bytes are the cost.",
-          "tts": "S L H D S A signatures start at about seven point eight kilobytes. Speed is fine; bytes are the cost."
-        }
-      ]
-    },
-    {
-      "id": "javakem",
-      "chapter": "java",
-      "title": "ML-KEM in Java",
-      "beats": [
-        {
-          "text": "Java 21 has the KEM API, but you can't count on ML-KEM inside. So register Bouncy Castle, ask for it by name, and generate an ML-KEM-768 key pair.",
-          "tts": "Java 21 has the KEM API, but you can't count on M L KEM inside. So register Bouncy Castle, ask for it by name, and generate an M L KEM seven sixty-eight key pair."
-        },
-        {
-          "text": "Alice's encapsulator returns the key and the 1088-byte encapsulation. Bob's decapsulator recovers the same 32-byte AES key.",
-          "tts": "Alice's encapsulator returns the key and the ten eighty-eight byte encapsulation. Bob's decapsulator recovers the same 32-byte A E S key."
-        },
-        {
-          "text": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the AEAD check fails next.",
-          "tts": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the A E A D check fails next."
-        }
-      ]
-    },
-    {
-      "id": "javadsa",
-      "chapter": "java",
-      "title": "ML-DSA in Java",
-      "beats": [
-        {
-          "text": "Signing uses the Signature class from Lecture 13. Only the names change: ML-DSA, with the ML-DSA-65 parameter set.",
-          "tts": "Signing uses the Signature class from Lecture 13. Only the names change: M L D S A, with the M L D S A sixty-five parameter set."
-        },
-        {
-          "text": "Sign, verify, check the boolean: 3309 bytes instead of 64. Newer JDKs build in ML-KEM and ML-DSA behind these same APIs.",
-          "tts": "Sign, verify, check the boolean: thirty-three oh nine bytes instead of 64. Newer J D Ks build in M L KEM and M L D S A behind these same APIs."
-        }
-      ]
-    },
-    {
-      "id": "hybrid",
-      "chapter": "migrate",
-      "title": "Hybrid key exchange",
-      "beats": [
-        {
-          "text": "The new schemes are young, so TLS hedges with a hybrid: X25519 plus ML-KEM-768, in one key share.",
-          "tts": "The new schemes are young, so T L S hedges with a hybrid: X twenty-five five nineteen plus M L KEM seven sixty-eight, in one key share."
-        },
-        {
-          "text": "Both shared secrets feed the key schedule, so an attacker would have to break both."
-        },
-        {
-          "text": "It adds about a kilobyte in each direction, and major browsers and TLS libraries already use it.",
-          "tts": "It adds about a kilobyte in each direction, and major browsers and T L S libraries already use it."
-        }
-      ]
-    },
-    {
-      "id": "migrate",
-      "chapter": "migrate",
-      "title": "Migrating",
-      "beats": [
-        {
-          "text": "Migration starts with an inventory: where do you use RSA and elliptic curves, in code, certificates and stored data?",
-          "tts": "Migration starts with an inventory: where do you use R S A and elliptic curves, in code, certificates and stored data?"
-        },
-        {
-          "text": "Then crypto agility, from Lecture 25, so you can swap algorithms without a rewrite."
-        },
-        {
-          "text": "Start with key exchange, since harvested traffic is today's risk: upgrade TLS libraries and turn hybrid on.",
-          "tts": "Start with key exchange, since harvested traffic is today's risk: upgrade T L S libraries and turn hybrid on."
-        },
-        {
-          "text": "Signatures and certificates follow as tools mature. And use 256-bit symmetric keys for long-lived data."
+          "text": "Today's machines are far smaller and noisier. But the gap is closing from both sides, which is why migration starts now."
         }
       ]
     },
@@ -280,11 +250,10 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this in TLS libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups.",
-          "tts": "You'll meet this in T L S libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups."
+          "text": "You'll meet this when reading headlines: ask how many logical qubits, what error rates, and what was actually factored."
         },
         {
-          "text": "And in migration planning: inventories, library upgrades, and room for bigger keys and signatures."
+          "text": "And when planning a migration timeline: compare how long your data must stay secret with how fast those estimates are falling."
         }
       ]
     },
@@ -294,24 +263,8 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Shor breaks RSA, Diffie–Hellman and elliptic curves; Grover halves symmetric strength, so use AES-256. Deploy ML-KEM in hybrid now; ML-DSA and SLH-DSA follow.",
-          "tts": "Shor breaks R S A, Diffie Hellman and elliptic curves; Grover halves symmetric strength, so use A E S two fifty-six. Deploy M L KEM in hybrid now; M L D S A and S L H D S A follow.",
-          "hold": 1.0
-        }
-      ]
-    },
-    {
-      "id": "farewell",
-      "chapter": "wrap",
-      "title": "Course wrap-up",
-      "beats": [
-        {
-          "text": "That's the journey: from Caesar's shift, through hashes, MACs, AEADs and public keys, to post-quantum.",
-          "tts": "That's the journey: from Caesar's shift, through hashes, MACs, A E A Ds and public keys, to post-quantum."
-        },
-        {
-          "text": "The lesson held throughout: a vetted primitive, from a good library, with the right parameters, ready to change. Thanks for watching.",
-          "hold": 1.5
+          "text": "Amplitudes, gates and interference. Shor: period finding plus a gcd. Grover: about root N rounds, so double your key length. And a big gap between today's machines and RSA.",
+          "tts": "Amplitudes, gates and interference. Shor: period finding plus a G C D. Grover: about root N rounds, so double your key length. And a big gap between today's machines and R S A."
         }
       ]
     }

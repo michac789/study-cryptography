@@ -1,0 +1,25 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="20" class="h">The Montgomery ladder for 13G (13 = 1101 in binary)</text>
+  <text x="10" y="40" class="s">Two running points with R1 − R0 = G always. Every bit costs one add and one double.</text>
+  <rect class="z" x="10" y="52" width="400" height="28" rx="6"/>
+  <text x="22" y="71" class="h">bit</text><text x="70" y="71" class="h">step</text><text x="300" y="71" class="h">R0</text><text x="360" y="71" class="h">R1</text>
+  <text x="22" y="100" class="s">start</text><text x="300" y="100">O</text><text x="360" y="100">G</text>
+  <text x="26" y="126" class="ac">1</text><text x="70" y="126" class="s">R0 = R0 + R1,  R1 = 2·R1</text><text x="300" y="126">G</text><text x="360" y="126">2G</text>
+  <text x="26" y="152" class="ac">1</text><text x="70" y="152" class="s">R0 = R0 + R1,  R1 = 2·R1</text><text x="300" y="152">3G</text><text x="360" y="152">4G</text>
+  <text x="26" y="178" class="ac">0</text><text x="70" y="178" class="s">R1 = R0 + R1,  R0 = 2·R0</text><text x="300" y="178">6G</text><text x="360" y="178">7G</text>
+  <rect class="za" x="10" y="186" width="400" height="28" rx="6"/>
+  <text x="26" y="205" class="ac">1</text><text x="70" y="205" class="s">R0 = R0 + R1,  R1 = 2·R1</text><text x="300" y="205" class="h ac">13G</text><text x="360" y="205">14G</text>
+  <text x="10" y="236" class="s">Result: R0 = 13G = (16, 4), the same as double-and-add,</text>
+  <text x="10" y="254" class="s">but a 0 bit does exactly the same work as a 1 bit.</text>
+  <rect class="a" x="430" y="52" width="200" height="162" rx="8"/>
+  <text x="442" y="74" class="h">Swap without an if</text>
+  <text x="442" y="96" class="s">swap(R0, R1) when bit = 1,</text>
+  <text x="442" y="114" class="s">then always: R1 = R0 + R1,</text>
+  <text x="442" y="132" class="s">R0 = 2·R0, and swap back</text>
+  <text x="442" y="158" class="s">mask = −bit (all 1s or 0s)</text>
+  <text x="442" y="176" class="s">t = mask AND (R0 XOR R1)</text>
+  <text x="442" y="194" class="s">R0 ^= t;  R1 ^= t</text>
+  <text x="430" y="236" class="s">The bit only picks which point</text>
+  <text x="430" y="254" class="s">is doubled, so no branch and</text>
+  <text x="430" y="272" class="s">no timing difference</text>
+</svg>

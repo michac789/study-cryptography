@@ -1,171 +1,152 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about modes, IVs and nonces, CBC bit flips, the padding oracle byte by byte, old ciphers and Java code reviews, plus 2 open-ended questions.
+description: Keystream reuse, RC4's bias, ChaCha20's design and limits, nonce choices, and Java code review, plus 2 open-ended questions.
 questions:
-  - question: |
-      A service encrypts customer records (JSON) before storing them. `key` is a random 256-bit AES key from `KeyGenerator`. What is the most serious problem?
-
-      ```java
-      static byte[] encryptRecord(String json) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES");
-          cipher.init(Cipher.ENCRYPT_MODE, key);
-          return cipher.doFinal(json.getBytes(StandardCharsets.UTF_8));
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The key is too short; AES needs a 512-bit key for customer data that is stored long-term
-        explanation: AES keys are 128, 192 or 256 bits, and 256 is the largest. The key is fine.
-      - text: "`doFinal` should be called in a loop, once per 16-byte block of the JSON input"
-        explanation: "`doFinal` handles the whole input and the padding in one call."
-      - text: "`\"AES\"` defaults to ECB, so equal 16-byte blocks leak as equal blocks"
-        correct: true
-        explanation: In the JDK, `"AES"` alone is `AES/ECB/PKCS5Padding`. Records share field names and values, so repeats show up. Always spell out the mode, e.g. `"AES/CBC/PKCS5Padding"` with a fresh random IV.
-      - text: JSON must be Base64-encoded before it can be encrypted
-        explanation: AES encrypts any bytes. Base64 adds nothing here.
-
-  - question: |
-      A notes app encrypts each note like this. What goes wrong?
-
-      ```java
-      private static final byte[] IV = new byte[16];
-
-      static byte[] encrypt(String note) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(IV));
-          return cipher.doFinal(note.getBytes(StandardCharsets.UTF_8));
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The constant IV makes equal notes encrypt to equal ciphertext
-        correct: true
-        explanation: The CBC IV must be fresh and unpredictable per message. Fill 16 bytes from `SecureRandom` each time and store them in front of the ciphertext.
-      - text: The IV is public, so it should be encrypted with the key before being used
-        explanation: The IV isn't meant to be secret. The problem is that it never changes.
-      - text: CBC can't encrypt UTF-8 text that contains accented or non-Latin characters
-        explanation: CBC encrypts bytes; the character set doesn't matter.
-      - text: "`PKCS5Padding` only works for 8-byte blocks, so AES rejects it at runtime"
-        explanation: "In the JDK, `PKCS5Padding` with AES means PKCS #7 padding to 16 bytes. It works."
-
-  - question: An attacker has an AES-CBC ciphertext IV ‖ C₁ ‖ C₂ and knows that byte 9 of plaintext block P₂ is the character `1` (0x31). She wants it to decrypt as `9` (0x39), with no key. What should she change?
+  - question: ChaCha20 (RFC 8439) has a 32-bit block counter and 64-byte keystream blocks. How much data can be encrypted under one key and nonce before the counter would wrap around?
     kind: Calculation
     options:
-      - text: XOR byte 9 of C₂ itself with 0x08
-        explanation: Changing C₂ changes the input to D(K, C₂), which scrambles all of P₂ unpredictably.
-      - text: Replace byte 9 of C₂ with 0x39
-        explanation: Ciphertext bytes aren't plaintext bytes; this just garbles P₂.
-      - text: Nothing works, because CBC garbles a whole block whenever any ciphertext changes
-        explanation: Only the block whose own Cᵢ changed is garbled. The next block changes in a controlled way.
-      - text: XOR byte 9 of the previous block, C₁, with 0x08
+      - text: "2³² × 64 bytes = 2³⁸ bytes, about 256 GB"
         correct: true
-        explanation: P₂ = D(K, C₂) ⊕ C₁, so XORing a byte of C₁ with 0x31 ⊕ 0x39 = 0x08 flips the same bits in P₂. The price is that P₁ = D(K, C₁) ⊕ IV turns into garbage.
+        explanation: Each counter value gives one 64-byte block. Past 2³² blocks the counter would wrap and repeat keystream, so longer data needs another nonce.
+      - text: "2³² × 16 bytes = 2³⁶ bytes, about 64 GB"
+        explanation: That would hold for 16-byte keystream blocks. ChaCha20's blocks are 64 bytes.
+      - text: "2⁹⁶ × 64 bytes, effectively unlimited"
+        explanation: The 96-bit nonce doesn't count blocks; only the 32-bit counter does.
+      - text: "2³² bytes, about 4 GB"
+        explanation: The counter counts 64-byte blocks, not single bytes.
 
-  - question: In a padding-oracle attack on block Cᵢ, the attacker tries values g for the last byte of her fake previous block. The server reports valid padding at g = 0x5e. The real Cᵢ₋₁ ends in 0x3a. What is the last plaintext byte of Pᵢ?
-    kind: Calculation
-    options:
-      - text: 0x64 (`d`), from 0x5e ⊕ 0x3a
-        explanation: That skips a step. Valid padding means the server saw 0x01, so D(K, Cᵢ)'s last byte is g ⊕ 0x01 first.
-      - text: 0x65 (`e`), from (0x5e ⊕ 0x01) ⊕ 0x3a
-        correct: true
-        explanation: "Valid padding means D(K, Cᵢ)[15] ⊕ g = 0x01, so D(K, Cᵢ)[15] = 0x5e ⊕ 0x01 = 0x5f. The real plaintext is that XOR the real previous byte: 0x5f ⊕ 0x3a = 0x65."
-      - text: 0x5f, the last byte of D(K, Cᵢ)
-        explanation: 0x5f is D(K, Cᵢ)'s last byte, the value before CBC's XOR. It still has to be XORed with the real Cᵢ₋₁ byte.
-      - text: 0x01, since that's what valid padding means
-        explanation: 0x01 is what the server saw for her fake block, not the real plaintext.
-
-  - question: A legacy VPN still uses 3DES-CBC and keeps one key for long sessions. By the birthday bound (Lecture 3), after roughly how much data under one key do repeated ciphertext blocks become likely, and why does AES avoid the problem?
-    kind: Calculation
-    options:
-      - text: After about 2^56 bytes, because 3DES is built from 56-bit DES keys
-        explanation: The repeat depends on the block size, not the key size.
-      - text: After about 2^112 blocks, because 3DES gives 112 bits of security
-        explanation: 112 bits is the key search cost. Block repeats come from the 64-bit block.
-      - text: Never, because CBC with a random IV can't produce repeated blocks
-        explanation: CBC hides equal plaintext blocks, but with only 2^64 possible blocks, random-looking blocks still collide by the birthday bound.
-      - text: After about 2^64 blocks of 8 bytes, around 128 EB; AES's longer keys make no difference to that
-        explanation: The birthday bound for an n-bit block is about 2^(n/2) blocks, so 2^32 for 64-bit blocks, not 2^64.
-      - text: After about 2^32 blocks (≈ 32 GB); AES's 128-bit blocks push it to 2^64
-        correct: true
-        explanation: With n-bit blocks, collisions appear after about 2^(n/2) blocks. 2^32 × 8 bytes = 32 GB is reachable in a long session, and an equal pair Cᵢ = Cⱼ leaks Pᵢ ⊕ Pⱼ = Cᵢ₋₁ ⊕ Cⱼ₋₁ (Sweet32).
-
-  - question: Continuing a padding-oracle attack, the attacker has learned that the last byte of D(K, Cᵢ) is 0x5f. What does she do next to learn the second-to-last byte?
-    kind: Application
-    options:
-      - text: Set her last byte to 0x5d (it decrypts to 0x02), then try the byte before it
-        correct: true
-        explanation: With 0x5d the last byte decrypts to 0x02, so the padding is valid exactly when the second-to-last byte also decrypts to 0x02. Then D's byte = g ⊕ 0x02, and XORing the real Cᵢ₋₁ byte gives the plaintext.
-      - text: Keep the last byte at 0x5e and try the byte before it until the padding is valid
-        explanation: That last byte decrypts to 0x01, which is valid on its own, so every guess for the earlier byte passes and reveals nothing.
-      - text: Start over with a new target block, since the oracle only reveals the last byte
-        explanation: The oracle works for every byte, right to left, using the endings 02 02, 03 03 03 and so on.
-      - text: Ask the server to decrypt with the key 0x5f, since that byte is part of the key
-        explanation: D(K, Cᵢ)'s bytes aren't key bytes. The attack never learns the key.
-
-  - question: A team uses a per-message counter (0, 1, 2, …) as the 16-byte IV for AES-CBC, and the same counter as the nonce for AES-CTR, never reusing a value under a key. Which statement is right?
+  - question: A colleague proposes dropping ChaCha20's final add-back ("add the input state to the output") to save 16 additions per block. What would go wrong?
     kind: Why not?
     options:
-      - text: Both are fine, since the values never repeat
-        explanation: Uniqueness is all CTR needs, but CBC also needs unpredictability.
-      - text: Both are broken, since an IV or nonce must always be secret
-        explanation: Neither is secret; both travel with the ciphertext.
-      - text: CBC is at risk, CTR is fine; a known next IV lets an attacker test guesses in CBC
+      - text: Nothing important, because the 20 rounds already mix the key thoroughly
+        explanation: Mixing doesn't help if the mixing can be undone. Every ARX step is invertible.
+      - text: The keystream would become biased like RC4's, leaking secrets by counting
+        explanation: The problem is far worse than a bias. The key itself would come out.
+      - text: Encryption would still work, but decryption would no longer give back the plaintext
+        explanation: Decryption XORs the same keystream, so it would still work. Security is what breaks.
+      - text: Anyone seeing one keystream block could run the rounds backwards and read the key
         correct: true
-        explanation: Knowing the next IV, she submits G ⊕ Cⱼ₋₁ ⊕ IV_next and checks whether the output equals Cⱼ (the BEAST idea). In CTR her data never enters E, so a predictable but unique nonce gives her nothing to test.
-      - text: CTR is at risk, CBC is fine; a counter nonce lets an attacker predict the keystream
-        explanation: The keystream E(K, nonce ‖ counter) can't be computed without the key, even when the nonce is known.
+        explanation: "Subtract, XOR and rotate right undo each step, and the key sits in words 4–11 of the input. The add-back means undoing needs the input, which contains the key; it's the same idea as SHA-256's feed-forward (Lecture 4)."
+
+  - question: Firmware on a small microcontroller with no special crypto instructions needs a stream cipher. Which choice fits best, and why?
+    kind: Application
+    options:
+      - text: RC4, because it's the smallest and fastest in software
+        explanation: RC4 is small, but its keystream is biased and RFC 7465 bans it in TLS. Never use it for new designs.
+      - text: ChaCha20, because ARX is fast and constant-time in plain software
+        correct: true
+        explanation: Add, rotate and XOR are cheap on every CPU and need no lookup tables, so the timing doesn't depend on secret data.
+      - text: ChaCha20 with the final add-back removed, to save a few cycles per block on the slow chip
+        explanation: Without the add-back, one keystream block can be run backwards to the key. The 16 additions are a tiny cost.
+      - text: A keystream from `java.util.Random` seeded with the key, because it's built in and fast
+        explanation: "`Random` is predictable from a few outputs (Lecture 2), so the keystream, and the plaintext, can be recovered."
 
   - question: |
-      A chat service encrypts every message with AES-CTR like this, using one key for the whole service. What is the most serious problem?
+      This helper encrypts each record before it's stored. What's the bug?
 
       ```java
-      private static final byte[] COUNTER0 =
-          HexFormat.of().parseHex("a3f1c2d4e5b697880000000000000000");
+      private static final byte[] NONCE = new byte[12];      // all zeros
 
-      static byte[] encrypt(byte[] msg) throws Exception {
-          Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(COUNTER0));
-          return cipher.doFinal(msg);
+      static byte[] encrypt(SecretKey key, byte[] record) throws Exception {
+          Cipher c = Cipher.getInstance("ChaCha20");
+          c.init(Cipher.ENCRYPT_MODE, key, new ChaCha20ParameterSpec(NONCE, 1));
+          return c.doFinal(record);
       }
       ```
     kind: Code review
     options:
-      - text: CTR needs padding, so with `NoPadding` any message that isn't a multiple of 16 bytes fails
-        explanation: CTR encrypts any length, and the ciphertext is as long as the plaintext.
-      - text: Every message uses the same counter blocks, so the same keystream
+      - text: "`ChaCha20` needs a 16-byte nonce, so `init` fails"
+        explanation: RFC 8439 ChaCha20 uses a 12-byte (96-bit) nonce, so this compiles and runs.
+      - text: The counter must start at 0, so the first 64 bytes are skipped
+        explanation: Any starting counter works as long as both sides agree; 1 is a common choice.
+      - text: Every record uses the same key and nonce, so all records share one keystream
         correct: true
-        explanation: E(K, nonce ‖ counter) is identical for every message, so the XOR of two ciphertexts is the XOR of two plaintexts (the reused pad of Lecture 1). Each message needs a nonce never used before under this key, stored with the ciphertext.
-      - text: The hex string reveals the key to anyone who reads the code
-        explanation: It is the starting counter block, not the key. It isn't secret, but it must never repeat.
-      - text: Eight bytes of zeros leave too few counter values for long chat messages
-        explanation: A 64-bit counter covers 2^64 blocks per message, far more than any chat message.
+        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ for any two records: a known record or a crib reveals the others. Use a fresh 12-byte nonce per record and store it with the ciphertext."
+      - text: A new `Cipher` per call is too slow, so records time out
+        explanation: "`Cipher.getInstance` is cheap enough per message; reusing one instance wouldn't fix the real problem."
 
   - question: |
-      An API decrypts AES-CBC request bodies and answers 400 "invalid padding" when `doFinal` throws `BadPaddingException`, but 422 "invalid request data" when the decrypted JSON doesn't parse. Explain step by step how an attacker can decrypt a captured ciphertext block without the key, and how the API should be fixed.
-    kind: Open-ended
-    answer: "The two different answers form a padding oracle: they tell the attacker whether the decrypted padding was valid. CBC decrypts each block as Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁. To read block Cᵢ, the attacker sends a fake previous block C′ followed by Cᵢ; the server computes D(K, Cᵢ) ⊕ C′ and checks the padding. She tries all 256 values for the last byte of C′. When the server says the padding is valid (422 instead of 400), the last decrypted byte was 0x01, so the last byte of D(K, Cᵢ) = g ⊕ 0x01, and the real plaintext byte = that ⊕ the real last byte of Cᵢ₋₁. Next she sets the last byte of C′ so it decrypts to 0x02 and tries the second-to-last byte until the ending is 02 02, and so on: at most 256 requests per byte, never the key. Returning one identical error (and timing) for all failures helps, but the real fix is to detect tampering before decrypting: add a MAC (e.g. HMAC with its own key, Lecture 5) over the IV and ciphertext, verify it first in constant time, and reject the request without decrypting if it fails."
-    points:
-      - Different errors for bad padding vs bad data reveal whether the padding was valid (an oracle)
-      - Uses Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁ and a fake previous block, trying 256 values of its last byte until the padding is valid (0x01)
-      - Recovers the byte as (g ⊕ 0x01) ⊕ the real Cᵢ₋₁ byte, then continues with 02 02, 03 03 03, at most 256 tries per byte
-      - Fix by verifying a MAC over IV and ciphertext before decrypting (equal errors alone aren't enough)
-
-  - question: |
-      You are reviewing this helper from an old backup tool. List every problem you can find, explain why each one matters, and say how you'd fix it.
+      A service uses a message counter as the ChaCha20 nonce. What's the problem?
 
       ```java
-      static byte[] encryptBackup(byte[] data) throws Exception {
-          SecretKeySpec key = new SecretKeySpec(
-              "BackupKey2024!!!".getBytes(StandardCharsets.UTF_8), "AES");
-          Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-          cipher.init(Cipher.ENCRYPT_MODE, key, new IvParameterSpec(new byte[16]));
-          return cipher.doFinal(data);
+      private final AtomicLong counter = new AtomicLong();   // starts at 0
+
+      byte[] nextNonce() {
+          return ByteBuffer.allocate(12).putLong(4, counter.incrementAndGet()).array();
       }
       ```
+    kind: Code review
+    options:
+      - text: After a restart the counter begins at 0 again, so nonces repeat under the key
+        correct: true
+        explanation: "After a restart, message 1 again gets nonce 1: a two-time pad. Persist the counter (or reserve ranges), rotate the key on restart, or use random 192-bit XChaCha20 nonces."
+      - text: A counter nonce is predictable, and ChaCha20 nonces must be kept secret from everyone
+        explanation: Stream-cipher nonces only need to be unique per key; they're sent in the clear.
+      - text: "`putLong(4, …)` leaves the first 4 bytes zero, which ChaCha20 rejects"
+        explanation: Zero bytes in a nonce are fine; only uniqueness matters.
+      - text: "`AtomicLong` overflows after 2³² messages, so nonces wrap around and repeat"
+        explanation: A `long` has 63 bits of positive range; overflow is not the practical risk here.
+
+  - question: A website encrypted the same session cookie with RC4 in millions of separate connections, each with a different key. Why can an attacker who records the traffic recover cookie bytes?
+    kind: Application
+    options:
+      - text: The different keys are related, so one key reveals all the others
+        explanation: Even with independent keys, the bias leaks the cookie; no key needs to be recovered.
+      - text: At a biased position, the most common ciphertext byte is the cookie byte
+        correct: true
+        explanation: "Ciphertext byte = cookie byte ⊕ keystream byte. If the keystream byte is 0 about twice as often as other values (RC4's second byte), the cookie byte shows up most often. Counting over many connections reveals it."
+      - text: RC4 skips encrypting bytes that repeat across messages, so the cookie appears in clear
+        explanation: Every byte is XORed with keystream; the leak is statistical, not a skipped byte.
+      - text: The cookie is always sent in plaintext alongside the RC4 ciphertext, for caching
+        explanation: The point is that encryption itself leaks when the keystream is biased.
+
+  - question: A system will encrypt about 2⁴⁰ messages under one key and wants to pick nonces at random. Which is the sound choice?
+    kind: Integrative
+    options:
+      - text: ChaCha20 with random 96-bit nonces, since 2⁹⁶ is far more than 2⁴⁰
+        explanation: "By the birthday bound, repeats appear near √(2⁹⁶) = 2⁴⁸; at 2⁴⁰ messages the chance is about 2⁸⁰ / 2⁹⁷ = 2⁻¹⁷, roughly 1 in 130,000. Too high for a two-time pad."
+      - text: Salsa20 with random nonces, since it's the cipher ChaCha was built from
+        explanation: Salsa20's nonce is only 64 bits, so random nonces repeat near 2³² messages, long before 2⁴⁰.
+      - text: XChaCha20 with random 192-bit nonces
+        correct: true
+        explanation: "With 192 bits, a repeat needs around 2⁹⁶ messages, so 2⁴⁰ random nonces are safe. (The alternative is ChaCha20 with a counter nonce that never repeats.)"
+      - text: RC4 with a random key per message, so no nonce is needed
+        explanation: RC4 is biased and banned (RFC 7465), whatever the keying.
+
+  - question: "ChaCha20 encrypts a large file starting with block counter 1. Which counter value produces the keystream for the byte at offset 1,000,000 (counting from 0), and must the earlier blocks be computed first?"
+    kind: Calculation
+    options:
+      - text: Counter 15,626, and no earlier block is needed
+        correct: true
+        explanation: "1,000,000 / 64 = 15,625 exactly, so the byte is the first of block index 15,625, which uses counter 1 + 15,625. Blocks are independent, so random access is cheap."
+      - text: Counter 15,625, but all earlier blocks must be computed first
+        explanation: The counter starts at 1, so add one; and each block depends only on key, nonce and its own counter.
+      - text: Counter 62,501, and no earlier block is needed
+        explanation: "That divides by 16. ChaCha20's blocks are 64 bytes."
+      - text: Counter 1,000,001, because the counter counts bytes
+        explanation: The counter counts 64-byte blocks, not bytes.
+
+  - question: A backup tool encrypted two nightly backups with ChaCha20 under the same key and the same nonce. Explain what an attacker who holds both encrypted backups can learn, and how the tool should be fixed.
     kind: Open-ended
-    answer: "(1) The key is a string's bytes hard-coded in the source: anyone with the code or the binary has it, every installation shares it, and a human-chosen string has far less entropy than 128 random bits. Generate a random key with KeyGenerator.getInstance(\"AES\") and init(256) (or SecureRandom), and keep it outside the code, e.g. in a key store or secret manager. (2) The IV is 16 zero bytes for every backup: CBC needs a fresh, unpredictable IV per message, otherwise equal backups, or backups that start the same, produce equal ciphertext. Fill the IV from SecureRandom each time and store it in front of the ciphertext. (3) There is no integrity check: CBC is malleable (flipping a bit in Cᵢ₋₁ flips the same bit in Pᵢ, because Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁), and a restore that reports padding errors can become a padding oracle. Add an integrity check over the IV and ciphertext with a separate key, such as an HMAC from Lecture 5, and verify it before decrypting. The mode itself (CBC with PKCS5Padding) is acceptable for legacy data once these are fixed."
+    answer: |
+      Both backups were XORed with the same keystream, so XORing the two ciphertexts cancels it: C₁ ⊕ C₂ = P₁ ⊕ P₂. The attacker never needs the key. Backups contain lots of predictable content (file headers, paths, unchanged files that are identical in both, zero padding), so wherever one plaintext is known or guessed, one more XOR reveals the other at the same positions; elsewhere crib-dragging (sliding likely words along P₁ ⊕ P₂ and looking for readable text) recovers more. Where the two backups are identical, P₁ ⊕ P₂ is zero, which also shows exactly what changed. And since ChaCha20 alone has no integrity, the attacker could also flip bits in a backup undetected.
+      Fix: never reuse a key + nonce pair. Use a fresh nonce per backup (a persisted counter, or random 192-bit nonces with XChaCha20, or a fresh random key per backup), store the nonce with the ciphertext, and add a MAC (Lecture 5) so tampering is detected. The two existing backups should be treated as exposed and re-encrypted under a new key.
     points:
-      - Key from a hard-coded string, so it is shared, guessable and low-entropy; use a random key from `KeyGenerator`, stored outside the code
-      - Fixed all-zero IV, so equal backups or equal starts show up; use a fresh `SecureRandom` IV, stored with the ciphertext
-      - No integrity check, so ciphertext is malleable (bit flips in Cᵢ₋₁) and padding errors can become an oracle
-      - Verify an integrity check (e.g. an HMAC with its own key) before decrypting
+      - "Same keystream: C₁ ⊕ C₂ = P₁ ⊕ P₂, the key drops out"
+      - Known or guessed content (headers, unchanged files) reveals the other backup; crib-dragging finds more
+      - Identical regions XOR to zero, revealing what changed
+      - Fix with a unique nonce per backup (persisted counter or random XChaCha20 nonce) stored with the ciphertext
+      - Add a MAC, because plain ChaCha20 is malleable; re-encrypt the exposed backups
+
+  - question: "A video service encrypts each uploaded file with ChaCha20 as one stream under one key and one random 96-bit nonce per file. Files can be up to 500 GB, and the service expects billions of uploads over the key's lifetime. What goes wrong, and how would you redesign it? Show the calculations."
+    kind: Open-ended
+    answer: |
+      Size: ChaCha20 has a 32-bit block counter and 64-byte blocks, so one nonce covers 2³² × 64 B = 2³⁸ B ≈ 256 GB. A 500 GB file is almost twice that, so the counter would wrap and the keystream would repeat inside the file (a two-time pad). The file must be split into chunks (say a few MB to a few GB each), each with its own unique nonce, for example a per-file value plus the chunk number.
+      Count: random 96-bit nonces repeat by the birthday bound around √(2⁹⁶) = 2⁴⁸ messages, and billions (2³² or more) of uploads, each with many chunks, push the risk up to an unacceptable level. Better: a fresh random key per file (so nonces only need to be unique within the file, and can be a simple chunk counter), or XChaCha20 with random 192-bit nonces, where a repeat needs about 2⁹⁶ messages.
+      Integrity: ChaCha20 alone is malleable, so each chunk needs a MAC (Lecture 5) that is checked before the data is trusted; including the chunk number in what the MAC covers stops chunks from being swapped.
+    points:
+      - "Per nonce: 2³² × 64 B = 256 GB; 500 GB would wrap the counter and reuse keystream"
+      - Split files into chunks, each with a unique nonce (per-file value + chunk number)
+      - "Random 96-bit nonces repeat near 2⁴⁸ messages; with billions of files and chunks that's too close"
+      - Fix with a random key per file or XChaCha20's random 192-bit nonces
+      - A MAC per chunk (covering the chunk number), checked before trusting the data

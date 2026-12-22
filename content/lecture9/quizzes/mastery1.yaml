@@ -70,13 +70,13 @@ questions:
     options:
       - text: The receiver must decrypt and unpad before it can check the MAC, so padding errors leak
         correct: true
-        explanation: "A forged ciphertext is decrypted and unpadded first. If bad padding and a bad MAC can be told apart, by the error or by timing (Lucky 13), the attacker gets Lecture 6's padding oracle. Encrypt-then-MAC, or an AEAD, rejects forgeries before decrypting."
+        explanation: "A forged ciphertext is decrypted and unpadded first. If bad padding and a bad MAC can be told apart, by the error or by timing (Lucky 13), the attacker gets Lecture 7's padding oracle. Encrypt-then-MAC, or an AEAD, rejects forgeries before decrypting."
       - text: HMAC-SHA256 is too weak to protect a CBC ciphertext
         explanation: HMAC-SHA256 is a sound MAC (Lecture 5). The problem is the order of the steps.
       - text: The MAC travels outside the encryption, so equal plaintexts produce equal tags that anyone can compare
         explanation: That describes encrypt-and-MAC. Here the MAC is inside the encryption.
       - text: CBC requires a nonce that is never reused, and adding a MAC to each record quietly breaks that rule
-        explanation: There's no such interaction. CBC needs a random, unpredictable IV (Lecture 6); the MAC doesn't affect it.
+        explanation: There's no such interaction. CBC needs a random, unpredictable IV (Lecture 7); the MAC doesn't affect it.
 
   - question: A door controller accepts commands of one or two 16-byte blocks, authenticated with plain AES CBC-MAC (zero IV, last block as the tag). An attacker has recorded the one-block command A = "status" with tag t_A, and the one-block command B = "unlock" with tag t_B. What can they forge without the key?
     kind: Calculation
@@ -136,7 +136,7 @@ questions:
     kind: Calculation
     options:
       - text: About 256 GB, because the counter has 32 bits and each block is 64 bytes
-        explanation: That is ChaCha20's figure (Lecture 8), with 64-byte blocks. GCM's AES blocks are 16 bytes.
+        explanation: That is ChaCha20's figure (Lecture 6), with 64-byte blocks. GCM's AES blocks are 16 bytes.
       - text: Unlimited, because the counter simply wraps around to 0
         explanation: Wrapping would reuse counter blocks, and so keystream, inside one message. GCM forbids it.
       - text: About 4 GB, because the counter can count 2³² bytes

@@ -1,0 +1,27 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="20" class="h">Generating an RSA-3072 key</text>
+  <rect class="b" x="10" y="36" width="130" height="64" rx="8"/>
+  <text x="75" y="60" text-anchor="middle" class="h">SecureRandom</text>
+  <text x="75" y="78" text-anchor="middle" class="s">a random odd</text>
+  <text x="75" y="92" text-anchor="middle" class="s">1536-bit number</text>
+  <path class="ln" d="M 140 68 L 186 68" marker-end="url(#ar)"/>
+  <rect class="a" x="190" y="36" width="140" height="64" rx="8"/>
+  <text x="260" y="60" text-anchor="middle" class="h">Miller–Rabin</text>
+  <text x="260" y="78" text-anchor="middle" class="s">prime? (64 rounds,</text>
+  <text x="260" y="92" text-anchor="middle" class="s">error ≤ 2⁻¹²⁸)</text>
+  <path class="ln rl" d="M 260 100 L 260 124 L 75 124 L 75 104" marker-end="url(#ar)"/>
+  <text x="168" y="140" text-anchor="middle" class="s bd">not prime: try the next candidate</text>
+  <text x="168" y="155" text-anchor="middle" class="s">(about 1 in 530 odd ones is prime)</text>
+  <path class="ln gl" d="M 330 68 L 376 68" marker-end="url(#ar)"/>
+  <text x="353" y="60" text-anchor="middle" class="s gd">prime</text>
+  <rect class="g" x="380" y="36" width="250" height="64" rx="8"/>
+  <text x="505" y="60" text-anchor="middle" class="h">p, then q the same way</text>
+  <text x="505" y="78" text-anchor="middle" class="s">p ≠ q; e shares no factor</text>
+  <text x="505" y="92" text-anchor="middle" class="s">with p − 1 or q − 1</text>
+  <path class="ln" d="M 505 100 L 505 172" marker-end="url(#ar)"/>
+  <rect class="za" x="10" y="176" width="620" height="64" rx="8"/>
+  <text x="30" y="200" class="h">n = p × q <tspan class="s">(3072 bits, 925 digits)</tspan></text>
+  <text x="330" y="200" class="h">e = 65537 <tspan class="s">= 2¹⁶ + 1</tspan></text>
+  <text x="30" y="226" class="h">d = e⁻¹ mod φ(n) <tspan class="s">(the modular inverse)</tspan></text>
+  <text x="330" y="226" class="s">16 squarings + 1 multiply per encryption</text>
+</svg>

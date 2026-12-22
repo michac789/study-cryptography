@@ -1,149 +1,158 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about lattice crypto, with a toy LWE decryption by hand, the noise budget, two Java code reviews (a rounding bug and an explicit-rejection decapsulation), a Gauss reduction step, choosing an ML-KEM parameter set, ML-DSA timing, true/false on noise, plus 2 open-ended questions.
+description: Reasoning about post-quantum migration, with a long-lived archive scenario, a size calculation, Java code reviews of ML-KEM encapsulation and tamper handling, migration priorities, true/false on bigger RSA keys and forward secrecy, hybrid design, plus 2 open-ended questions.
 questions:
-  - question: "Toy LWE mod 17 with secret s = (2, 5). You receive the ciphertext u = (6, 7), v = 12. Compute d = v − u·s mod 17 and the bit."
-    kind: Calculation
-    options:
-      - text: d = 13, so the bit is 0
-        explanation: u·s = 6·2 + 7·5 = 47 ≡ 13, but d is v − u·s, not u·s itself.
-      - text: d = 16, so the bit is 1, because 16 is greater than q/2
-        explanation: Comparing with q/2 is the wrong rule. On the circle mod 17, 16 is −1, right next to 0.
-      - text: d = 16, which is −1 mod 17, near 0, so the bit is 0
-        correct: true
-        explanation: u·s = 47 ≡ 13 and 12 − 13 = −1 ≡ 16. That is 0 plus a total noise of −1, well inside the q/4 budget, so the bit is 0.
-      - text: d = 8, so the bit is 1
-        explanation: 8 would be a clean encoding of 1, but here v − u·s = 12 − 13 = −1 ≡ 16.
-      - text: The bit can't be found without knowing which rows were summed
-        explanation: The receiver never needs the subset; u already carries the summed rows, and s cancels their a·s part.
-
-  - question: |
-      A teammate's toy decryption (q = 97, so ⌊q/2⌋ = 48) passes most tests, but a few bits decrypt wrongly even with errors of only ±1. What's the bug?
-      ```java
-      static int decrypt(int[] u, int v) {
-          long dot = 0;
-          for (int j = 0; j < s.length; j++) dot += (long) u[j] * s[j];
-          int d = mod(v - dot);          // = bit·48 + noise, mod 97
-          return d > Q / 2 ? 1 : 0;      // round to the nearer bit
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "The threshold: a bit 0 with negative noise gives d near 97 (such as 96), which this code reads as 1"
-        correct: true
-        explanation: "Rounding happens on a circle: values just below q are 0 plus negative noise, so it must decode 1 only when q/4 < d < 3q/4. The correct test is `d > Q / 4 && d < 3 * Q / 4`."
-      - text: "`mod` should be `%`, since Java's `%` already returns a value in [0, q)"
-        explanation: Java's `%` can return negative values; `Math.floorMod` (inside `mod`) is the right choice here.
-      - text: The loop should use `int` instead of `long` for the dot product
-        explanation: "`long` avoids overflow; it isn't the bug."
-      - text: Decryption must also subtract the errors e, which the receiver should store alongside s when generating the key
-        explanation: The receiver doesn't need the errors; rounding removes their sum as long as it stays under q/4.
-
-  - question: |
-      A library wraps its own Kyber-style FO decapsulation like this. What's the main problem?
-      ```java
-      static SecretKey decapsulate(byte[] ct) {
-          byte[] m = innerDecrypt(sk, ct);           // noisy decryption
-          byte[] again = innerEncrypt(pk, m);        // FO: re-encrypt
-          if (!Arrays.equals(ct, again)) {
-              throw new BadCiphertextException();    // tell the caller it was tampered with
-          }
-          return kdf(m, ct);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The re-encryption step is unnecessary and only slows decapsulation down
-        explanation: Re-encryption is the heart of the FO transform; it is what detects tampered ciphertexts.
-      - text: "`kdf(m, ct)` should be `kdf(m)`, because including the ciphertext weakens the key"
-        explanation: Binding the ciphertext into the key derivation is fine; that isn't the bug.
-      - text: It should return `null` on a mismatch instead of throwing, so that callers don't need a try/catch around every decapsulation
-        explanation: A null is just another visible signal; the attacker can still tell rejection from success.
-      - text: "It rejects explicitly and compares with `Arrays.equals`; both leak which ciphertexts failed, where ML-KEM rejects implicitly, in constant time"
-        correct: true
-        explanation: An exception and an early-exit comparison both tell an attacker which ciphertexts failed; ML-KEM instead returns a key hashed from a secret z and c. Tampered-ciphertext attacks need a signal for "did it decrypt?". Implicit rejection, a constant-time comparison (such as `MessageDigest.isEqual`) and a constant-time selection remove it. Better still, use a vetted library instead of a hand-rolled one.
-
-  - question: "The toy scheme uses q = 97 and sums a random subset of 20 rows, each with an error in [−1, 1]. Why did 10,000 test bits decrypt with zero failures?"
-    kind: Calculation
-    options:
-      - text: Because SecureRandom never produces an error of −1
-        explanation: The errors are uniform over −1, 0 and 1.
-      - text: The total noise is at most 20 in size, and that's under q/4 ≈ 24.25, so rounding can never pick the wrong bit
-        correct: true
-        explanation: Even if every chosen row's error had the same sign, the sum stays inside the budget. With errors up to ±10 the sum can exceed 24, and about 1 bit in 10 failed.
-      - text: Because errors always cancel out exactly when rows are summed, since −1 and +1 appear equally often in the public key
-        explanation: They partly cancel, but not exactly; the worst case is all 20 errors with the same sign.
-      - text: Because q = 97 is prime, which removes the noise
-        explanation: A prime modulus doesn't remove noise; rounding does, within the q/4 budget.
-
-  - question: "True or false: in the toy scheme, raising the error range from ±1 to ±10 is simply better, because more noise makes s harder to recover."
-    kind: True / False
-    options:
-      - text: True, because security always increases with noise, and rounding at decryption removes any amount of extra noise anyway
-        explanation: Noise has a cost. In the toy, ±10 made about 1 bit in 10 decrypt wrongly.
-      - text: False, because the noise has no effect on security at all
-        explanation: Noise is what hides s; without it, elimination recovers s immediately.
-      - text: True, because rounding removes any amount of noise
-        explanation: Rounding works only while the total noise stays under q/4.
-      - text: False, because more noise hides s better but breaks decryption once the total can exceed q/4; real schemes balance them
-        correct: true
-        explanation: That's the noise budget trade-off. ML-KEM picks its parameters so that a decryption failure is astronomically unlikely while the noise still hides s.
-
-  - question: "You run one step of Lagrange–Gauss reduction on the basis (3, 7), (1, 2): subtract from the longer vector the nearest whole multiple of the shorter one. What do you get?"
-    kind: Calculation
-    options:
-      - text: (2, 5), by subtracting 1·(1, 2)
-        explanation: The multiple is the nearest integer to (u·v)/(u·u) = 17/5 = 3.4, which is 3, not 1.
-      - text: (0, 1), by subtracting 3·(1, 2); the next step gives (1, 0), so the lattice is all integer points
-        correct: true
-        explanation: (u·v)/(u·u) = (3 + 14)/5 = 3.4, rounded to 3; (3, 7) − 3·(1, 2) = (0, 1). Then (1, 2) − 2·(0, 1) = (1, 0). The determinant 3·2 − 7·1 = −1 confirms it is the whole integer grid.
-      - text: (3.4, 6.8), by subtracting the exact projection of the longer vector onto the shorter one
-        explanation: Lattice reduction may only subtract whole multiples; otherwise the result leaves the lattice.
-      - text: (4, 9), by adding the two vectors
-        explanation: Adding makes the basis longer; reduction subtracts to make it shorter.
-
-  - question: Your team must pick an ML-KEM parameter set for a new service. Policy requires NIST security category 3 or higher, and the protocol already runs hybrid TLS. Which choice fits best?
-    kind: Application
-    options:
-      - text: ML-KEM-512, because its 800-byte public key is the smallest
-        explanation: ML-KEM-512 targets category 1, below the policy.
-      - text: A custom set with n = 128 and a smaller q, to save bytes
-        explanation: Never invent parameters; use a standardised set from FIPS 203.
-      - text: ML-KEM-768, category 3, the common default and the one used in hybrid X25519MLKEM768
-        correct: true
-        explanation: It meets the policy, matches what TLS libraries already deploy, and costs a 1184-byte public key and a 1088-byte ciphertext. Choose ML-KEM-1024 only if category 5 is required.
-      - text: ML-KEM-1024, because the biggest parameter set is always the safest choice and the extra kilobytes never matter
-        explanation: It meets the policy but costs about 1.5 KB per key and ciphertext with no requirement for it; size matters in headers and packets.
-
-  - question: A security scanner flags two things in a Java service that uses Bouncy Castle 1.86. (1) ML-DSA signing time varies noticeably between calls. (2) A colleague's hand-written ML-KEM decapsulation takes longer for some ciphertexts than others. Which finding deserves the urgent attention?
+  - question: A hospital archives patient records for 30 years. Each record is encrypted with AES-128-GCM under a fresh data key, and the data key is wrapped with RSA-OAEP-3072 (as in Lecture 12). The archive travels to an off-site backup over TLS with an X25519 key exchange. Which weakness matters most against a future quantum computer?
     kind: Integrative
     options:
-      - text: Both equally, because any timing variation in post-quantum code means the secret key is leaking to the network
-        explanation: Not all variation is a leak. ML-DSA's retries are by design, and the rejected attempts are never published.
-      - text: "(2): decapsulation must be constant time (the KyberSlash lesson); (1) is ML-DSA's expected retry loop"
+      - text: AES-GCM is broken by Shor, so every record must be re-encrypted with ChaCha20-Poly1305 instead
+        explanation: Shor doesn't apply to AES or ChaCha20. Grover weakens 128-bit keys, which is a separate (and smaller) problem; ChaCha20 isn't the fix for it.
+      - text: Nothing; 30 years is too short for quantum computers to matter
+        explanation: Nobody knows when, or whether, a large quantum computer will arrive, so 30-year secrets are exactly the data that harvest now, decrypt later targets.
+      - text: Shor could later break the RSA key wraps and recorded X25519 exchanges; move to ML-KEM (hybrid) and AES-256
         correct: true
-        explanation: Decapsulation handles attacker-chosen ciphertexts with the secret key, and the rejected ML-DSA attempts are never published. Variable-time decapsulation is exactly what KyberSlash exploited. Replace the hand-written code with the library's vetted ML-KEM and keep it updated.
-      - text: (1), because ML-DSA should sign in exactly one attempt
-        explanation: Fiat–Shamir with aborts retries whenever z would be too big; a few attempts on average is normal.
-      - text: Neither, because lattice problems are hard even for quantum computers, so timing doesn't matter
-        explanation: Hard math doesn't protect against side channels; KyberSlash leaked keys without solving any lattice problem.
+        explanation: Anyone who copies the archive or records the transfer can keep it until Shor breaks RSA or X25519. Wrap data keys with ML-KEM (often alongside a classical KEM), enable hybrid TLS, and use 256-bit data keys so Grover leaves about 128 bits.
+      - text: The 96-bit GCM nonce drops to 48 bits under Grover, so random nonces will start to collide
+        explanation: Nonces aren't secrets that an attacker searches for; Grover doesn't change how often random nonces collide. The real problem is the RSA and X25519 key establishment.
 
-  - question: Explain how the toy one-bit LWE scheme works (key generation, encryption, decryption), using the worked example mod 17 or your own numbers. Then explain why the noise is both necessary and limited, and name two ways ML-KEM goes beyond the toy.
-    kind: Open-ended
-    answer: "Key generation: pick a secret s (here (2, 5) mod 17) and random rows a. For each row publish b = a·s + e mod q with a small random error e in {−1, 0, 1}. The public key is (A, b); s is secret. Encryption of one bit: sum a random subset of the rows, here rows 1, 2 and 4: u = Σa = (10, 6) and Σb = 17 ≡ 0; add ⌊q/2⌋ = 8 for a bit 1, so v = 8. The ciphertext is (u, v). Decryption: compute v − u·s = 8 − 50 ≡ 9 mod 17. The a·s parts cancel and what's left is bit·8 plus the sum of the chosen errors (1 − 1 + 1 = 1). Round on the circle: near 0 gives 0, near q/2 gives 1, so 9 decrypts to 1. The noise is necessary because without it b = A·s is a plain system of linear equations, and elimination recovers s. It is limited because rounding only works while the total noise stays under q/4: mod 17 a total of 5 would give 13, which rounds to 0, the wrong bit. In the Java toy (q = 97, 20 rows) errors of ±1 never failed, since the worst case 20 is under 24.25, while ±10 got about 1 bit in 10 wrong. ML-KEM goes beyond the toy: it uses polynomials with 256 coefficients mod 3329 (multiplied mod x²⁵⁶ + 1) instead of single numbers, in a k × k module (k = 2, 3, 4); it compresses ciphertexts; it encrypts a 256-bit message from which the 32-byte shared secret is derived; and it applies the Fujisaki–Okamoto transform with implicit rejection, so tampered ciphertexts are safe. Its parameters make failures astronomically unlikely and the dimension large enough that lattice reduction can't recover s."
-    points:
-      - "Key generation: secret s, random rows A, public b = A·s + e mod q with small errors"
-      - Encryption sums a random subset of rows into (u, v) and adds ⌊q/2⌋ for a 1; decryption computes v − u·s and rounds to 0 or q/2
-      - A correct worked example (e.g. u = (10, 6), v = 8, d = 9 → bit 1 mod 17)
-      - Noise is necessary (without it elimination finds s) and limited (total noise must stay under q/4, or bits decrypt wrongly)
-      - Two ML-KEM additions, e.g. polynomial ring n = 256, q = 3329, modules, compression, the Fujisaki–Okamoto transform with implicit rejection
+  - question: A sensor protocol sends one message of at most 1500 bytes carrying a key-exchange public key and a signature over it. Today it uses X25519 (32-byte public key) and Ed25519 (64-byte signature). If it switches to an ML-KEM-768 public key and an ML-DSA-65 signature, how many bytes do those two take, and does it fit?
+    kind: Calculation
+    options:
+      - text: 96 bytes; it fits easily
+        explanation: That is today's 32 + 64. The post-quantum sizes are far larger.
+      - text: 2272 bytes; it doesn't fit
+        explanation: 1184 + 1088 is a public key plus a ciphertext, both ML-KEM. The message carries a public key and an ML-DSA signature.
+      - text: 1248 bytes; it fits with room to spare
+        explanation: That treats the ML-DSA-65 signature as 64 bytes. It's 3309.
+      - text: 4493 bytes; it doesn't fit
+        correct: true
+        explanation: 1184 (ML-KEM-768 public key) + 3309 (ML-DSA-65 signature) = 4493 bytes, about three times the limit. Post-quantum migration often means making room for kilobytes in protocols, headers and database columns.
 
-  - question: Your team is choosing a post-quantum library for a Java 21 service, and a colleague offers to implement ML-KEM from the FIPS 203 text in a weekend instead. Write a short review checklist for any ML-KEM implementation, and say what you'd do about the colleague's offer.
+  - question: |
+      This code seals medical records for a 30-year archive with ML-KEM-768 (Bouncy Castle on Java 21). It compiles and decrypts correctly. What is the weakness?
+
+      ```java
+      static byte[][] seal(PublicKey archivePublicKey, byte[] record) throws GeneralSecurityException {
+          KEM kem = KEM.getInstance("ML-KEM", "BC");
+          KEM.Encapsulated sent = kem.newEncapsulator(archivePublicKey)
+                  .encapsulate(0, 16, "AES");              // AES-128 data key
+          byte[] nonce = new byte[12];
+          new SecureRandom().nextBytes(nonce);
+          Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
+          aes.init(Cipher.ENCRYPT_MODE, sent.key(), new GCMParameterSpec(128, nonce));
+          byte[] ct = aes.doFinal(record);
+          return new byte[][] { sent.encapsulation(), nonce, ct };
+      }
+      ```
+    kind: Code review
+    options:
+      - text: The nonce must be 16 bytes for AES-128
+        explanation: GCM's standard nonce is 12 bytes (96 bits) whatever the key size, as in Lecture 9.
+      - text: AES-128 keeps only about 64-bit security under Grover; use `encapsulate(0, 32, "AES")`
+        correct: true
+        explanation: ML-KEM protects the key establishment against Shor, but the data key is the weak link against Grover. A 32-byte key keeps about 128-bit security.
+      - text: ML-KEM can't be used for stored data, only inside TLS
+        explanation: A KEM works for any "encrypt to a recipient" design; this is Lecture 12's hybrid encryption with ML-KEM as the KEM.
+      - text: The encapsulation must be kept secret, so storing it next to the ciphertext leaks the key
+        explanation: The encapsulation is a ciphertext meant to be sent or stored in the open; only the private key can decapsulate it.
+
+  - question: |
+      A service receives an ML-KEM ciphertext and a payload encrypted under the shared key. The author expects the `catch` to detect tampering. What actually happens if an attacker flips a byte of `ct`?
+
+      ```java
+      static byte[] open(PrivateKey bobPrivate, byte[] ct, byte[] iv, byte[] data) throws GeneralSecurityException {
+          KEM kem = KEM.getInstance("ML-KEM", "BC");
+          SecretKey key;
+          try {
+              key = kem.newDecapsulator(bobPrivate).decapsulate(ct, 0, 32, "AES");
+          } catch (DecapsulateException e) {
+              throw new SecurityException("tampered ciphertext", e);
+          }
+          Cipher aes = Cipher.getInstance("AES/CTR/NoPadding");  // tampering was caught above
+          aes.init(Cipher.DECRYPT_MODE, key, new IvParameterSpec(iv));
+          return aes.doFinal(data);
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`decapsulate` throws `DecapsulateException`, so the service rejects the message as intended"
+        explanation: ML-KEM uses implicit rejection. A modified ciphertext decapsulates to a different, unrelated key without any exception.
+      - text: No exception; a different key comes back and CTR returns garbage as valid
+        correct: true
+        explanation: Tested on Java 21 with Bouncy Castle 1.86, no exception is thrown. With AES-GCM the wrong key makes `doFinal` throw `AEADBadTagException`; CTR alone never proves integrity (Lecture 7).
+      - text: The JVM crashes because the ciphertext length no longer matches ML-KEM-768
+        explanation: Flipping a byte doesn't change the length (still 1088 bytes), and nothing crashes.
+      - text: The service decrypts the original payload correctly, because ML-KEM corrects small errors
+        explanation: The noise in ML-KEM is internal to the scheme; a tampered ciphertext gives a different key, so the payload decrypts to garbage.
+
+  - question: Your team can only take on one post-quantum change this quarter. Which should come first?
+    kind: Application
+    options:
+      - text: Re-sign all internal JWTs with ML-DSA
+        explanation: JWTs are short-lived; a future quantum computer can't forge a token that expired years earlier. Signatures can follow later.
+      - text: Move all HMAC-SHA256 webhook signatures to a post-quantum MAC
+        explanation: HMAC-SHA256 is already fine against quantum attackers; there's nothing to migrate.
+      - text: Enable hybrid X25519 + ML-KEM-768 TLS on APIs carrying long-lived data
+        correct: true
+        explanation: Key exchange comes first because harvest now, decrypt later threatens recorded traffic today. Usually this is a library upgrade and a configuration change, not new crypto code.
+      - text: Replace the code-signing key's certificate with an SLH-DSA one before anything else
+        explanation: Code signing does need a plan, but a forgery needs a quantum computer while the key is trusted, so it isn't urgent the way recorded secrets are.
+
+  - question: "True or false: moving from RSA-3072 to RSA-8192 keys is a good defence against a future quantum computer."
+    kind: True / False
+    options:
+      - text: True, because Shor's algorithm needs exponentially more time for every extra bit
+        explanation: That describes classical factoring. Shor's work grows only polynomially, so bigger keys barely slow it.
+      - text: False, because Shor breaks RSA at any practical key size
+        correct: true
+        explanation: Bigger RSA keys mostly slow down your own servers. Shor breaks RSA, DH and elliptic curves, whatever the key size.
+      - text: True, because Grover halves the bits, so 8192 bits leaves 4096-bit security
+        explanation: Grover's halving applies to symmetric key search. Against RSA, Shor applies, and it doesn't care much about the size.
+      - text: False, because RSA-8192 isn't supported in Java
+        explanation: The JDK can generate large RSA keys; the issue is that size doesn't defend against Shor.
+
+  - question: "True or false: because TLS 1.3 uses ephemeral X25519 keys (forward secrecy, Lecture 11), traffic recorded today is safe even if a large quantum computer is built later."
+    kind: True / False
+    options:
+      - text: True, because the ephemeral private keys are deleted from memory right after the handshake
+        explanation: Deletion protects against a later server compromise, but the ephemeral public keys are in the recording, and Shor recovers the shared secret from them.
+      - text: True, because TLS 1.3 encrypts the key shares
+        explanation: The key shares in ClientHello and ServerHello are sent in the clear; they have to be, to agree the handshake keys.
+      - text: False, because TLS 1.3 never uses forward secrecy
+        explanation: TLS 1.3 always uses ephemeral key exchange, so it has forward secrecy against classical attackers.
+      - text: False, because Shor can recover the X25519 secret from the recorded key shares
+        correct: true
+        explanation: Forward secrecy assumes the discrete log is hard. A quantum attacker breaks exactly that, so harvest now, decrypt later works against classical-only TLS.
+
+  - question: Why do TLS deployments combine X25519 with ML-KEM-768 rather than switching to ML-KEM-768 alone?
+    kind: Why not?
+    options:
+      - text: If ML-KEM or its code has a flaw, X25519 still stops classical attackers
+        correct: true
+        explanation: The hybrid is at least as strong as the stronger of its two parts, at the cost of 32 extra bytes each way on top of ML-KEM's kilobyte.
+      - text: ML-KEM alone can't produce a 32-byte shared secret, so X25519 supplies the missing bytes
+        explanation: ML-KEM produces a 32-byte shared secret on its own.
+      - text: ML-KEM is too slow to run on its own in a handshake
+        explanation: ML-KEM is fast; its cost is size, not speed.
+      - text: X25519 provides the server's authentication, so ML-KEM only adds encryption
+        explanation: Neither part authenticates the server; that's the certificate and CertificateVerify signature (Lecture 16).
+
+  - question: Your company runs a Java 21 order service. It calls partners over TLS, wraps database data keys with RSA-OAEP, signs JWT access tokens with ES256, and must keep order history private for 10 years. Write a post-quantum migration plan in priority order, and justify each step.
     kind: Open-ended
-    answer: "Decline the weekend implementation: correct math isn't enough, and the risky parts are exactly the ones a quick implementation gets wrong. Use a vetted, maintained library instead: Bouncy Castle (bcprov-jdk18on) on Java 21 through the standard KeyPairGenerator and javax.crypto.KEM APIs, or the TLS stack's hybrid X25519MLKEM768, and plan to move to the JDK's built-in provider later. Checklist: (1) it implements the standardised FIPS 203 parameter sets, ML-KEM-768 by default (category 3) and 1024 when policy demands category 5, with no custom parameters; (2) decapsulation is constant time: no secret-dependent branches, table lookups or divisions, the class of bug KyberSlash found when several Kyber implementations divided secret-dependent values by q; (3) the Fujisaki–Okamoto re-encryption check is present, the comparison is constant time, and a mismatch returns the implicit-rejection key (hash of the secret z and the ciphertext) rather than throwing; (4) it passes the official test vectors; (5) it uses a cryptographically secure random generator (SecureRandom) for key generation and encapsulation; (6) it is actively maintained, with a record of fixing timing advisories and a way for us to upgrade quickly; (7) the API makes misuse hard, e.g. the shared secret goes into an AEAD or HKDF and the key sizes (1184-byte public key, 1088-byte ciphertext) fit our protocol and storage."
+    answer: "Start with an inventory: list every use of RSA, ECDH/X25519, ECDSA and Ed25519, in our code, libraries, TLS configuration, certificates, tokens, and stored data (here, the RSA-wrapped data keys in the database). Next, make the system crypto-agile (Lecture 26): algorithm identifiers in configuration, a version byte on stored ciphertexts and wrapped keys, and keys tagged with their algorithm, so each later change is a configuration change and a re-wrap rather than a rewrite. First real change: key exchange, because of harvest now, decrypt later. Anyone recording today's partner TLS traffic could decrypt it if a large quantum computer appears within the 10-year window. Upgrade the TLS stack (JDK or library) and enable hybrid X25519MLKEM768 wherever partners support it. Second: the stored data keys. RSA-OAEP wrapping falls to Shor, and anyone who copies the database or a backup can wait, so re-wrap the data keys with ML-KEM-768 (from Bouncy Castle on Java 21, ideally in hybrid with a classical KEM), and use AES-256 data keys so Grover still leaves about 128-bit security. Re-wrapping needs only the data keys, not the data. Last: the ES256 JWT signatures. They are short-lived and can't be forged retroactively, so move them to ML-DSA once libraries, identity providers and token-size budgets allow (an ML-DSA-65 signature is 3309 bytes, so check header and cookie limits). Throughout, plan for kilobyte-sized keys and signatures, and keep HMAC-SHA256 and SHA-256 as they are."
     points:
-      - Don't hand-roll; use a vetted, maintained library (Bouncy Castle on Java 21, or the TLS stack's hybrid)
-      - Constant-time decapsulation, with KyberSlash (division by q on secret-dependent values) as the motivating example
-      - Fujisaki–Okamoto re-encryption with a constant-time comparison and implicit rejection, not an exception
-      - Standard FIPS 203 parameter sets (768 by default) and official test vectors
-      - Maintenance and upgrade path for security fixes; sizes fit the protocol
+      - Inventory of where RSA, ECDH/X25519, ECDSA and Ed25519 appear (code, TLS, certificates, tokens, stored wrapped keys)
+      - Crypto agility (algorithm in configuration, versioned formats) so swaps are configuration changes
+      - Key exchange first, because of harvest now, decrypt later; enable hybrid X25519 + ML-KEM-768 in TLS
+      - Re-wrap stored data keys with ML-KEM (Bouncy Castle on Java 21) and use AES-256 data keys because of Grover
+      - Signatures (ES256 JWTs) last, moving to ML-DSA once tools allow, since forgery isn't retroactive; plan for kilobyte sizes
+
+  - question: 'A colleague says: "Quantum computers will break all cryptography, so encrypting our backups is pointless until post-quantum crypto is everywhere." Explain what is wrong and what is right about this, and what you would actually do for the backups.'
+    kind: Open-ended
+    answer: "It's wrong that all cryptography breaks. Shor's algorithm breaks the public-key schemes based on factoring and discrete logarithms: RSA, Diffie–Hellman, and elliptic curves such as X25519, ECDSA and Ed25519. Symmetric crypto is only weakened: Grover's search takes a square root, halving the security bits, so AES-128 drops to about 64 bits, while AES-256 and ChaCha20 keep about 128 bits, and SHA-256 and HMAC stay fine. It's also wrong that nothing can be done yet: NIST published ML-KEM (FIPS 203), ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) in 2024, and libraries such as Bouncy Castle already implement them on Java 21. Not encrypting would expose the backups to today's classical attackers, which is far worse. What is right is the concern about long-lived data: if the backups' data keys are wrapped with RSA, or sent over classical-only TLS, an attacker can harvest them now and decrypt later, and nobody knows when a large quantum computer might arrive. So: keep encrypting the backups with an AEAD, but with AES-256-GCM data keys; wrap those keys with ML-KEM-768 (ideally in hybrid with a classical KEM) or keep them in a KMS reached over hybrid-TLS; mark the format with a version so the algorithms can change; and re-wrap the existing RSA-wrapped keys."
+    points:
+      - Shor breaks RSA, DH and elliptic-curve schemes; it does not break symmetric crypto
+      - Grover only halves symmetric security, so AES-256 (and SHA-256, HMAC) remain fine; AES-128 is weakened
+      - Standardised post-quantum algorithms exist now (ML-KEM, ML-DSA, SLH-DSA, 2024) and are usable from Java via Bouncy Castle
+      - The valid concern is harvest now, decrypt later for long-lived data whose keys are protected by RSA or classical key exchange
+      - "Action: keep encrypting with AES-256-GCM, wrap keys with ML-KEM (hybrid), version the format, and re-wrap existing RSA-wrapped keys"

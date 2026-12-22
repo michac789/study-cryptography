@@ -1,307 +1,270 @@
 {
-  "title": "Inside AES",
+  "title": "Block Ciphers",
   "chapters": [
     {
-      "id": "intro",
-      "title": "AES at a glance",
+      "id": "kinds",
+      "title": "Block ciphers",
       "color": "#5cc8e0"
     },
     {
-      "id": "bytes",
-      "title": "Byte arithmetic",
-      "color": "#f08a4b",
-      "music": "fault"
+      "id": "ciphers",
+      "title": "DES to AES",
+      "color": "#f08a4b"
     },
     {
-      "id": "steps",
-      "title": "The four steps",
+      "id": "modes",
+      "title": "ECB and CBC",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "keys",
-      "title": "Round keys",
+      "id": "attacks",
+      "title": "Padding oracle",
       "color": "#ee86b4"
     },
     {
-      "id": "dec",
-      "title": "Decryption and testing",
+      "id": "ctr",
+      "title": "CTR mode",
       "color": "#a99bf5"
     },
     {
       "id": "wrap",
       "title": "In practice",
-      "color": "#5fd08a",
-      "music": "wrap"
+      "color": "#5fd08a"
     }
   ],
   "scenes": [
     {
       "id": "title",
-      "chapter": "intro",
+      "chapter": "kinds",
       "title": "Title",
       "beats": [
         {
-          "text": "In Lecture 6, AES was a black box for one 16-byte block. Today we open it, one step at a time.",
-          "tts": "In Lecture 6, A E S was a black box for one sixteen-byte block. Today we open it, one step at a time.",
-          "hold": 0.8
+          "text": "Block ciphers, the modes that use them, and an attack that reads data byte by byte."
         }
       ]
     },
     {
-      "id": "state",
-      "chapter": "intro",
-      "title": "The AES state",
+      "id": "blockcipher",
+      "chapter": "kinds",
+      "title": "What a block cipher is",
       "beats": [
         {
-          "text": "AES puts the 16 bytes of a block in a four by four grid, called the state.",
-          "tts": "A E S puts the sixteen bytes of a block in a four by four grid, called the state."
+          "text": "As in Lecture 6, symmetric encryption shares one secret key. Its workhorse, the block cipher, scrambles 16 bytes at a time. Flip one input bit, and every output byte changes.",
+          "tts": "As in Lecture 6, symmetric encryption shares one secret key. Its workhorse, the block cipher, scrambles sixteen bytes at a time. Flip one input bit, and every output byte changes."
         },
         {
-          "text": "The bytes fill it column by column, like the test plaintext from FIPS 197: 00, 11, 22, and so on.",
-          "tts": "The bytes fill it column by column, like the test plaintext from fips one ninety-seven: zero zero, one one, two two, and so on."
+          "text": "For each key, it's a fixed scrambling table: every input has its own output."
         },
         {
-          "text": "First, the state is XORed with round key zero. Then every round runs four steps.",
-          "tts": "First, the state is X ORed with round key zero. Then every round runs four steps.",
-          "hold": 0.8
+          "text": "So the table can be read backwards. That's decryption, D."
+        },
+        {
+          "text": "Lecture 6's stream ciphers XOR a keystream instead. A block cipher scrambles whole blocks, and a mode says how to use it.",
+          "tts": "Lecture 6's stream ciphers ex-or a keystream instead. A block cipher scrambles whole blocks, and a mode says how to use it."
         }
       ]
     },
     {
-      "id": "structure",
-      "chapter": "intro",
-      "title": "Rounds and the last round",
+      "id": "des",
+      "chapter": "ciphers",
+      "title": "DES to AES",
       "beats": [
         {
-          "text": "AES-128 runs 10 rounds, 192 runs 12, and 256 runs 14: a longer key promises more, so it gets extra rounds as a safety margin.",
-          "tts": "A E S one twenty-eight runs ten rounds, one ninety-two twelve, and two fifty-six fourteen: a longer key promises more, so it gets extra rounds as a safety margin."
+          "text": "DES, from the 1970s, had a 56-bit key: 2⁵⁶ guesses take about 20 hours at a trillion a second.",
+          "tts": "D E S, from the nineteen seventies, had a fifty-six bit key: two to the fifty-six guesses take about twenty hours at a trillion a second."
         },
         {
-          "text": "The last round skips MixColumns. MixColumns is linear: it respects XOR, so f of a XOR b equals f of a XOR f of b.",
-          "tts": "The last round skips Mix Columns. Mix Columns is linear: it respects X OR, so f of A X OR B equals f of A, X OR f of B."
+          "text": "Triple DES runs DES three times. It's slow, and by the birthday bound (Lecture 3) its 64-bit blocks repeat after about 32 gigabytes.",
+          "tts": "Triple D E S runs D E S three times. It's slow, and by the birthday bound of Lecture 3, its sixty-four bit blocks repeat after about thirty-two gigabytes."
         },
         {
-          "text": "A linear step with no key, right before the final key XOR, can simply be undone, so it adds no security.",
-          "tts": "A linear step with no key, right before the final key X OR, can simply be undone, so it adds no security."
-        },
-        {
-          "text": "Dropping it also lets decryption mirror encryption, step for step.",
-          "hold": 0.5
+          "text": "AES replaced both: 128-bit blocks, and keys of 128, 192 or 256 bits. It's today's default.",
+          "tts": "A E S replaced both: one twenty-eight bit blocks, and keys of one twenty-eight, one ninety-two or two fifty-six bits. It's today's default."
         }
       ]
     },
     {
-      "id": "confdiff",
-      "chapter": "intro",
-      "title": "Confusion and diffusion",
+      "id": "mitm",
+      "chapter": "ciphers",
+      "title": "Meet in the middle",
       "beats": [
         {
-          "text": "Two ideas from Claude Shannon explain this design. Confusion: key and ciphertext are linked in a tangled, non-linear way. In AES, that's SubBytes."
+          "text": "Why not encrypt twice, with two DES keys? Encrypt a known plaintext under every first key, and store the middle values.",
+          "tts": "Why not encrypt twice, with two D E S keys? Encrypt a known plaintext under every first key, and store the middle values."
         },
         {
-          "text": "Diffusion: every input bit affects many output bits; ShiftRows and MixColumns do the spreading. Together with confusion, that gives Lecture 3's avalanche.",
-          "tts": "Diffusion: every input bit affects many output bits; Shift Rows and Mix Columns do the spreading. Together with confusion, that gives Lecture 3's avalanche."
+          "text": "Then decrypt the ciphertext under every second key, and look each result up. Where they meet, you have both keys."
         },
         {
-          "text": "One round does little. Ten rounds, each with a fresh round key, make the output look random."
+          "text": "About 2⁵⁷ steps, not 2¹¹². The same trick leaves triple DES at 112 bits.",
+          "tts": "About two to the fifty-seven steps, not two to the one twelve. The same trick leaves triple D E S at a hundred and twelve bits."
         }
       ]
     },
     {
-      "id": "poly",
-      "chapter": "bytes",
-      "title": "A byte is a polynomial",
+      "id": "ecb",
+      "chapter": "modes",
+      "title": "ECB",
       "beats": [
         {
-          "text": "AES treats a byte's eight bits as the coefficients of a polynomial. Hex 57 has bits 6, 4, 2, 1 and 0 set: x to the 6, plus x to the 4, plus x squared, plus x, plus 1.",
-          "tts": "A E S treats a byte's eight bits as the coefficients of a polynomial. Hex five seven has bits six, four, two, one and zero set: x to the six, plus x to the four, plus x squared, plus x, plus one."
+          "text": "AES handles 16 bytes. The naive mode for longer data, ECB, encrypts each block on its own.",
+          "tts": "A E S handles sixteen bytes. The naive mode for longer data, E C B, encrypts each block on its own."
         },
         {
-          "text": "Adding adds coefficients mod 2, so one plus one is zero: that's just XOR. With a matching multiply, the 256 bytes form a field, GF of 2 to the 8.",
-          "tts": "Adding adds coefficients mod two, so one plus one is zero: that's just X OR. With a matching multiply, the two hundred fifty-six bytes form a field, G F of two to the eight."
+          "text": "So equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin."
         },
         {
-          "text": "A field means you can add, multiply and divide: every non-zero byte has an inverse. The S-box will need that."
+          "text": "Never use ECB. In Java, plain AES gives you ECB.",
+          "tts": "Never use E C B. In Java, plain A E S gives you E C B."
         }
       ]
     },
     {
-      "id": "xtime",
-      "chapter": "bytes",
-      "title": "xtime",
+      "id": "cbc",
+      "chapter": "modes",
+      "title": "CBC",
       "beats": [
         {
-          "text": "Multiplying by 2 is called xtime. 2 is the polynomial x, so times 2 shifts every power up by one: every bit moves left. Hex 57 becomes ae.",
-          "tts": "Multiplying by two is called x-time. Two is the polynomial x, so times two shifts every power up by one: every bit moves left. Hex five seven becomes A E."
+          "text": "CBC chains the blocks. Each plaintext block is XORed with the previous ciphertext block, then encrypted.",
+          "tts": "C B C chains the blocks. Each plaintext block is ex-ord with the previous ciphertext block, then encrypted."
         },
         {
-          "text": "Now ae: bit 7 is one, so the shift makes a ninth bit.",
-          "tts": "Now A E: bit seven is one, so the shift makes a ninth bit."
+          "text": "The first block uses an IV instead: 16 random bytes, new per message, sent with the ciphertext.",
+          "tts": "The first block uses an I V instead: sixteen random bytes, new per message, sent with the ciphertext."
         },
         {
-          "text": "Reduce with the polynomial hex 11b: drop that bit, and XOR 1b.",
-          "tts": "Reduce with the polynomial hex one one B: drop that bit, and X OR one B."
-        },
-        {
-          "text": "5c XOR 1b is 47. So xtime of ae is 47.",
-          "tts": "Five C X OR one B is four seven. So x-time of A E is four seven.",
-          "hold": 0.5
+          "text": "Now the penguin is gone: equal blocks no longer look equal."
         }
       ]
     },
     {
-      "id": "gfmul",
-      "chapter": "bytes",
-      "title": "Multiplying by any constant",
+      "id": "cbcdec",
+      "chapter": "modes",
+      "title": "CBC decryption",
       "beats": [
         {
-          "text": "Other multiplies are XORs of xtimes. 13 is 10 plus 02 plus 01, so 57 times 13 is 07 XOR ae XOR 57: fe, FIPS 197's example.",
-          "tts": "Other multiplies are X ORs of x-times. One three is one zero plus zero two plus zero one, so five seven times one three is zero seven X OR A E X OR five seven: F E, fips one ninety-seven's example.",
-          "hold": 0.5
+          "text": "To decrypt, run it backwards: Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁. Undo the block cipher, then the XOR.",
+          "tts": "To decrypt, run it backwards: P i equals D of C i, ex-or C i minus one. Undo the block cipher, then the ex-or."
+        },
+        {
+          "text": "Now flip bits in C₁. The same bits flip in P₂: pay bob $100 becomes $700, and P₁ turns to garbage.",
+          "tts": "Now flip bits in C one. The same bits flip in P two: pay bob a hundred dollars becomes seven hundred, and P one turns to garbage."
         }
       ]
     },
     {
-      "id": "sbox",
-      "chapter": "steps",
-      "title": "SubBytes",
+      "id": "iv",
+      "chapter": "modes",
+      "title": "The CBC IV",
       "beats": [
         {
-          "text": "Step one, SubBytes, swaps every byte using a fixed table, the S-box. Let's look up hex 53.",
-          "tts": "Step one, Sub Bytes, swaps every byte using a fixed table, the S-box. Let's look up hex five three."
+          "text": "Without an IV, the same message always encrypts the same way. A CBC IV must also be unpredictable.",
+          "tts": "Without an I V, the same message always encrypts the same way. A C B C I V must also be unpredictable."
         },
         {
-          "text": "First, its inverse: the byte that multiplies with 53 to give 1. That's ca.",
-          "tts": "First, its inverse: the byte that multiplies with five three to give one. That's C A."
+          "text": "Say Mallory knows the next IV, and wants to guess the secret block P₅. The block before it is C₄.",
+          "tts": "Say Mallory knows the next I V, and wants to guess the secret block P five. The block before it is C four."
         },
         {
-          "text": "Then a fixed affine map: mix in four rotated copies, and XOR 63. So S of 53 is ed.",
-          "tts": "Then a fixed affine map: mix in four rotated copies, and X OR six three. So S of five three is E D."
+          "text": "She sends her guess XOR C₄ XOR that next IV. CBC's XOR cancels the IV, so if her guess is right, the output equals C₅.",
+          "tts": "She sends her guess, ex-or C four, ex-or that next I V. C B C's ex-or cancels the I V, so if her guess is right, the output equals C five."
         },
         {
-          "text": "Zero has no inverse, so S of zero is 63.",
-          "tts": "Zero has no inverse, so S of zero is six three."
-        },
-        {
-          "text": "It's the only non-linear step; without it, AES would be linear equations, solvable from a few known blocks.",
-          "tts": "It's the only non-linear step; without it, A E S would be linear equations, solvable from a few known blocks."
+          "text": "That was BEAST, against TLS 1.0. So use fresh SecureRandom bytes, never a counter.",
+          "tts": "That was beast, against T L S one point oh. So use fresh Secure Random bytes, never a counter."
         }
       ]
     },
     {
-      "id": "shift",
-      "chapter": "steps",
-      "title": "ShiftRows",
+      "id": "padding",
+      "chapter": "attacks",
+      "title": "Padding",
       "beats": [
         {
-          "text": "Step two, ShiftRows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three.",
-          "tts": "Step two, Shift Rows. Row zero stays. Row one rotates left by one byte, row two by two, row three by three."
+          "text": "CBC needs whole blocks, so it pads: PKCS 7 adds n bytes, each of value n.",
+          "tts": "C B C needs whole blocks, so it pads: P K C S seven adds n bytes, each of value n."
         },
         {
-          "text": "Watch the first column: its four bytes land in four different columns.",
-          "hold": 0.5
+          "text": "13 bytes get 03 03 03. 20 bytes get twelve 0c bytes. Exactly 16 bytes get a whole block of 0x10.",
+          "tts": "Thirteen bytes get three bytes of three. Twenty bytes get twelve bytes of twelve. Exactly sixteen bytes get a whole block of sixteens."
+        },
+        {
+          "text": "The receiver checks it: 01, 02 02, 03 03 03 are valid; anything else is bad padding.",
+          "tts": "The receiver checks it: one, two twos, three threes are valid; anything else is bad padding."
         }
       ]
     },
     {
-      "id": "mix",
-      "chapter": "steps",
-      "title": "MixColumns",
+      "id": "oracle",
+      "chapter": "attacks",
+      "title": "Padding oracle",
       "beats": [
         {
-          "text": "Step three, MixColumns, multiplies each column by this fixed matrix. Each row is the one above, shifted right.",
-          "tts": "Step three, Mix Columns, multiplies each column by this fixed matrix. Each row is the one above, shifted right."
+          "text": "A server that answers bad padding differently from bad data is an oracle.",
+          "tts": "A server that answers bad padding differently from bad data is an oracle."
         },
         {
-          "text": "Take the test column db, 13, 53, 45. The first output byte uses the top row: 2, 3, 1, 1.",
-          "tts": "Take the test column D B, one three, five three, four five. The first output byte uses the top row: two, three, one, one."
+          "text": "She sends the target block after a fake previous block, and tries every value of its last byte.",
+          "tts": "She sends the target block after a fake block, and tries every value of its last byte."
         },
         {
-          "text": "2 times db is one xtime: b6, XOR 1b, gives ad. 3 times 13 is 26 XOR 13: 35.",
-          "tts": "Two times D B is one x-time: B six, X OR one B, gives A D. Three times one three is two six X OR one three: three five."
+          "text": "Her 117th try, g = 0x74, gives valid padding, so the server saw 01. D's last byte is 0x74 XOR 01: 0x75.",
+          "tts": "Her hundred and seventeenth try, g equals seven four, gives valid padding, so the server saw one. D's last byte is seven four ex-or one: seven five."
         },
         {
-          "text": "XOR the four together: 8e. The other rows finish the column.",
-          "tts": "X OR the four together: eight E. The other rows finish the column."
+          "text": "XOR the real IV byte, 0x0f, and out comes 0x7a: the letter z.",
+          "tts": "Ex-or the real I V byte, zero F, and out comes seven A: the letter z."
         },
         {
-          "text": "Only times 1, 2 and 3, so it's cheap, yet one changed input byte changes all four outputs.",
-          "tts": "Only times one, two and three, so it's cheap, yet one changed input byte changes all four outputs."
+          "text": "Then she makes the last byte decrypt to 02, and searches the byte before it until the end reads 02 02. That's a 7.",
+          "tts": "Then she makes the last byte decrypt to two, and searches the byte before it until the end reads two two. That's a seven."
+        },
+        {
+          "text": "At most 256 tries per byte, no key. POODLE used this against SSL 3.0. The fix: reject tampered data before decrypting, with a MAC.",
+          "tts": "At most two hundred and fifty-six tries per byte, no key. Poodle used this against S S L three. The fix: reject tampered data before decrypting, with a mack."
         }
       ]
     },
     {
-      "id": "schedule",
-      "chapter": "keys",
-      "title": "The key schedule",
+      "id": "ctr",
+      "chapter": "ctr",
+      "title": "CTR",
       "beats": [
         {
-          "text": "Step four, AddRoundKey, XORs in a 16-byte round key. The key schedule makes them as 4-byte words: 10 rounds need 11 round keys, times 4 words, so 44 for AES-128, up to 60 for AES-256.",
-          "tts": "Step four, Add Round Key, X ORs in a sixteen-byte round key. The key schedule makes them as four-byte words: ten rounds need eleven round keys, times four words, so forty-four for A E S one twenty-eight, up to sixty for two fifty-six."
+          "text": "Counter mode turns a block cipher into a stream cipher, like Lecture 6's. It encrypts a counter block: here, a 12-byte nonce and a 4-byte counter.",
+          "tts": "Counter mode turns a block cipher into a stream cipher, like Lecture 6's. It encrypts a counter block: here, a twelve-byte nonce and a four-byte counter."
         },
         {
-          "text": "The first Nk words are the key itself, with Nk 4, 6 or 8. Each new word is the word Nk back, XOR a word called temp.",
-          "tts": "The first N K words are the key itself, with N K four, six or eight. Each new word is the word N K back, X OR a word called temp."
+          "text": "That makes keystream: XOR it with the data. Decrypting is the same XOR, so CTR never needs D.",
+          "tts": "That makes keystream: ex-or it with the data. Decrypting is the same ex-or, so C T R never needs D."
         },
         {
-          "text": "Usually temp is the previous word, but at every multiple of Nk it gets three extra steps.",
-          "tts": "Usually temp is the previous word, but at every multiple of N K it gets three extra steps."
-        }
-      ]
-    },
-    {
-      "id": "kword",
-      "chapter": "keys",
-      "title": "Building word 4",
-      "beats": [
-        {
-          "text": "Let's build word 4. Start from word 3. RotWord rotates it left by one byte, so 0c moves to the end.",
-          "tts": "Let's build word four. Start from word three. Rot Word rotates it left by one byte, so zero C moves to the end."
+          "text": "No padding, every block in parallel, and block 5000 decrypts on its own.",
+          "tts": "No padding, every block in parallel, and block five thousand decrypts on its own."
         },
         {
-          "text": "SubWord runs each byte through the S-box: d7, ab, 76, fe.",
-          "tts": "Sub Word runs each byte through the S-box: D seven, A B, seven six, F E."
+          "text": "Lecture 6's rules apply: never repeat a nonce, and expect malleability. But unlike a CBC IV, the nonce may be predictable: her data never enters the block cipher.",
+          "tts": "Lecture 6's rules apply: never repeat a nonce, and expect malleability. But unlike a C B C I V, the nonce may be predictable: her data never enters the block cipher."
         },
         {
-          "text": "XOR the round constant 01 into the first byte. The constants double by xtime, up to 80, then 1b.",
-          "tts": "X OR the round constant zero one into the first byte. The constants double by x-time, up to eight zero, then one B."
-        },
-        {
-          "text": "Finally XOR word zero. Word 4 is d6aa74fd, as in the standard.",
-          "tts": "Finally X OR word zero. Word four is D six, A A, seven four, F D, as in the standard.",
-          "hold": 0.5
-        }
-      ]
-    },
-    {
-      "id": "decrypt",
-      "chapter": "dec",
-      "title": "Decryption",
-      "beats": [
-        {
-          "text": "To decrypt, undo each step in reverse, with the round keys from last to first: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns.",
-          "tts": "To decrypt, undo each step in reverse, with the round keys from last to first: inverse Shift Rows, inverse Sub Bytes, Add Round Key, inverse Mix Columns."
-        },
-        {
-          "text": "InvMixColumns uses the constants 0e, 0b, 0d and 09, which cost more than 1, 2 and 3. CTR mode from Lecture 6 never needs any of this.",
-          "tts": "Inverse Mix Columns uses the constants E, B, D and nine, which cost more than one, two and three. C T R mode from Lecture 6 never needs any of this.",
-          "hold": 0.5
+          "text": "AES-CTR or ChaCha20? With AES instructions, AES-CTR is fastest; without them, ChaCha20. One nonce covers 64 gigabytes in AES-CTR, 256 in ChaCha20.",
+          "tts": "A E S C T R or Cha Cha twenty? With A E S instructions, A E S C T R is fastest; without them, Cha Cha twenty. One nonce covers sixty-four gigabytes in A E S C T R, two fifty-six in Cha Cha twenty."
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "dec",
-      "title": "Checking a toy AES",
+      "chapter": "ctr",
+      "title": "Java",
       "beats": [
         {
-          "text": "A toy AES in plain Java is checked against the JDK, using ECB only for one raw test block.",
-          "tts": "A toy A E S in plain Java is checked against the J D K, using E C B only for one raw test block."
+          "text": "In Java: a random key, a fresh SecureRandom IV, and always name the mode: plain AES means ECB.",
+          "tts": "In Java: a random key, a fresh Secure Random I V, and always name the mode: plain A E S means E C B."
         },
         {
-          "text": "Both print 69c4e0d8, the standard's answer. The toy is for learning only.",
-          "tts": "Both print six nine, C four, E zero, D eight, the standard's answer. The toy is for learning only."
+          "text": "For CTR, the IV is the first counter block: a unique nonce, then a zero counter.",
+          "tts": "For C T R, the I V is the first counter block: a unique nonce, then a zero counter."
         }
       ]
     },
@@ -311,12 +274,8 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "One warning: fast software AES reads tables at key-dependent positions, so cache timing can leak key bytes. AES-NI runs rounds in hardware, fast and constant-time, and the JDK uses it.",
-          "tts": "One warning: fast software A E S reads tables at key-dependent positions, so cache timing can leak key bytes. A E S N I runs rounds in hardware, fast and constant-time, and the J D K uses it."
-        },
-        {
-          "text": "You'll meet this in CPU specs, in known-answer tests against FIPS 197, and in code review, where hand-written AES is a red flag.",
-          "tts": "You'll meet this in C P U specs, in known-answer tests against fips one ninety-seven, and in code review, where hand-written A E S is a red flag."
+          "text": "You'll meet this in disk and backup encryption, and in legacy CBC code: plain AES, a fixed IV, no integrity check.",
+          "tts": "You'll meet this in disk and backup encryption, and in legacy C B C code: plain A E S, a fixed I V, no integrity check."
         }
       ]
     },
@@ -326,13 +285,12 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "AES: 10, 12 or 14 rounds of SubBytes, ShiftRows, MixColumns and AddRoundKey, built from xtime and XOR. In real code, it's always Cipher.",
-          "tts": "A E S: ten, twelve or fourteen rounds of Sub Bytes, Shift Rows, Mix Columns and Add Round Key, built from x-time and X OR. In real code, it's always Cipher."
+          "text": "Recap: a block cipher is a keyed table with an inverse. Never ECB; CBC needs an unpredictable IV; CTR, a unique nonce.",
+          "tts": "Recap: a block cipher is a keyed table with an inverse. Never E C B; C B C needs an unpredictable I V; C T R, a unique nonce."
         },
         {
-          "text": "That's AES, from the inside.",
-          "tts": "That's A E S, from the inside.",
-          "hold": 2.5
+          "text": "That's block ciphers and modes.",
+          "hold": 2.6
         }
       ]
     }

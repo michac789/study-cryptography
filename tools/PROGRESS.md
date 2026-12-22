@@ -3,7 +3,7 @@
 Last updated: 2026-12-21. Read this first when continuing work in a new session.
 
 ## Status
-- **28 lectures in 7 parts:** Part 1 = L1–5, Part 2 = L6–10, Part 3 = L11–14, Part 4 = L15–18, Part 5 = L19–22, Part 6 = L23–25, Part 7 = L26–28. **7 tests**, one per part (Test 1 = L1–5, Test 2 = L6–10).
+- **29 lectures in 7 parts:** Part 1 = L1–5, Part 2 = L6–10, Part 3 = L11–15 ("Asymmetric Crypto", renamed from "Public-Key Crypto" to pair with Part 2 "Symmetric Crypto"), Part 4 = L16–19, Part 5 = L20–23, Part 6 = L24–26, Part 7 = L27–29. **7 tests**, one per part (Test 1 = L1–5, Test 2 = L6–10, Test 3 = L11–15).
 - **Polished:** L1–L10 (Parts 1 and 2) and Tests 1–2.
   - Restructured, reworked by agents, given an independent review, and fixed.
   - Each has card diagrams, slower pacing and verified numbers.
@@ -57,7 +57,12 @@ Last updated: 2026-12-21. Read this first when continuing work in a new session.
 
 ## Open ideas, not done yet
 - **Lecture 6 padding oracle:** consider making the "turn the dial until the server says valid, so the last byte must be 0x01, then X = g ⊕ 0x01, then plaintext = X ⊕ the original previous byte" logic as explicit in the card and video as the chat explanation. The user found this step confusing.
-- **Part 3 (L11–14) → 5 lectures (proposed 2026-12-21, awaiting approval):** gap review done. Recommended split (Option A): 11 Key Exchange · 12 RSA · 13 Hybrid Encryption (new: KEM/DEM, HPKE, key formats PEM/PKCS#8, security-level table) · 14 Digital Signatures · 15 Inside Elliptic Curves (all ECDSA/Ed25519 equations, key recovery, invalid curve). Main gaps: square-and-multiply and modular inverse taught where first used, RSA key generation, OAEP in plain words, toy RSA signature, Ed25519 mechanism, authenticated key exchange shown concretely, nonce-reuse equations duplicated L13/L14. Renumber: ~160 refs in L15–28 to remap, parts shift +1.
+- **DONE 2026-12-21 (content touch-ups in progress): reorder Part 2 so Stream Ciphers comes first:** 6 Stream Ciphers → 7 Block Ciphers → 8 Inside AES → 9 Authenticated Encryption → 10 Passwords & KDF. Do it right AFTER the Part 3 agents finish and BEFORE the Part 3 review. Steps:
+  - Swap the folders and numbering of L6–8, remap every reference across the course (incl. Test 2's lecture labels).
+  - In Stream Ciphers: move the AES-CTR comparison out to Block Ciphers' CTR section; teach malleability there first; replace "verify before decrypting (Lecture 6's padding oracle)" with "check a MAC (Lecture 5) before decrypting".
+  - In Block Ciphers: CTR and malleability point back to Stream Ciphers instead of re-explaining.
+  - The new first lecture of Part 2 (Stream Ciphers) must define "symmetric crypto = both sides share one secret key" at first use (today Block Ciphers' first card does). Never call symmetric crypto "private-key" (that's half of an asymmetric key pair).
+- **Part 3 → 5 lectures: lectures DONE 2026-12-21 (8:18–8:45 each); review, Test 3 and later-lecture ref remap in progress.** Renumbered (L13+ → +1, now 29 lectures), video limit raised to 9:00 (validator + build_audio), brief `tools/agent-brief/PART3.md`, 5 agents launched (L11 Key Exchange, L12 RSA, L13 Hybrid Encryption new, L14 Digital Signatures, L15 Inside Elliptic Curves). Still to do after them: independent review, fix-ups, Test 3 (L11–15), remap L16–29 refs that point to hybrid (L12 → 13) or signature topics. Original plan: gap review done. Recommended split (Option A): 11 Key Exchange · 12 RSA · 13 Hybrid Encryption (new: KEM/DEM, HPKE, key formats PEM/PKCS#8, security-level table) · 14 Digital Signatures · 15 Inside Elliptic Curves (all ECDSA/Ed25519 equations, key recovery, invalid curve). Main gaps: square-and-multiply and modular inverse taught where first used, RSA key generation, OAEP in plain words, toy RSA signature, Ed25519 mechanism, authenticated key exchange shown concretely, nonce-reuse equations duplicated L13/L14. Renumber: ~160 refs in L15–28 to remap, parts shift +1.
 - **Parts 4–7 (L15–28):** bring them to the Part 1/2 standard (diagrams, slower pacing, gap review, quiz checks, aligned sections), probably part by part with a plan approved first, as was done for Part 2. Parts 3–7 may also benefit from splitting dense lectures; propose a plan before changing anything.
 - **Tests 3–7:** refresh them after their parts are reworked.
 

@@ -1,0 +1,57 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="20" class="h">y² = x³ + 2x + 2 (mod 17): 18 points, plus O</text>
+  <line class="ln thin dash" x1="40" y1="268" x2="40" y2="44"/>
+  <line class="ln thin dash" x1="96" y1="268" x2="96" y2="44"/>
+  <line class="ln thin dash" x1="152" y1="268" x2="152" y2="44"/>
+  <line class="ln thin dash" x1="208" y1="268" x2="208" y2="44"/>
+  <line class="ln thin dash" x1="264" y1="268" x2="264" y2="44"/>
+  <path class="ln" d="M 40 44 L 40 268 L 264 268"/>
+  <text x="40" y="284" text-anchor="middle" class="s">0</text>
+  <text x="32" y="272" text-anchor="end" class="s">0</text>
+  <text x="96" y="284" text-anchor="middle" class="s">4</text>
+  <text x="32" y="216" text-anchor="end" class="s">4</text>
+  <text x="152" y="284" text-anchor="middle" class="s">8</text>
+  <text x="32" y="160" text-anchor="end" class="s">8</text>
+  <text x="208" y="284" text-anchor="middle" class="s">12</text>
+  <text x="32" y="104" text-anchor="end" class="s">12</text>
+  <text x="264" y="284" text-anchor="middle" class="s">16</text>
+  <text x="32" y="48" text-anchor="end" class="s">16</text>
+  <text x="274" y="272" class="s">x</text><text x="40" y="36" text-anchor="middle" class="s">y</text>
+  <line class="ln acc dash" x1="36" y1="149.0" x2="268" y2="149.0"/>
+  <line class="ln thin" x1="40" y1="184" x2="40" y2="114"/>
+  <line class="ln thin" x1="82" y1="254" x2="82" y2="44"/>
+  <line class="ln thin" x1="110" y1="254" x2="110" y2="44"/>
+  <line class="ln thin" x1="124" y1="226" x2="124" y2="72"/>
+  <line class="ln thin" x1="138" y1="184" x2="138" y2="114"/>
+  <line class="ln thin" x1="166" y1="254" x2="166" y2="44"/>
+  <line class="ln thin" x1="180" y1="184" x2="180" y2="114"/>
+  <line class="ln thin" x1="222" y1="170" x2="222" y2="128"/>
+  <line class="ln thin" x1="264" y1="212" x2="264" y2="86"/>
+  <circle class="g" cx="40" cy="184" r="4"/>
+  <circle class="g" cx="40" cy="114" r="4"/>
+  <circle class="g" cx="82" cy="254" r="4"/>
+  <circle class="g" cx="82" cy="44" r="4"/>
+  <circle class="a" cx="110" cy="254" r="5"/>
+  <circle class="g" cx="110" cy="44" r="4"/>
+  <circle class="g" cx="124" cy="226" r="4"/>
+  <circle class="g" cx="124" cy="72" r="4"/>
+  <circle class="g" cx="138" cy="184" r="4"/>
+  <circle class="g" cx="138" cy="114" r="4"/>
+  <circle class="g" cx="166" cy="254" r="4"/>
+  <circle class="g" cx="166" cy="44" r="4"/>
+  <circle class="g" cx="180" cy="184" r="4"/>
+  <circle class="g" cx="180" cy="114" r="4"/>
+  <circle class="g" cx="222" cy="170" r="4"/>
+  <circle class="g" cx="222" cy="128" r="4"/>
+  <circle class="g" cx="264" cy="212" r="4"/>
+  <circle class="g" cx="264" cy="86" r="4"/>
+  <text x="102" y="246" text-anchor="end" class="s ac">G</text>
+  <text x="330" y="68" class="h">Reading the picture</text>
+  <text x="330" y="92" class="s">every dot is a pair (x, y) with y² ≡ x³ + 2x + 2 (mod 17)</text>
+  <text x="330" y="116" class="s">dots come in mirror pairs about the dashed line y = 8.5:</text>
+  <text x="330" y="140" class="s">(x, y) and (x, 17 − y), e.g. (5, 1) and (5, 16) = −G</text>
+  <text x="330" y="164" class="s">check G: 5³ + 2·5 + 2 = 137 = 8·17 + 1, and 1² = 1</text>
+  <text x="330" y="196" class="h">Counting</text>
+  <text x="330" y="220" class="s">18 dots + the point at infinity O = 19 points</text>
+  <text x="330" y="244" class="s">19 is prime, so every point except O generates them all</text>
+</svg>

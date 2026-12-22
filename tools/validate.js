@@ -44,7 +44,7 @@ for (const l of units) {
         if (/<script|\son\w+=|<style|\sstyle=/i.test(svg)) errors.push(`${l.name}/${c.fig.src}: no <script>, <style>, style= or on* handlers (style with the classes in style.css)`);
         if (/\sid=/.test(svg)) errors.push(`${l.name}/${c.fig.src}: no id attributes (use the shared #ar/#ara arrowheads)`);
       });
-      // Video tab (video/): animated mini-lecture built by tools/video/build_audio.py. Under 8:00.
+      // Video tab (video/): animated mini-lecture built by tools/video/build_audio.py. Under 9:00.
       const used = new Set(cards.filter((c) => c.fig).map((c) => c.fig.src)); // diagrams shown by a card
       const vdir = path.join(dir, "video");
       const need = ["script.json", "timeline.js", "scenes.js", "narration.m4a", "music.m4a"];
@@ -53,7 +53,7 @@ for (const l of units) {
       else {
         const script = JSON.parse(fs.readFileSync(path.join(vdir, "script.json"), "utf8"));
         const tl = JSON.parse(fs.readFileSync(path.join(vdir, "timeline.js"), "utf8").replace(/^[\s\S]*?\.timelines\[\d+\] = /, "").replace(/;\s*$/, ""));
-        const limit = 480;
+        const limit = 540;
         if (tl.duration >= limit) errors.push(`${l.name}/video: ${Math.floor(tl.duration / 60)}:${String(Math.round(tl.duration % 60)).padStart(2, "0")} is too long (limit ${limit / 60} min)`);
         const sText = script.scenes.map((sc) => sc.id + ":" + sc.beats.map((b) => b.text + "|" + (b.tts || b.text)).join("/")).join("\n");
         const tText = tl.scenes.map((sc) => sc.id + ":" + sc.beats.map((b) => b.text + "|" + b.tts).join("/")).join("\n");

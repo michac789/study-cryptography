@@ -1,133 +1,135 @@
 title: Basics 1
 level: basics
-description: Hash-linked blocks, Merkle roots, proof of work, addresses, Keccak versus SHA-3, seed phrases, HD wallets and pseudonymity.
+description: Definitions and one-step applications of PCI DSS data rules, EMV cryptograms, PIN blocks, DUKPT, HSMs, key blocks and tokens.
 questions:
-  - question: Each block header in a blockchain contains the hash of the previous block header. What happens if someone changes a transaction in an old block?
+  - question: Under PCI DSS, which of these may a merchant never keep after a payment has been authorised, even encrypted?
     kind: Definition
     options:
-      - text: Nothing visible, because only the newest block is ever hashed
-        explanation: Every header is hashed, and the next header stores that hash.
-      - text: Its hash changes, breaking the next block's link, so every later block must be rebuilt
+      - text: The PAN, the long card number
+        explanation: The PAN may be stored if it's rendered unreadable (strong encryption with managed keys, truncation, a token or a keyed hash).
+      - text: The cardholder's name
+        explanation: The name may be stored, protected along with the PAN.
+      - text: The card's CVV2 code
         correct: true
-        explanation: The Merkle root changes, the header hash changes, and fixing each broken link changes the next hash, all the way to the newest block. That is the chain's tamper evidence.
-      - text: The transaction is decrypted and its sender is revealed
-        explanation: Block contents aren't encrypted; hash links give integrity, not secrecy.
-      - text: The change is accepted as long as the new transaction carries a valid signature from the sender
-        explanation: A valid signature on the new transaction doesn't repair the broken hash links of the block and its successors.
+        explanation: The CVV2 is sensitive authentication data, which must not be stored after authorisation in any form.
+      - text: The card's expiry date
+        explanation: The expiry date may be stored, protected along with the PAN.
 
-  - question: A block holds 1,024 transactions under one Merkle root. How many sibling hashes does a light client need to check that one transaction is included?
+  - question: What is the ARQC that an EMV chip card produces during a purchase?
+    kind: Definition
+    options:
+      - text: A digital signature over the PAN, made with the cardholder's own private key
+        explanation: The ARQC is symmetric. It's a MAC computed with a secret key the card shares with its issuer.
+      - text: A MAC over the transaction data, under a session key from the card's key
+        correct: true
+        explanation: "The data covers the amount, currency, date, the card's counter and the terminal's unpredictable number. The issuer re-derives the session key, recomputes the MAC and so knows a genuine chip took part."
+      - text: The PIN block, encrypted under the terminal's key
+        explanation: PIN blocks are a separate thing. The ARQC authenticates the card and the transaction.
+      - text: A static code written on the chip when the card is made
+        explanation: A static code could be copied like the magnetic stripe. The ARQC changes every transaction.
+
+  - question: Why is a skimmed EMV chip transaction much less useful to a fraudster than a skimmed magnetic stripe?
+    kind: Why not?
+    options:
+      - text: The chip encrypts the PAN, so the skimmer never sees the actual card number at all
+        explanation: The PAN is readable from many chip cards. The protection comes from the cryptogram, not from hiding the PAN.
+      - text: Chip cards can only be used with a PIN, so stolen chip data is useless without it
+        explanation: Many chip transactions (contactless, signature, online) don't use a PIN at all.
+      - text: The terminal deletes the chip data after each transaction
+        explanation: What the terminal does doesn't matter to a skimmer who copies the data in transit.
+      - text: Each transaction needs a fresh cryptogram from a key that never leaves the chip
+        correct: true
+        explanation: The stripe sends the same data every time and can be cloned. A replayed ARQC fails because the counter and unpredictable number change, and the card key can't be read out.
+
+  - question: In an ISO 9564 format 0 PIN block, which PAN digits go into the PAN field?
+    kind: Definition
+    options:
+      - text: The rightmost 12 digits, excluding the check digit, after four zero digits
+        correct: true
+        explanation: For PAN 43219876543210987 the 12 digits are 987654321098, so the PAN field is 0000987654321098.
+      - text: The first 12 digits, which identify the issuer
+        explanation: Format 0 uses the right end of the PAN, which is more specific to the account.
+      - text: The last 12 digits, including the check digit
+        explanation: The check digit is excluded, because it's computed from the other digits and adds nothing.
+      - text: All of the PAN's digits, hashed down to 8 bytes
+        explanation: Nothing is hashed. The PAN field is just 16 hex digits taken straight from the PAN.
+
+  - question: What is the format 0 PIN field for the 5-digit PIN 90210?
     kind: Calculation
     options:
-      - text: "1,024"
-        explanation: That would be all the leaves. An inclusion proof needs only one sibling per level of the tree.
-      - text: "512"
-        explanation: Half the leaves is still far more than a proof needs.
-      - text: "32"
-        explanation: "That's √1024. A Merkle proof grows with log₂(n), not √n."
-      - text: "10"
+      - text: "`90210FFFFFFFFFFF`"
+        explanation: The field starts with the format digit 0 and the PIN length.
+      - text: "`0590210FFFFFFFFF`"
         correct: true
-        explanation: "log₂(1024) = 10 levels, so 10 sibling hashes (320 bytes with SHA-256); the client rehashes up to the root in the header (Lecture 3)."
+        explanation: Format digit 0, length 5, the five PIN digits, then F fill to 16 hex digits.
+      - text: "`0090210FFFFFFFFF`"
+        explanation: The second digit is the PIN length (5), not another zero.
+      - text: "`0590210000000000`"
+        explanation: The fill digit in format 0 is F, not 0.
 
-  - question: In proof of work, what is a miner searching for?
+  - question: In DUKPT, what does a payment terminal receive when its keys are injected?
     kind: Definition
     options:
-      - text: A nonce that makes the hash of the block header fall below the target
+      - text: The base derivation key (BDK), so it can derive keys on its own
+        explanation: The BDK never leaves the host's HSM. A terminal holding it would expose every terminal's keys.
+      - text: One fixed key it uses for every transaction until it's replaced
+        explanation: That's the static-key design DUKPT replaces. A stolen terminal would reveal every past transaction.
+      - text: The issuer's master key
+        explanation: Issuer master keys are for cards (EMV) and stay in the issuer's HSM.
+      - text: A list of one-time keys, one per future transaction, generated by the host
+        explanation: The terminal derives its keys itself, by one-way steps, from a single injected initial key.
+      - text: An initial key derived from the BDK and its serial number
         correct: true
-        explanation: The only known method is to try nonces one by one; checking a found nonce takes a single hash.
-      - text: The private key of the previous block's miner
-        explanation: Mining doesn't touch anyone's keys; it's a hash puzzle.
-      - text: Two transactions with the same SHA-256 hash
-        explanation: That would be a collision search; mining is a search for a small hash value.
-      - text: The shortest possible block, so it spreads through the network fastest
-        explanation: Block size isn't the puzzle; the header hash must be below the target.
+        explanation: From that key the terminal derives a new key per transaction and erases used ones; the host re-derives each from the BDK and the key serial number.
 
-  - question: A toy chain requires the SHA-256 of the header to start with 20 zero bits. About how many hashes does mining one block take, on average?
-    kind: Calculation
-    options:
-      - text: "20"
-        explanation: Each extra zero bit halves the chance of success, so the cost grows exponentially, not linearly.
-      - text: About 400, which is 20 squared
-        explanation: The cost is 2 to the number of bits, not the number squared.
-      - text: About 1 million (2^20)
-        correct: true
-        explanation: "Each try succeeds with probability 2^−20, so the expected number of tries is 2^20 ≈ 1,048,576. In general it's 2^256 / target."
-      - text: About 2^236, the size of the target
-        explanation: "2^236 is the target itself (2^256 / 2^20). The expected work is 2^256 divided by the target."
-
-  - question: What does proof of stake replace the mining work with?
+  - question: What does "PIN translation" in a payment HSM mean?
     kind: Definition
     options:
-      - text: A faster hash function, so that blocks become cheaper and quicker to mine
-        explanation: Proof of stake doesn't make mining cheaper; it removes the hash puzzle altogether.
-      - text: Validators who stake coins, sign blocks, and lose stake for cheating
+      - text: Decrypting a PIN block and re-encrypting it under another key, inside the HSM
         correct: true
-        explanation: Security rests on value at stake rather than on electricity spent. Ethereum moved to proof of stake in 2022.
-      - text: A central server that decides the order of blocks
-        explanation: That's an ordinary database. Proof of stake still spreads the decision across many validators.
-      - text: Encryption of every block, so nobody can change it
-        explanation: Neither proof of work nor proof of stake encrypts blocks.
+        explanation: Each hop (terminal, acquirer, network, issuer) uses its own key, and the clear PIN never leaves the HSM.
+      - text: Converting the PIN from decimal digits to hex for storage in a database
+        explanation: PINs and PIN blocks must never be stored after authorisation.
+      - text: Translating a PIN block from format 0 to a plain PIN so the issuer can compare it
+        explanation: The issuer's HSM verifies the PIN internally and only answers yes or no.
+      - text: Replacing the PIN with a token that the merchant can keep
+        explanation: That describes tokenisation of the PAN, not PIN handling.
 
-  - question: How is a classic Bitcoin address derived from a public key?
+  - question: What does the MAC in a TR-31 key block protect?
     kind: Definition
     options:
-      - text: The public key encrypted with AES under the owner's wallet password
-        explanation: Addresses are public and hash-based; nothing is encrypted.
-      - text: The last 20 bytes of the Keccak-256 hash of the public key
-        explanation: That is Ethereum's rule.
-      - text: The SHA-256 of the private key
-        explanation: An address must never be computed from (or reveal anything about) the private key.
-      - text: RIPEMD-160 of SHA-256 of the public key, encoded with a checksum
+      - text: Only the key's check value, so custodians can confirm it loaded
+        explanation: The check value is separate. The key block's MAC covers the header and the encrypted key.
+      - text: The PIN blocks the key will later encrypt
+        explanation: The key block protects the key itself while it's stored or exchanged.
+      - text: Nothing; the MAC is only a checksum against transmission errors
+        explanation: It's keyed, so an attacker can't recompute it after a change.
+      - text: The header, including key usage, and the encrypted key
         correct: true
-        explanation: "This 20-byte \"hash160\" is then written in Base58Check (`1…`) or, for newer addresses, Bech32 (`bc1…`)."
+        explanation: Binding the header stops a key from being imported as a different type, such as a PIN key used as a data-decryption key.
 
-  - question: "True or false: Ethereum's Keccak-256 and NIST's SHA3-256 give the same digest, so `MessageDigest.getInstance(\"SHA3-256\")` can compute Ethereum addresses."
-    kind: True / False
-    options:
-      - text: True, because SHA-3 is the standardised name for Keccak
-        explanation: SHA-3 is based on Keccak, but the final standard changed the padding.
-      - text: False, because FIPS 202 changed Keccak's padding, so the digests differ
-        correct: true
-        explanation: "For the empty input, SHA3-256 starts `a7ffc6f8…` and Keccak-256 starts `c5d24601…`. JDK 21 has no Keccak-256; Bouncy Castle's `KeccakDigest(256)` does."
-      - text: True, because both have a 256-bit output
-        explanation: Equal output length says nothing about equal outputs.
-      - text: False, because Keccak-256 is a Merkle–Damgård hash like SHA-256
-        explanation: Keccak is a sponge, like SHA-3. The difference is the padding, not the structure.
-
-  - question: How does BIP39 turn a 12-word seed phrase into the 64-byte wallet seed?
-    kind: Definition
-    options:
-      - text: A single SHA-256 over the words, joined with single spaces into one string
-        explanation: A single fast hash isn't what BIP39 specifies, and it would give only 32 bytes.
-      - text: AES-encrypts the words with the passphrase
-        explanation: Nothing is encrypted. The words are the input of a key-derivation function.
-      - text: PBKDF2-HMAC-SHA512, salt "mnemonic" + passphrase, 2048 iterations
-        correct: true
-        explanation: "In Java: `SecretKeyFactory.getInstance(\"PBKDF2WithHmacSHA512\")` with `new PBEKeySpec(words, salt, 2048, 512)` (Lecture 10)."
-      - text: Argon2id with 19 MiB of memory
-        explanation: Argon2id is a good password hash (Lecture 10), but BIP39 predates it and uses PBKDF2.
-
-  - question: In BIP32, what can a server do with only an extended public key (xpub)?
+  - question: A key is loaded into an HSM as three components, combined by XOR, each held by a different custodian. What does this give?
     kind: Application
     options:
-      - text: Derive new receiving addresses without holding any private key
+      - text: Three times the key length, so 3DES becomes as strong as AES-256
+        explanation: XOR of three components gives a key of the same length as each component.
+      - text: Faster encryption, because the HSM can use the components in parallel
+        explanation: The components are combined once, at load time, into a single key.
+      - text: "Split knowledge and dual control: no custodian knows or loads the key"
         correct: true
-        explanation: That's why shops and exchanges keep an xpub on their web servers and keep the signing keys elsewhere.
-      - text: Sign transactions that spend the wallet's coins
-        explanation: Signing needs a private key; an xpub has none.
-      - text: Recover the seed phrase, and with it every key in the wallet
-        explanation: The seed can't be computed from public keys.
-      - text: Derive the hardened child keys at every level of the tree
-        explanation: Hardened children need the parent private key by design.
+        explanation: Like a one-time pad, any component without the others reveals nothing about the key.
+      - text: Forward secrecy, because each component is deleted after one transaction
+        explanation: Components are about how the key is entered and held, not about per-transaction keys.
 
-  - question: "True or false: Bitcoin transactions are anonymous, because addresses don't contain names."
-    kind: True / False
+  - question: How does a network token differ from a vault token?
+    kind: Definition
     options:
-      - text: True, because addresses are hashes, and hashes can't be reversed
-        explanation: Hashing hides the public key, not the history. Every payment to and from the address is public.
-      - text: "False: transactions are public and addresses are only pseudonymous"
+      - text: A network token is the PAN encrypted with AES; a vault token is the PAN hashed
+        explanation: Both are surrogate values, not encryptions or hashes of the PAN.
+      - text: The card network issues it, and it works across the payment chain, tied to one merchant or device
         correct: true
-        explanation: A blockchain gives tamper evidence, not privacy. One address linked to a person (say, through an exchange) exposes its whole history.
-      - text: True, because transactions are encrypted with the receiver's public key
-        explanation: Transactions are signed, not encrypted; anyone can read amounts and addresses.
-      - text: False, because each address contains the owner's IP address
-        explanation: Addresses don't contain IP addresses; the problem is that the transaction graph is public.
+        explanation: It's used with a per-transaction cryptogram. A vault token only means something to the provider or service that keeps the mapping.
+      - text: A vault token can be used at any merchant; a network token only at one bank
+        explanation: It's the other way round. A vault token is only useful with its own provider.
+      - text: There's no difference; both names describe the same EMVCo specification
+        explanation: Vault tokens are a provider's or merchant's own scheme; network tokens are issued by the card networks.

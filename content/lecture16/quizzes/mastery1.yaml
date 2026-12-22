@@ -1,147 +1,184 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about SSH in real systems, with Java code reviews of a fingerprint helper and a deploy job, host-key warnings, agent forwarding on a compromised bastion, why public-key login resists a man in the middle, SSH certificates, key sizes and legacy ssh-rsa, plus 2 open-ended questions.
+description: Reasoning about certificates, chains and TLS in real systems, with Java code reviews of trust managers, host-name checks and mTLS servers, incident and pinning scenarios, the TLS 1.3 handshake under attack, plus 2 open-ended questions.
 questions:
   - question: |
-      A setup tool shows users a host key's fingerprint so they can compare it with the one on the server's console. The values never match. What is wrong?
+      Staging servers use certificates from the company's private CA, and the handshake kept failing, so a developer wrote this. What should the review say?
 
       ```java
-      static String fingerprint(String pubLine) throws Exception {
-          String[] parts = pubLine.trim().split(" ");
-          byte[] hash = MessageDigest.getInstance("SHA-256")
-                  .digest(parts[1].getBytes(StandardCharsets.UTF_8));
-          return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(hash);
+      static HttpClient client(boolean staging) throws Exception {
+          SSLContext ctx = SSLContext.getInstance("TLSv1.3");
+          if (staging) {
+              ctx.init(null, new TrustManager[] { new X509TrustManager() {
+                  public void checkClientTrusted(X509Certificate[] c, String a) {}
+                  public void checkServerTrusted(X509Certificate[] c, String a) {}
+                  public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+              }}, null);
+          } else {
+              ctx.init(null, null, null);
+          }
+          return HttpClient.newBuilder().sslContext(ctx).build();
       }
       ```
     kind: Code review
     options:
-      - text: "`withoutPadding()` is wrong; OpenSSH keeps the trailing `=`"
-        explanation: OpenSSH writes the fingerprint without padding, so this part is right.
-      - text: The hash must be SHA-1, because OpenSSH fingerprints use SHA-1
-        explanation: The `SHA256:` format is SHA-256; the older format was MD5 in hex, not SHA-1.
-      - text: It hashes the Base64 text, not the decoded key blob
+      - text: The production branch is wrong, because `init(null, null, null)` disables certificate checks
+        explanation: Passing null uses the JDK's default trust managers, which validate against `cacerts`. The production branch is fine.
+      - text: Replace the trust-all manager with a trust store holding the private CA's root
         correct: true
-        explanation: The fingerprint is SHA-256 over the blob's bytes. Hashing the ASCII characters of its Base64 encoding gives a different, meaningless value.
-      - text: The comment field (`parts[2]`) must be included in the hash
-        explanation: The comment is free text that anyone can change; it isn't part of the key and isn't hashed.
+        explanation: Empty check methods accept any certificate, so anyone on the staging network can intercept staging traffic and credentials, and a flag like this tends to end up on in production. Import the root with keytool and load it with a TrustManagerFactory.
+      - text: It's acceptable, because staging data isn't sensitive and the flag is off in production
+        explanation: Staging often holds real credentials and tokens, and a config flag can be flipped by mistake. The fix is small, so there's no reason to accept the risk.
+      - text: Use `SSLContext.getInstance("TLS")` instead, so the staging handshake can fall back to an older version
+        explanation: The protocol version isn't the issue; the handshake failed because the private CA wasn't trusted.
 
   - question: |
-      A deploy job restarts the app on each server with this. What should the review say?
+      This sends payment requests to a partner. The partner's certificate chains to a public root. What is the bug?
 
       ```java
-      ProcessBuilder pb = new ProcessBuilder("ssh",
-              "-o", "StrictHostKeyChecking=no",
-              "-o", "UserKnownHostsFile=/dev/null",
-              "-i", "/run/secrets/deploy_key",
-              "deploy@" + host, "systemctl restart app");
-      int exit = pb.inheritIO().start().waitFor();
+      SSLContext ctx = SSLContext.getInstance("TLSv1.3");
+      ctx.init(null, null, null);                       // default JDK trust store
+      SSLSocket s = (SSLSocket) ctx.getSocketFactory().createSocket("ledger.partner.com", 443);
+      s.startHandshake();                               // throws if the chain isn't trusted
+      OutputStream out = s.getOutputStream();
+      out.write(paymentRequest);
       ```
     kind: Code review
     options:
-      - text: The two options switch off server authentication; ship a pinned `known_hosts` file for the fleet and use `StrictHostKeyChecking=yes`
+      - text: The chain isn't validated, because `init(null, null, null)` installs no trust manager
+        explanation: Null means "use the defaults", and the default trust manager does validate the chain against `cacerts`.
+      - text: "`createSocket` must be given an IP address, so the certificate can be matched"
+        explanation: A name is what the certificate should be matched against; the problem is that nothing matches it.
+      - text: The code must call `checkValidity()` on the certificate, because the handshake ignores expiry dates
+        explanation: The default trust manager already checks the validity window during path validation.
+      - text: "A raw `SSLSocket` checks no host name: any trusted certificate for any domain passes"
         correct: true
-        explanation: With any host key accepted and nothing remembered, a man in the middle on the CI network is never noticed. Public-key login still doesn't hand over the private key, but the job happily talks to whoever answers, and anything it sends (artifacts, secrets) goes to them.
-      - text: It's fine, because the deploy key's signature is bound to the session ID, so a man in the middle learns nothing
-        explanation: The binding stops the attacker from replaying the login to the real server, but the job still runs its session with the attacker, who sees and controls everything in it.
-      - text: The private key must be passed on the command line instead of with `-i`
-        explanation: Private keys don't belong on a command line, where other processes can read them; `-i` with a file is the normal way.
-      - text: Replace the host name with an IP address so the server can't be spoofed
-        explanation: IP addresses can be spoofed or redirected too; only checking the host key authenticates the server.
+        explanation: Mallory can get a valid certificate for her own domain from a public CA and sit in the middle. Set `setEndpointIdentificationAlgorithm("HTTPS")` on the socket's SSLParameters before the handshake, or use HttpClient, which checks names by default.
 
-  - question: "Your terminal shows `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` for a database server. The admins say nobody rebuilt or re-keyed it. What should you do?"
+  - question: "After a server move, browsers load `https://api.example.com` fine, but every Java client fails with `PKIX path building failed: unable to find valid certification path to requested target`. The certificate comes from a well-known public CA and hasn't expired. What is the most likely cause?"
     kind: Application
     options:
-      - text: Run `ssh-keygen -R db1` and connect again, since the warning is usually harmless
-        explanation: Removing the old key and accepting the new one is exactly what a man in the middle needs you to do.
-      - text: Connect with `StrictHostKeyChecking=no` once to see whether the login still works
-        explanation: A working login proves nothing; an attacker can relay it. And if you use a password, you've just handed it over.
-      - text: Connect anyway, since public-key login means an attacker learns nothing
-        explanation: "The attacker can't reuse your signature, but your session is now with them: everything you type and read passes through them."
-      - text: Don't connect; check the new fingerprint out of band first
+      - text: The new server sends only its leaf certificate, without the intermediate
         correct: true
-        explanation: If nothing on the server changed, a different host key means someone else is answering. Only after an out-of-band check confirms the new fingerprint should you replace the `known_hosts` line.
+        explanation: Some browsers fill in a missing intermediate from a cache or by fetching it; Java by default doesn't, so it can't build a path to a root. Configure the server with the full chain (leaf + intermediates).
+      - text: Java's trust store doesn't contain any public roots, so it must be loaded with a trust-all manager
+        explanation: The JDK ships `cacerts` with the common public roots. A trust-all manager would remove all protection.
+      - text: The certificate's SAN lists the wrong name
+        explanation: A wrong name gives a different error ("No subject alternative DNS name matching … found"), and browsers would fail too.
+      - text: Java clients need OCSP stapling, and the new server doesn't staple
+        explanation: Missing stapling doesn't make path building fail; Java builds the path from signatures, not from revocation answers.
 
-  - question: An engineer uses `ssh -A bastion` and then hops to production servers from there. An attacker has root on the bastion. While the engineer is logged in, what can the attacker do?
+  - question: "A certificate's SAN lists only `*.example.com`. Which host names does it cover?"
     kind: Application
     options:
-      - text: Read the engineer's private key from the agent socket and use it forever
-        explanation: The agent never hands out private keys, only signatures. The attacker's power ends when the engineer disconnects.
-      - text: Have the agent sign logins as the engineer to other servers
+      - text: "`example.com`, `api.example.com` and `a.b.example.com`"
+        explanation: A wildcard doesn't cover the bare domain, and it matches only a single label.
+      - text: Every host name in the world that ends in `.com`
+        explanation: The wildcard is limited to labels directly under `example.com`.
+      - text: "`api.example.com` and `www.example.com`, but not `example.com` or `a.b.example.com`"
         correct: true
-        explanation: Anyone with root can use the forwarded `SSH_AUTH_SOCK`. `ssh -J bastion prod1` (ProxyJump) avoids this, since nothing is forwarded to the bastion.
-      - text: Nothing, because agent forwarding is encrypted end to end
-        explanation: The channel to the bastion is encrypted, but on the bastion the socket is available to root.
-      - text: Decrypt every past session the engineer had with the production servers
-        explanation: Each session used ephemeral key exchange (Lecture 11), so past sessions stay secret; the risk is new logins made in the engineer's name.
+        explanation: The `*` stands for exactly one left-most label. The bare domain and deeper names need their own SAN entries.
+      - text: Only the literal name `*.example.com`, so no real host matches it
+        explanation: Clients treat a left-most `*` as a wildcard for one label.
 
-  - question: Mallory has fooled Alice into accepting Mallory's host key for `git.example.com` and sits in the middle. Alice logs in with an Ed25519 key. Why can't Mallory use Alice's login to authenticate to the real server as Alice?
+  - question: An attacker copied your API server's private key from a leaked backup. The certificate still has two months of validity. What is the right response?
+    kind: Application
+    options:
+      - text: Nothing urgent; TLS 1.3 has forward secrecy, so the key is useless to the attacker
+        explanation: Forward secrecy protects past sessions, but with the key the attacker can impersonate your server in new ones until the certificate dies.
+      - text: Renew the certificate with the same key pair, so the new not-after date replaces the old one
+        explanation: The old certificate stays valid, and the new one certifies the same stolen key.
+      - text: Rotate the CA's root certificate, so all old certificates stop working
+        explanation: You don't control a public CA's root, and the problem is your key, not the CA's.
+      - text: Enable OCSP stapling; stapled answers prove the key wasn't stolen
+        explanation: Stapling only delivers revocation status. It can't know about a leak until the certificate is revoked.
+      - text: Generate a new key pair, get a new certificate, deploy it, then revoke the old one
+        correct: true
+        explanation: Revocation tells clients that check to reject the old certificate. Many clients soft-fail, so short lifetimes limit how long the stolen key stays useful; watching CT logs also shows any certificate issued for your names.
+
+  - question: In a TLS 1.3 handshake, Mallory replaces the server's key share with her own and forwards the server's real Certificate. She doesn't have the server's private key. What happens?
     kind: Integrative
     options:
-      - text: Alice's signature covers the session ID, which differs on Mallory's other connection
+      - text: The handshake succeeds, and Mallory reads the traffic, because the certificate is genuine
+        explanation: A genuine certificate isn't enough. The server must also prove it took part in this exact handshake.
+      - text: The client rejects CertificateVerify, since the signature doesn't match its handshake
         correct: true
-        explanation: The session ID is the exchange hash, which depends on each connection's ephemeral keys. Mallory can't make the two sessions match, and she can't sign for Alice without Alice's private key.
-      - text: Ed25519 signatures can't be copied, because they are encrypted with the server's host key
-        explanation: Signatures aren't encrypted with the host key; the protection comes from what is signed.
-      - text: The real server checks Alice's IP address
-        explanation: SSH servers don't authenticate users by IP address by default, and Mallory's connection could come from anywhere.
-      - text: Mallory could, if she waits until the connection re-keys
-        explanation: Re-keying doesn't change the session ID, and it wouldn't make Alice's signature valid for a different session.
+        explanation: The server signs a hash of the transcript, key shares included. Mallory can't sign with the server's key, and the server's real signature covers the server's key share, not hers. This is the authentication that unauthenticated Diffie–Hellman lacked (Lecture 11).
+      - text: The AEAD decryption of ServerHello fails, because ServerHello is encrypted
+        explanation: ServerHello is sent in the clear; only the messages after it are encrypted.
+      - text: The certificate's OCSP status shows it was revoked
+        explanation: Nothing was revoked; the certificate is genuine. The defence is in the handshake itself.
 
-  - question: "True or false: like X.509, OpenSSH certificates are validated through a chain of intermediate CAs up to a root, and revoked mainly through OCSP."
-    kind: True / False
-    options:
-      - text: True, because OpenSSH reuses the X.509 format and its path validation
-        explanation: OpenSSH certificates are their own, simpler format, not X.509.
-      - text: True, because every certificate system needs intermediate CAs to keep the root offline
-        explanation: That's a design choice of the web PKI; SSH certificates have a single level.
-      - text: False, because there are no chains, and revocation relies on short lifetimes and `RevokedKeys`
-        correct: true
-        explanation: A server trusts the CA key in `TrustedUserCAKeys`; clients trust host CAs with `@cert-authority`. Lifetimes of hours are common, and `RevokedKeys` blocks specific keys.
-      - text: False, because SSH certificates can't be revoked at all
-        explanation: OpenSSH supports revocation with `RevokedKeys` (a key list or a compact revocation list).
-
-  - question: "An Ed25519 public-key blob is: a 4-byte length, the 11-byte string `ssh-ed25519`, a 4-byte length, and the 32-byte key. How long is the blob, and how many characters follow `SHA256:` in its fingerprint?"
-    kind: Calculation
-    options:
-      - text: 32 bytes, and 64 characters
-        explanation: The blob includes the length prefixes and the type name; and 64 characters would be SHA-256 in hex, not Base64.
-      - text: 51 bytes, and 44 characters
-        explanation: The blob size is right, but 44 is the length of padded Base64 for 32 bytes; OpenSSH drops the `=`.
-      - text: 47 bytes, and 43 characters
-        explanation: 4 + 11 + 4 + 32 is 51, not 47.
-      - text: 51 bytes, and 43 characters
-        correct: true
-        explanation: 4 + 11 + 4 + 32 = 51 bytes. The SHA-256 hash is 32 bytes whatever the input, and 32 bytes in unpadded Base64 is ⌈32 × 8 / 6⌉ = 43 characters.
-
-  - question: "A new laptop can't connect to an old appliance: `no matching host key type found. Their offer: ssh-rsa`. What is the best fix?"
+  - question: A mobile banking app pins the SHA-256 hash of the server's whole leaf certificate. Operations switches to automated renewal every 60 days, with a new key pair each time. What happens, and what should the app have done?
     kind: Application
     options:
-      - text: Add `HostKeyAlgorithms +ssh-rsa` to the global client config so every connection accepts it
-        explanation: That re-enables SHA-1 signatures for every host. If you need a stopgap, limit it to this one host, and plan the upgrade.
-      - text: Upgrade the appliance to `rsa-sha2-256` or Ed25519; until then allow `ssh-rsa` for that host only
+      - text: Nothing breaks, because a renewed certificate for the same name always has the same hash
+        explanation: A new certificate (with new dates, serial and key) has a completely different hash.
+      - text: Only users on old Android versions break; pinning doesn't work on newer phones
+        explanation: The pin check is in the app's own code, so every installed version with the old pin fails.
+      - text: The app should drop TLS and sign each response instead
+        explanation: Signing responses doesn't replace TLS confidentiality, and the app would still have to pin the signing key.
+      - text: "Every app fails after renewal; pin public-key hashes, ship a backup pin, plan rotation"
         correct: true
-        explanation: The RSA key itself is fine; the problem is the SHA-1 signature algorithm (RFC 8332 added the SHA-2 ones). Keep any exception as narrow and short-lived as possible.
-      - text: Generate a new RSA key on the laptop, because the laptop's key is too old
-        explanation: The error is about the server's host key algorithm, not the client's user key.
-      - text: Switch the key exchange to `diffie-hellman-group1-sha1`
-        explanation: The key exchange isn't what failed, and that group is weak and disabled for good reason.
+        explanation: Pinning the public key (SPKI) survives renewals that keep the key; a backup key held offline lets you rotate without locking users out. Many teams instead rely on default validation, CT monitoring and short lifetimes.
 
-  - question: Your team is moving 400 servers from "everyone's public key in every `authorized_keys` file, plus trust on first use for host keys" to SSH certificates. Describe the design. Cover the CA keys, what user and host certificates contain and how long they live, how servers and clients are configured to trust them, how someone loses access, and what changes for the "host key changed" warning.
-    kind: Open-ended
-    answer: "Create two CA key pairs, one for users and one for hosts, kept offline or in a signing service with tight access and an audit log; never on the servers themselves. User certificates: after the user signs in to the signing service (with single sign-on and a second factor), it signs the user's public key with `ssh-keygen -s user_ca -I alice@example.com -n alice -V +8h`, so the certificate holds the key, a key ID for the logs, principals (the login names allowed) and a validity window of hours, optionally with options such as source-address or force-command. Servers trust them with one line, `TrustedUserCAKeys /etc/ssh/user_ca.pub`, and can map principals per role with `AuthorizedPrincipalsFile`; `authorized_keys` files can then be emptied. Host certificates: each server's host key is signed with `-h` by the host CA, with the host names as principals and a longer validity (weeks or months) renewed automatically; clients get one `@cert-authority *.example.com ssh-ed25519 AAAA…` line in `known_hosts` instead of per-host TOFU. Removing access: stop issuing certificates for that person, and their existing one expires within hours; for an urgent case, push the key or certificate into `RevokedKeys` on the servers. There's no chain, so protect and plan rotation of the CA keys themselves (trust old and new CA keys during the switch). The host-key warning: a rebuilt server gets a new host key with a new certificate from the same CA, so clients accept it silently; a key without a valid certificate from the CA is now a real alarm instead of something people learn to click through."
-    points:
-      - Separate user and host CA keys, kept offline or in a controlled signing service
-      - "User certificates: key ID, principals, validity of hours, issued after strong sign-in"
-      - "Trust configuration: `TrustedUserCAKeys` on servers; `@cert-authority` in clients' `known_hosts`"
-      - Access removal by expiry, plus `RevokedKeys` for urgent cases; CA key rotation planned
-      - Rebuilt hosts with new certified keys no longer cause warnings, so a remaining warning is meaningful
+  - question: |
+      An internal admin API should only accept calls from services with certificates from the company's private CA. The `SSLContext` trusts that CA. What's wrong?
 
-  - question: Explain to a new teammate what happens, cryptographically, between typing `ssh deploy@app1` and getting a shell, assuming an Ed25519 user key and `curve25519-sha256`. Cover algorithm negotiation, the key exchange and what the server signs, how the client decides to trust the server, how the user is authenticated, and what protects the data afterwards.
+      ```java
+      SSLServerSocket server = (SSLServerSocket) ctx.getServerSocketFactory().createServerSocket(8443);
+      server.setWantClientAuth(true);
+      while (true) {
+          SSLSocket s = (SSLSocket) server.accept();
+          s.startHandshake();
+          handleAsTrustedService(s);    // internal admin API
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "`setWantClientAuth` lets clients without a certificate connect; mTLS needs `setNeedClientAuth(true)`"
+        correct: true
+        explanation: With "want", a client that sends no certificate still completes the handshake, and the code treats it as trusted. Require the certificate, then check which service it names (for example via `getSession().getPeerPrincipal()`) before allowing admin calls.
+      - text: The server needs a trust-all manager, so services from other CAs can also connect
+        explanation: That's the opposite of the goal. Only the private CA should be trusted.
+      - text: "`startHandshake()` must not be called on the server side"
+        explanation: Calling it is fine; it simply runs the handshake before the first read.
+      - text: Port 8443 can't be used for TLS; it must be 443
+        explanation: TLS works on any port.
+
+  - question: Your team runs about 30 internal Java services that call each other over HTTP. Design service-to-service authentication with mutual TLS. Cover the certificates and who issues them, what each server and client must check, how keys and certificates are rotated, and what you would watch out for in code review.
     kind: Open-ended
-    answer: "After TCP connects, both sides send version strings and a KEXINIT list of supported algorithms; for each category (key exchange, host key, cipher, MAC) the client's first choice that the server also supports is picked, here curve25519-sha256. The client sends an ephemeral X25519 public key; the server replies with its host public key, its own ephemeral X25519 key and a signature, made with its host private key, over the exchange hash H. H is a SHA-256 hash over both version strings, both KEXINIT lists, the host key, both ephemeral keys and the shared secret, so it pins down this exact negotiation. Both sides compute the same X25519 shared secret (Lecture 11); the first H becomes the session ID, and the per-direction encryption and integrity keys are hashed from the shared secret, H and the session ID. The client verifies the signature with the host key and then checks the host key itself: it must match the entry in `known_hosts` (or a host certificate from a trusted CA); on a first connect it shows the SHA-256 fingerprint and asks (trust on first use), and on a mismatch it stops with the host-key-changed warning. Then NEWKEYS switches on encryption. User authentication runs inside: the client (or ssh-agent) signs data that includes the session ID, the user name `deploy` and the Ed25519 public key; the server finds that key in `deploy`'s `authorized_keys` and verifies the signature. Because the session ID is in it, the signature can't be replayed on another connection. Afterwards every packet is protected with an AEAD such as chacha20-poly1305@openssh.com or AES-GCM, the connection layer opens a session channel for the shell, and the connection re-keys after enough data. Because the key exchange was ephemeral, a later theft of the host key or the user key doesn't decrypt recorded sessions."
+    answer: "Run a private CA (often part of a service mesh or a certificate manager): its root goes into every service's trust store (not the public cacerts), and it issues each service a short-lived leaf certificate (days to weeks) naming that service in the SAN, with clientAuth and serverAuth usage, CA: false. Each service generates its own key pair; the private key never leaves the service. Servers use TLS 1.3 with setNeedClientAuth(true) (not want), validate the client's chain to the private root, and then authorize by identity: read the peer certificate's name and allow only the services that may call this endpoint. Clients validate the server's chain to the same root and keep host-name verification on (HttpClient does it by default; raw sockets need setEndpointIdentificationAlgorithm(\"HTTPS\")); in Java they load their certificate and key with KeyManagerFactory and the root with TrustManagerFactory into an SSLContext. Rotation is automatic and well before not-after, with alerts on expiry dates, so no one renews by hand; rotating the root needs a period where both old and new roots are trusted. Protect the CA's key (offline root, intermediate for issuing). In review, reject trust-all TrustManagers, host-name verifiers returning true, setWantClientAuth used as if it required certificates, TLSv1/TLSv1.1, and keys or keystore passwords committed to the repository."
     points:
-      - KEXINIT negotiation, with the client's preference order deciding
-      - Ephemeral X25519 exchange; the server signs the exchange hash H with its host key; H becomes the session ID and feeds key derivation
-      - Host key checked against `known_hosts` (TOFU on first connect, a warning on change) or a host certificate
-      - User signs data including the session ID; the server verifies with `authorized_keys`; no secret is sent
-      - AEAD-protected packets, channels and re-keying afterwards, with forward secrecy from the ephemeral exchange
+      - A private CA whose root is in every service's trust store; short-lived leaf certificates naming each service in the SAN
+      - Server requires client certificates (setNeedClientAuth) and authorizes by the certificate's service name
+      - Client validates the server's chain and keeps host-name verification on; KeyManagerFactory + TrustManagerFactory into a TLS 1.3 SSLContext
+      - Automated rotation well before not-after, with expiry alerts; plan root rotation with an overlap
+      - "Review for trust-all managers, disabled host-name checks, want vs need client auth, old protocols and leaked keys"
+
+  - question: |
+      A partner's server uses a certificate from the partner's private CA. A developer "fixed" the failing handshake like this. List every problem you can find, explain why each one matters, and say how you'd fix it.
+
+      ```java
+      static HttpClient partnerClient() throws Exception {
+          System.setProperty("jdk.internal.httpclient.disableHostnameVerification", "true");
+          TrustManager[] trustAll = { new X509TrustManager() {
+              public void checkClientTrusted(X509Certificate[] c, String a) {}
+              public void checkServerTrusted(X509Certificate[] c, String a) {}
+              public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+          }};
+          SSLContext ctx = SSLContext.getInstance("TLS");
+          ctx.init(null, trustAll, null);
+          return HttpClient.newBuilder()
+              .sslContext(ctx)
+              .sslParameters(new SSLParameters(null, new String[] {"TLSv1", "TLSv1.3"}))
+              .build();
+      }
+      ```
+    kind: Open-ended
+    answer: "(1) The trust-all X509TrustManager has empty check methods, so any certificate is accepted, even a self-signed one made by an attacker; anyone on the network path can run a man-in-the-middle and read or change every request, including credentials. Fix: get the partner's CA root, import it with keytool -importcert into a dedicated truststore.p12, load it with KeyStore and TrustManagerFactory, and init the SSLContext with those trust managers. (2) The system property turns off host-name verification for every HttpClient in the JVM, not just this one, so any certificate that passes the chain check is accepted for any host, and other code in the process silently loses the check too. Fix: remove it; if the name doesn't match, the partner must put the right name in the certificate's SAN. (3) The protocol list allows TLSv1, an obsolete version (JDK 21 disables it by default, but the code asks for it). Fix: use SSLContext.getInstance(\"TLSv1.3\") and allow only TLSv1.3 (or TLSv1.2 and TLSv1.3 if the partner requires it). (4) More broadly: the encryption still works, which hides the problem, because encryption without authentication only stops eavesdroppers (Lecture 11). Keep the default checks, trust only the partner's CA for this client, and consider mutual TLS or pinning the partner CA if the contract requires it."
+    points:
+      - The trust-all manager accepts any certificate, allowing a man in the middle; trust the partner's CA root via keytool and TrustManagerFactory
+      - The system property disables host-name checks JVM-wide; remove it and fix the certificate's SAN instead
+      - TLSv1 is obsolete; restrict to TLSv1.3 (with SSLContext "TLSv1.3")
+      - Encryption without authentication only stops eavesdroppers; keep the default checks

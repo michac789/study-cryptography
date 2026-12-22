@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of end-to-end encryption, prekeys and X3DH, the double ratchet, forward and post-compromise security, safety numbers, metadata, and group messaging with sender keys and MLS.
+description: Definitions and one-step applications of tunnels and encapsulation, IPsec's ESP and IKEv2, WireGuard's keys, cryptokey routing and handshake, the WireGuard key format, and what a VPN doesn't protect.
 questions:
-  - question: In an end-to-end encrypted messenger, what is the messaging server trusted to do?
+  - question: An office and a cloud network are joined by an IPsec VPN in tunnel mode. What does ESP protect in each packet?
     kind: Definition
     options:
-      - text: Decrypt messages to scan them, then re-encrypt them for the recipient
-        explanation: That's TLS to the server, where the server sees every message. End-to-end encryption exists to stop exactly this.
-      - text: Hold a copy of every user's private keys so that it can restore them on a new phone
-        explanation: A server holding private keys can read everything, so the encryption would no longer be end to end.
-      - text: Relay ciphertext and public keys, without reading message content
+      - text: Only the TCP or UDP payload, while the original IP header stays visible on the internet
+        explanation: That describes transport mode, where the original IP header is kept and only the payload is protected.
+      - text: The whole inner IP packet, carried behind a new outer IP header between the two gateways
         correct: true
-        explanation: The server is treated as untrusted for content. It queues ciphertext and hands out public keys, which is why key verification (safety numbers) still matters.
-      - text: Nothing at all; end-to-end messengers work without any server
-        explanation: Phones are often offline and behind NAT, so a server still relays messages and stores prekeys. It just can't read them.
+        explanation: Tunnel mode encrypts and authenticates the complete inner packet, including its addresses; the outer header only names the two gateways (RFC 4303).
+      - text: Only the IP header, so routers can't see the real addresses, while the payload relies on TLS
+        explanation: ESP protects payloads, never just a header. In tunnel mode the inner header is protected along with the rest of the inner packet.
+      - text: Nothing is encrypted; ESP only adds an integrity tag so that changed packets are dropped
+        explanation: That is closer to AH, the older header that only authenticates. ESP encrypts as well, and modern ESP uses an AEAD.
 
-  - question: Why does Bob upload prekeys to the server before anyone writes to him?
-    kind: Why not?
-    options:
-      - text: So that the server can decrypt Bob's first message and check it for spam
-        explanation: Prekeys are public keys. The server can't decrypt anything with them.
-      - text: So that Alice can run a key agreement with Bob while he is offline
-        correct: true
-        explanation: A live exchange needs both sides online. With Bob's identity key, signed prekey and a one-time prekey on the server, Alice computes the shared key alone and sends her first message straight away.
-      - text: Because X25519 public keys expire after one hour
-        explanation: X25519 keys don't expire. Signed prekeys are replaced now and then as good hygiene, not because of a built-in expiry.
-      - text: To replace TLS between the phone and the server
-        explanation: The connection to the server still uses TLS. Prekeys are for the end-to-end layer on top.
-
-  - question: In X3DH, what is Bob's signed prekey signed with?
+  - question: When an IPsec gateway receives an ESP packet, what does the SPI field in the header tell it?
     kind: Definition
     options:
-      - text: The server's TLS certificate key
-        explanation: The server isn't trusted to vouch for keys in an end-to-end design.
-      - text: Alice's identity key
-        explanation: Alice hasn't even contacted Bob when he uploads his prekeys.
-      - text: A one-time prekey
-        explanation: One-time prekeys are used once in a key exchange; they don't sign anything.
-      - text: Bob's long-term identity key
+      - text: Which security association (keys, algorithms, counter) to use
         correct: true
-        explanation: Alice checks that signature (Lecture 13) with Bob's identity key, so the server can't swap in a signed prekey of its own without the identity key changing too.
+        explanation: The 32-bit Security Parameters Index names the SA on the receiving side, so the gateway knows which keys to verify and decrypt with.
+      - text: The packet's position in the stream, used to detect replays
+        explanation: That is the sequence number, the field right after the SPI.
+      - text: The nonce for the AEAD, which must be unique for each packet
+        explanation: The SPI stays the same for every packet of an SA, so it can't be a nonce. With AES-GCM the per-packet IV is a separate field.
+      - text: The address of the host behind the gateway that should receive the packet
+        explanation: In tunnel mode that address is in the encrypted inner IP header, not in the SPI.
 
-  - question: In the double ratchet's symmetric KDF chain, how is each message key produced?
+  - question: What is exchanged in IKEv2's first exchange, IKE_SA_INIT?
     kind: Definition
     options:
-      - text: HMAC of the chain key with one constant; another gives the next chain key
+      - text: The peers' certificates and signatures, encrypted under a pre-shared key
+        explanation: Certificates and the AUTH payload come in the second exchange, IKE_AUTH, which is already encrypted with keys from the first exchange.
+      - text: The ESP keys themselves, sent across encrypted with the responder's RSA public key
+        explanation: IKEv2 never sends keys across. Both sides derive them from a Diffie–Hellman shared secret.
+      - text: Algorithm proposals, Diffie–Hellman public values and nonces, sent in the clear
         correct: true
-        explanation: Message key = HMAC(chain key, 0x01), next chain key = HMAC(chain key, 0x02). Because HMAC is one-way, old keys can't be recomputed from new ones.
-      - text: By encrypting the message counter under the sender's long-term identity key
-        explanation: Identity keys are X25519/signing keys used in the handshake, not to make per-message keys.
-      - text: With a fresh `SecureRandom` value that the sender includes in the message header
-        explanation: Sending the key in the header would hand it to the server. The keys come from a chain both sides can compute.
-      - text: By hashing the previous message's plaintext with SHA-256
-        explanation: Plaintext is no secret from an attacker who can guess it; keys must come from secret key material.
+        explanation: Per RFC 7296, IKE_SA_INIT negotiates the algorithms and runs the (EC)DH exchange; both sides then derive the keys of the IKE SA, which protect everything after it.
+      - text: User names and passwords, so the gateway can decide which tunnel to build
+        explanation: User login, if any, happens later, inside the encrypted IKE_AUTH exchange (for example with EAP).
 
-  - question: True or false. Once a message key has decrypted its message, the app should delete it.
-    kind: True / False
-    options:
-      - text: True, because a deleted key can't be stolen later, giving forward secrecy
-        correct: true
-        explanation: Deleting used message keys and old chain keys means a phone compromised later has nothing that decrypts recorded ciphertext.
-      - text: False, because the key is needed again to decrypt the message each time it's shown
-        explanation: The app decrypts once and keeps the plaintext in its local (device-encrypted) store. It doesn't keep the message key.
-      - text: True, because AES-GCM refuses to use a key twice
-        explanation: AES-GCM allows many messages per key with unique nonces (Lecture 9). Deletion is about forward secrecy, not a cipher rule.
-      - text: False, because the next chain key is computed from the message key
-        explanation: The next chain key comes from the chain key (with a different constant), not from the message key.
-
-  - question: When does the Diffie–Hellman ratchet turn?
+  - question: In WireGuard, what identifies a peer and decides whether its handshake is accepted?
     kind: Definition
     options:
-      - text: Once per message, together with the symmetric chain
-        explanation: The symmetric chain turns per message. A fresh X25519 exchange for every message isn't how the double ratchet works.
-      - text: Only when a user taps "verify safety number"
-        explanation: Verification compares fingerprints; it doesn't change keys.
-      - text: When the conversation changes direction
+      - text: An X.509 certificate, checked against a CA in the configuration
+        explanation: WireGuard's protocol has no certificates or CAs. A tool can distribute keys, but the protocol only sees keys.
+      - text: A user name and password, checked inside the encrypted handshake
+        explanation: WireGuard has no user login. The device's key is the identity.
+      - text: The peer's source IP address and UDP port
+        explanation: The endpoint address can change (roaming); WireGuard updates it from authenticated packets but doesn't trust it as identity.
+      - text: Its static Curve25519 public key, listed in the configuration
         correct: true
-        explanation: The new sender makes a fresh ratchet key pair; its public key rides in the message header, and the new DH output is mixed into the root key to start new chains.
-      - text: Once a year, when the identity key is renewed
-        explanation: Identity keys are long-term and usually stay the same for the life of the install.
+        explanation: Each peer entry is a 32-byte public key; a handshake succeeds only if the other side proves it holds the matching private key.
 
-  - question: An attacker copies all the keys off Alice's phone once, then loses access. Alice and Bob keep chatting. Which property means their later messages become safe again?
+  - question: A WireGuard server has a peer with `AllowedIPs = 10.9.0.2/32`. A packet from that peer decrypts correctly, but its inner source address is 10.9.0.7. What happens?
     kind: Application
     options:
-      - text: Forward secrecy
-        explanation: Forward secrecy protects messages from before the theft. This question is about messages after it.
-      - text: Post-compromise security
+      - text: It's forwarded, because the packet authenticated, so it came from a trusted peer
+        explanation: Authentication says which peer sent it; cryptokey routing also checks that this peer may use that source address.
+      - text: It's dropped, because 10.9.0.7 isn't in that peer's AllowedIPs
         correct: true
-        explanation: Within about a round trip, Alice's phone starts using a fresh ratchet key the attacker never saw, so the new chains are out of their reach. This "self-healing" needs the attacker to be gone.
-      - text: Non-repudiation
-        explanation: That's about proving who signed something (Lecture 13), not recovering from a key theft.
-      - text: Metadata protection
-        explanation: Metadata is about who talks to whom and when. It doesn't heal a key compromise.
+        explanation: On receipt, WireGuard checks the inner source IP against the AllowedIPs of the peer whose key decrypted it. This stops one peer spoofing another's address.
+      - text: The peer's AllowedIPs is widened to 10.9.0.0/24 so the packet fits
+        explanation: AllowedIPs only changes by configuration, never from traffic.
+      - text: A new handshake starts, because the address change looks like roaming
+        explanation: Roaming updates the outer endpoint (the peer's public IP and port), not the inner addresses it may use.
 
-  - question: What do safety numbers let two users check?
+  - question: "True or false: two WireGuard peers whose CPUs have AES instructions can agree to use AES-GCM instead of ChaCha20-Poly1305."
+    kind: True / False
+    options:
+      - text: True, because the handshake lists the ciphers each side supports and picks one, as TLS does
+        explanation: That is how TLS and IKEv2 work. WireGuard's handshake has no cipher list.
+      - text: True, because the cipher is a configuration setting on each peer
+        explanation: There is no such setting; the algorithms are fixed by the protocol.
+      - text: False, because the suite is fixed and never negotiated; a change means a new protocol version
+        correct: true
+        explanation: WireGuard deliberately uses only Curve25519, ChaCha20-Poly1305 and BLAKE2s. This removes negotiation and downgrade risks, at the cost of agility.
+      - text: False, because AES-GCM is unsafe for network packets
+        explanation: AES-GCM is fine for packets; IPsec and TLS use it everywhere. WireGuard simply chose one suite.
+
+  - question: A WireGuard key is 32 raw bytes. How many characters is it in WireGuard's standard Base64 format?
+    kind: Calculation
+    options:
+      - text: 44, because 32 bytes take 11 groups of 3 bytes (the last one padded), and each group becomes 4 characters
+        correct: true
+        explanation: ceil(32 / 3) = 11 groups, 11 × 4 = 44 characters, ending in one "=" of padding.
+      - text: 64, because each byte becomes two characters
+        explanation: That is hex encoding, not Base64.
+      - text: 43, because Base64 never uses padding
+        explanation: Standard Base64 pads to a multiple of 4 characters; WireGuard keys end with "=". 43 would be unpadded.
+      - text: 60, because the key includes its 12-byte X.509 header
+        explanation: 60 characters is the Base64 of Java's 44-byte encoded key. WireGuard wants only the raw 32 bytes.
+
+  - question: Which is a remote-access VPN rather than a site-to-site VPN?
     kind: Definition
     options:
-      - text: That their messages were delivered in order
-        explanation: Message numbers in the headers handle ordering.
-      - text: That the server deleted their messages
-        explanation: Nothing on the client can prove what a server did with its storage.
-      - text: That each holds the real identity key of the other, so no one sits in the middle
+      - text: An office router with a permanent IPsec tunnel to a cloud network's VPN gateway
+        explanation: Two networks joined by two gateways is site-to-site.
+      - text: Two data centres whose core routers encrypt all traffic between them
+        explanation: "Again two networks and two gateways: site-to-site."
+      - text: A TLS 1.3 connection from a browser to a bank's website
+        explanation: That protects one application connection, not network traffic in general; it isn't a VPN.
+      - text: A developer's laptop whose VPN client connects it to the company network
         correct: true
-        explanation: A safety number is a fingerprint of both identity keys. If the numbers match on both phones, the server didn't substitute a key.
-      - text: That their phones run the same app version
-        explanation: Safety numbers are computed from keys, not software versions.
+        explanation: Remote access joins one device to a network, and usually authenticates the user as well as the device.
 
-  - question: Which of these does end-to-end encryption on its own NOT hide from the messaging server?
+  - question: You use a VPN on café Wi-Fi to reach public websites. Who can no longer see your traffic's contents?
+    kind: Application
+    options:
+      - text: The VPN operator, because the tunnel is encrypted end to end, all the way to each site
+        explanation: The tunnel ends at the VPN operator's gateway, which decrypts everything. You moved trust to it.
+      - text: The websites you visit, which now can't tell who you are
+        explanation: The sites see everything you send them, including logins and cookies that identify you.
+      - text: The café's Wi-Fi operator and anyone else on the local network
+        correct: true
+        explanation: Between your device and the gateway, everything is inside the encrypted tunnel. They can still see that you use a VPN, the gateway's address, and the size and timing of your traffic.
+      - text: Anyone at all, because a VPN makes the traffic anonymous
+        explanation: A VPN changes who can see your traffic; it doesn't make it invisible or anonymous.
+
+  - question: WireGuard runs a fresh handshake about every two minutes. What does each handshake's ephemeral X25519 key pair add?
     kind: Definition
     options:
-      - text: The text of the messages
-        explanation: Content is exactly what end-to-end encryption hides.
-      - text: The attached photos
-        explanation: Attachments are encrypted end to end too (typically with their own key, sent inside the encrypted message).
-      - text: Who messaged whom, and when
+      - text: Authentication of the peer, since the ephemeral key proves who is connecting each time
+        explanation: The static keys authenticate. An ephemeral key is new each time and proves nothing about identity.
+      - text: Forward secrecy, so a later-stolen static key can't decrypt recorded traffic
         correct: true
-        explanation: This is metadata. The server has to route messages, so it typically sees senders, recipients, times, sizes and IP addresses unless extra measures (such as sealed sender) reduce it.
-      - text: The message keys
-        explanation: Message keys never leave the devices.
-
-  - question: What does MLS (RFC 9420) use to make group key changes cheap in large groups?
-    kind: Definition
-    options:
-      - text: A single shared password per group
-        explanation: A static shared secret would give neither forward secrecy nor any way to remove a member.
-      - text: A binary tree of key pairs, with members at the leaves
-        correct: true
-        explanation: This is TreeKEM. A change re-keys one leaf-to-root path, which touches about log₂(n) nodes, so adding, removing or healing costs about log₂(n) encryptions instead of n.
-      - text: Pairwise 1:1 sessions between every two members
-        explanation: That's the simple approach for small groups; each message is then encrypted n − 1 times.
-      - text: The server holds the group key and re-encrypts messages for each member
-        explanation: Then the server could read the group. MLS keeps the delivery service untrusted.
+        explanation: The session keys depend on ephemeral keys that are deleted afterwards (Lecture 11). Frequent rekeying also limits how much traffic any one key protects.
+      - text: Compression, because ephemeral keys are shorter than static keys
+        explanation: Both are 32 bytes, and keys have nothing to do with compression.
+      - text: A different cipher for each session, chosen at random
+        explanation: The cipher is always ChaCha20-Poly1305; only the keys change.

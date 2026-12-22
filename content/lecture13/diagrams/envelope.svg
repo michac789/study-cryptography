@@ -1,0 +1,24 @@
+<svg viewBox="0 0 640 250">
+  <text x="10" y="18" class="h">Envelope encryption: a data key per object, wrapped by a master key that stays in the KMS</text>
+  <rect class="b" x="10" y="36" width="110" height="28" rx="4"/><text x="65" y="54" text-anchor="middle" class="s">object (file, row)</text>
+  <path class="ln" d="M 120 50 H 158" marker-end="url(#ar)"/>
+  <rect class="g" x="160" y="32" width="120" height="36" rx="6"/><text x="220" y="48" text-anchor="middle" class="h">AES-GCM</text><text x="220" y="62" text-anchor="middle" class="s">key: DEK</text>
+  <rect class="a" x="160" y="90" width="120" height="28" rx="4"/><text x="220" y="108" text-anchor="middle" class="s">DEK (random, 32 B)</text>
+  <path class="ln acc" d="M 220 90 V 70" marker-end="url(#ara)"/>
+  <path class="ln acc" d="M 280 104 H 358" marker-end="url(#ara)"/>
+  <rect class="a" x="360" y="30" width="270" height="120" rx="8"/>
+  <text x="372" y="50" class="h">KMS or HSM</text>
+  <rect class="y" x="372" y="60" width="160" height="26" rx="4"/><text x="452" y="77" text-anchor="middle" class="s">master key (KEK)</text>
+  <text x="540" y="77" class="s">never leaves</text>
+  <text x="372" y="106" class="s">wrap(DEK) → wrapped DEK</text>
+  <text x="372" y="124" class="s">unwrap(wrapped DEK) → DEK</text>
+  <text x="372" y="142" class="s">only 32-byte keys go in and out</text>
+  <path class="ln acc" d="M 400 150 L 250 178" marker-end="url(#ara)"/>
+  <text x="10" y="194" class="s ac">STORED TOGETHER</text>
+  <rect class="y" x="160" y="180" width="130" height="26" rx="4"/><text x="225" y="197" text-anchor="middle" class="s">wrapped DEK</text>
+  <rect class="b" x="294" y="180" width="60" height="26" rx="4"/><text x="324" y="197" text-anchor="middle" class="s">nonce</text>
+  <rect class="b" x="358" y="180" width="200" height="26" rx="4"/><text x="458" y="197" text-anchor="middle" class="s">ciphertext</text>
+  <rect class="g" x="562" y="180" width="60" height="26" rx="4"/><text x="592" y="197" text-anchor="middle" class="s">tag</text>
+  <text x="10" y="226" class="s">The plaintext DEK lives only in memory. Rotating the KEK = re-wrapping DEKs, not re-encrypting data.</text>
+  <text x="10" y="242" class="s">Delete an object's wrapped DEK, and the object can never be decrypted.</text>
+</svg>

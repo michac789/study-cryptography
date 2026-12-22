@@ -1,35 +1,31 @@
 {
-  "title": "File, Disk & Email Encryption",
+  "title": "Tokens, Identity & Passkeys",
   "chapters": [
     {
       "id": "intro",
-      "title": "Data at rest",
-      "color": "#5cc8e0",
-      "music": "intro"
+      "title": "Logging in is crypto",
+      "color": "#5cc8e0"
     },
     {
-      "id": "files",
-      "title": "Encrypting files",
-      "color": "#f08a4b",
-      "music": "spark"
+      "id": "jose",
+      "title": "JWS, JWE and PASETO",
+      "color": "#f08a4b"
     },
     {
-      "id": "email",
-      "title": "Email",
+      "id": "oauth",
+      "title": "OAuth 2 and OpenID Connect",
       "color": "#f0b349",
-      "music": "time"
-    },
-    {
-      "id": "disk",
-      "title": "Disks & storage",
-      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "java",
-      "title": "Chunked AEAD in Java",
-      "color": "#a99bf5",
-      "music": "flink"
+      "id": "bound",
+      "title": "Bearer vs bound tokens",
+      "color": "#ee86b4"
+    },
+    {
+      "id": "passkey",
+      "title": "WebAuthn and passkeys",
+      "color": "#a99bf5"
     },
     {
       "id": "wrap",
@@ -45,215 +41,266 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Files, emails and whole disks: the building blocks you know, under real-world constraints."
+          "text": "Every login hands out tokens: signed tickets that say who you are and what you may do."
+        },
+        {
+          "text": "This lecture follows them: how they're signed, encrypted, bound to a key, and replaced by passkeys."
         }
       ]
     },
     {
-      "id": "three",
-      "chapter": "intro",
-      "title": "Three jobs, three constraints",
+      "id": "jws",
+      "chapter": "jose",
+      "title": "JWS and the ES256 gotcha",
       "beats": [
         {
-          "text": "A file can be gigabytes long, so it must be encrypted as a stream."
+          "text": "Lecture 14 showed the JWT: header, payload and signature, base64url-encoded and joined by dots.",
+          "tts": "Lecture 14 showed the J W T: header, payload and signature, base64 U R L encoded, and joined by dots."
         },
         {
-          "text": "An email passes through servers you don't control, on its way to people you may never have met."
+          "text": "Its general form is JWS. With ES256, the signature is 64 bytes: r, then s, 32 bytes each.",
+          "tts": "Its general form is J W S. With E S two fifty-six, the signature is 64 bytes: r, then s, 32 bytes each."
         },
         {
-          "text": "And a disk sector must stay exactly the same size, with no room for anything extra."
+          "text": "Java's SHA256withECDSA expects DER instead: a 71-byte structure with tags and lengths.",
+          "tts": "Java's S H A two fifty-six with E C D S A expects D E R instead: a 71-byte structure with tags and lengths."
+        },
+        {
+          "text": "Feed it the raw 64 bytes and it throws. Use the P1363 format, which takes r and s as they are.",
+          "tts": "Feed it the raw 64 bytes and it throws. Use the P thirteen sixty-three format, which takes r and s as they are."
         }
       ]
     },
     {
-      "id": "age",
-      "chapter": "files",
-      "title": "age",
+      "id": "jwscode",
+      "chapter": "jose",
+      "title": "Verifying a JWS by hand",
       "beats": [
         {
-          "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 12: a fresh random file key for every file."
+          "text": "By hand: split on the dots, and check that the header says the algorithm you pinned."
         },
         {
-          "text": "For each recipient, the header wraps the file key with an X25519 exchange, using the recipient's public key.",
-          "tts": "For each recipient, the header wraps the file key with an X twenty-five five nineteen exchange, using the recipient's public key."
+          "text": "The signing input is the first two parts, exactly as received, joined by a dot."
         },
         {
-          "text": "Or, for a passphrase, with a key from scrypt, the slow password KDF from Lecture 10.",
-          "tts": "Or, for a passphrase, with a key from S crypt, the slow password K D F from Lecture 10."
+          "text": "Decode the signature, verify with the issuer's P-256 key, and act on the boolean.",
+          "tts": "Decode the signature, verify with the issuer's P two fifty-six key, and act on the boolean."
         },
         {
-          "text": "The body is then sealed with ChaCha20-Poly1305, in chunks of 64 kibibytes.",
-          "tts": "The body is then sealed with Cha Cha twenty Poly thirteen oh five, in chunks of 64 kibibytes."
+          "text": "On the RFC 7515 example, it prints true.",
+          "tts": "On the R F C seventy-five fifteen example, it prints true."
         }
       ]
     },
     {
-      "id": "chunks",
-      "chapter": "files",
-      "title": "Why chunks, and the danger",
+      "id": "jwe",
+      "chapter": "jose",
+      "title": "JWE: encrypted tokens",
       "beats": [
         {
-          "text": "Why chunks? One AEAD call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out.",
-          "tts": "Why chunks? One A E A D call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out."
+          "text": "A signed token is readable. When claims must stay secret, use JWE: five parts, not three.",
+          "tts": "A signed token is readable. When claims must stay secret, use J W E: five parts, not three."
         },
         {
-          "text": "So seal each chunk on its own. But independent chunks can be swapped around, and each one still decrypts.",
-          "hold": 0.4
+          "text": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with RSA-OAEP.",
+          "tts": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with R S A O A E P."
         },
         {
-          "text": "Worse, an attacker can cut the last chunk off. Every remaining chunk is valid, and the short file looks complete.",
-          "hold": 0.4
+          "text": "The content key encrypts the claims with an AEAD such as AES-GCM, with the header as associated data.",
+          "tts": "The content key encrypts the claims with an A E A D such as A E S G C M, with the header as associated data."
+        },
+        {
+          "text": "alg names the key wrapping, enc the content cipher. Allow only the pairs you expect.",
+          "tts": "alg names the key wrapping, ENC the content cipher. Allow only the pairs you expect."
         }
       ]
     },
     {
-      "id": "stream",
-      "chapter": "files",
-      "title": "Index and final flag",
+      "id": "jwks",
+      "chapter": "jose",
+      "title": "kid, JWKS and rotation",
       "beats": [
         {
-          "text": "The fix: bind each chunk to its position. The chunk index goes into the authenticated data, or into the nonce, as age does."
+          "text": "Issuers publish their public keys as a JWKS, a JSON list of keys, each with a key ID, kid.",
+          "tts": "Issuers publish their public keys as a J W K S, a JSON list of keys, each with a key I D, kid."
         },
         {
-          "text": "And the last chunk carries a final flag. Now swap two chunks, and their tags fail.",
-          "hold": 0.4
+          "text": "The token's kid picks a key from that trusted list. It never brings its own key or a URL to fetch one.",
+          "tts": "The token's kid picks a key from that trusted list. It never brings its own key, or a U R L to fetch one."
         },
         {
-          "text": "Drop the last chunk, and the new last one was sealed as not final. Its tag fails too, and truncation is caught.",
-          "hold": 0.6
+          "text": "Rotation: publish the new key first, then sign with it, and drop the old one once its tokens have expired."
         }
       ]
     },
     {
-      "id": "pgp",
-      "chapter": "email",
-      "title": "PGP",
+      "id": "paseto",
+      "chapter": "jose",
+      "title": "PASETO",
       "beats": [
         {
-          "text": "For email, the classic tool is PGP, with GnuPG as its common implementation.",
-          "tts": "For email, the classic tool is P G P, with G N U P G as its common implementation."
+          "text": "PASETO removes the algorithm choice. The prefix v4 dot public means Ed25519, always.",
+          "tts": "Pa-seto removes the algorithm choice. The prefix v4 dot public means Ed twenty-five five nineteen, always."
         },
         {
-          "text": "It's hybrid too: a random session key encrypts the message once, and that key is encrypted to each recipient's public key."
-        },
-        {
-          "text": "Instead of certificate authorities, PGP has a web of trust: users sign each other's keys after checking fingerprints.",
-          "tts": "Instead of certificate authorities, P G P has a web of trust: users sign each other's keys after checking fingerprints."
-        },
-        {
-          "text": "It's famously hard to use. Users manage keys by hand, there's no forward secrecy, and subject lines usually aren't encrypted."
+          "text": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge.",
+          "tts": "v4 dot local means symmetric authenticated encryption. Each version fixes one suite; there is no alg to forge."
         }
       ]
     },
     {
-      "id": "smime",
-      "chapter": "email",
-      "title": "Signing and S/MIME",
+      "id": "oauth",
+      "chapter": "oauth",
+      "title": "The authorization code flow",
       "beats": [
         {
-          "text": "Where PGP signatures are still everywhere is software: Linux package repositories and signed Git tags and commits.",
-          "tts": "Where P G P signatures are still everywhere is software: Linux package repositories and signed Git tags and commits."
+          "text": "OAuth 2 lets an app act for a user. The app sends the browser to the identity provider.",
+          "tts": "O Auth 2 lets an app act for a user. The app sends the browser to the identity provider."
         },
         {
-          "text": "S/MIME does the same job as PGP, but with X.509 certificates from a CA, the same trust model as TLS in Lecture 15.",
-          "tts": "S MIME does the same job as P G P, but with X 509 certificates from a C A, the same trust model as T L S in Lecture 15."
+          "text": "The user signs in there, and the provider redirects back with a short-lived code."
+        },
+        {
+          "text": "The app trades the code for tokens: an access token for the API, and with OpenID Connect, an ID token.",
+          "tts": "The app trades the code for tokens: an access token for the A P I, and with Open I D Connect, an I D token."
+        },
+        {
+          "text": "The ID token is the signed part: a JWS about the user, for the app. Verify it like any JWS, then check issuer, audience and expiry.",
+          "tts": "The I D token is the signed part: a J W S about the user, for the app. Verify it like any J W S, then check issuer, audience and expiry."
         }
       ]
     },
     {
-      "id": "transit",
-      "chapter": "email",
-      "title": "In transit vs end to end",
+      "id": "pkce",
+      "chapter": "oauth",
+      "title": "PKCE",
       "beats": [
         {
-          "text": "Most email is protected only in transit. Mail servers upgrade each hop with STARTTLS.",
-          "tts": "Most email is protected only in transit. Mail servers upgrade each hop with start T L S."
+          "text": "What if malware grabs the code on its way back? PKCE makes a stolen code useless.",
+          "tts": "What if malware grabs the code on its way back? Pixie makes a stolen code useless."
         },
         {
-          "text": "But it's opportunistic: an attacker who deletes the STARTTLS offer gets plaintext. Policies like MTA-STS make TLS required.",
-          "tts": "But it's opportunistic: an attacker who deletes the start T L S offer gets plaintext. Policies like M T A S T S make T L S required."
+          "text": "The app picks a random verifier, and sends only its SHA-256 hash, base64url, as the challenge.",
+          "tts": "The app picks a random verifier, and sends only its S H A two fifty-six hash, base64 U R L, as the challenge."
         },
         {
-          "text": "And every server on the way still sees the message. Only end-to-end encryption, PGP or S/MIME, hides it from the servers.",
-          "tts": "And every server on the way still sees the message. Only end-to-end encryption, P G P or S MIME, hides it from the servers."
+          "text": "At the token step it reveals the verifier. The provider hashes it and compares. A thief has the code, but not the verifier."
+        },
+        {
+          "text": "That's method S256, shown here with the RFC 7636 test vector. Never use the plain method.",
+          "tts": "That's method S two fifty-six, shown here with the R F C seventy-six thirty-six test vector. Never use the plain method."
         }
       ]
     },
     {
-      "id": "xts",
-      "chapter": "disk",
-      "title": "XTS",
+      "id": "statenonce",
+      "chapter": "oauth",
+      "title": "state and nonce",
       "beats": [
         {
-          "text": "A disk reads and writes fixed sectors, say 4096 bytes. An encrypted sector must be exactly 4096 bytes too."
+          "text": "Two more random values. state goes out on the redirect and must come back unchanged, which stops cross-site request forgery."
         },
         {
-          "text": "There's no room for a nonce, and no room for a tag. So disks use XTS, a tweakable mode.",
-          "tts": "There's no room for a nonce, and no room for a tag. So disks use X T S, a tweakable mode."
-        },
-        {
-          "text": "The tweak is the sector number. The same data in two different sectors encrypts differently."
-        },
-        {
-          "text": "The price: no integrity. A changed block decrypts to garbage with no error, and the same data in the same sector always looks the same.",
-          "hold": 0.4
+          "text": "nonce goes into the ID token, signed. It ties that token to this login, so an old one can't be replayed."
         }
       ]
     },
     {
-      "id": "unlock",
-      "chapter": "disk",
-      "title": "Unlocking and the evil maid",
+      "id": "bearer",
+      "chapter": "bound",
+      "title": "Bearer tokens",
       "beats": [
         {
-          "text": "The disk key is random. A password, through a slow KDF, or a key held in hardware, like a TPM, unlocks it.",
-          "tts": "The disk key is random. A password, through a slow K D F, or a key held in hardware, like a T P M, unlocks it."
+          "text": "Most access tokens are bearer tokens: whoever holds one can use it, like cash."
         },
         {
-          "text": "The hardware can release the key only to an unmodified boot, and limit password guesses."
-        },
-        {
-          "text": "Why that matters: the evil maid. Someone with an hour alone with your laptop alters the unencrypted boot code to record your password.",
-          "hold": 0.3
-        },
-        {
-          "text": "Verified boot and hardware-held keys defend against it. And remember: a running, unlocked laptop shows plaintext to any malware."
+          "text": "Leak it in a log or a proxy, and an attacker calls the API as you until it expires.",
+          "tts": "Leak it in a log or a proxy, and an attacker calls the A P I as you until it expires."
         }
       ]
     },
     {
-      "id": "cloud",
-      "chapter": "disk",
-      "title": "Encryption at rest",
+      "id": "dpop",
+      "chapter": "bound",
+      "title": "Sender-constrained tokens",
       "beats": [
         {
-          "text": "Cloud storage offers encryption at rest: the provider encrypts its disks with keys it manages."
+          "text": "A sender-constrained token is bound to a key the client holds."
         },
         {
-          "text": "That protects against stolen or discarded drives."
+          "text": "With DPoP, the client signs a small proof for every request: method, URL, time and a unique ID.",
+          "tts": "With D pop, the client signs a small proof for every request: method, U R L, time and a unique I D."
         },
         {
-          "text": "But the service decrypts for every authorised request. A leaked access key gets plaintext. For more, encrypt on the client before you upload."
+          "text": "The token carries a hash of the client's public key, so the API checks the proof against it. A stolen token alone fails.",
+          "tts": "The token carries a hash of the client's public key, so the A P I checks the proof against it. A stolen token alone fails."
+        },
+        {
+          "text": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 16.",
+          "tts": "The other way: bind the token to the client's mutual T L S certificate, from Lecture 16."
         }
       ]
     },
     {
-      "id": "java",
-      "chapter": "java",
-      "title": "Chunked AES-GCM in Java",
+      "id": "register",
+      "chapter": "passkey",
+      "title": "Passkeys: registration",
       "beats": [
         {
-          "text": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own AES-GCM call.",
-          "tts": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own A E S G C M call."
+          "text": "Passwords can be phished. A passkey replaces them with a key pair, made for one site only."
         },
         {
-          "text": "The AAD is the file ID, the chunk index, and a final flag that's set only on the last chunk.",
-          "tts": "The A A D is the file I D, the chunk index, and a final flag that's set only on the last chunk."
+          "text": "At registration, the authenticator creates the pair. The private key stays on the device; the site stores the public key."
         },
         {
-          "text": "The reader rebuilds the same AAD. Drop the last chunk, and decrypt throws AEADBadTagException.",
-          "tts": "The reader rebuilds the same A A D. Drop the last chunk, and decrypt throws an A E A D Bad Tag Exception.",
-          "hold": 0.5
+          "text": "The site holds nothing worth stealing: a database leak exposes only public keys."
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "chapter": "passkey",
+      "title": "Passkeys: signing in",
+      "beats": [
+        {
+          "text": "To sign in, the server sends a random challenge."
+        },
+        {
+          "text": "The browser adds the origin it is really on. The authenticator signs both, with that site's key."
+        },
+        {
+          "text": "The server checks the challenge, the origin, and the signature with the stored public key."
+        },
+        {
+          "text": "On a look-alike phishing site, the browser has no key for that origin. There's nothing to type, so nothing to steal."
+        }
+      ]
+    },
+    {
+      "id": "synced",
+      "chapter": "passkey",
+      "title": "Synced passkeys",
+      "beats": [
+        {
+          "text": "Synced passkeys copy the private key across your devices, end-to-end encrypted, so losing a phone isn't losing the account."
+        },
+        {
+          "text": "Attestation, in one line: an optional signature from the authenticator's maker, saying what model made the key."
+        }
+      ]
+    },
+    {
+      "id": "cookies",
+      "chapter": "wrap",
+      "title": "Session cookies",
+      "beats": [
+        {
+          "text": "After login, a session cookie. Signed with HMAC, it can't be edited, but anyone can read it.",
+          "tts": "After login, a session cookie. Signed with H mack, it can't be edited, but anyone can read it."
+        },
+        {
+          "text": "Encrypted with an AEAD, it is also secret. Or just store a random ID, and keep the session on the server.",
+          "tts": "Encrypted with an A E A D, it is also secret. Or just store a random I D, and keep the session on the server."
         }
       ]
     },
@@ -263,13 +310,12 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this when encrypting backups and exports, ideally to a recipient key kept offline."
+          "text": "Where you'll meet it: Sign in with buttons, which are OpenID Connect; API gateways checking JWTs against a JWKS.",
+          "tts": "Where you'll meet it: Sign in with buttons, which are Open I D Connect; A P I gateways checking J W Ts against a J W K S."
         },
         {
-          "text": "In laptop encryption policy: full-disk encryption, hardware keys, and locked screens."
-        },
-        {
-          "text": "And in signed releases, when you check a package or a Git tag before trusting it."
+          "text": "Mobile and single-page apps using PKCE, and adding a passkey button to your own login page.",
+          "tts": "Mobile and single-page apps using pixie, and adding a passkey button to your own login page."
         }
       ]
     },
@@ -279,13 +325,12 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Chunk big files, and bind the index and a final flag. Email TLS is hop by hop; PGP and S/MIME are end to end.",
-          "tts": "Chunk big files, and bind the index and a final flag. Email T L S is hop by hop; P G P and S MIME are end to end."
+          "text": "Pin algorithms, pick keys by kid from a trusted JWKS, and mind raw versus DER for ES256.",
+          "tts": "Pin algorithms, pick keys by kid from a trusted J W K S, and mind raw versus D E R for E S two fifty-six."
         },
         {
-          "text": "XTS fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
-          "tts": "X T S fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
-          "hold": 1.5
+          "text": "Use PKCE, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords.",
+          "tts": "Use pixie, state and nonce; bind tokens to keys where you can; and let passkeys replace passwords."
         }
       ]
     }

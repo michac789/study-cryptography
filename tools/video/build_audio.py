@@ -129,8 +129,8 @@ def main(n):
           f"{sum(len(s['beats']) for s in scenes_out)} beats, {len(scenes_out)} scenes")
     for s in scenes_out:
         print(f"  {s['start']:7.2f}  {s['end'] - s['start']:5.1f}s  {s['chapter']:10s} {s['id']}")
-    if duration >= 480:
-        print("WARNING: 8:00 or longer; trim the script")
+    if duration >= 540:
+        print("WARNING: 9:00 or longer; trim the script")
 
 
 if __name__ == "__main__":

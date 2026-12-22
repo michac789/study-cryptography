@@ -1,150 +1,139 @@
 title: Mastery 1
 level: mastery
-description: Keystream reuse, RC4's bias, ChaCha20's design and limits, choosing between ChaCha20 and AES-CTR, and Java code review, plus 2 open-ended questions.
+description: Reasoning about xtime and GF(2⁸) products, a MixColumns byte, the key schedule for AES-256, the shorter last round, decryption and CTR, with a Java code review, plus 2 open-ended questions.
 questions:
-  - question: ChaCha20 (RFC 8439) has a 32-bit block counter and 64-byte keystream blocks. How much data can be encrypted under one key and nonce before the counter would wrap around?
+  - question: Using xtime (shift left one bit; if bit 7 was set, drop bit 8 and XOR `0x1b`), what is xtime(`0xae`)?
     kind: Calculation
     options:
-      - text: "2³² × 64 bytes = 2³⁸ bytes, about 256 GB"
+      - text: "`0x5c`"
+        explanation: That's the shift with bit 8 dropped, but without the XOR. A bit fell off the top, so 0x1b must be XORed in.
+      - text: "`0x15c`"
+        explanation: That's 9 bits, which isn't a byte. The overflow bit is dropped and replaced by XORing 0x1b.
+      - text: "`0x47`"
         correct: true
-        explanation: Each counter value gives one 64-byte block. Past 2³² blocks the counter would wrap and repeat keystream, so longer data needs another nonce.
-      - text: "2³² × 16 bytes = 2³⁶ bytes, about 64 GB"
-        explanation: That's AES-CTR with a 4-byte counter, whose blocks are 16 bytes. ChaCha20's blocks are 64 bytes.
-      - text: "2⁹⁶ × 64 bytes, effectively unlimited"
-        explanation: The 96-bit nonce doesn't count blocks; only the 32-bit counter does.
-      - text: "2³² bytes, about 4 GB"
-        explanation: The counter counts 64-byte blocks, not single bytes.
+        explanation: 0xae = 1010 1110. Shifted left it is 1 0101 1100. Drop bit 8 to get 0x5c, then 0x5c ⊕ 0x1b = 0x47. FIPS 197 uses this example.
+      - text: "`0x57`"
+        explanation: That's xtime run backwards. xtime(0x57) = 0xae, not the other way round.
 
-  - question: A colleague proposes dropping ChaCha20's final add-back ("add the input state to the output") to save 16 additions per block. What would go wrong?
+  - question: "In GF(2⁸), the xtimes of `0x57` are ×02 = `ae`, ×04 = `47`, ×08 = `8e`. What is `0x57` · `0x05`?"
+    kind: Calculation
+    options:
+      - text: "`0x1b3`, which is 0x57 × 5 in ordinary arithmetic"
+        explanation: That's integer multiplication. In GF(2⁸) the parts are combined with XOR and the result stays a byte.
+      - text: "`0x10`"
+        correct: true
+        explanation: 05 = 04 ⊕ 01, so 0x57 · 0x05 = 0x47 ⊕ 0x57 = 0x10.
+      - text: "`0xf9`"
+        explanation: That's 0x57 · 0x03 = 0xae ⊕ 0x57. The constant 05 is 04 ⊕ 01, not 02 ⊕ 01.
+      - text: "`0x9e`"
+        explanation: That's 0x47 + 0x57 with ordinary addition. Products of xtimes are combined with XOR.
+
+  - question: |
+      MixColumns on the column `db 13 53 45`. The second matrix row is 1 2 3 1, so the second output byte is `db` ⊕ 2·`13` ⊕ 3·`53` ⊕ `45`. You know 2·`13` = `26` and 3·`53` = `f5`. What is the second output byte?
+    kind: Calculation
+    options:
+      - text: "`8e`"
+        explanation: That's the first output byte (row 2 3 1 1).
+      - text: "`a1`"
+        explanation: That's the third output byte (row 1 1 2 3).
+      - text: "`5b`, from adding db, 26, f5 and 45 with ordinary addition and keeping the low byte"
+        explanation: That adds the four values with ordinary addition and keeps the low byte. GF(2⁸) adds with XOR.
+      - text: "`4d`"
+        correct: true
+        explanation: db ⊕ 26 = fd, fd ⊕ f5 = 08, 08 ⊕ 45 = 4d. This matches FIPS 197's test column, which maps to 8e 4d a1 bc.
+
+  - question: Why doesn't the last AES round run MixColumns?
     kind: Why not?
     options:
-      - text: Nothing important, because the 20 rounds already mix the key thoroughly
-        explanation: Mixing doesn't help if the mixing can be undone. Every ARX step is invertible.
-      - text: The keystream would become biased like RC4's, leaking secrets by counting
-        explanation: The problem is far worse than a bias. The key itself would come out.
-      - text: Encryption would still work, but decryption would no longer give back the plaintext
-        explanation: Decryption XORs the same keystream, so it would still work. Security is what breaks.
-      - text: Anyone seeing one keystream block could run the rounds backwards and read the key
+      - text: Right before the final key XOR, a linear step with no key can simply be undone by anyone, so it adds no security; leaving it out lets decryption mirror encryption
         correct: true
-        explanation: "Subtract, XOR and rotate right undo each step, and the key sits in words 4–11 of the input. The add-back means undoing needs the input, which contains the key; it's the same idea as SHA-256's feed-forward (Lecture 4)."
+        explanation: Security comes from mixing between key additions. A keyless linear step at the very end gives an attacker nothing new to overcome.
+      - text: MixColumns would make the ciphertext longer than 16 bytes
+        explanation: MixColumns maps 4 bytes to 4 bytes. It never changes the length.
+      - text: The key schedule runs out of round keys before the last MixColumns
+        explanation: MixColumns uses no key at all, so round keys aren't the reason.
+      - text: MixColumns is the non-linear step of AES, and the last round has to stay linear so that decryption can undo it with a matrix, which only works if every single step is linear
+        explanation: MixColumns is linear; SubBytes is the non-linear step, and it runs in the last round too.
 
-  - question: You're picking a stream cipher for firmware on a small microcontroller with no AES instructions. Which choice fits best, and why?
-    kind: Application
-    options:
-      - text: RC4, because it's the smallest and fastest in software
-        explanation: RC4 is small, but its keystream is biased and RFC 7465 bans it in TLS. Never use it for new designs.
-      - text: ChaCha20, because ARX is fast and constant-time in plain software
-        correct: true
-        explanation: Add, rotate and XOR are cheap on every CPU and need no tables, so there's no cache-timing leak.
-      - text: AES-CTR with table-based software AES, because AES is the standard
-        explanation: Without AES instructions, fast AES uses key-dependent table lookups that can leak through cache timing (Lecture 7), and it's slower than ChaCha20.
-      - text: Any of them, because all stream ciphers perform the same
-        explanation: Speed and side-channel safety differ a lot between them without AES hardware.
-
-  - question: |
-      This helper encrypts each record before it's stored. What's the bug?
-
-      ```java
-      private static final byte[] NONCE = new byte[12];      // all zeros
-
-      static byte[] encrypt(SecretKey key, byte[] record) throws Exception {
-          Cipher c = Cipher.getInstance("ChaCha20");
-          c.init(Cipher.ENCRYPT_MODE, key, new ChaCha20ParameterSpec(NONCE, 1));
-          return c.doFinal(record);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: "`ChaCha20` needs a 16-byte nonce, so `init` fails"
-        explanation: RFC 8439 ChaCha20 uses a 12-byte (96-bit) nonce, so this compiles and runs.
-      - text: The counter must start at 0, so the first 64 bytes are skipped
-        explanation: Any starting counter works as long as both sides agree; 1 is a common choice.
-      - text: Every record uses the same key and nonce, so all records share one keystream
-        correct: true
-        explanation: "C₁ ⊕ C₂ = P₁ ⊕ P₂ for any two records: a known record or a crib reveals the others. Use a fresh 12-byte nonce per record and store it with the ciphertext."
-      - text: A new `Cipher` per call is too slow, so records time out
-        explanation: "`Cipher.getInstance` is cheap enough per message; reusing one instance wouldn't fix the real problem."
-
-  - question: |
-      A service uses a message counter as the ChaCha20 nonce. What's the problem?
-
-      ```java
-      private final AtomicLong counter = new AtomicLong();   // starts at 0
-
-      byte[] nextNonce() {
-          return ByteBuffer.allocate(12).putLong(4, counter.incrementAndGet()).array();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: After a restart the counter begins at 0 again, so nonces repeat under the key
-        correct: true
-        explanation: "After a restart, message 1 again gets nonce 1: a two-time pad. Persist the counter (or reserve ranges), rotate the key on restart, or use random 192-bit XChaCha20 nonces."
-      - text: A counter nonce is predictable, and ChaCha20 nonces must be kept secret from everyone
-        explanation: Stream-cipher nonces only need to be unique per key; they're sent in the clear.
-      - text: "`putLong(4, …)` leaves the first 4 bytes zero, which ChaCha20 rejects"
-        explanation: Zero bytes in a nonce are fine; only uniqueness matters.
-      - text: "`AtomicLong` overflows after 2³² messages, so nonces wrap around and repeat"
-        explanation: A `long` has 63 bits of positive range; overflow is not the practical risk here.
-
-  - question: A website encrypted the same session cookie with RC4 in millions of separate connections, each with a different key. Why can an attacker who records the traffic recover cookie bytes?
-    kind: Application
-    options:
-      - text: The different keys are related, so one key reveals all the others
-        explanation: Even with independent keys, the bias leaks the cookie; no key needs to be recovered.
-      - text: At a biased position, the most common ciphertext byte is the cookie byte
-        correct: true
-        explanation: "Ciphertext byte = cookie byte ⊕ keystream byte. If the keystream byte is 0 about twice as often as other values (RC4's second byte), the cookie byte shows up most often. Counting over many connections reveals it."
-      - text: RC4 skips encrypting bytes that repeat across messages, so the cookie appears in clear
-        explanation: Every byte is XORed with keystream; the leak is statistical, not a skipped byte.
-      - text: The cookie is always sent in plaintext alongside the RC4 ciphertext, for caching
-        explanation: The point is that encryption itself leaks when the keystream is biased.
-
-  - question: A system will encrypt about 2⁴⁰ messages under one key and wants to pick nonces at random. Which is the sound choice?
+  - question: "In the AES-256 key schedule (Nk = 8), which rule makes word w[12]?"
     kind: Integrative
     options:
-      - text: ChaCha20 with random 96-bit nonces, since 2⁹⁶ is far more than 2⁴⁰
-        explanation: "By the birthday bound, repeats appear near √(2⁹⁶) = 2⁴⁸; at 2⁴⁰ messages the chance is about 2⁸⁰ / 2⁹⁷ = 2⁻¹⁷, roughly 1 in 130,000. Too high for a two-time pad."
-      - text: AES-CTR with a random 12-byte nonce, since AES is stronger than ChaCha20
-        explanation: The nonce size, not the block cipher, decides the collision risk; 96 random bits have the same birthday problem.
-      - text: XChaCha20 with random 192-bit nonces
+      - text: w[12] = w[11] ⊕ w[4], with no extra steps, because 12 isn't a multiple of 8
+        explanation: AES-256 has one more special case besides multiples of 8.
+      - text: w[12] = w[4] ⊕ SubWord(RotWord(w[11])) ⊕ Rcon
+        explanation: RotWord and Rcon are only used when i mod Nk = 0. 12 mod 8 = 4.
+      - text: w[12] = w[4] ⊕ SubWord(w[11]), the extra AES-256 step at i mod 8 = 4
         correct: true
-        explanation: "With 192 bits, a repeat needs around 2⁹⁶ messages, so 2⁴⁰ random nonces are safe. (The alternative is ChaCha20 with a counter nonce that never repeats.)"
-      - text: RC4 with a random key per message, so no nonce is needed
-        explanation: RC4 is biased and banned (RFC 7465), whatever the keying.
+        explanation: The word Nk back is w[4]. Because 12 mod 8 = 4, AES-256 runs temp = w[11] through SubWord only (no RotWord, no Rcon).
+      - text: w[12] = w[8] ⊕ w[11], because every key size uses the word 4 back
+        explanation: 'The phrase "the word 4 back" is the AES-128 rule. For AES-256, Nk = 8, so it''s the word 8 back.'
 
-  - question: "ChaCha20 encrypts a large file starting with block counter 1. Which counter value produces the keystream for the byte at offset 1,000,000 (counting from 0), and must the earlier blocks be computed first?"
-    kind: Calculation
+  - question: |
+      A developer writes xtime for a toy AES. The FIPS 197 test vector fails. What's wrong?
+
+      ```java
+      static int xtime(int b) {
+          int r = b << 1;
+          if ((b & 0x80) != 0) {
+              r ^= 0x1b;
+          }
+          return r;
+      }
+      ```
+    kind: Code review
     options:
-      - text: Counter 15,626, and no earlier block is needed
+      - text: The test should be `(b & 0x01) != 0`, because the lowest bit decides the reduction
+        explanation: The reduction depends on bit 7, the bit that falls off the top. Testing 0x80 is right.
+      - text: Bit 8 is never dropped, so xtime(`0xae`) returns `0x147` instead of `0x47`
         correct: true
-        explanation: "1,000,000 / 64 = 15,625 exactly, so the byte is the first of block index 15,625, which uses counter 1 + 15,625. Blocks are independent, so random access is cheap."
-      - text: Counter 15,625, but all earlier blocks must be computed first
-        explanation: The counter starts at 1, so add one; and each block depends only on key, nonce and its own counter.
-      - text: Counter 62,501, and no earlier block is needed
-        explanation: "That divides by 16 (AES's block size). ChaCha20's blocks are 64 bytes."
-      - text: Counter 1,000,001, because the counter counts bytes
-        explanation: The counter counts 64-byte blocks, not bytes.
+        explanation: After the shift the overflow bit is still there. Either XOR `0x11b` instead of `0x1b`, or mask with `& 0xff`.
+      - text: The constant should be `0x63`, the S-box constant
+        explanation: 0x63 belongs to the S-box's affine map. xtime reduces with 0x1b (from 0x11b).
+      - text: Java `int` can't hold a byte value, so `b` must be declared `byte`
+        explanation: An int holds 0–255 fine. Using `byte` would bring sign problems instead.
 
-  - question: A backup tool encrypted two nightly backups with ChaCha20 under the same key and the same nonce. Explain what an attacker who holds both encrypted backups can learn, and how the tool should be fixed.
+  - question: "True or false: a server that only decrypts AES-CTR messages must implement InvSubBytes and InvMixColumns."
+    kind: True / False
+    options:
+      - text: True, because decryption always runs the inverse cipher
+        explanation: That holds for modes like CBC, where each block goes through D(K, ·). CTR is different.
+      - text: True, because CTR decrypts each ciphertext block with the inverse cipher D(K, ·) and then XORs the result with the counter block to get the plaintext back
+        explanation: CTR never applies D. It encrypts the counter blocks and XORs the keystream.
+      - text: False, because CTR mode doesn't need a key on the decrypting side
+        explanation: Both sides need the same key to make the same keystream.
+      - text: False, because CTR (Lecture 7) runs AES forwards on the counter blocks on both sides, then XORs; the inverse cipher is never used
+        correct: true
+        explanation: Encrypting and decrypting both XOR the same keystream E(K, counter), so only the forward cipher is needed.
+
+  - question: One byte of a column changes before MixColumns (the other three stay the same). How many of the column's four output bytes change?
+    kind: Application
+    options:
+      - text: All four
+        correct: true
+        explanation: Every matrix entry is non-zero (1, 2 or 3), so each output byte depends on every input byte; for MixColumns, a change in one input byte always changes all four outputs.
+      - text: Exactly one, the byte in the same row
+        explanation: That would be true for the identity matrix. MixColumns mixes all four bytes.
+      - text: Two, because ×1 entries pass the byte through unchanged
+        explanation: Even through a ×1 entry, the changed byte is XORed into that output, so the output changes.
+      - text: None until the next AddRoundKey
+        explanation: MixColumns changes its outputs immediately; AddRoundKey only XORs a key on top.
+
+  - question: Explain why SubBytes is essential to AES. What would an attacker be able to do if AES had no SubBytes step (all other steps and rounds kept)?
     kind: Open-ended
     answer: |
-      Both backups were XORed with the same keystream, so XORing the two ciphertexts cancels it: C₁ ⊕ C₂ = P₁ ⊕ P₂. The attacker never needs the key. Backups contain lots of predictable content (file headers, paths, unchanged files that are identical in both, zero padding), so wherever one plaintext is known or guessed, one more XOR reveals the other at the same positions; elsewhere crib-dragging (sliding likely words along P₁ ⊕ P₂ and looking for readable text) recovers more. Where the two backups are identical, P₁ ⊕ P₂ is zero, which also shows exactly what changed. And since ChaCha20 alone has no integrity, the attacker could also flip bits in a backup undetected.
-      Fix: never reuse a key + nonce pair. Use a fresh nonce per backup (a persisted counter, or random 192-bit nonces with XChaCha20, or a fresh random key per backup), store the nonce with the ciphertext, and add a MAC (Lecture 5) so tampering is detected. The two existing backups should be treated as exposed and re-encrypted under a new key.
+      SubBytes is the only non-linear step. ShiftRows (moving bytes), MixColumns (a fixed matrix over GF(2⁸)) and AddRoundKey (XOR) are all linear over XOR. Without SubBytes, the whole cipher, all rounds included, would be one big linear (affine) function of the plaintext and key bits: each ciphertext bit would be an XOR of some plaintext bits and some key bits. An attacker with a few known plaintext–ciphertext pairs could write these as a system of linear equations and solve it for the key with ordinary elimination, quickly. The S-box, built from the GF(2⁸) inverse plus an affine map, gives the confusion that makes such equations impossible to solve.
     points:
-      - "Same keystream: C₁ ⊕ C₂ = P₁ ⊕ P₂, the key drops out"
-      - Known or guessed content (headers, unchanged files) reveals the other backup; crib-dragging finds more
-      - Identical regions XOR to zero, revealing what changed
-      - Fix with a unique nonce per backup (persisted counter or random XChaCha20 nonce) stored with the ciphertext
-      - Add a MAC, because plain ChaCha20 is malleable; re-encrypt the exposed backups
+      - SubBytes is the only non-linear step; the other three are linear over XOR
+      - Without it, all of AES would be a linear (affine) map of plaintext and key bits
+      - A few known plaintext–ciphertext pairs give linear equations that reveal the key (Gaussian elimination)
+      - The S-box (inverse in GF(2⁸) + affine map) provides the confusion
 
-  - question: "A video service encrypts each uploaded file as one stream under one key and nonce. Files can be up to 500 GB. Clients are phones (some without AES instructions) and the servers have AES instructions. Would you use ChaCha20 or AES-CTR, and what must change for the 500 GB files? Show the limit calculation."
+  - question: For the FIPS 197 AES-128 key `000102…0f`, w[3] = `0c0d0e0f` and w[0] = `00010203`. Walk through how the key schedule computes w[4], naming each step and its result. You're told SubWord(`0d0e0f0c`) = `d7ab76fe`.
     kind: Open-ended
     answer: |
-      Limits: ChaCha20 has a 32-bit block counter and 64-byte blocks, so one nonce covers 2³² × 64 B = 2³⁸ B ≈ 256 GB. AES-CTR with a 12-byte nonce and 4-byte counter covers only 2³² × 16 B = 64 GB. A 500 GB file exceeds both, so encrypting it as one stream would wrap the counter and reuse keystream. The file must be split into chunks (say a few GB each), each encrypted with its own unique nonce (for example the chunk number in a nonce that is otherwise unique to the file, or a per-file key with chunk-number nonces), and each chunk needs integrity (a MAC, Lecture 5) because both ciphers are malleable.
-      Choice: ChaCha20 is the safer default for clients that lack AES instructions, since it's fast and constant-time in plain software, while table-based software AES is slower and can leak through cache timing; the servers are fast with either. AES-CTR is reasonable if every device has AES hardware. Either way, never RC4, and never reuse a nonce.
+      For AES-128, Nk = 4, so w[4] = w[0] ⊕ temp, and because 4 is a multiple of Nk, temp gets the extra steps. Start from temp = w[3] = 0c0d0e0f. RotWord rotates the four bytes left by one: 0d0e0f0c. SubWord runs each byte through the S-box: d7ab76fe. XOR the round constant Rcon = [01, 00, 00, 00] (the first one; the next ones are 02, 04, … by xtime): d6ab76fe. Finally XOR the word Nk back, w[0] = 00010203: d6ab76fe ⊕ 00010203 = d6aa74fd. So w[4] = d6aa74fd, the first word of round key 1, as printed in FIPS 197.
     points:
-      - "ChaCha20 per nonce: 2³² × 64 B = 256 GB; AES-CTR with a 4-byte counter: 2³² × 16 B = 64 GB"
-      - 500 GB exceeds both, so the counter would wrap and repeat keystream
-      - Split into chunks, each with its own unique nonce, plus a MAC per chunk
-      - ChaCha20 suits phones without AES instructions (fast, constant-time); AES-CTR is fine with AES hardware
+      - The rule w[i] = w[i − 4] ⊕ temp, with the extra steps because 4 is a multiple of Nk = 4
+      - RotWord gives 0d0e0f0c
+      - SubWord gives d7ab76fe; XOR Rcon 01000000 gives d6ab76fe
+      - XOR w[0] gives w[4] = d6aa74fd

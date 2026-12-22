@@ -1,80 +1,63 @@
-<!-- Lecture 27: Post-Quantum Cryptography -->
-# The Quantum Threat
-## What a Quantum Computer Would Do
-- Not a faster laptop: a quantum computer runs a few **special algorithms** far faster than any classical machine; two matter for crypto
-- Attacking real keys needs a **large, error-corrected** machine; as we saw in Lecture 26, today's machines are far too small and noisy, and nobody knows when, or whether, one will be built
-- **Shor's algorithm** solves factoring and discrete logarithms efficiently: it **breaks** RSA (Lecture 12), Diffie–Hellman and X25519 (Lecture 11), ECDSA and Ed25519 (Lecture 13)
-- Bigger RSA or curve keys barely help: Shor's work grows only slowly with key size
-- **Grover's algorithm** is a quantum brute-force search: about √N steps for N keys, so it **halves** the security bits of symmetric keys and hashes
+<!-- Lecture 27: Inside the Quantum Threat: Qubits, Shor & Grover -->
+# Qubits
+## A Qubit Is Two Amplitudes
+- A qubit's state is a vector of two **complex amplitudes**: α|0⟩ + β|1⟩
+- **Measuring** gives 0 with probability |α|² and 1 with probability |β|², and |α|² + |β|² = 1 (e.g. α = 0.6, β = 0.8i gives 36% and 64%)
+- Measurement **collapses** the state: afterwards the qubit simply is the value you saw
+- **n qubits need 2ⁿ amplitudes**, one per bit string: 2 qubits have 4, 50 qubits about 10¹⁵ (around 18 PB as `double` pairs), which is why classical simulation stops at a few dozen qubits
 
-## Grover: Double the Key Length
-- Searching 2ⁿ keys takes about 2^(n/2) Grover steps (the √N rounds of Lecture 26), so an n-bit key gives about n/2 bits of quantum security
-- **AES-128** drops to about 64 bits: weakened. **AES-256** keeps about 128 bits: fine
-- **SHA-256** preimages still take about 2¹²⁸ steps; HMAC-SHA256, ChaCha20 (256-bit key) and Argon2 stay fine
-- The fix for symmetric crypto is simply **256-bit keys**; no new algorithms are needed
-| Primitive | Classical security | With Grover | Verdict |
-|---|---|---|---|
-| AES-128 | 128 bits | about 64 bits | Weakened: move to AES-256 |
-| AES-256, ChaCha20 | 256 bits | about 128 bits | Fine |
-| SHA-256 (preimage) | 256 bits | about 128 bits | Fine |
-| RSA, DH, X25519, ECDSA, Ed25519 | 112–128 bits | broken by Shor | Replace |
-
-## Harvest Now, Decrypt Later
-- An attacker can **record** encrypted traffic today and store it, then break the recorded X25519 or RSA key exchange if a large quantum computer arrives later; every session key, and so every message, falls with it
-- Forward secrecy (Lecture 11) doesn't help here: the ephemeral public keys are in the recording, and Shor recovers the shared secret from them
-- The question is how long the data must **stay secret**, plus how long your migration takes: long-lived data (medical, legal, financial records, backups) is at risk **now**
-- **Signatures are less urgent:** a forgery needs a quantum computer while the signing key is still trusted, so recording signatures today gains an attacker nothing (long-lived root and firmware-signing keys still need planning early)
-
-# The New Standards
-## NIST's Post-Quantum Standards (2024)
-- After an open, multi-year competition, NIST published three standards in **2024**
-- **ML-KEM** and **ML-DSA** rest on **lattice** problems (module learning with errors): linear equations with small random errors added, which are hard to solve even for quantum computers, as far as anyone knows
-- **SLH-DSA** is built only from **hash functions**: the most conservative choice, but slow to sign and with large signatures; a backup in case lattices fall
-- These are the algorithms to use; don't pick an unstandardised candidate from the competition
-| Standard | Algorithm | From | Job | Based on |
-|---|---|---|---|---|
-| FIPS 203 | **ML-KEM** (512/768/1024) | Kyber | Key establishment (a KEM) | Lattices |
-| FIPS 204 | **ML-DSA** (44/65/87) | Dilithium | Signatures: the main choice | Lattices |
-| FIPS 205 | **SLH-DSA** | SPHINCS+ | Signatures: the conservative backup | Hash functions only |
-
-## A KEM, and Bigger Sizes
-- ML-KEM is a **KEM**, the key half of KEM/DEM (Lecture 12), not a Diffie–Hellman: Bob publishes a public key; Alice **encapsulates** to it and gets a fresh 32-byte shared secret plus a ciphertext; Bob **decapsulates** the ciphertext with his private key and gets the same secret
-- The secret then keys an AEAD such as AES-GCM (Lecture 9), or HKDF (Lecture 10)
-- A tampered ML-KEM ciphertext doesn't throw: decapsulation returns a **different** key (implicit rejection), so the AEAD tag check fails next
-- **Speed is fine; size is the cost:** keys and signatures grow from tens of bytes to kilobytes
-| Item | Classical | Post-quantum |
+## Gates Are Small Matrices
+- A gate multiplies the amplitude vector by a small matrix; a **state-vector simulator** in plain Java is two `double[]` arrays (real and imaginary parts) updated pair by pair
+- **H twice is the identity:** the two paths into |1⟩ carry +½ and −½ and **cancel**; that cancellation is **interference**
+| Gate | Matrix | Effect |
 |---|---|---|
-| Key-exchange public key | X25519: 32 bytes | ML-KEM-768: 1184 bytes |
-| Key-exchange reply | X25519: 32 bytes | ML-KEM-768 ciphertext: 1088 bytes |
-| Signature | Ed25519: 64 bytes | ML-DSA-65: 3309 bytes |
-| Signature public key | Ed25519: 32 bytes | ML-DSA-65: 1952 bytes |
-| Hash-based signature | — | SLH-DSA-SHA2-128s: 7856 bytes (32-byte public key) |
+| X (NOT) | [[0, 1], [1, 0]] | Swaps the two amplitudes: 0 becomes 1 |
+| H (Hadamard) | (1/√2)·[[1, 1], [1, −1]] | 0 becomes an equal mix of 0 and 1 (amplitudes 1/√2): a fair coin |
+| CNOT (2 qubits) | 4×4 | Flips the second qubit when the first is 1 |
 
-## Post-Quantum in Java 21
-- JDK 21 has the `javax.crypto.KEM` API, but you **can't count on ML-KEM or ML-DSA** being inside it; add **Bouncy Castle** (`bcprov-jdk18on`), call `Security.addProvider(new BouncyCastleProvider())`, and ask for the `"BC"` provider by name
-- ML-KEM: `KeyPairGenerator.getInstance("ML-KEM", "BC")` with `MLKEMParameterSpec.ml_kem_768`; then `KEM.getInstance("ML-KEM", "BC")`, `newEncapsulator(publicKey).encapsulate(0, 32, "AES")` gives `key()` and `encapsulation()`; `newDecapsulator(privateKey).decapsulate(ct, 0, 32, "AES")` recovers the key
-- ML-DSA: `KeyPairGenerator.getInstance("ML-DSA", "BC")` with `MLDSAParameterSpec.ml_dsa_65`, then the usual `Signature.getInstance("ML-DSA", "BC")`, `initSign` / `update` / `sign`, and `initVerify` / `update` / `verify` (check the boolean, as in Lecture 13)
-- Newer JDKs build in ML-KEM and ML-DSA behind the same `KEM`, `KeyPairGenerator` and `Signature` APIs, so moving over later means changing only the provider and parameter-set names
-- Most applications never call ML-KEM directly: they get it from their **TLS library**
+## Entanglement and Interference
+- **H then CNOT** on |00⟩ gives the **Bell pair** (|00⟩ + |11⟩)/√2: you measure 00 or 11, each half the time, never 01 or 10
+- The qubits are **entangled**: measuring the first tells you the second, though neither had a definite value before
+- **Not "every answer at once":** a superposition holds many values, but measuring returns only **one random outcome**
+- Quantum speed-ups come from **interference**: an algorithm arranges for wrong answers' amplitudes to cancel and the right ones to grow, which works only for problems with special structure
 
-# Migrating
-## Hybrid Key Exchange in TLS
-- The new schemes are young, so TLS 1.3 (Lecture 15) uses a **hybrid** key share, `X25519MLKEM768`: an X25519 public key and an ML-KEM-768 public key in one ClientHello
-- The server answers with its X25519 key and an ML-KEM ciphertext; **both** shared secrets feed the key schedule (HKDF)
-- An attacker must break **both**: X25519 needs a quantum computer, ML-KEM would need a new mathematical attack
-- Cost: roughly an extra kilobyte in each direction, and almost no extra time; **major browsers and TLS libraries already use it**
-- Certificates and the CertificateVerify signature usually stay classical for now: the handshake's **secrecy** is protected first
+# Shor's Algorithm
+## Shor: Factoring by Period Finding
+- Factoring N reduces to finding the **period r** of aˣ mod N (the smallest r > 0 with aʳ = 1 mod N); classically that is as hard as factoring
+- **Quantum part:** put every x in superposition, compute aˣ mod N alongside, then a **quantum Fourier transform** (QFT) makes the amplitudes interfere so that only outcomes matching the period survive
+- **N = 15, a = 7:** with 16 values of x, the QFT gives y = 0, 4, 8 or 12 (25% each), the multiples of 16/r; y = 4 or 12 gives r = 16/gcd(y, 16) = 4, while y = 0 and y = 8 (which gives 2, and 7² ≠ 1 mod 15) mean "run again"
+- Real runs use a register of about 2·log₂ N qubits and a continued-fraction step to read r; the work grows only polynomially in the key size, so bigger RSA keys (Lecture 12) or curves (Lecture 15) don't buy safety
+| x | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| 7ˣ mod 15 | 1 | 7 | 4 | 13 | 1 | 7 | 4 | 13 |
 
-## Migration Plan
-- **1. Inventory:** where do you use RSA, ECDH/X25519, ECDSA, Ed25519? Code, libraries, certificates, protocols, tokens, stored ciphertexts and wrapped keys
-- **2. Crypto agility** (Lecture 25): algorithm names in configuration, versioned ciphertext and token formats, keys tagged with their algorithm, so a swap isn't a rewrite
-- **3. Key exchange first:** harvest now, decrypt later is the risk today; upgrade TLS libraries and runtimes and turn on hybrid key exchange; protect long-lived data first
-- **4. Signatures later:** certificates, code signing and tokens move to ML-DSA (or SLH-DSA) as standards, CAs and tools mature
-- **Symmetric:** use **AES-256** (or ChaCha20) and SHA-256 or better for data that must stay secret for a long time; plan for **kilobyte** keys and signatures in headers, databases, cookies and packets
+## The Classical gcd Step
+- With r even, compute h = a^(r/2) mod N; then **gcd(h − 1, N)** and **gcd(h + 1, N)** are factors
+- **N = 15, a = 7, r = 4:** h = 7² = 49 = 4 mod 15; gcd(3, 15) = 3 and gcd(5, 15) = 5, so 15 = 3 × 5
+- **Retry with another a** if r is odd or h = −1 mod N: a = 14 has r = 2 and h = 14, giving only the trivial 1 and 15
+- In Java it's plain `BigInteger`: `a.modPow(BigInteger.valueOf(r / 2), n)`, then `h.subtract(BigInteger.ONE).gcd(n)` and `h.add(BigInteger.ONE).gcd(n)`
+
+# Grover's Algorithm
+## Grover: Amplitude Amplification
+- Searches N items with no structure: start with all amplitudes equal (1/√N each)
+- **One round:** the **oracle** flips the sign of the right answer's amplitude; the **diffusion** step reflects every amplitude about the mean, so the marked one grows
+- After about **(π/4)·√N rounds**, measuring finds the answer with high probability: N = 8 takes 2 rounds (about 94.5%); more rounds overshoot and the probability falls again
+- For an n-bit key, √N = 2^(n/2), so Grover **halves the key bits**: AES-128 to about 64, AES-256 to about 128
+- Rounds are **sequential**, and splitting the search over k machines gives only a √k speed-up (a million machines, only 1000× faster), so AES-256 stays far out of reach
+
+# Reality Check
+## Physical vs Logical Qubits
+- Physical qubits are **noisy**: every gate and every moment of waiting adds a small chance of error
+- **Error correction** combines many physical qubits (often hundreds or more) into one reliable **logical qubit**
+- Shor on RSA-2048 needs on the order of a thousand or more logical qubits and billions of gate operations
+- Published estimates keep falling, while today's machines are still far smaller and noisier; demonstrations of Shor have factored only toy numbers such as 15 and 21
+| Estimate for RSA-2048 (approximate) | Noisy physical qubits | Running time |
+|---|---|---|
+| Gidney & Ekerå (2019) | about 20 million | about 8 hours |
+| Gidney (2025) | under 1 million | under a week |
 
 ## In Practice
-- **TLS libraries and browsers:** hybrid `X25519MLKEM768` key exchange, often already on by default; you get it by upgrading, not by writing code
-- **SSH:** newer OpenSSH versions also default to a hybrid post-quantum key exchange
-- **Long-lived secrets:** medical, legal and financial records, backups and archives, where harvest now, decrypt later matters most
-- **Migration planning:** crypto inventories, library and JDK upgrades, compliance roadmaps, and room for bigger keys and signatures in protocols, database columns, JWTs and certificates
-- **Encrypting for a recipient** (Lecture 12 style): an ML-KEM encapsulation, usually in hybrid with X25519, replacing an RSA-wrapped data key
+- **Reading "quantum breaks RSA" headlines:** ask whether the count is physical or logical qubits, what the error rates are, and what was actually factored
+- **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–16) takes, with resource estimates that keep falling
+- **Choosing key sizes:** Grover is why long-lived data gets AES-256 and SHA-256 or better, not a new symmetric algorithm
+- **Reviewing vendor claims:** "quantum-safe" must mean new algorithms built on problems Shor doesn't solve, not bigger RSA or curve keys

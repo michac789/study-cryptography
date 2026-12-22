@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of tunnels and encapsulation, IPsec's ESP and IKEv2, WireGuard's keys, cryptokey routing and handshake, the WireGuard key format, and what a VPN doesn't protect.
+description: Definitions and one-step applications of SSH's three layers, the key exchange and session ID, host keys and trust on first use, fingerprints, public-key login, the agent and ProxyJump, SSH certificates, port forwarding and key types.
 questions:
-  - question: An office and a cloud network are joined by an IPsec VPN in tunnel mode. What does ESP protect in each packet?
+  - question: SSH runs as three layers. Which one authenticates the **server**?
     kind: Definition
     options:
-      - text: Only the TCP or UDP payload, while the original IP header stays visible on the internet
-        explanation: That describes transport mode, where the original IP header is kept and only the payload is protected.
-      - text: The whole inner IP packet, carried behind a new outer IP header between the two gateways
+      - text: The user authentication layer
+        explanation: That layer proves who the user is, and it runs only after the server has already been authenticated.
+      - text: The transport layer, using the server's host key
         correct: true
-        explanation: Tunnel mode encrypts and authenticates the complete inner packet, including its addresses; the outer header only names the two gateways (RFC 4303).
-      - text: Only the IP header, so routers can't see the real addresses, while the payload relies on TLS
-        explanation: ESP protects payloads, never just a header. In tunnel mode the inner header is protected along with the rest of the inner packet.
-      - text: Nothing is encrypted; ESP only adds an integrity tag so that changed packets are dropped
-        explanation: That is closer to AH, the older header that only authenticates. ESP encrypts as well, and modern ESP uses an AEAD.
+        explanation: The transport layer (RFC 4253) runs the key exchange, and the server signs the exchange hash with its host private key. The client checks the signature and that the host key is the right one for this server.
+      - text: The connection layer, when it opens the first channel
+        explanation: The connection layer multiplexes channels such as shells and forwarded ports; authentication is already done by then.
+      - text: None of them; SSH relies on the TCP connection to the right IP address
+        explanation: An IP address proves nothing to an active attacker. SSH authenticates the server cryptographically with its host key.
 
-  - question: When an IPsec gateway receives an ESP packet, what does the SPI field in the header tell it?
+  - question: What does **trust on first use** mean for an SSH client?
     kind: Definition
     options:
-      - text: Which security association (keys, algorithms, counter) to use
+      - text: The client trusts any server whose key is signed by a CA in the operating system's trust store
+        explanation: That is how TLS with X.509 works (Lecture 16). Plain SSH host keys aren't signed by anyone.
+      - text: The client trusts a server only after the user has logged in with a password once
+        explanation: User authentication says nothing about the server's identity, and a password sent to a fake server is simply stolen.
+      - text: It saves the host key on the first connect, then insists on the same key later
         correct: true
-        explanation: The 32-bit Security Parameters Index names the SA on the receiving side, so the gateway knows which keys to verify and decrypt with.
-      - text: The packet's position in the stream, used to detect replays
-        explanation: That is the sequence number, the field right after the SPI.
-      - text: The nonce for the AEAD, which must be unique for each packet
-        explanation: The SPI stays the same for every packet of an SA, so it can't be a nonce. With AES-GCM the per-packet IV is a separate field.
-      - text: The address of the host behind the gateway that should receive the packet
-        explanation: In tunnel mode that address is in the encrypted inner IP header, not in the SPI.
+        explanation: The first connection is the weak point; every later connection is checked against the saved key, and a different key triggers a loud warning.
+      - text: The client trusts the first cipher the server offers
+        explanation: Algorithm negotiation is a separate step; trust on first use is about the server's host key.
 
-  - question: What is exchanged in IKEv2's first exchange, IKE_SA_INIT?
+  - question: "How is an OpenSSH `SHA256:` fingerprint computed from a line `ssh-ed25519 AAAAC3Nza… alice@laptop`?"
     kind: Definition
     options:
-      - text: The peers' certificates and signatures, encrypted under a pre-shared key
-        explanation: Certificates and the AUTH payload come in the second exchange, IKE_AUTH, which is already encrypted with keys from the first exchange.
-      - text: The ESP keys themselves, sent across encrypted with the responder's RSA public key
-        explanation: IKEv2 never sends keys across. Both sides derive them from a Diffie–Hellman shared secret.
-      - text: Algorithm proposals, Diffie–Hellman public values and nonces, sent in the clear
+      - text: Base64-decode the middle field to get the key blob, take its SHA-256, and write the hash in Base64 without padding
         correct: true
-        explanation: Per RFC 7296, IKE_SA_INIT negotiates the algorithms and runs the (EC)DH exchange; both sides then derive the keys of the IKE SA, which protect everything after it.
-      - text: User names and passwords, so the gateway can decide which tunnel to build
-        explanation: User login, if any, happens later, inside the encrypted IKE_AUTH exchange (for example with EAP).
+        explanation: That gives the 43-character value after `SHA256:` that `ssh-keygen -lf` prints.
+      - text: Take the SHA-256 of the whole line, including the type and the comment, and write it in hex
+        explanation: The type and comment aren't hashed (the comment can change freely), and the format is unpadded Base64, not hex.
+      - text: Take the SHA-256 of the Base64 text itself, without decoding it
+        explanation: The hash is over the decoded bytes of the blob; hashing the text gives a different value.
+      - text: Encrypt the key with the server's host key and keep the first 32 bytes
+        explanation: A fingerprint is a hash, not an encryption; anyone can compute it from the public key alone.
 
-  - question: In WireGuard, what identifies a peer and decides whether its handshake is accepted?
+  - question: In SSH, what is the **session ID**?
     kind: Definition
     options:
-      - text: An X.509 certificate, checked against a CA in the configuration
-        explanation: WireGuard's protocol has no certificates or CAs. A tool can distribute keys, but the protocol only sees keys.
-      - text: A user name and password, checked inside the encrypted handshake
-        explanation: WireGuard has no user login. The device's key is the identity.
-      - text: The peer's source IP address and UDP port
-        explanation: The endpoint address can change (roaming); WireGuard updates it from authenticated packets but doesn't trust it as identity.
-      - text: Its static Curve25519 public key, listed in the configuration
+      - text: A random number the client picks and sends in the clear
+        explanation: The session ID isn't chosen by one side; it comes out of the key exchange.
+      - text: The server's host key fingerprint
+        explanation: The host key is one of the inputs, but the session ID is unique to each connection.
+      - text: The user's name plus the connection's port number
+        explanation: Neither is secret or unique enough; the session ID is a hash.
+      - text: The exchange hash H of the first key exchange
         correct: true
-        explanation: Each peer entry is a 32-byte public key; a handshake succeeds only if the other side proves it holds the matching private key.
+        explanation: It stays the same when the connection re-keys, and it is included in every user's public-key signature, which binds that signature to this connection.
 
-  - question: A WireGuard server has a peer with `AllowedIPs = 10.9.0.2/32`. A packet from that peer decrypts correctly, but its inner source address is 10.9.0.7. What happens?
+  - question: During public-key user authentication, what does the client do?
+    kind: Definition
+    options:
+      - text: It sends its private key to the server, encrypted under the session keys
+        explanation: The private key never leaves the client (or its agent); only a signature is sent.
+      - text: It signs data including the session ID; the server checks it with `authorized_keys`
+        correct: true
+        explanation: This is the publickey method of RFC 4252. Because the session ID is in the signed data, the signature is only good for this connection.
+      - text: It encrypts the user's password with the server's public key
+        explanation: That describes neither SSH password nor public-key login; public-key login involves no password.
+      - text: It sends the SHA-256 fingerprint of its public key, which the server compares with its list
+        explanation: A fingerprint is public, so sending it proves nothing. The client must prove it holds the private key, with a signature.
+
+  - question: What does `ssh-agent` do?
+    kind: Definition
+    options:
+      - text: It copies your private keys to every server you log in to, so you don't need them locally
+        explanation: Copying private keys to servers is exactly what you should avoid; the agent keeps keys on your machine.
+      - text: It checks host keys against `known_hosts` on behalf of the client
+        explanation: The SSH client checks host keys itself; the agent is about user keys.
+      - text: It keeps decrypted keys in memory and signs requests on your behalf
+        correct: true
+        explanation: You type the passphrase once; the client asks the agent for a signature through `SSH_AUTH_SOCK` whenever it logs in.
+      - text: It generates a new key pair for every connection
+        explanation: Ephemeral keys for the key exchange are made by the client itself; the agent stores long-term user keys.
+
+  - question: You need to reach `app1` through a bastion host. Which option keeps the bastion from using your credentials?
     kind: Application
     options:
-      - text: It's forwarded, because the packet authenticated, so it came from a trusted peer
-        explanation: Authentication says which peer sent it; cryptokey routing also checks that this peer may use that source address.
-      - text: It's dropped, because 10.9.0.7 isn't in that peer's AllowedIPs
+      - text: "`ssh -J bastion app1` (ProxyJump)"
         correct: true
-        explanation: On receipt, WireGuard checks the inner source IP against the AllowedIPs of the peer whose key decrypted it. This stops one peer spoofing another's address.
-      - text: The peer's AllowedIPs is widened to 10.9.0.0/24 so the packet fits
-        explanation: AllowedIPs only changes by configuration, never from traffic.
-      - text: A new handshake starts, because the address change looks like roaming
-        explanation: Roaming updates the outer endpoint (the peer's public IP and port), not the inner addresses it may use.
+        explanation: The bastion only relays encrypted bytes. Your agent and keys stay on your machine, and app1's host key is checked by your own client.
+      - text: "`ssh -A bastion`, then `ssh app1` from there"
+        explanation: Agent forwarding lets anyone with root on the bastion ask your agent to sign logins as you while you're connected.
+      - text: Copy your private key to the bastion, protected by a passphrase
+        explanation: The key is now on a shared machine, where its file can be copied and the passphrase captured or guessed offline.
+      - text: Use password login to app1 from the bastion
+        explanation: Your password is typed on the bastion, where a compromised host can capture it.
 
-  - question: "True or false: two WireGuard peers whose CPUs have AES instructions can agree to use AES-GCM instead of ChaCha20-Poly1305."
-    kind: True / False
-    options:
-      - text: True, because the handshake lists the ciphers each side supports and picks one, as TLS does
-        explanation: That is how TLS and IKEv2 work. WireGuard's handshake has no cipher list.
-      - text: True, because the cipher is a configuration setting on each peer
-        explanation: There is no such setting; the algorithms are fixed by the protocol.
-      - text: False, because the suite is fixed and never negotiated; a change means a new protocol version
-        correct: true
-        explanation: WireGuard deliberately uses only Curve25519, ChaCha20-Poly1305 and BLAKE2s. This removes negotiation and downgrade risks, at the cost of agility.
-      - text: False, because AES-GCM is unsafe for network packets
-        explanation: AES-GCM is fine for packets; IPsec and TLS use it everywhere. WireGuard simply chose one suite.
-
-  - question: A WireGuard key is 32 raw bytes. How many characters is it in WireGuard's standard Base64 format?
-    kind: Calculation
-    options:
-      - text: 44, because 32 bytes take 11 groups of 3 bytes (the last one padded), and each group becomes 4 characters
-        correct: true
-        explanation: ceil(32 / 3) = 11 groups, 11 × 4 = 44 characters, ending in one "=" of padding.
-      - text: 64, because each byte becomes two characters
-        explanation: That is hex encoding, not Base64.
-      - text: 43, because Base64 never uses padding
-        explanation: Standard Base64 pads to a multiple of 4 characters; WireGuard keys end with "=". 43 would be unpadded.
-      - text: 60, because the key includes its 12-byte X.509 header
-        explanation: 60 characters is the Base64 of Java's 44-byte encoded key. WireGuard wants only the raw 32 bytes.
-
-  - question: Which is a remote-access VPN rather than a site-to-site VPN?
+  - question: In an OpenSSH certificate, what are the **principals**?
     kind: Definition
     options:
-      - text: An office router with a permanent IPsec tunnel to a cloud network's VPN gateway
-        explanation: Two networks joined by two gateways is site-to-site.
-      - text: Two data centres whose core routers encrypt all traffic between them
-        explanation: "Again two networks and two gateways: site-to-site."
-      - text: A TLS 1.3 connection from a browser to a bank's website
-        explanation: That protects one application connection, not network traffic in general; it isn't a VPN.
-      - text: A developer's laptop whose VPN client connects it to the company network
+      - text: The CA's private keys
+        explanation: The CA's private key signs certificates and is never inside one.
+      - text: The intermediate CAs between the certificate and the root
+        explanation: OpenSSH certificates have no chains; one CA signs each certificate directly.
+      - text: The ciphers the certificate holder may use
+        explanation: Ciphers are negotiated by the transport layer, not set by certificates.
+      - text: The user or host names the certificate is valid for
         correct: true
-        explanation: Remote access joins one device to a network, and usually authenticates the user as well as the device.
+        explanation: They are set with `-n` when signing; a server accepts a user certificate only for a login name listed in its principals (by default).
 
-  - question: You use a VPN on café Wi-Fi to reach public websites. Who can no longer see your traffic's contents?
+  - question: "What does `ssh -L 5432:db.internal:5432 bastion` do?"
     kind: Application
     options:
-      - text: The VPN operator, because the tunnel is encrypted end to end, all the way to each site
-        explanation: The tunnel ends at the VPN operator's gateway, which decrypts everything. You moved trust to it.
-      - text: The websites you visit, which now can't tell who you are
-        explanation: The sites see everything you send them, including logins and cookies that identify you.
-      - text: The café's Wi-Fi operator and anyone else on the local network
+      - text: It makes `bastion` listen on port 5432 and send connections back to your machine
+        explanation: That is remote forwarding (`-R`).
+      - text: Your local port 5432 is carried through SSH to `bastion`, which connects on to `db.internal:5432`
         correct: true
-        explanation: Between your device and the gateway, everything is inside the encrypted tunnel. They can still see that you use a VPN, the gateway's address, and the size and timing of your traffic.
-      - text: Anyone at all, because a VPN makes the traffic anonymous
-        explanation: A VPN changes who can see your traffic; it doesn't make it invisible or anonymous.
+        explanation: This is local forwarding, a `direct-tcpip` channel. Only the leg between you and the bastion is protected by SSH.
+      - text: It encrypts the database's traffic all the way from your machine to `db.internal`
+        explanation: SSH protects the leg to the bastion; from the bastion to `db.internal` the traffic is whatever the database protocol uses.
+      - text: It starts a SOCKS proxy on port 5432
+        explanation: A SOCKS proxy is dynamic forwarding (`-D`).
 
-  - question: WireGuard runs a fresh handshake about every two minutes. What does each handshake's ephemeral X25519 key pair add?
+  - question: Which hash does the `ssh-rsa` **signature algorithm** use, the reason OpenSSH disabled it by default?
     kind: Definition
     options:
-      - text: Authentication of the peer, since the ephemeral key proves who is connecting each time
-        explanation: The static keys authenticate. An ephemeral key is new each time and proves nothing about identity.
-      - text: Forward secrecy, so a later-stolen static key can't decrypt recorded traffic
+      - text: MD5
+        explanation: MD5 appears in old fingerprint displays, not in the `ssh-rsa` signature algorithm.
+      - text: SHA-256
+        explanation: RSA with SHA-256 is the newer `rsa-sha2-256` algorithm (RFC 8332), which is still fine.
+      - text: SHA-1
         correct: true
-        explanation: The session keys depend on ephemeral keys that are deleted afterwards (Lecture 11). Frequent rekeying also limits how much traffic any one key protects.
-      - text: Compression, because ephemeral keys are shorter than static keys
-        explanation: Both are 32 bytes, and keys have nothing to do with compression.
-      - text: A different cipher for each session, chosen at random
-        explanation: The cipher is always ChaCha20-Poly1305; only the keys change.
+        explanation: Once SHA-1 collisions became practical (Lecture 3), signatures over SHA-1 couldn't be trusted. RSA keys keep working with `rsa-sha2-256` or `rsa-sha2-512`.
+      - text: No hash; it signs the raw message
+        explanation: Every practical signature scheme signs a hash of the message (Lecture 14).

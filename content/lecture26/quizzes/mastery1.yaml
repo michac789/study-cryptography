@@ -1,151 +1,187 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about qubits, Shor and Grover, with code reviews of a broken Hadamard gate and a classical gcd step, the QFT outcomes for N = 15, simulation memory, Grover in parallel, reading qubit headlines, plus 2 open-ended questions.
+description: Reasoning about keys and secrets in real systems, with Java code reviews (hard-coded keys, rotation, logging, a shared DEK and nonce), envelope-encryption sizing, rotation and leak scenarios, plus 2 open-ended questions.
 questions:
   - question: |
-      A teammate's state-vector simulator gives wrong results. After `re[0] = 1; h(0);` on one qubit, the probabilities of 0 and 1 add up to 0.5. What is the bug?
+      A service encrypts users' email addresses like this. The AES-GCM usage follows Lecture 9. What is the most serious problem?
 
       ```java
-      static void h(int q) {
-          double s = 0.5;
-          for (int i = 0; i < re.length; i++) if ((i >> q & 1) == 0) {
-              int j = i | 1 << q;
-              double ar = re[i], ai = im[i], br = re[j], bi = im[j];
-              re[i] = s * (ar + br); im[i] = s * (ai + bi);
-              re[j] = s * (ar - br); im[j] = s * (ai - bi);
-          }
+      private static final SecretKey KEY = new SecretKeySpec(
+              "k3y-f0r-pr0d-d0-n0t-sh4re-pl34se".getBytes(StandardCharsets.UTF_8), "AES");
+
+      static byte[] encryptEmail(String email, long userId) throws GeneralSecurityException {
+          byte[] nonce = new byte[12];
+          RNG.nextBytes(nonce);                               // RNG is a SecureRandom
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, KEY, new GCMParameterSpec(128, nonce));
+          c.updateAAD(("users/" + userId + "/email").getBytes(StandardCharsets.UTF_8));
+          byte[] ct = c.doFinal(email.getBytes(StandardCharsets.UTF_8));
+          return ByteBuffer.allocate(12 + ct.length).put(nonce).put(ct).array();
       }
       ```
     kind: Code review
     options:
-      - text: The partner index should be `i ^ q`, not `i | 1 << q`, because the pair differs in bit q
-        explanation: "`i | 1 << q` sets bit q of i, which is the right partner when bit q of i is 0. `i ^ q` would XOR with the qubit number, not its bit."
-      - text: H must also flip the sign of `im[i]` and `im[j]`, because amplitudes are complex
-        explanation: H has only real entries, so it treats the real and imaginary parts the same way; there is no conjugation.
-      - text: The loop must visit only odd values of `i`, or every pair is updated twice
-        explanation: The loop visits each pair once, from the member with bit q equal to 0; that part is correct.
-      - text: "The scale must be `1 / Math.sqrt(2)`, not 0.5"
+      - text: The AAD should be secret, so the user ID mustn't be used
+        explanation: AAD is authenticated but not secret (Lecture 9). Binding the row ID is good practice.
+      - text: The key is hard-coded in the source, and it is made of guessable text rather than random bytes
         correct: true
-        explanation: H = (1/√2)·[[1, 1], [1, −1]]. With 0.5 each amplitude is 0.5 and 0.25 + 0.25 = 0.5; with 1/√2 each probability is 0.5 and they add up to 1, as every gate must keep them. Tested on Java 21.
+        explanation: Everyone with the repository, a build or a decompiled JAR has the key, and it can't be rotated without a release. It's also 32 printable characters chosen by a person, not 256 random bits. Generate the key with KeyGenerator, keep it in a KMS or keystore, load it at runtime, and add a key ID so it can be rotated.
+      - text: A 12-byte nonce is too short for AES-256
+        explanation: 96-bit nonces are the standard for GCM, whatever the key size.
+      - text: "`SecretKeySpec` can't build an AES key from a byte array"
+        explanation: It can; 32 bytes give an AES-256 key. The problem is where those bytes come from.
 
   - question: |
-      This classical half of Shor passes the test with a = 7, r = 4 (it returns [3, 5]). What is wrong with it?
+      After the first key rotation, every record written before the rotation fails to decrypt with `AEADBadTagException`. New records work. Ciphertexts start with a format byte and a 4-byte key ID. Where is the bug?
 
       ```java
-      static BigInteger[] factor(BigInteger n, BigInteger a, int r) {
-          BigInteger half = a.modPow(BigInteger.valueOf(r / 2), n);
-          BigInteger p = half.subtract(BigInteger.ONE).gcd(n);
-          BigInteger q = half.add(BigInteger.ONE).gcd(n);
-          return new BigInteger[] { p, q };
+      byte[] decrypt(byte[] blob, byte[] aad) throws GeneralSecurityException {
+          ByteBuffer b = ByteBuffer.wrap(blob);
+          byte format = b.get();
+          int keyId = b.getInt();
+          if (format != 1) throw new GeneralSecurityException("unknown format " + keyId);
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.DECRYPT_MODE, keys.get(primaryId), new GCMParameterSpec(128, blob, 5, 12));
+          c.updateAAD(aad);
+          return c.doFinal(blob, 17, blob.length - 17);
       }
-      // factor(15, 14, 2) returns [1, 15]
       ```
     kind: Code review
     options:
-      - text: "It never rejects odd r or a^(r/2) = −1 mod n, so a = 14 gives 1 and 15"
+      - text: The nonce should be read from offset 0, not 5
+        explanation: The header takes bytes 0 to 4, so the nonce really starts at offset 5. New records decrypt, which confirms the layout.
+      - text: The AAD must be different for old and new records
+        explanation: The AAD describes the record, not the key; it should stay the same across rotation.
+      - text: It decrypts with the current primary key instead of the key named by `keyId`
         correct: true
-        explanation: For a = 14, r = 2 and half = 14 = n − 1, so gcd(13, 15) = 1 and gcd(15, 15) = 15. The algorithm must detect this case (and odd r) and retry with another a. Tested on Java 21.
-      - text: It should use `Math.pow` instead of `modPow`, because `modPow` loses precision on large numbers
-        explanation: It's the other way round. `modPow` is exact; `Math.pow` on doubles overflows and rounds for real key sizes.
-      - text: The gcds should be taken with r, not with n, because r is what the quantum part measured
-        explanation: The factors of n come from gcd(h ± 1, n); r is only used for the exponent.
-      - text: BigInteger can't represent numbers as small as 15 without losing their sign
-        explanation: BigInteger handles any size, small or large, and keeps the sign exactly.
+        explanation: The header says which key made the ciphertext, but the code ignores it and uses `keys.get(primaryId)`. Old records were made with version 1, so the tag check fails. Use `keys.get(keyId)` (and fail clearly if that version is unknown or retired). Encrypt is the only place the primary is used.
+      - text: AES-GCM can't decrypt data that was encrypted before a key rotation
+        explanation: GCM doesn't know about rotation. Any ciphertext decrypts with the key that made it.
 
-  - question: In the toy Shor run for N = 15, a = 7, with a 16-value register, the measurement after the QFT returns y = 8. What should the program do next?
+  - question: |
+      What's wrong with this key-loading code?
+
+      ```java
+      private static final System.Logger LOG = System.getLogger("crypto");
+
+      static SecretKey loadDataKey(Path file, char[] pw) throws Exception {
+          KeyStore ks = KeyStore.getInstance("PKCS12");
+          try (InputStream in = Files.newInputStream(file)) {
+              ks.load(in, pw);
+          }
+          SecretKey key = (SecretKey) ks.getKey("data-key", pw);
+          LOG.log(System.Logger.Level.INFO, "loaded data key "
+                  + HexFormat.of().formatHex(key.getEncoded()) + " from " + file);
+          return key;
+      }
+      ```
+    kind: Code review
+    options:
+      - text: "PKCS #12 keystores can't hold AES keys"
+        explanation: They can; `keytool -genseckey -storetype PKCS12` creates one, and `getKey` returns it as a `SecretKey`.
+      - text: The password should be a `String`, not a `char[]`
+        explanation: "`char[]` is the JDK's choice on purpose: it can be wiped after use, while a String can't."
+      - text: The key file path shouldn't be logged
+        explanation: A path isn't secret. Logging it helps debugging.
+      - text: It writes the key itself, in hex, into the logs
+        correct: true
+        explanation: Logs are copied to log servers, dashboards, support tickets and backups, often with wider access than the keystore. Anyone who reads them has the key. Log the alias or a key ID, never key bytes, tokens or passwords; and since this key has leaked, rotate it.
+
+  - question: |
+      To save KMS calls, a developer makes one data key at startup and reuses it for every record. What is the critical bug?
+
+      ```java
+      private final SecretKey dek;                  // made once at startup
+      private final byte[] wrappedDek;              // wrapped once by the KMS
+      private static final byte[] NONCE = new byte[12];
+
+      Sealed seal(byte[] data, byte[] aad) throws GeneralSecurityException {
+          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+          c.init(Cipher.ENCRYPT_MODE, dek, new GCMParameterSpec(128, NONCE));
+          c.updateAAD(aad);
+          return new Sealed(wrappedDek, NONCE, c.doFinal(data));
+      }
+      ```
+    kind: Code review
+    options:
+      - text: Every record is encrypted under the same key and the same all-zero nonce
+        correct: true
+        explanation: Reusing a (key, nonce) pair breaks AES-GCM (Lecture 9). Two ciphertexts XOR to the XOR of their plaintexts, and the attacker can recover the GHASH key and forge tags. Use a fresh random nonce per encryption; a per-object DEK also limits what one key protects. (A new Cipher per call means the JDK's same-object reuse check never fires.)
+      - text: The DEK should be wrapped again for every record, or the KMS can't unwrap it
+        explanation: One wrapped DEK unwraps fine any number of times. Fewer KMS calls is a reasonable goal; the nonce is the disaster.
+      - text: The AAD should be encrypted too
+        explanation: AAD is authenticated but not encrypted by design.
+      - text: "`GCMParameterSpec(128, …)` should use 96 bits, to match the nonce"
+        explanation: The 128 is the tag length in bits. 128-bit tags are the recommended size.
+
+  - question: A table holds 10 million records, each with its own AES-256 data key. Each record stores its DEK wrapped with AES key wrap, a 12-byte GCM nonce and the 16-byte GCM tag. Ignoring key IDs, how much storage does this add on top of the plaintext sizes?
     kind: Calculation
     options:
-      - text: Conclude r = 8, because the measured value is the period
-        explanation: The outcome is a multiple of Q/r, not r itself; here Q = 16.
-      - text: Conclude r = 16/gcd(8, 16) = 2, check that 7² = 4 ≠ 1 mod 15, and run the quantum part again
+      - text: About 280 MB
+        explanation: That's only the nonce and tag (28 bytes per record). The wrapped DEK is also stored.
+      - text: About 480 MB
+        explanation: That counts a 32-byte unwrapped key plus the nonce and tag. AES key wrap adds 8 bytes, so a wrapped 256-bit key is 40 bytes.
+      - text: About 680 MB
         correct: true
-        explanation: Outcomes 0, 4, 8 and 12 each come up 25% of the time. Only 4 and 12 give r = 4 directly; 8 gives 2, which fails the check, and 0 says nothing.
-      - text: Use 8 directly as h, so gcd(7, 15) and gcd(9, 15) give the factors
-        explanation: The gcd step uses h = a^(r/2) mod N, not the measured y. Here gcd(7, 15) = 1 and gcd(9, 15) = 3, which only works by luck.
-      - text: Measure again without re-running, because the state still holds the other outcomes
-        explanation: Measurement collapses the state, so you have to run the circuit again to get another sample.
+        explanation: 40 (wrapped DEK) + 12 (nonce) + 16 (tag) = 68 bytes per record; 68 × 10,000,000 = 680,000,000 bytes, about 680 MB. A real but usually acceptable cost for per-record keys.
+      - text: About 2.6 GB
+        explanation: That would be 256 bytes per record, the size of an RSA-2048 wrapped key. Here the KEK is symmetric, inside the KMS.
 
-  - question: "A colleague suggests skipping the QFT. Put every x from 0 to 15 in superposition, compute 7ˣ mod 15 alongside, then simply measure. Why doesn't that find the period?"
-    kind: Why not?
-    options:
-      - text: It does find it, just more slowly, because each measurement reveals one more value of the sequence
-        explanation: Measuring returns one x and its value, and the rest of the superposition is gone. Repeating that is just random sampling, as slow as classical guessing for large N.
-      - text: Computing 7ˣ mod 15 for all x in superposition is physically impossible on any quantum computer
-        explanation: Computing a function into a second register in superposition is exactly what Shor's quantum part does.
-      - text: The second register would need 16 qubits to hold the values of 7ˣ mod 15
-        explanation: Values below 15 fit in 4 qubits. Register size isn't the problem; reading out the period is.
-      - text: One measurement gives one random (x, value) pair; only the QFT's interference reveals r
-        correct: true
-        explanation: The period is a global property of all the amplitudes. The QFT turns it into peaks at multiples of 16/r, which a single measurement can then read.
-
-  - question: How much memory does a plain state-vector simulator need for 40 qubits, if each amplitude is two `double` values (16 bytes)?
-    kind: Calculation
-    options:
-      - text: 640 bytes
-        explanation: That is 40 × 16, one amplitude per qubit. The state has one amplitude per 40-bit string.
-      - text: About 17.6 TB (2⁴⁰ × 16 bytes)
-        correct: true
-        explanation: 2⁴⁰ ≈ 1.1 × 10¹², times 16 bytes ≈ 1.76 × 10¹³ bytes. Each extra qubit doubles it, so 50 qubits need about 18 PB.
-      - text: About 26 KB (40² × 16 bytes)
-        explanation: The growth is exponential, 2ⁿ, not quadratic.
-      - text: About 1 GB (2³⁰ bytes)
-        explanation: 2³⁰ × 16 bytes is about 17 GB for 30 qubits; 40 qubits needs 1024 times more than that.
-
-  - question: "True or false: an attacker who runs Grover against AES-128 on a million quantum computers in parallel finishes a million times sooner than with one."
-    kind: True / False
-    options:
-      - text: True, because splitting the key space a million ways is a million times faster, as it is classically
-        explanation: Classically that's right. Grover's rounds are sequential, so each machine still needs √(N/k) rounds.
-      - text: False, because k machines give only a √k speed-up, about 1000× here
-        correct: true
-        explanation: Each machine searches N/k keys in about √(N/k) rounds, so √(2¹²⁸/10⁶) ≈ 2⁶⁴/1000 rounds per machine. That is why Grover is less practical than "64 bits" sounds, though AES-256 is still the recommended fix.
-      - text: False, because Grover can't run on more than one machine
-        explanation: It can be split, by giving each machine part of the key space; the gain is just much smaller.
-      - text: True, because quantum computers share their entanglement across machines
-        explanation: Nothing like that speeds up Grover; the √k limit is the result.
-
-  - question: Your team stores data that must stay secret for 25 years under AES-128-GCM (Lecture 9). A reviewer says Grover's (π/4)·√N rounds make it too weak. Which change addresses the comment?
-    kind: Integrative
-    options:
-      - text: Switch the data keys to AES-256, so Grover still faces about 2¹²⁸ rounds
-        correct: true
-        explanation: Grover takes about 2⁶⁴ rounds against AES-128 and about 2¹²⁸ against AES-256, which leaves a comfortable margin for 25 years.
-      - text: Encrypt the data with RSA-4096 instead, which Grover can't attack
-        explanation: Grover isn't the threat to RSA, Shor is, and it breaks RSA at any practical size. RSA is also far too slow for bulk data (Lecture 12).
-      - text: Nothing; Grover has to run 2¹²⁸ rounds against any 128-bit key
-        explanation: √(2¹²⁸) = 2⁶⁴, so Grover halves the bits, leaving AES-128 with about 64-bit security.
-      - text: Encrypt each record twice with two different AES-128 keys
-        explanation: Double encryption with block ciphers is weakened by meet-in-the-middle attacks, and a single AES-256 key is the standard fix.
-
-  - question: A news headline says a vendor's new chip has "1,121 qubits" and that RSA is "about to fall". Using published estimates, which response is best?
+  - question: Your KMS rotates a KEK yearly by adding a new version and keeping old versions available for decryption. A colleague says "after rotation, we must re-encrypt our 50 TB of data". What is the right reply?
     kind: Application
     options:
-      - text: Agree; RSA-2048 needs about 2048 qubits, so the chip is only a factor of two away from it
-        explanation: Published estimates count noisy physical qubits in the hundreds of thousands to millions, for runs of hours to days.
-      - text: Ignore it; Shor's algorithm has been proven impossible to run on real quantum hardware
-        explanation: It has been demonstrated on toy numbers such as 15. Scaling is an engineering problem, not a proven impossibility.
-      - text: Ask if they are physical or logical, and at what error rates; estimates need far more
+      - text: Right, because the old KEK version is deleted at rotation
+        explanation: In this setup old versions stay available to decrypt, so nothing breaks.
+      - text: Right, because data encrypted under the old DEKs is now insecure
+        explanation: A scheduled KEK rotation says nothing about the DEKs being exposed.
+      - text: No; nothing must change now, and moving to the new version means rewrapping DEKs, not 50 TB
         correct: true
-        explanation: The 2019 estimate (Gidney and Ekerå) was about 20 million noisy qubits for about 8 hours; the 2025 one (Gidney) was under a million for under a week. A thousand-odd noisy qubits is far from either, but the falling trend is why migration starts now.
-      - text: Switch every RSA key to RSA-8192 at once, before the vendor's next chip arrives
-        explanation: Shor's work grows only polynomially with key size, so a bigger RSA key barely slows it; the fix is replacing RSA with algorithms Shor doesn't break.
+        explanation: The bulk data is encrypted with DEKs, and the KEK only wraps them. Wrapped DEKs made with the old version still unwrap, and new ones use the new primary. Rewrapping means unwrap and wrap again per DEK, which touches kilobytes per object, not terabytes.
+      - text: No; rotation is only a compliance checkbox, so it has no effect on stored data or on new data
+        explanation: It has a real effect. New wraps use a fresh key, which limits how much any one key version protects.
 
-  - question: Walk through Shor's algorithm for N = 15 with a = 7. Say which steps are quantum and which are classical, how the period is found, and how the factors come out. Also say when the algorithm has to retry.
-    kind: Open-ended
-    answer: "Shor turns factoring into period finding. Pick a with gcd(a, N) = 1, here a = 7. The function 7ˣ mod 15 goes 1, 7, 4, 13, 1, 7, 4, 13, …, so its period r is 4; for a big N, finding r classically is as hard as factoring. The quantum part: put a counting register into an equal superposition of every x (here 0 to 15, using H gates), compute 7ˣ mod 15 into a second register, then apply the quantum Fourier transform to the first register. The QFT makes the amplitudes interfere so that only outcomes matching the period survive: measuring gives y = 0, 4, 8 or 12, each with probability 1/4, the multiples of 16/r. From y = 4 or 12, r = 16 / gcd(y, 16) = 4 (in general a continued-fraction step). The classical part: r is even, so compute h = 7^(r/2) mod 15 = 49 mod 15 = 4, then gcd(h − 1, 15) = gcd(3, 15) = 3 and gcd(h + 1, 15) = gcd(5, 15) = 5, so 15 = 3 × 5; in Java that is BigInteger.modPow and gcd. Retry cases: a measurement of 0 gives no information, and 8 gives a candidate r = 2 that fails the check 7² mod 15 = 4 ≠ 1, so run the quantum part again; and if r is odd, or h = −1 mod N (for example a = 14, r = 2, h = 14), pick another a."
-    points:
-      - Factoring reduces to finding the period r of aˣ mod N; here 7ˣ mod 15 = 1, 7, 4, 13, so r = 4
-      - "Quantum part: superposition over x, compute aˣ mod N alongside, QFT, measure"
-      - The QFT's interference leaves outcomes 0, 4, 8, 12 (multiples of 16/r), from which r = 4 is read
-      - "Classical part: h = 7² mod 15 = 4, gcd(3, 15) = 3 and gcd(5, 15) = 5"
-      - Retry when the measurement gives no usable r (0, or 8 giving 2), when r is odd, or when a^(r/2) = −1 mod N (e.g. a = 14)
+  - question: CI builds a container image and pushes it to a registry; production deploys `app:latest` from there. You worry that someone with write access to the registry could replace the image. Which change protects the deploy?
+    kind: Application
+    options:
+      - text: Pull the image over HTTPS instead of plain HTTP
+        explanation: TLS (Lecture 16) protects the download, but faithfully delivers whatever the compromised registry holds.
+      - text: Sign the image in CI with a key held in a KMS, and verify the signature and pin the digest at deploy
+        correct: true
+        explanation: Whoever controls the registry can't sign without the key, and pinning `@sha256:…` stops a tag being moved to another image. Sigstore/cosign also records each signing in a transparency log.
+      - text: Publish the image's SHA-256 digest in a file in the same registry
+        explanation: As with a checksum beside a download (Lecture 3), an attacker who can replace the image can replace the file too.
+      - text: Tag every image with the build's timestamp instead of `latest`
+        explanation: Tags are just names that can be moved or reused; they prove nothing about content or origin.
 
-  - question: 'A manager says: "Today''s quantum computers have about a thousand qubits and have only factored 15, so we can drop our plan to replace RSA and elliptic curves and revisit it in ten years." Explain what is right and wrong about this, using what you know about qubits, Shor, Grover and published estimates.'
+  - question: "True or false: our in-house cipher is safer than AES, because attackers don't know how it works."
+    kind: True / False
+    options:
+      - text: True, because an attacker would have to reverse-engineer the cipher before attacking it
+        explanation: Reverse engineering a binary or reading leaked source is routine. Secrecy of the design isn't a security property.
+      - text: True, if the source code is kept in a private repository
+        explanation: Private repositories leak, and compiled code can be decompiled.
+      - text: False, because AES has a longer key
+        explanation: Key length isn't the main point. A home-made design can be broken however long its key is.
+      - text: False, because only the key should be secret (Kerckhoffs), and unreviewed designs fail in untested ways
+        correct: true
+        explanation: AES survived decades of public attack. A home-made cipher (or protocol) gets no such review, and subtle flaws such as ECB patterns, nonce reuse, padding oracles or timing leaks all pass functional tests. Use a vetted library such as Tink, libsodium or a small JCA wrapper.
+
+  - question: Your team must store customers' tax IDs in a relational database, encrypted at the application level. The company uses a cloud KMS. Design the scheme. Cover where each key lives and how data is sealed and opened, what is stored with each value, how keys are rotated and how a customer's data could be erased, how the service gets any secrets it needs, and what library or code structure you'd use.
     kind: Open-ended
-    answer: "What's right: today's machines are small and noisy, and Shor has only been demonstrated on toy numbers such as 15 and 21. Breaking RSA-2048 needs error-corrected logical qubits, each built from many (often hundreds or more) noisy physical qubits, and on the order of a thousand or more logical qubits running billions of operations. What's wrong: the gap is closing from both sides. Published estimates have fallen sharply: Gidney and Ekerå (2019) estimated about 20 million noisy physical qubits for about 8 hours, and Gidney (2025) estimated under a million noisy qubits for under a week, while hardware keeps growing and error rates keep improving. Nobody can say when a large machine arrives, and the decision depends on how long data must stay secret plus how long replacing RSA, DH and ECC across a codebase takes (often years); if that sum reaches past the falling estimates, the work is already late. Shor's cost grows only polynomially, so bigger RSA or curve keys don't buy time. Grover is the smaller problem: it only halves symmetric key bits, so AES-256 and SHA-256 stay fine. So: keep the plan going, starting with an inventory of where RSA and elliptic-curve keys are used, move data keys to AES-256, and track new estimates rather than waiting for a headline."
+    answer: "Use envelope encryption. A KEK (one per customer, or per tenant, if crypto-shredding is wanted) lives in the KMS/HSM and never leaves it. For each value (or each customer's set of values), the service generates a fresh AES-256 DEK with KeyGenerator and seals the tax ID locally with AES-256-GCM, a fresh random 12-byte nonce from SecureRandom, and AAD that binds the context (table, row/customer ID, column, format version), so a ciphertext copied to another row fails. It sends only the DEK to the KMS to wrap, stores the wrapped DEK next to the ciphertext, and drops the plaintext DEK. The stored value holds a format byte (naming the algorithm, for crypto agility), the KEK ID/version and a DEK or key ID, the wrapped DEK, the nonce and ciphertext + tag. Opening: read the header, ask the KMS to unwrap the DEK (access-checked and audited), decrypt and verify the tag. Rotation: the KMS adds a new KEK version for new wraps and keeps old versions decrypt-only; old DEKs can be rewrapped in the background (small), and a leaked DEK means re-encrypting that data; retired versions are destroyed once nothing refers to them. Erasure: destroying a customer's KEK makes all their wrapped DEKs, and so their data, unreadable everywhere, including backups (crypto-shredding). Secrets: the service authenticates to the KMS with short-lived runtime credentials, and any secrets (DB password) come from a secret manager at runtime, never from code, images or logs; never log tax IDs or keys. Code: one small, reviewed class (or Tink's Aead with a KMS-wrapped keyset) owns every crypto decision, and the rest of the code calls seal/open."
     points:
-      - "Right: today's machines are small and noisy, and only toy numbers have been factored"
-      - Physical vs logical qubits; RSA-2048 needs about a thousand or more logical qubits from many noisy physical ones
-      - "Published estimates keep falling: about 20 million noisy qubits / 8 hours (2019) to under a million / under a week (2025)"
-      - Data lifetime plus migration time decides urgency; bigger RSA keys don't help against Shor
-      - Grover only halves symmetric bits, so AES-256 is enough; keep the plan going, starting with an inventory of RSA and ECC use
+      - Envelope encryption, with a per-value (or per-customer) DEK sealing the data locally with AES-GCM, a fresh nonce and AAD binding the row and column
+      - The KEK stays in the KMS/HSM; only the DEK is sent to be wrapped, and the wrapped DEK is stored with the ciphertext
+      - A versioned header with a format byte and key IDs, so keys can rotate and algorithms can change (crypto agility)
+      - "Rotation: new KEK versions, old ones decrypt-only, rewrap DEKs, re-encrypt if a DEK leaks; per-customer KEKs allow crypto-shredding"
+      - Secrets and credentials injected at runtime, never in code, images or logs; one vetted library or wrapper class owns the crypto
+
+  - question: A developer accidentally pushed a payment provider's live API key to a public Git repository, inside a config file. Describe what to do, in order, and what to change so it doesn't happen again. Explain why deleting the file in a new commit isn't enough.
+    kind: Open-ended
+    answer: "Deleting the file in a new commit isn't enough: the key remains in Git history, in every clone and fork, and automated scanners harvest secrets from public repositories quickly, so assume it's already been copied. Respond in order: 1) revoke or rotate the key at the provider immediately and issue a new one; 2) deploy the new key through the proper path (a secret manager or mounted secret injected at runtime), not in a file in the repo; 3) check the provider's logs and your own audit logs for use of the old key during the exposure window, and follow the incident process if it was misused; 4) optionally rewrite the history and ask the hosting service to purge caches, which reduces future exposure but doesn't un-leak it. Prevention: keep secrets out of code and config files in the repo (environment-specific secrets from a secret manager or KMS, encrypted config whose values only the KMS can open); add secret scanning in pre-commit hooks and CI, and use the hosting platform's push protection if available; scope keys narrowly (least privilege, per environment) and prefer short-lived credentials, so a leaked one is worth less and expires; keep secrets out of logs and CI output (masking); and practise rotation so it's routine, not an emergency."
+    points:
+      - The key stays in Git history, clones and forks, and public repos are scanned quickly, so it must be treated as compromised
+      - Revoke or rotate the key first, then deploy the new one via a secret manager or runtime injection
+      - Check provider and audit logs for misuse during the exposure window
+      - History rewriting is optional clean-up, not a fix
+      - "Prevention: secrets out of the repo, secret scanning in pre-commit and CI, least-privilege and short-lived credentials, masked logs, routine rotation"

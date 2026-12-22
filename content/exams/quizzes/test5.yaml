@@ -1,9 +1,9 @@
 title: "Test 5: Crypto in the Wild"
 level: exam
-description: "Lectures 19–22 in one sitting (about 45 minutes): tokens, identity and passkeys, file, disk and email encryption, payments and banking crypto, and blockchains. 15 multiple-choice and true/false questions, 2 Java code reviews, a blockchain question and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 20–23 in one sitting (about 45 minutes): tokens, identity and passkeys, file, disk and email encryption, payments and banking crypto, and blockchains. 15 multiple-choice and true/false questions, 2 Java code reviews, a blockchain question and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: "A mobile app uses PKCE with `code_challenge_method=plain`. Its authorization requests (with the full URL) end up in an analytics log that a malicious SDK in the app can read, and that SDK can also intercept the redirect carrying the authorization code. What does `plain` cost here, compared with `S256`?"
-    lecture: 19
+    lecture: 20
     kind: Why not?
     options:
       - text: The logged challenge is the verifier itself, so the SDK can redeem the code
@@ -17,7 +17,7 @@ questions:
         explanation: The SHA-256 is negligible; what S256 adds is that the challenge doesn't reveal the verifier.
 
   - question: An attacker has write access to a laptop's XTS-AES encrypted disk image for a minute, but not the key. They flip one bit in the ciphertext of a sector that holds part of a configuration file. What happens when the laptop next reads that sector?
-    lecture: 20
+    lecture: 21
     kind: Application
     options:
       - text: The read fails with an authentication error, so the file system marks the sector bad
@@ -31,7 +31,7 @@ questions:
         explanation: "XTS has no tag (there's no room in a fixed-size sector), so a change is never detected. Unlike CTR, the change doesn't flip one chosen bit in the plaintext: that whole 16-byte block becomes garbage, and the rest of the sector is fine."
 
   - question: "Build the ISO 9564 format 0 PIN block (before encryption) for PIN `9876` and the test PAN `5413330089020011`."
-    lecture: 21
+    lecture: 22
     kind: Calculation
     options:
       - text: "`049845FF76FDFFEE`"
@@ -45,7 +45,7 @@ questions:
         explanation: That's the PIN field alone. Format 0 XORs it with the PAN field, so the block depends on the card too.
 
   - question: A toy blockchain requires each block's SHA-256 header hash to start with 24 zero bits. A laptop tries about 10 million hashes a second. About how long does it take to mine one block, on average?
-    lecture: 22
+    lecture: 23
     kind: Calculation
     options:
       - text: About 2.4 microseconds, 24 hashes at 10 million a second
@@ -59,7 +59,7 @@ questions:
         explanation: Each attempt is a lottery, but the expected number of attempts is precise; that's how the network tunes the target.
 
   - question: "A web app keeps sessions in a cookie holding `{\"user\":42,\"role\":\"admin\",\"exp\":<7 days>}`, signed with HMAC-SHA256. At 10:00 an administrator's account is disabled after it was taken over. What happens to the attacker's cookie?"
-    lecture: 19
+    lecture: 20
     kind: Application
     options:
       - text: It stops working at once, because changing the account changes the HMAC
@@ -72,8 +72,8 @@ questions:
       - text: It stops working, because HMAC cookies are encrypted and the server rotates the key daily
         explanation: A signed cookie isn't encrypted, and no rotation was mentioned; rotating the HMAC key would also log out every user.
 
-  - question: An attacker records a journalist's PGP-encrypted email for three years, then steals the journalist's private key and passphrase from a laptop. How much of the recorded email can they read, and why does Signal (Lecture 18) differ?
-    lecture: 20
+  - question: An attacker records a journalist's PGP-encrypted email for three years, then steals the journalist's private key and passphrase from a laptop. How much of the recorded email can they read, and why does Signal (Lecture 19) differ?
+    lecture: 21
     kind: Integrative
     options:
       - text: Only email from the last few days, because PGP rotates session keys automatically
@@ -87,7 +87,7 @@ questions:
         explanation: "PGP gives no forward secrecy: the long-term private key unwraps every recorded session key. The double ratchet derives a fresh key per message and deletes it, so stealing today's keys doesn't open old recordings."
 
   - question: "Three custodians load a 3DES key into a new payment HSM as XORed components. Afterwards the HSM shows a key check value (KCV) of `08D7B4`, and the custodians compare it with the value on the key's paperwork. What does the KCV give them?"
-    lecture: 21
+    lecture: 22
     kind: Application
     options:
       - text: Proof the right key loaded, without revealing it
@@ -101,7 +101,7 @@ questions:
         explanation: That MAC protects an exported key's usage fields in a key block. A KCV only confirms which key is present.
 
   - question: A user restores their wallet on a new phone from the correct 12-word phrase, but types a different BIP39 passphrase than they set years ago. What happens?
-    lecture: 22
+    lecture: 23
     kind: Application
     options:
       - text: The phrase's checksum fails, so the app asks for the passphrase again
@@ -134,7 +134,7 @@ questions:
       ```
 
       The P1363 format for ES256 is right. List the problems you can find, show how an attacker would exploit each, and give the fix.
-    lecture: 19
+    lecture: 20
     kind: Code review
     answer: |
       **1. The key comes from a URL in the token.** `jku` is chosen by whoever made the token, so an attacker hosts their own JWKS, signs a token with their own P-256 key, and points `jku` at it; the signature verifies against their key. **Fix:** take the JWKS URL from configuration (the provider's `jwks_uri` from its discovery document) and use the token's `kid` only to **select** a key from that trusted set; never use `jku`, `jwk` or `x5u` from the header.
@@ -148,7 +148,7 @@ questions:
       - "iss, aud and alg aren't checked, so tokens for other audiences or issuers pass; check them against config (alg allowlist: ES256)"
 
   - question: An API accepts DPoP-bound access tokens. A misconfigured proxy logs full requests, including the `Authorization` header and the `DPoP` proof header of a `POST /transfers` call. An attacker reads the log an hour later and resends the same request. What stops it?
-    lecture: 19
+    lecture: 20
     kind: Application
     options:
       - text: The proof is stale and already used, and a new one needs the client's private key
@@ -162,7 +162,7 @@ questions:
         explanation: A bearer token would work on any new TLS connection. TLS protects the request in transit, not after it has been logged.
 
   - question: age encrypts its payload with ChaCha20-Poly1305 in 64 KiB (65,536-byte) chunks, each with a 16-byte tag. How many bytes of tags does a 1,000,000-byte file get?
-    lecture: 20
+    lecture: 21
     kind: Calculation
     options:
       - text: "16, one tag for the whole file"
@@ -176,7 +176,7 @@ questions:
         explanation: Poly1305 makes one tag per AEAD message (here, per chunk), not per block.
 
   - question: An online shop is hit by fraud with card details (PAN, expiry and CVV2) collected by a phishing site. Which control checks, with the card's issuer, that the actual cardholder is making the purchase?
-    lecture: 21
+    lecture: 22
     kind: Application
     options:
       - text: Storing the CVV2 so later purchases can be compared with it
@@ -190,7 +190,7 @@ questions:
         explanation: "EMV 3DS sends transaction and device data to the issuer, which can ask the real cardholder to confirm. A phisher with only the card details can't pass the challenge, and liability for fraud usually moves to the issuer."
 
   - question: A wallet uses an 18-word BIP39 phrase. Each word encodes 11 bits, and the checksum is one bit for every 32 bits of entropy. How many bits of random entropy does the phrase carry?
-    lecture: 22
+    lecture: 23
     kind: Calculation
     options:
       - text: "198, because 18 × 11 = 198"
@@ -204,7 +204,7 @@ questions:
         explanation: The list size gives 11 bits per word (2^11 = 2048), not 2048 bits.
 
   - question: "A site offers both passwords (stored as salted Argon2id hashes, Lecture 10) and passkeys. An attacker dumps the whole user database. What does the passkey table give them, compared with the password hashes?"
-    lecture: 19
+    lecture: 20
     kind: Integrative
     options:
       - text: Nothing usable for signing in, since only public keys are stored
@@ -218,7 +218,7 @@ questions:
         explanation: The private key never leaves the user's authenticator (or their synced keychain); the site never has it.
 
   - question: A server makes nightly database backups and encrypts them with age before upload. If the server is ever broken into, the attacker must not be able to decrypt last month's backups. Which age setup fits?
-    lecture: 20
+    lecture: 21
     kind: Application
     options:
       - text: A passphrase recipient, with the passphrase in the server's config file so the job runs unattended
@@ -232,7 +232,7 @@ questions:
         explanation: With the private key on the server, a break-in exposes every backup. Test restores belong on a separate, guarded machine.
 
   - question: "A custody team wants every withdrawal approved by 2 of 3 key holders, without any one person or machine ever holding a whole key, and wants withdrawals to look like ordinary single-key transactions on the chain. Which approach fits?"
-    lecture: 22
+    lecture: 23
     kind: Application
     options:
       - text: An on-chain 2-of-3 multisig, with three separate keys
@@ -266,7 +266,7 @@ questions:
       ```
 
       The SQL is parameterised correctly. List the problems you can find, explain why each matters (for security and for PCI DSS), and say how you'd fix them.
-    lecture: 21
+    lecture: 22
     kind: Code review
     answer: |
       **1. The PAN goes into the log in the clear.** Logs are copied to many systems and people, so every one of them is now in PCI DSS scope and holds full card numbers. **Fix:** never log the PAN; log a token, or at most the last four digits.
@@ -288,7 +288,7 @@ questions:
       (a) About how many hashes does one block take? An insider who controls all three servers wants to change a receipt from a week ago: about how much work is that, and what does it tell you about this design?
       (b) What does a hash-linked chain of blocks give here, and what doesn't it give?
       (c) What would you build instead to make the receipts tamper-evident?
-    lecture: 22
+    lecture: 23
     kind: Open-ended
     answer: |
       **(a)** About **2^20 ≈ 1 million** hashes per block, a fraction of a second on one laptop. A week is about 6 × 24 × 7 = 1,008 blocks, so rewriting the changed block and every later one is about 10^9 hashes: minutes of work. And the insider controls **all** the hash power, so there's no honest majority to out-race. Proof of work only makes rewriting costly when the work is spread across many independent parties; here it buys nothing.
@@ -309,7 +309,7 @@ questions:
     questions:
       - question: |
           (a) Design sign-in and API access: how users sign in, which tokens the apps get and how they're protected, and what the partner bank's API must check on each token.
-        lecture: 19
+        lecture: 20
         kind: Integrative
         answer: |
           - **Sign-in:** offer **passkeys** (WebAuthn) so there's no password to phish or leak; the server stores only public keys and checks challenge, origin, RP ID and signature. Keep a password plus second factor only as a fallback.
@@ -324,7 +324,7 @@ questions:
 
       - question: |
           (b) Design the encryption of the yearly export and of the nightly backups. Say what the bucket's "encryption at rest" covers and what it doesn't.
-        lecture: 20
+        lecture: 21
         kind: Integrative
         answer: |
           - **Export:** delivered over HTTPS to the signed-in user, from a short-lived link. If users want the file protected on their own disk or when they share it, offer an **age** passphrase (scrypt) or encryption to their own age public key. A 2 GB file is sealed in **chunks** (age's 64 KiB ChaCha20-Poly1305 chunks, with the counter and last-chunk flag), so it streams and truncation or reordering is caught.
@@ -337,7 +337,7 @@ questions:
 
       - question: |
           (c) Design card top-ups so that your systems stay out of as much PCI DSS scope as possible. What do you store, what must you never store, and how is the cardholder checked online?
-        lecture: 21
+        lecture: 22
         kind: Integrative
         answer: |
           - **Don't touch card data:** use the payment provider's **hosted fields or payment page** and its mobile SDK, so the PAN and CVV2 go straight from the user's device to the provider.

@@ -1,0 +1,35 @@
+<svg viewBox="0 0 640 300">
+  <text x="10" y="18" class="h">KEM/DEM: the KEM makes and hides a fresh key, the DEM (an AEAD) seals the data</text>
+  <text x="10" y="44" class="s ac">SENDER</text>
+  <rect class="b" x="10" y="56" width="130" height="28" rx="4"/><text x="75" y="74" text-anchor="middle" class="s">recipient's public key</text>
+  <path class="ln" d="M 140 70 H 168" marker-end="url(#ar)"/>
+  <rect class="a" x="170" y="52" width="110" height="36" rx="6"/><text x="225" y="68" text-anchor="middle" class="h">KEM</text><text x="225" y="82" text-anchor="middle" class="s">Encap</text>
+  <path class="ln acc" d="M 280 62 L 318 50" marker-end="url(#ara)"/>
+  <path class="ln" d="M 280 78 L 318 92" marker-end="url(#ar)"/>
+  <rect class="a" x="320" y="36" width="130" height="26" rx="4"/><text x="385" y="53" text-anchor="middle" class="s">K: fresh, secret</text>
+  <rect class="y" x="320" y="80" width="130" height="26" rx="4"/><text x="385" y="97" text-anchor="middle" class="s">encapsulation</text>
+  <text x="458" y="97" class="s">small; only the private key</text>
+  <text x="458" y="111" class="s">turns it back into K</text>
+  <rect class="b" x="10" y="126" width="130" height="28" rx="4"/><text x="75" y="144" text-anchor="middle" class="s">data (any size)</text>
+  <path class="ln" d="M 140 140 H 168" marker-end="url(#ar)"/>
+  <path class="ln acc dash" d="M 340 62 L 252 120" marker-end="url(#ara)"/>
+  <rect class="g" x="170" y="122" width="110" height="36" rx="6"/><text x="225" y="138" text-anchor="middle" class="h">DEM</text><text x="225" y="152" text-anchor="middle" class="s">AEAD with K</text>
+  <path class="ln" d="M 280 140 H 318" marker-end="url(#ar)"/>
+  <rect class="b" x="320" y="127" width="130" height="26" rx="4"/><text x="385" y="144" text-anchor="middle" class="s">ciphertext ‖ tag</text>
+  <path class="ln thin dash" d="M 10 172 H 630"/>
+  <text x="10" y="192" class="s ac">SENT</text>
+  <rect class="y" x="60" y="180" width="130" height="24" rx="4"/><text x="125" y="196" text-anchor="middle" class="s">encapsulation</text>
+  <rect class="b" x="194" y="180" width="160" height="24" rx="4"/><text x="274" y="196" text-anchor="middle" class="s">ciphertext ‖ tag</text>
+  <text x="366" y="196" class="s">K itself is never sent</text>
+  <path class="ln thin dash" d="M 10 216 H 630"/>
+  <text x="10" y="236" class="s ac">RECIPIENT</text>
+  <rect class="b" x="10" y="248" width="130" height="40" rx="4"/><text x="75" y="264" text-anchor="middle" class="s">private key +</text><text x="75" y="279" text-anchor="middle" class="s">encapsulation</text>
+  <path class="ln" d="M 140 268 H 168" marker-end="url(#ar)"/>
+  <rect class="a" x="170" y="250" width="100" height="36" rx="6"/><text x="220" y="266" text-anchor="middle" class="h">KEM</text><text x="220" y="280" text-anchor="middle" class="s">Decap</text>
+  <path class="ln acc" d="M 270 268 H 298" marker-end="url(#ara)"/>
+  <rect class="a" x="300" y="255" width="70" height="26" rx="4"/><text x="335" y="272" text-anchor="middle" class="s">same K</text>
+  <path class="ln" d="M 370 268 H 398" marker-end="url(#ar)"/>
+  <rect class="g" x="400" y="250" width="110" height="36" rx="6"/><text x="455" y="266" text-anchor="middle" class="h">DEM open</text><text x="455" y="280" text-anchor="middle" class="s">checks the tag</text>
+  <path class="ln gl" d="M 510 268 H 538" marker-end="url(#ar)"/>
+  <rect class="g" x="540" y="255" width="90" height="26" rx="4"/><text x="585" y="272" text-anchor="middle" class="s">data</text>
+</svg>

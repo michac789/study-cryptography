@@ -1,9 +1,9 @@
 title: "Test 4: Secure Channels"
 level: exam
-description: "Lectures 15–18 in one sitting (about 45 minutes): certificates and TLS, SSH, VPNs with IPsec and WireGuard, and secure messaging with Signal and MLS. 15 multiple-choice and true/false questions, 2 Java code reviews, a TLS question and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 16–19 in one sitting (about 45 minutes): certificates and TLS, SSH, VPNs with IPsec and WireGuard, and secure messaging with Signal and MLS. 15 multiple-choice and true/false questions, 2 Java code reviews, a TLS question and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: "True or false: once the CA revokes a stolen server certificate, an attacker who holds its private key can no longer use it against browsers."
-    lecture: 15
+    lecture: 16
     kind: True / False
     options:
       - text: True, because every browser checks OCSP before accepting a certificate
@@ -17,7 +17,7 @@ questions:
         explanation: CT logs are append-only, so nothing is ever deleted. CT makes certificates visible; it doesn't revoke them.
 
   - question: "An engineer runs `ssh -L 8080:metrics.internal:80 bastion` and opens `http://localhost:8080` to view a metrics dashboard. Which part of the path is protected by SSH?"
-    lecture: 16
+    lecture: 17
     kind: Application
     options:
       - text: Only laptop to bastion; the bastion-to-`metrics.internal` leg is plain HTTP
@@ -31,7 +31,7 @@ questions:
         explanation: "`-L` forwards a local port out through the server; `-R` is the reverse direction. Either way, only the SSH leg is encrypted."
 
   - question: An office network and a cloud network are joined by an IPsec site-to-site VPN in tunnel mode with ESP. An eavesdropper on the internet between the two gateways watches a database query from an office PC (10.1.4.20) to a cloud database (10.20.0.5). What can they still see?
-    lecture: 17
+    lecture: 18
     kind: Application
     options:
       - text: The PC's and the database's addresses, but not the query
@@ -45,7 +45,7 @@ questions:
         explanation: The outer packets must be routed across the internet, so their source and destination (the gateways) are visible, along with sizes and timing.
 
   - question: Alice's messenger fetches Bob's prekey bundle to start an X3DH handshake, and the signature on Bob's signed prekey doesn't verify with Bob's identity key. What should the app do?
-    lecture: 18
+    lecture: 19
     kind: Application
     options:
       - text: "Refuse the session: someone, maybe the server, may have swapped in their own prekey"
@@ -59,7 +59,7 @@ questions:
         explanation: The server never holds Bob's identity key; only Bob's device can sign his prekeys. That's the point of the signature.
 
   - question: "An internal Java service calls `https://billing.internal` with the default `HttpClient` and suddenly fails with `No subject alternative DNS name matching billing.internal found`. The server's certificate was just renewed by a new automation script, and it chains to your private CA, which is in the trust store. What is the right fix?"
-    lecture: 15
+    lecture: 16
     kind: Application
     options:
       - text: "Set the system property `jdk.internal.httpclient.disableHostnameVerification`"
@@ -73,7 +73,7 @@ questions:
         explanation: The error means the chain is fine but the leaf doesn't name this host. The new script probably put the name only in the subject's CN, and clients match the SAN list. A check on each renewed certificate's SAN would have caught it.
 
   - question: "An OpenSSH `SHA256:` fingerprint is SHA-256 of the decoded key blob, written in Base64 without padding. How many characters follow the `SHA256:` prefix, for any key type?"
-    lecture: 16
+    lecture: 17
     kind: Calculation
     options:
       - text: "64, the hex length of a SHA-256 digest"
@@ -87,7 +87,7 @@ questions:
         explanation: That's the Base64 length of the blob itself. The fingerprint hashes the blob first, and a SHA-256 digest is always 32 bytes.
 
   - question: A laptop's corporate WireGuard tunnel is set up for split tunneling, routing only `10.0.0.0/8` into the tunnel. On café Wi-Fi, the user opens a public news site over plain HTTP. Who can read those pages?
-    lecture: 17
+    lecture: 18
     kind: Application
     options:
       - text: Only the VPN operator, because all of the laptop's traffic now passes through the company's gateway
@@ -101,7 +101,7 @@ questions:
         explanation: "With split tunneling, routes outside the tunnel go out unprotected by the VPN, so plain HTTP is readable on the café network. That's why sites need TLS whatever VPN you use, and why DNS can leak the same way."
 
   - question: In the double ratchet, Bob has received messages 1, 2 and 3 of Alice's current sending chain. Message 7 arrives next, before 4, 5 and 6. How many message keys must Bob derive now, and how many will he keep stored after decrypting message 7?
-    lecture: 18
+    lecture: 19
     kind: Calculation
     options:
       - text: Derive 4 (for messages 4 to 7), keep 3 (for 4, 5 and 6)
@@ -130,7 +130,7 @@ questions:
       ```
 
       The temporary file gets owner-only permissions, which is right. List the problems you can find, show how an attacker would exploit each, and give the fix.
-    lecture: 16
+    lecture: 17
     kind: Code review
     answer: |
       **1. Server authentication is switched off.** `StrictHostKeyChecking=no` with `UserKnownHostsFile=/dev/null` accepts any host key, every time, so the client never checks that it's talking to the real server. An attacker who can redirect the connection (DNS, a compromised network) poses as the server: the public-key login signs a session ID that's only valid for the attacker's own session, so they can't log in elsewhere with it, but they receive the deploy, can feed back fake results, and get whatever the job sends. **Fix:** a `known_hosts` file with the servers' host keys (or one `@cert-authority` line for SSH host certificates), checked into the repository and reviewed, with `StrictHostKeyChecking=yes`.
@@ -147,7 +147,7 @@ questions:
       - Better, short-lived SSH certificates for CI instead of one long-lived key everywhere
 
   - question: An auditor asks you to "disable CBC cipher suites and RSA key exchange" on an internal server that accepts only TLS 1.3. What is the right answer?
-    lecture: 15
+    lecture: 16
     kind: Application
     options:
       - text: "Nothing to disable: TLS 1.3 has neither; just confirm TLS 1.2 and older are off"
@@ -161,7 +161,7 @@ questions:
         explanation: Stapling is about revocation status. It doesn't change the key exchange or the cipher suites.
 
   - question: An IPsec site-to-site tunnel protects packets with ESP and AES-GCM. Why must IKEv2 set up new keys (a new Child SA) before the ESP sequence-number counter would wrap around?
-    lecture: 17
+    lecture: 18
     kind: Why not?
     options:
       - text: Because AES keys wear out after a fixed number of bytes and must be replaced on a schedule
@@ -175,7 +175,7 @@ questions:
         explanation: The sequence number travels in the clear (authenticated as associated data), and seeing it reveals nothing about the key.
 
   - question: A company chat channel has 1,024 members and uses MLS (RFC 9420). One member leaves, and the group must re-key so they can't read anything new. About how many encryptions does the remove take?
-    lecture: 18
+    lecture: 19
     kind: Calculation
     options:
       - text: "1,023, one to each remaining member over their 1:1 sessions"
@@ -189,7 +189,7 @@ questions:
         explanation: "MLS puts members at the leaves of a binary tree of key pairs; a remove or update replaces the keys on one leaf-to-root path, about log₂(n) encryptions, and starts a new epoch whose secret the departed member can't derive."
 
   - question: "True or false: a user's `authorized_keys` line that starts with `ssh-rsa` means their logins are signed with RSA over SHA-1, the algorithm OpenSSH disabled by default."
-    lecture: 16
+    lecture: 17
     kind: True / False
     options:
       - text: True, because `ssh-rsa` is the name of the SHA-1 signature algorithm
@@ -203,7 +203,7 @@ questions:
         explanation: The signature is made with the user's own key; an RSA key makes RSA signatures.
 
   - question: "A teammate generates a WireGuard key pair with `KeyPairGenerator.getInstance(\"X25519\")` and pastes `Base64.getEncoder().encodeToString(pub.getEncoded())` into a WireGuard config. WireGuard rejects the 60-character string. Why?"
-    lecture: 17
+    lecture: 18
     kind: Code review
     options:
       - text: "`getEncoded()` is X.509 (44 bytes); WireGuard wants the raw 32-byte key"
@@ -217,7 +217,7 @@ questions:
         explanation: Both WireGuard keys are 32 bytes, 44 Base64 characters; the 60 comes from the X.509 wrapping.
 
   - question: An internal admin API requires mutual TLS. It trusts the service mesh's private CA, which issues a short-lived certificate to every service, and it calls `setNeedClientAuth(true)`. A penetration tester calls the admin API from the public web front end, using that front end's own mesh certificate, and gets in. What is missing?
-    lecture: 15
+    lecture: 16
     kind: Application
     options:
       - text: A pinned public key for the admin API's server certificate
@@ -231,7 +231,7 @@ questions:
         explanation: Longer lifetimes make stolen certificates useful for longer. Nothing was stolen here; the front end used its own valid certificate.
 
   - question: "True or false: because the double ratchet deletes old message keys, a thief who takes an unlocked phone can't read the conversations that were on it before the theft."
-    lecture: 18
+    lecture: 19
     kind: True / False
     options:
       - text: True, because forward secrecy protects every message sent before the keys were stolen
@@ -274,7 +274,7 @@ questions:
       ```
 
       The HMAC steps themselves match the lecture. List the problems you can find, explain what an attacker gains from each, and give the fix.
-    lecture: 18
+    lecture: 19
     kind: Code review
     answer: |
       **1. Used message keys are kept.** `usedKeys` holds every message key ever derived. The chain's forward secrecy depends on deleting them: anyone who later gets the app's memory (a stolen phone, a heap dump, a debug log of the list) can decrypt every recorded message. **Fix:** don't keep them; wipe a key (`Arrays.fill`, best effort on the JVM) as soon as its message is decrypted. Wipe the old chain key when it's replaced too.
@@ -300,16 +300,16 @@ questions:
       - CertificateVerify;
       - Finished;
       - the application data records.
-    lecture: 15
+    lecture: 16
     kind: Open-ended
     answer: |
       - **Random values and ephemeral private keys:** a CSPRNG (`SecureRandom`, Lecture 2). If they were predictable (a seeded `Random`), an eavesdropper could recompute the private key from the recording and decrypt everything.
       - **Key share:** ephemeral X25519 Diffie–Hellman (Lecture 11), fresh for each connection. It lets both sides agree a secret in public; because it's ephemeral, a later leak of the server's long-term key reveals no past session (forward secrecy). A static key here would let a later key theft decrypt every recording.
       - **Key schedule:** HKDF (Lecture 10) over the shared secret and a hash of the transcript (SHA-256 or SHA-384, Lecture 3), giving separate handshake and traffic keys for each direction. Using the raw secret as one key would mix keys between jobs and directions.
-      - **Certificate:** an X.509 certificate (Lecture 15) signed by a CA (signatures, Lecture 13), binding the server's public key to its name; the client checks the chain, the dates and the SAN. Without these checks, anyone could claim to be the server, and a man in the middle would run two handshakes (Lecture 11).
-      - **CertificateVerify:** a signature (Lecture 13) with the certificate's private key over the transcript hash. Certificates are public, so without it Mallory could forward the real certificate and swap in her own key share; the signature proves the server holds the key and saw *these* key shares.
+      - **Certificate:** an X.509 certificate (Lecture 16) signed by a CA (signatures, Lecture 14), binding the server's public key to its name; the client checks the chain, the dates and the SAN. Without these checks, anyone could claim to be the server, and a man in the middle would run two handshakes (Lecture 11).
+      - **CertificateVerify:** a signature (Lecture 14) with the certificate's private key over the transcript hash. Certificates are public, so without it Mallory could forward the real certificate and swap in her own key share; the signature proves the server holds the key and saw *these* key shares.
       - **Finished:** an HMAC (Lecture 5) over the transcript, under a key from the key schedule. It confirms that both sides derived the same keys and saw the same messages, so tampering with the handshake (such as deleting the strongest cipher suites from ClientHello to force a weaker one) makes the connection fail.
-      - **Application data:** an AEAD (Lecture 9), AES-GCM or ChaCha20-Poly1305, with a per-record nonce that never repeats within the connection. Without the tag, an attacker could flip bits undetected (as with CTR, Lecture 6); the CBC and RC4 suites that TLS 1.3 removed are where padding-oracle and keystream attacks used to live.
+      - **Application data:** an AEAD (Lecture 9), AES-GCM or ChaCha20-Poly1305, with a per-record nonce that never repeats within the connection. Without the tag, an attacker could flip bits undetected (as with CTR, Lecture 7); the CBC and RC4 suites that TLS 1.3 removed are where padding-oracle and keystream attacks used to live.
     points:
       - Randomness from a CSPRNG (L2); the key share is ephemeral X25519 (L9), so it gives forward secrecy and no static key to steal
       - The key schedule is HKDF (L8) over the shared secret and transcript hash, with separate keys per stage and direction
@@ -325,7 +325,7 @@ questions:
     questions:
       - question: |
           (a) Today every engineer's public key is copied into `authorized_keys` on every server, and clients trust host keys on first use. Design SSH access: keys, how servers trust users and users trust servers, how people get through the bastion, and what happens when an engineer leaves.
-        lecture: 16
+        lecture: 17
         kind: Integrative
         answer: |
           - **Keys:** `ssh-ed25519` for users and hosts, private keys passphrase-protected (or in hardware); passwords off (`PasswordAuthentication no`).
@@ -342,7 +342,7 @@ questions:
 
       - question: |
           (b) Design the office-to-cloud link and the laptops' remote access. Name the protocol for each, how each side authenticates, and two things the VPN does **not** protect that the team must still handle.
-        lecture: 17
+        lecture: 18
         kind: Integrative
         answer: |
           - **Office to cloud:** an **IPsec site-to-site** tunnel (IKEv2, ESP in **tunnel mode** with AES-GCM), which is what cloud VPN gateways offer. Authenticate the gateways with **certificates**, or with a **long random PSK** (32 random bytes, never a memorable phrase, since a weak PSK can be guessed offline). IKEv2 rekeys the Child SAs regularly, with a fresh DH for forward secrecy.
@@ -355,7 +355,7 @@ questions:
 
       - question: |
           (c) Design the internal chat so the server can't read messages. Say which protocol (or library) you'd use for direct messages and for big channels, what the server still learns, and two weak points outside the protocol that you'd handle.
-        lecture: 18
+        lecture: 19
         kind: Integrative
         answer: |
           - **Don't invent a protocol.** Use a vetted library: the Signal protocol (X3DH plus the double ratchet, e.g. libsignal) for direct messages, and **MLS** (RFC 9420, e.g. OpenMLS) for channels. With 2,000 members, sender keys would make every removal costly (everyone re-sends keys) and heal poorly after compromise; MLS re-keys one leaf-to-root path, about log₂(2,000) ≈ 11 encryptions, and gives post-compromise security after updates.

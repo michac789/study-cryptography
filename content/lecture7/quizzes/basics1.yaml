@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: Definitions and one-step applications of the AES state, rounds per key size, GF(2⁸) addition and xtime, the S-box, ShiftRows, the key schedule's word count, the shorter last round and the decryption order.
+description: Definitions and one-step applications of block ciphers, DES to AES, meet-in-the-middle, ECB, CBC encryption and decryption, IVs, PKCS #7 padding, CTR's counter block, and AES-CTR vs ChaCha20.
 questions:
-  - question: AES loads a 16-byte block into its 4×4 state. Where does byte number i (counting from 0) go?
+  - question: Which description of a block cipher such as AES is correct?
     kind: Definition
     options:
-      - text: Row i ÷ 4 (rounded down), column i mod 4, so the bytes fill the grid row by row
-        explanation: That's row by row. AES fills the state the other way round.
-      - text: Row i mod 4, column i ÷ 4 (rounded down), so the bytes fill the grid column by column
+      - text: A function that turns any amount of data into a fixed-size fingerprint that can't be reversed
+        explanation: That describes a hash function (Lecture 3). A block cipher can be reversed with the key.
+      - text: For each key, a fixed scrambling table on 16-byte blocks, with an inverse D(K, ·)
         correct: true
-        explanation: Bytes 0–3 form column 0, bytes 4–7 column 1, and so on. That's why FIPS 197's plaintext 00 11 22 33 … appears down the first column.
-      - text: Wherever the key says; the key decides the layout
-        explanation: The layout is fixed and public. The key enters only through AddRoundKey.
-      - text: Along the diagonals, starting at the top-left corner, so that ShiftRows isn't needed any more
-        explanation: There's no diagonal filling. ShiftRows is still one of the four steps.
+        explanation: Every input block has its own output block (a permutation chosen by the key), so D(K, E(K, P)) = P. Without the key the table looks random.
+      - text: A generator that turns a key into an endless keystream to XOR with the data
+        explanation: That is a stream cipher, a different design. A block cipher scrambles whole fixed-size blocks.
+      - text: A keyed checksum that proves a message wasn't changed by anyone along the way
+        explanation: That is a MAC (Lecture 5). A block cipher hides data; it doesn't prove integrity.
 
-  - question: How many rounds does AES-256 run?
+  - question: What are AES's block size and key sizes?
     kind: Definition
     options:
-      - text: "10"
-        explanation: That's AES-128.
-      - text: "12"
-        explanation: That's AES-192.
-      - text: 16, two more than AES-192 because the key grows by 64 bits
-        explanation: AES never runs 16 rounds. The counts are 10, 12 and 14.
-      - text: "14"
+      - text: A 64-bit block, with a 56-bit key
+        explanation: That is DES, which AES replaced.
+      - text: A 256-bit block, with a 128-bit key
+        explanation: AES's block is 128 bits whatever the key size. "AES-256" refers to the key.
+      - text: A 128-bit block, with any key length from 40 to 2048 bits
+        explanation: "AES allows exactly three key sizes: 128, 192 and 256 bits."
+      - text: A 128-bit block, with 128-, 192- or 256-bit keys
         correct: true
-        explanation: AES-128, AES-192 and AES-256 run 10, 12 and 14 rounds. A longer key promises more security, so it gets a bigger safety margin of rounds.
+        explanation: Per FIPS 197. The block is always 16 bytes; only the key length changes.
 
-  - question: How many 4-byte words does the AES-128 key schedule produce in total?
-    kind: Calculation
+  - question: Double DES encrypts with key K₁ and then with key K₂, 112 key bits in total. Why does it give far less than 112 bits of security?
+    kind: Why not?
     options:
-      - text: 44, i.e. 4 words for each of the 11 round keys
+      - text: The second encryption undoes the first, so the result is just plain single DES again
+        explanation: With two different keys the second encryption doesn't undo the first.
+      - text: DES keys are stored next to the ciphertext, so the attacker reads K₂ directly
+        explanation: Keys are never stored with the ciphertext. The weakness is in the structure.
+      - text: Meet-in-the-middle matches E(K₁, P) against D(K₂, C) in about 2⁵⁷ steps
         correct: true
-        explanation: 10 rounds need 11 round keys (one before round 1, then one per round), and each round key is 4 words. 4 × 11 = 44.
-      - text: 40, i.e. 4 words for each of the 10 rounds
-        explanation: That forgets round key 0, which is XORed in before the first round.
-      - text: 4, because the key itself is all you need
-        explanation: The key is only the first 4 words. The schedule stretches it to one round key per round, plus one.
-      - text: 60
-        explanation: "That's AES-256: 15 round keys × 4 words."
+        explanation: The attacker encrypts a known P under every K₁ and stores the middle values, then decrypts C under every K₂ and looks each up. That's 2⁵⁶ + 2⁵⁶ = 2⁵⁷ steps plus a large table, not 2¹¹². The same trick leaves 3DES with three keys at about 112 bits.
+      - text: DES has 64-bit blocks, and 64 + 64 = 128 bits is the most that two encryptions can ever reach
+        explanation: The block size limits how much data you can safely encrypt, not the key-search cost.
 
-  - question: Using xtime (shift left one bit; if bit 7 was set, XOR `0x1b`), what is xtime(`0x57`)?
-    kind: Calculation
-    options:
-      - text: "`0x2b`"
-        explanation: That's a shift to the right. xtime shifts left.
-      - text: "`0x4c`, because the shifted byte is always XORed with `0x1b`"
-        explanation: That XORs 0x1b although bit 7 of 0x57 is 0. Reduction only happens when a bit falls off the top.
-      - text: "`0xae`"
-        correct: true
-        explanation: 0x57 = 0101 0111. Shifted left it is 1010 1110 = 0xae. Bit 7 was 0, so there's nothing to reduce.
-      - text: "`0x57`"
-        explanation: That's the input. xtime multiplies by 2, which changes every non-zero byte.
-
-  - question: In GF(2⁸), what does adding two bytes mean?
-    kind: Definition
-    options:
-      - text: Ordinary addition mod 256
-        explanation: Ordinary addition has carries. Polynomial coefficients are added mod 2, with no carries.
-      - text: XOR, because coefficients are added mod 2 and 1 + 1 = 0
-        correct: true
-        explanation: Each bit is a coefficient. Adding mod 2 per bit is exactly XOR, so 0x57 + 0x83 = 0x57 ⊕ 0x83 = 0xd4.
-      - text: OR, because a coefficient of the sum is set whenever either of the two bytes has it set
-        explanation: With OR, 1 + 1 would be 1. In GF(2⁸), 1 + 1 = 0.
-      - text: Multiplying the two bytes and reducing by `0x11b`
-        explanation: That's multiplication. The polynomial 0x11b is only needed to keep a product inside one byte.
-
-  - question: FIPS 197 gives S-box[`00`] = `63`. Why isn't it `00`?
+  - question: A bitmap image is encrypted with AES in ECB mode, and the outline of the picture is still visible in the ciphertext. Why?
     kind: Application
     options:
-      - text: "`00` has no inverse, so the first step keeps it `00`; the affine map then XORs in the constant `0x63`"
+      - text: In ECB, equal plaintext blocks always give equal ciphertext blocks
         correct: true
-        explanation: The S-box is the GF(2⁸) inverse followed by an affine map that ends with XOR 0x63. For 00, only that constant is left.
-      - text: The S-box adds the round number to every byte
-        explanation: The S-box is the same fixed table in every round. It never uses the round number.
-      - text: "`63` is the inverse of `00` in GF(2⁸)"
-        explanation: 00 has no inverse at all (nothing times 0 gives 1). AES maps it to 00 before the affine step.
-      - text: The S-box first XORs each byte with the first byte of the current round key, and only then looks the result up in the fixed table
-        explanation: The S-box uses no key. The key enters only in AddRoundKey.
+        explanation: Each block is encrypted on its own with the same key, so areas of one colour, and any other repeats, stay visible. This is the famous ECB penguin.
+      - text: AES-128 is too weak for images; AES-256 would hide the outline
+        explanation: The key size doesn't matter. Any block cipher in ECB mode shows the same pattern.
+      - text: The image header wasn't encrypted, and the header contains the picture
+        explanation: The header holds sizes and formats, not the picture. The outline comes from the repeated blocks.
+      - text: ECB only encrypts every other block of the file
+        explanation: ECB encrypts every block, but each one independently.
 
-  - question: What does ShiftRows do to row 2 of the state?
+  - question: In CBC mode, how is plaintext block Pᵢ recovered from the ciphertext?
     kind: Definition
     options:
-      - text: Leaves it unchanged
-        explanation: Only row 0 stays put.
-      - text: Rotates it left by one byte
-        explanation: That's row 1.
-      - text: Swaps it with row 1, so the bytes of the two middle rows change places
-        explanation: Rows never swap. Each row rotates within itself.
-      - text: Rotates it left by two bytes
+      - text: Pᵢ = E(K, Cᵢ ⊕ Cᵢ₋₁)
+        explanation: Decryption needs the inverse D, and the XOR comes after it, not before.
+      - text: Pᵢ = D(K, Cᵢ ⊕ Cᵢ₋₁)
+        explanation: That XORs too early. Encryption XORs first and then encrypts, so decryption must undo E first and XOR second.
+      - text: Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁, with C₀ = IV
         correct: true
-        explanation: Row r rotates left by r bytes, so row 2 moves by two. In FIPS 197's round 1, row 2 `b7 d0 e0 e1` becomes `e0 e1 b7 d0`.
+        explanation: Encryption was Cᵢ = E(K, Pᵢ ⊕ Cᵢ₋₁). Undo E with D, then XOR the previous ciphertext block (the IV for the first block) back out.
+      - text: Pᵢ = D(K, Cᵢ), because the previous block isn't needed at all
+        explanation: That would be ECB. CBC mixed Cᵢ₋₁ in, so it must be XORed out again.
 
-  - question: Which step does the last AES round leave out?
-    kind: Definition
+  - question: "A 13-byte message is padded with PKCS #7 for a 16-byte block cipher. Which bytes are added?"
+    kind: Calculation
     options:
-      - text: SubBytes
-        explanation: SubBytes is the non-linear step and is in every round, including the last.
-      - text: AddRoundKey
-        explanation: The last round ends with AddRoundKey, using the last round key. Without it the final steps would be keyless.
-      - text: MixColumns
+      - text: "`00 00 03`, zeros and then the count"
+        explanation: "PKCS #7 fills every padding byte with the count, so the receiver can check them all."
+      - text: "`01 02 03`, counting up"
+        explanation: Every padding byte has the same value n.
+      - text: Nothing, because 13 bytes already fit into one 16-byte block
+        explanation: CBC encrypts whole blocks only, so the block must be filled to 16 bytes.
+      - text: "`03 03 03`, three bytes of value 3"
         correct: true
-        explanation: Just before the final key XOR, a linear, keyless step adds no security, and leaving it out lets decryption mirror encryption.
-      - text: ShiftRows
-        explanation: ShiftRows is in every round, including the last.
+        explanation: "16 − 13 = 3 bytes are missing, so PKCS #7 adds n = 3 bytes, each of value 3. The receiver reads the last byte (03) and strips three bytes."
 
-  - question: After XORing the last round key, what order of steps does one AES decryption round use (FIPS 197)?
-    kind: Definition
+  - question: A 32-byte message is encrypted with `AES/CBC/PKCS5Padding`. How long is the ciphertext (not counting the IV)?
+    kind: Calculation
     options:
-      - text: SubBytes, ShiftRows, MixColumns, AddRoundKey
-        explanation: That's the encryption order with the forward steps. Decryption needs the inverse steps.
-      - text: InvShiftRows, InvSubBytes, AddRoundKey, InvMixColumns
+      - text: 32 bytes, because 32 is already a multiple of 16
+        explanation: "PKCS #7 padding always adds at least one byte, so the receiver can always remove it."
+      - text: 48 bytes, because a full block of `0x10` bytes is added
         correct: true
-        explanation: Each step is undone in reverse order with its inverse, and the round keys are used from last to first.
-      - text: InvMixColumns, InvShiftRows, InvSubBytes, then nothing else
-        explanation: That leaves out the round key. Every decryption round XORs one in.
-      - text: The same four forward steps, with the round keys in reverse order
-        explanation: SubBytes, ShiftRows and MixColumns aren't their own inverses; only the XOR of AddRoundKey is.
+        explanation: "When the message already fills whole blocks, PKCS #7 adds one more full block of sixteen 0x10 bytes. 32 + 16 = 48."
+      - text: 33 bytes, one byte of padding
+        explanation: CBC outputs whole 16-byte blocks; 33 isn't a multiple of 16.
+      - text: 64 bytes, because the IV is mixed into every block and stored with each one
+        explanation: The IV is stored once, separately, and doesn't add to each block.
 
-  - question: Which AES step is the only non-linear one?
-    kind: Definition
+  - question: In AES-CBC code, what should the 16 bytes passed to `new IvParameterSpec(iv)` be?
+    kind: Application
     options:
-      - text: SubBytes
+      - text: Fresh random bytes from `SecureRandom` for each message
         correct: true
-        explanation: The S-box is built from the GF(2⁸) inverse, which is highly non-linear. ShiftRows, MixColumns and AddRoundKey are all linear over XOR.
-      - text: MixColumns
-        explanation: "MixColumns is a matrix over GF(2⁸): Mix(a ⊕ b) = Mix(a) ⊕ Mix(b), so it's linear."
-      - text: AddRoundKey
-        explanation: XOR with a key is linear.
-      - text: ShiftRows
-        explanation: Moving bytes around is linear.
+        explanation: The CBC IV must be new and unpredictable each time. It isn't secret, so it is usually stored in front of the ciphertext.
+      - text: A message counter, so each IV is unique without needing random numbers
+        explanation: Unique isn't enough for CBC. A predictable IV lets an attacker test guesses about earlier blocks (the BEAST idea).
+      - text: Sixteen zero bytes, so that both sides know it without storing it
+        explanation: A fixed IV makes equal messages (and equal starts of messages) encrypt the same way.
+      - text: A secret value kept alongside the key, never stored or sent next to the ciphertext
+        explanation: The IV isn't secret. The receiver needs it to decrypt, so it travels with the ciphertext.
+
+  - question: AES-CTR uses a 16-byte counter block made of a 12-byte nonce and a 4-byte block counter. At most how much data can one nonce encrypt before the counter runs out?
+    kind: Calculation
+    options:
+      - text: 4 GB, one byte of data per counter value
+        explanation: The counter goes up once per 16-byte block, not once per byte.
+      - text: 16 bytes, because each nonce makes exactly one keystream block
+        explanation: The counter makes a new keystream block for every 16 bytes of data.
+      - text: 2⁹⁶ blocks, one for each possible nonce value
+        explanation: The nonce stays fixed within a message; only the 4-byte counter counts.
+      - text: 64 GB, 2³² blocks of 16 bytes
+        correct: true
+        explanation: A 4-byte counter has 2³² values, and each gives 16 bytes of keystream E(K, nonce ‖ counter), so 2³² × 16 bytes = 64 GB. (Java's AES/CTR adds 1 to the whole 16-byte block, so going further would carry into the nonce.)
+
+  - question: A team must encrypt data on small IoT chips that have no AES instructions, and on servers that do. Which statement about AES-CTR and ChaCha20 (Lecture 6) is right?
+    kind: Application
+    options:
+      - text: AES-CTR is always faster, because AES is the standard
+        explanation: Only with AES CPU instructions. In plain software ChaCha20 is faster.
+      - text: ChaCha20 suits the chips without AES instructions, AES-CTR the servers with them
+        correct: true
+        explanation: The choice is mostly about hardware. Both are stream ciphers with the same nonce rule; AES-CTR covers 64 GB per nonce (2³² × 16 B), ChaCha20 256 GB (2³² × 64 B).
+      - text: ChaCha20 needs no nonce, so it avoids AES-CTR's nonce rule entirely
+        explanation: ChaCha20 takes a 96-bit nonce that must never repeat under a key, just like CTR's counter block.
+      - text: AES-CTR needs padding to whole 16-byte blocks, so it wastes space on small messages that ChaCha20 doesn't
+        explanation: CTR is a stream mode; it needs no padding and the ciphertext is as long as the plaintext.

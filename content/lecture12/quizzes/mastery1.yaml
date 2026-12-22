@@ -1,32 +1,45 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about RSA and hybrid encryption, with toy-RSA calculations, Java code reviews of padding, OAEP parameters and hybrid designs, a deterministic-encryption scenario, plus 2 open-ended questions.
+description: Reasoning about RSA, with toy-RSA and modular-inverse calculations, key-generation mistakes, textbook RSA's flaws, Java code reviews of padding and OAEP parameters, plus 2 open-ended questions.
 questions:
   - question: A toy RSA key uses p = 7, q = 13 and the public exponent e = 5. What is the private exponent d?
     kind: Calculation
     options:
       - text: "17"
         explanation: 5 × 17 = 85 = 72 + 13, which is 13 mod 72, not 1.
-      - text: "65"
-        explanation: 5 × 65 = 325 = 4 × 72 + 37, so this doesn't work either. Use φ(n) = 6 × 12 = 72.
+      - text: "73"
+        explanation: That is the inverse of 5 mod n = 91 (5 × 73 = 365 = 4 × 91 + 1). d must be the inverse mod φ(n) = 72.
       - text: "29"
         correct: true
         explanation: φ(n) = (7 − 1)(13 − 1) = 72, and 5 × 29 = 145 = 2 × 72 + 1, so e × d = 1 (mod 72). Check with n = 91 and m = 10 → c = 10⁵ mod 91 = 82, and 82²⁹ mod 91 = 10.
-      - text: "73"
-        explanation: That is the inverse of 5 mod n = 91 (5 × 73 = 365 = 4 × 91 + 1). d must be found mod φ(n) = 72.
+      - text: "65"
+        explanation: 5 × 65 = 325 = 4 × 72 + 37, so this doesn't work either. Use φ(n) = 6 × 12 = 72.
 
   - question: With the toy key (n, e, d) = (55, 3, 27), Bob receives c = 13, the encryption of m = 7. Mallory, who only has the public key, replaces it with c' = 13 × 3³ mod 55. What does Bob's decryption return?
     kind: Calculation
     options:
-      - text: "21"
-        correct: true
-        explanation: 3³ = 27 and 13 × 27 = 351 = 6 × 55 + 21, so c' = 21, which is the encryption of 3 × 7 = 21. Textbook RSA is malleable — (3m)ᵉ = 3ᵉ × mᵉ — and decryption gives no error.
       - text: "7, because Mallory doesn't know d"
         explanation: She doesn't need d. Multiplying by 3ᵉ, computed with the public e, multiplies the plaintext by 3.
+      - text: "21"
+        correct: true
+        explanation: 3³ = 27 and 13 × 27 = 351 = 6 × 55 + 21, so c' = 21, which is the encryption of 3 × 7 = 21. Textbook RSA is malleable, since (3m)ᵉ = 3ᵉ × mᵉ, and decryption gives no error.
       - text: "10, because the change adds 3 to the message"
         explanation: Multiplying ciphertexts multiplies plaintexts; it doesn't add.
       - text: An error, because the ciphertext was modified
-        explanation: Textbook RSA has no padding or tag to check, so any number below n decrypts to something.
+        explanation: Textbook RSA has no padding or format to check, so any number below n decrypts to something.
+
+  - question: "To save time during key generation, a developer finds one random 1536-bit prime p and sets q = p, so n = p × p is still 3072 bits. Why is this key broken?"
+    kind: Why not?
+    options:
+      - text: Miller–Rabin can't test a number twice, so p might not be prime
+        explanation: The test can be run as often as you like. The problem is the structure of n.
+      - text: Anyone can take the ordinary square root of n, which gives p, then φ(n) and d
+        correct: true
+        explanation: Square roots of whole numbers are easy to compute, even for 3072-bit n. Factoring is only hard when p and q are two different large primes, which is why key generators check p ≠ q.
+      - text: e = 65537 has no inverse when p = q
+        explanation: An inverse can still exist; the key is broken for a much simpler reason.
+      - text: The modulus becomes too large to fit in a 384-byte block, so encryption fails
+        explanation: n is still 3072 bits. Nothing fails; the key is simply easy to break.
 
   - question: |
       A service encrypts password-reset tokens for another service with its RSA public key. What is the main weakness?
@@ -62,110 +75,71 @@ questions:
       ```
     kind: Code review
     options:
-      - text: The partner's key is too small for SHA-256
-        explanation: A 2048- or 3072-bit key easily fits OAEP with SHA-256.
-      - text: Without an `OAEPParameterSpec`, the JDK uses SHA-1 inside MGF1 for this name, so the two sides' padding doesn't match
+      - text: Without an `OAEPParameterSpec`, the JDK uses SHA-1 inside MGF1 for this name, so the two sides' masks don't match
         correct: true
         explanation: "Pass `new OAEPParameterSpec(\"SHA-256\", \"MGF1\", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT)` to `init` so both sides use SHA-256 throughout."
+      - text: The partner's key is too small for SHA-256
+        explanation: A 2048- or 3072-bit key easily fits OAEP with SHA-256.
       - text: OAEP is randomized, so the partner can never decrypt the same ciphertext twice, and every retry after a timeout fails
-        explanation: Randomness only affects encryption. Any OAEP ciphertext decrypts with matching parameters and the private key.
+        explanation: The random seed only affects encryption. Any OAEP ciphertext decrypts with matching parameters and the private key.
       - text: The secret must be Base64-encoded before RSA encryption
         explanation: RSA takes raw bytes; encoding has nothing to do with the padding error.
-
-  - question: |
-      This method encrypts a nightly backup (about 2 MB) for the admin's public key. What happens, and what is the fix?
-
-      ```java
-      static byte[] encryptBackup(PublicKey adminKey, Path file) throws Exception {
-          byte[] data = Files.readAllBytes(file);            // about 2 MB
-          Cipher c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-          c.init(Cipher.ENCRYPT_MODE, adminKey, OAEP);       // explicit SHA-256 spec
-          return c.doFinal(data);
-      }
-      ```
-    kind: Code review
-    options:
-      - text: It works but is slow; add a thread pool to encrypt faster
-        explanation: It doesn't work at all, and parallel RSA would still be the wrong tool.
-      - text: It works, because "ECB" in the cipher name tells the JDK to split the file into 318-byte blocks and encrypt each one
-        explanation: The RSA cipher handles one block only; "ECB" is just a label.
-      - text: "`doFinal` throws `IllegalBlockSizeException` (the limit is 318 bytes for RSA-3072); use hybrid encryption: AES-GCM for the file, RSA-OAEP to wrap the AES key"
-        correct: true
-        explanation: The wrapped key, nonce and tag add only 412 bytes (with RSA-3072), and the file is encrypted at AES speed.
-      - text: It silently encrypts only the first 318 bytes; loop over the file in 318-byte chunks instead
-        explanation: The JDK throws rather than truncating. Chunked RSA is slow, and nothing would detect reordered or dropped chunks.
-
-  - question: |
-      A team's hybrid encryption helper is below. What is the most serious problem?
-
-      ```java
-      static byte[] sealFor(PublicKey recipient, byte[] plain) throws GeneralSecurityException {
-          KeyGenerator kg = KeyGenerator.getInstance("AES");
-          kg.init(256);
-          SecretKey dek = kg.generateKey();
-          Cipher aes = Cipher.getInstance("AES/ECB/PKCS5Padding");
-          aes.init(Cipher.ENCRYPT_MODE, dek);
-          byte[] ct = aes.doFinal(plain);
-          Cipher rsa = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");
-          rsa.init(Cipher.WRAP_MODE, recipient, OAEP);   // explicit SHA-256 spec
-          byte[] wrapped = rsa.wrap(dek);
-          return ByteBuffer.allocate(wrapped.length + ct.length).put(wrapped).put(ct).array();
-      }
-      ```
-    kind: Code review
-    options:
-      - text: The data is encrypted with AES in ECB mode, which leaks repeated blocks and has no integrity; use AES-GCM with a fresh nonce
-        correct: true
-        explanation: The RSA half is fine. The data half needs an AEAD (Lecture 9), so a tampered ciphertext fails with `AEADBadTagException` instead of decrypting to altered data.
-      - text: The RSA cipher's "ECB" must also be changed to GCM
-        explanation: "\"ECB\" in the RSA name is a historical label; `RSA/GCM/...` doesn't exist."
-      - text: A fresh AES key per message is wasteful; generate one at startup and reuse it
-        explanation: A fresh data key per message is the normal hybrid pattern and costs almost nothing.
-      - text: "`wrap` exposes the AES key, because the wrapped bytes are stored in the clear next to the ciphertext, where anyone can read them"
-        explanation: Only the holder of the recipient's private key can unwrap it; storing the wrapped key in the clear is the design.
 
   - question: An HR survey app encrypts each employee's answer ("yes" or "no") with textbook RSA under the HR team's public key, which is published on the intranet. What can a curious employee who reads the encrypted answers do?
     kind: Application
     options:
       - text: Nothing, because they don't have HR's private key
         explanation: They don't need it. The public key is enough to encrypt guesses.
+      - text: Factor n quickly, because the messages are short
+        explanation: Factoring difficulty depends on n, not on the message.
       - text: Encrypt "yes" and "no" with the public key and compare, which reveals every answer
         correct: true
         explanation: Textbook RSA is deterministic, so equal plaintexts give equal ciphertexts. OAEP's random seed makes each encryption different and stops this.
-      - text: Factor n quickly, because the messages are short
-        explanation: Factoring difficulty depends on n, not on the message.
       - text: Read the answers only if the key is smaller than 3072 bits
         explanation: Key size doesn't help here. Even a 4096-bit textbook key leaks the answers by comparison.
+
+  - question: A legacy system uses textbook RSA with e = 3 and a 3072-bit n to encrypt random 16-byte tokens. An eavesdropper recovers every token from its ciphertext without the private key. How?
+    kind: Integrative
+    options:
+      - text: They factor n, because e = 3 makes n easy to factor
+        explanation: The size of e doesn't make n easier to factor. The attack doesn't touch n at all.
+      - text: A 16-byte m has 128 bits, so m³ has at most 384 bits, far below n; c = m³ exactly, and an ordinary cube root gives m
+        correct: true
+        explanation: The mod never wraps, just as m = 3 gives c = 27 < 55 with the toy key. OAEP prevents this by filling the whole block with random-looking bytes, and real keys use e = 65537.
+      - text: They compare the ciphertext against a table of every possible 16-byte token
+        explanation: There are 2¹²⁸ possible tokens; no table could hold them. Determinism only helps when there are few possible messages.
+      - text: They multiply the ciphertext by 2³, which reveals the plaintext
+        explanation: That changes the plaintext (malleability) but doesn't reveal it.
 
   - question: "True or false: if Bob receives a message that decrypts correctly with his RSA-OAEP private key, he knows it came from Alice."
     kind: True / False
     options:
       - text: True, because only Alice knows Bob's public key
         explanation: A public key is meant to be published; anyone can have it.
-      - text: True, because OAEP's padding check fails for anyone except the sender Bob expects, so a valid message proves who encrypted it
-        explanation: The padding check only proves the ciphertext wasn't altered after someone made it. Anyone can make a valid one.
+      - text: True, because OAEP's format check fails for anyone except the sender Bob expects
+        explanation: The format check only shows the ciphertext wasn't altered after someone made it. Anyone with the public key can make a valid one.
+      - text: False, because anyone with Bob's public key can create a valid ciphertext
+        correct: true
+        explanation: Encryption hides the message but doesn't identify the sender. Proving who sent it needs something else, such as a MAC with a key the two share (Lecture 5).
       - text: False, because OAEP messages can only be decrypted by the sender
         explanation: It's the other way round. Only the private-key holder (Bob) can decrypt.
-      - text: False, because anyone with Bob's public key can create a valid ciphertext; encryption hides the message but doesn't identify the sender
-        correct: true
-        explanation: Proving the sender needs something else, such as a MAC with a shared key (Lecture 5). RSA can also sign, which is a different operation.
 
-  - question: Your team must encrypt each nightly database backup so that any one of three on-call admins can restore it, using each admin's RSA public key. Backups are several GB. Design the scheme. Say which primitives and parameters you'd use, what you store with the backup, how each admin decrypts, how tampering is detected, and why you wouldn't simply RSA-encrypt the file.
+  - question: Explain how a real RSA-3072 key pair is generated, step by step, and say why each step matters. Cover the primes, how they are tested, the checks on p and q, the choice of e, and how d is computed.
     kind: Open-ended
-    answer: "Use hybrid encryption. For each backup, generate a fresh random 256-bit AES key (the data key) and a fresh 12-byte nonce from SecureRandom, and encrypt the backup once with AES-GCM, with a context such as the backup name and date as AAD. For a multi-GB backup, encrypt it in chunks (each with its own nonce and tag, and the chunk number in the AAD), because a single AES-GCM Cipher in the JDK buffers the whole plaintext when decrypting before it releases any of it. Then wrap the data key three times, once with each admin's RSA public key, using RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec (SHA-256 for both the hash and MGF1). The admin keys should be at least 2048 bits, preferably 3072. Store a header with a format version, one entry per admin (an admin or key ID plus the 384-byte wrapped key), the nonce (or one per chunk), then the ciphertext and the 16-byte GCM tag (one per chunk). To restore, an admin finds their entry, unwraps the data key with their private key, and decrypts with AES-GCM using the same nonce and AAD. If any byte of the ciphertext, nonce, AAD or tag was changed, decryption throws AEADBadTagException, and the restore stops. Encrypting the file directly with RSA isn't possible: RSA-OAEP takes at most 318 bytes per operation with a 3072-bit key, it is orders of magnitude slower than AES, and chunking would leave no integrity across chunks. With hybrid encryption the data is encrypted only once, and adding an admin adds only one wrapped key."
+    answer: "First, two primes of about 1536 bits each are needed, so that n = p × q has 3072 bits. A cryptographic RNG (SecureRandom) picks a random odd 1536-bit number with its top bits set (so the product has the full size); the randomness matters because predictable primes could be guessed. Each candidate is tested with Miller–Rabin, a fast probabilistic test: a non-prime passes one round with probability at most 1/4, so many rounds (say 64, at most 2⁻¹²⁸) make an error negligible. Only about 1 in 530 odd numbers of that size is prime, so a few hundred candidates are tried. This is repeated for q. The generator checks that p ≠ q (if p = q, n = p² and its square root gives p) and that e shares no factor with p − 1 and q − 1 (otherwise e has no inverse mod φ(n)). e is 65537 = 2¹⁶ + 1: it is prime and has only two 1 bits, so encryption takes 16 squarings and one multiply with square-and-multiply, and it avoids the dangers of a tiny e such as 3. Then n = p × q is published with e, φ(n) = (p − 1)(q − 1) is computed, and d is the modular inverse of e mod φ(n) (the JDK uses the smaller λ(n), which works the same way), found with the extended Euclidean algorithm (BigInteger.modInverse). p, q, φ(n) and d stay secret. In Java, KeyPairGenerator.getInstance(\"RSA\") with initialize(3072) does all of this; you should never pick your own primes."
     points:
-      - A fresh random AES-256 data key and nonce per backup; the backup sealed once with AES-GCM (an AEAD)
-      - The data key wrapped with RSA-OAEP for each of the three admins' public keys, with an explicit SHA-256 OAEPParameterSpec and 2048+ (ideally 3072) bit keys
-      - Stored with the backup are the wrapped keys (with admin IDs), the nonce, the ciphertext and the tag, plus a version
-      - An admin unwraps with their private key, then decrypts; any tampering fails the GCM tag check
-      - Direct RSA fails because of the size limit (318 bytes) and the speed; chunked RSA has no overall integrity
+      - Two random 1536-bit candidates from SecureRandom (odd, top bits set) so n has 3072 bits
+      - Miller–Rabin testing with enough rounds; a few hundred candidates per prime on average
+      - Checks that p ≠ q (else √n reveals p) and that e shares no factor with p − 1 and q − 1
+      - e = 65537 because it is prime and fast (16 squarings + 1 multiply), avoiding a tiny e
+      - d = e⁻¹ mod φ(n) by the extended Euclidean algorithm; in Java, KeyPairGenerator with 3072 bits
 
   - question: "A colleague says: \"Padding just wastes space. A 4096-bit RSA key with no padding is the safest option, because the big key is what makes RSA secure.\" Explain what is wrong, using a concrete example, and say what you'd use instead and why."
     kind: Open-ended
-    answer: "Key size only protects against factoring n; it does nothing about the structural flaws of textbook RSA (c = mᵉ mod n with no padding), which exist at every key size. First, it is deterministic: the same message always gives the same ciphertext, so if the possible messages are few (yes/no, a small amount, a known status), an attacker encrypts each guess with the public key and compares. Second, it is malleable: multiplying a ciphertext by kᵉ mod n multiplies the plaintext by k. With the toy key n = 55, e = 3, the ciphertext 13 of m = 7 becomes 13 × 8 mod 55 = 49, which decrypts to 14, with no key and no error. Small messages with a small e can even be recovered by taking an ordinary e-th root. Instead, use RSA-OAEP (RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec), which mixes a fresh random seed into every message through a hash-based mask: equal messages encrypt differently, and a tampered ciphertext fails the padding check. Avoid PKCS #1 v1.5 encryption padding, whose padding errors enabled Bleichenbacher's oracle attack. 3072 bits gives 128-bit security; 4096 is fine but slower. The 66 bytes of padding are a small cost, and for real data you'd use hybrid encryption anyway: AES-GCM for the data, and RSA-OAEP only to wrap the AES key."
+    answer: "Key size only protects against factoring n; it does nothing about the structural flaws of textbook RSA (c = mᵉ mod n with no padding), which exist at every key size. First, it is deterministic: the same message always gives the same ciphertext, so if the possible messages are few (yes/no, a small amount, a known status), an attacker encrypts each guess with the public key and compares. Second, it is malleable: multiplying a ciphertext by kᵉ mod n multiplies the plaintext by k. With the toy key n = 55, e = 3, the ciphertext 13 of m = 7 becomes 13 × 8 mod 55 = 49, which decrypts to 14, with no key and no error. Third, small messages with a small e don't wrap around n at all, so an ordinary e-th root recovers them (m = 3 gives c = 27 with the toy key). Instead, use RSA-OAEP (RSA/ECB/OAEPWithSHA-256AndMGF1Padding with an explicit OAEPParameterSpec): it masks the message with a fresh random seed through MGF1, so every encryption is a full-size, random-looking block; equal messages encrypt differently, and a tampered ciphertext decrypts to garbage that fails the format check. Avoid PKCS #1 v1.5 encryption padding, whose padding errors enabled Bleichenbacher's oracle attack. 3072 bits gives 128-bit security; 4096 is fine but slower. The 66 bytes of padding (318 of 384 bytes remain for the message with RSA-3072) are a small price."
     points:
       - Key size defends against factoring only; the flaws of textbook RSA exist at any size
       - Deterministic, so guessable messages are found by encrypting guesses with the public key
-      - Malleable, with an example such as 13 × 2³ mod 55 = 49 decrypting to 14 = 2 × 7
-      - "Use OAEP with explicit SHA-256 parameters (random seed, padding check); avoid PKCS #1 v1.5"
-      - For real data, use hybrid encryption (AES-GCM plus an RSA-wrapped key); 3072-bit keys suffice
+      - Malleable, with an example such as 13 × 2³ mod 55 = 49 decrypting to 14 = 2 × 7 (or small messages that never wrap)
+      - "Use OAEP with explicit SHA-256 parameters (random seed, masks, format check); avoid PKCS #1 v1.5"
+      - 3072-bit keys suffice; OAEP's 66-byte overhead is small

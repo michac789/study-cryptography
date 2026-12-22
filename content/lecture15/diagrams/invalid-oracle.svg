@@ -1,0 +1,28 @@
+<svg viewBox="0 0 640 330">
+  <text x="10" y="20" class="h">An invalid-curve attack on Bob (private key d = 7)</text>
+  <rect class="y" x="10" y="34" width="130" height="44" rx="8"/>
+  <text x="75" y="61" text-anchor="middle" class="h">Mallory</text>
+  <rect class="b" x="500" y="34" width="130" height="44" rx="8"/>
+  <text x="565" y="61" text-anchor="middle" class="h">Bob</text>
+  <line class="ln wl" x1="140" y1="50" x2="498" y2="50" marker-end="url(#ar)"/>
+  <text x="320" y="44" text-anchor="middle" class="s">1. "my ECDH public key is P = (8, 1)"  (off the curve, order 5)</text>
+  <text x="565" y="100" text-anchor="middle" class="s">2. 7 · P = (9, 4), kept secret</text>
+  <text x="565" y="118" text-anchor="middle" class="s">K = hash(that point)</text>
+  <line class="ln" x1="498" y1="136" x2="142" y2="136" marker-end="url(#ar)"/>
+  <text x="320" y="130" text-anchor="middle" class="s">3. a reply with a MAC tag under K</text>
+  <text x="10" y="166" class="h">4. Mallory tries each candidate for 7 · P against the tag</text>
+  <rect class="r" x="10" y="178" width="116" height="48" rx="6"/>
+  <text x="68" y="199" text-anchor="middle" class="s">0P = O</text><text x="68" y="216" text-anchor="middle" class="s bd">tag fails</text>
+  <rect class="r" x="136" y="178" width="116" height="48" rx="6"/>
+  <text x="194" y="199" text-anchor="middle" class="s">1P = (8, 1)</text><text x="194" y="216" text-anchor="middle" class="s bd">tag fails</text>
+  <rect class="g" x="262" y="178" width="116" height="48" rx="6"/>
+  <text x="320" y="199" text-anchor="middle" class="s">2P = (9, 4)</text><text x="320" y="216" text-anchor="middle" class="s gd">tag matches</text>
+  <rect class="r" x="388" y="178" width="116" height="48" rx="6"/>
+  <text x="446" y="199" text-anchor="middle" class="s">3P = (9, 13)</text><text x="446" y="216" text-anchor="middle" class="s bd">tag fails</text>
+  <rect class="r" x="514" y="178" width="116" height="48" rx="6"/>
+  <text x="572" y="199" text-anchor="middle" class="s">4P = (8, 16)</text><text x="572" y="216" text-anchor="middle" class="s bd">tag fails</text>
+  <text x="10" y="250" class="s">So <tspan class="ac">d mod 5 = 2</tspan>. Again with (7, 1), a point of order 3: <tspan class="ac">d mod 3 = 1</tspan>.</text>
+  <rect class="za" x="10" y="262" width="620" height="58" rx="8"/>
+  <text x="22" y="284" class="s">Chinese remainder theorem: of 2, 7, 12 (the numbers below 15 with d mod 5 = 2),</text>
+  <text x="22" y="304" class="s">only <tspan class="ac">7</tspan> has d mod 3 = 1. Real attacks combine many small orders until they cover d.</text>
+</svg>

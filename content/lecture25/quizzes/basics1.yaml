@@ -1,133 +1,133 @@
 title: Basics 1
 level: basics
-description: The key lifecycle, KMS and HSM, envelope encryption, rotation and key IDs, crypto agility, keeping secrets out of code, and picking the right primitive.
+description: Definitions and one-step applications of side channels, timing statistics, cache and power leaks, faults and constant-time defences.
 questions:
-  - question: In envelope encryption, what is the job of the key-encryption key (KEK)?
+  - question: What is a side-channel attack?
     kind: Definition
     options:
-      - text: It encrypts the bulk data directly, inside the KMS
-        explanation: Sending bulk data to the KMS is what envelope encryption avoids. A local data key (DEK) encrypts the data.
-      - text: It wraps (encrypts) the data keys and never leaves the KMS
+      - text: An attack that finds a mathematical weakness in the algorithm itself, such as a shortcut for factoring
+        explanation: That's cryptanalysis of the algorithm. A side channel attacks an implementation of a sound algorithm.
+      - text: An attack that learns a secret from how the code runs, such as its timing, cache use or power draw
         correct: true
-        explanation: Each object has its own DEK, which encrypts the data locally with AES-GCM. The KEK only wraps those small DEKs, and it never leaves the KMS.
-      - text: It is stored next to each ciphertext so the reader can decrypt
-        explanation: That's the wrapped DEK. Storing the KEK itself next to the data would defeat the point.
-      - text: It derives a nonce for each AES-GCM encryption
-        explanation: Nonces come from SecureRandom or a counter (Lecture 9), not from the KEK.
+        explanation: The output can be perfectly correct while the time, memory access pattern or power trace still depends on the key.
+      - text: An attack that intercepts traffic on a second network path that the developers forgot to encrypt
+        explanation: That's a missing-encryption problem. A side channel leaks through physical or timing behaviour of the computation.
+      - text: An attack that tricks a user into revealing a password through a fake login page
+        explanation: That's phishing, a social-engineering attack, not a leak from the computation.
 
-  - question: What is the defining property of a hardware security module (HSM)?
-    kind: Definition
-    options:
-      - text: It stores keys in an encrypted database table, decrypted on each request
-        explanation: An encrypted table still hands the key to whoever decrypts it. An HSM never hands the key out.
-      - text: It speeds up AES, so that bulk data can be sent to it for encryption
-        explanation: HSMs can do crypto, but they aren't built for bulk throughput; that's why envelope encryption exists.
-      - text: It generates random passwords for users
-        explanation: Generating passwords isn't what makes it an HSM.
-      - text: Keys are made and used inside tamper-resistant hardware, never exported
-        correct: true
-        explanation: Your code sends data in and gets results back (a wrapped key, a signature). Not even an administrator can export the key, which is what makes it the safest home for a KEK or a signing key.
-
-  - question: Your service needs to encrypt 2 GB backup files with a key held in a cloud KMS. What's the standard approach?
+  - question: A Java service checks the `X-Api-Key` header against a secret API key. Which comparison should it use?
     kind: Application
     options:
-      - text: Split each file into small chunks and send every chunk to the KMS's encrypt call
-        explanation: That's millions of network round trips against rate limits. Envelope encryption needs one KMS call per file.
-      - text: Ask the KMS to export the key once, and cache it in the service
-        explanation: A KMS key that can be exported loses the main benefit of the KMS. The point is that the KEK never leaves.
-      - text: Encrypt locally with a fresh AES-256 data key; the KMS wraps only that key
+      - text: "`expected.equals(received)`, because `String.equals` is implemented natively and is fast"
+        explanation: "`String.equals` returns at the first differing character, so its timing reveals how much of the key is right (Lecture 5)."
+      - text: "`Arrays.equals(expectedBytes, receivedBytes)`, because comparing bytes rather than strings removes the leak"
+        explanation: "`Arrays.equals` exits early too. Bytes are the right input, but the comparison must not stop at the first difference."
+      - text: "`expected.hashCode() == received.hashCode()`, so no secret characters are compared directly"
+        explanation: A 32-bit hash code collides easily, so other keys would be accepted. That is a forgery problem, not a fix.
+      - text: "`MessageDigest.isEqual(expectedBytes, receivedBytes)`, after decoding both to bytes"
         correct: true
-        explanation: That's envelope encryption. Only 32 bytes cross the network; the wrapped data key is stored with the backup, and the KMS unwraps it at restore time.
-      - text: Hash the file with SHA-256 and store the hash in the KMS
-        explanation: A hash isn't encryption (Lecture 3); it can't be reversed to restore the backup.
+        explanation: "`MessageDigest.isEqual` reads every byte whatever the content, so its time doesn't depend on where the inputs differ."
 
-  - question: Your KMS rotates a key by adding version 2 as the new primary. What happens to version 1?
-    kind: Definition
+  - question: "A textbook RSA implementation uses left-to-right square-and-multiply: for each exponent bit after the leading 1, it squares, and it also multiplies if the bit is 1. For Lecture 12's toy private exponent d = 27 = 11011 in binary, how many multiplies does a power trace show after the leading bit?"
+    kind: Calculation
     options:
-      - text: It is deleted immediately, so nothing can use it
-        explanation: Then every ciphertext made with version 1 would become unreadable at once.
-      - text: It keeps encrypting new data alongside version 2
-        explanation: New encryptions use the primary only. Two active encryption keys would make rotation pointless.
-      - text: It becomes decrypt-only, then is retired once no data needs it
+      - text: "2"
+        explanation: "After the leading 1, the bits are 1, 0, 1, 1, which contain three 1s."
+      - text: "3"
         correct: true
-        explanation: Old ciphertexts name version 1, so it must stay available to decrypt. A background job re-encrypts (or rewraps) old data under version 2; when nothing refers to version 1, it can go.
-      - text: It is renamed to version 2, so old ciphertexts work with the new key
-        explanation: A new version is a new random key. Old ciphertexts only decrypt with the key that made them.
+        explanation: "The bits after the leading 1 are 1, 0, 1, 1, so the trace is S M, S, S M, S M: four squares and three multiplies, which spells out d."
+      - text: "4"
+        explanation: "There are four squares (one per bit after the leading 1), but only the 1 bits add a multiply."
+      - text: "5"
+        explanation: "d has five bits, but the leading 1 sets up the start value and the 0 bit adds no multiply."
 
-  - question: Why should a stored ciphertext begin with a key ID?
-    kind: Definition
+  - question: An attacker averages n timing samples per guess. By how much must n grow to make the standard error of the mean 10 times smaller?
+    kind: Calculation
     options:
-      - text: So decryption can find the right key version
+      - text: 10 times as many samples
+        explanation: "The standard error is σ/√n, so 10 times the samples only reduces it by √10, about 3.2 times."
+      - text: 20 times as many samples
+        explanation: "The error falls with √n, so doubling-style rules don't apply: 20 times gives about 4.5 times smaller."
+      - text: 100 times as many samples
         correct: true
-        explanation: With several versions in the keyring, the reader looks up the key by the ID in the header. Without it, old data becomes unreadable the moment a new key becomes primary.
-      - text: To make the ciphertext harder to brute-force
-        explanation: The key ID is public. It identifies the key; it doesn't hide or strengthen anything.
-      - text: Because AES-GCM refuses to decrypt without one
-        explanation: AES-GCM knows nothing about key IDs. It's a convention in your format (or in a library such as Tink).
-      - text: So the key itself can be recovered from the ID if it's lost
-        explanation: The ID is a label, not the key. A lost key can't be recovered from it.
+        explanation: "σ/√(100n) = (σ/√n)/10. Noise costs the attacker more samples, but doesn't stop them."
+      - text: Noise can't be averaged away, so no number of samples helps
+        explanation: Random noise averages out; a fixed, secret-dependent difference doesn't, so it emerges with enough samples.
 
-  - question: "True or false: a developer committed an API token to a Git repository, then deleted it in the next commit. The token is safe again."
+  - question: Why can a software AES that uses lookup tables leak its key through cache timing?
+    kind: Why not?
+    options:
+      - text: Its table indexes are derived from key and plaintext bytes, so which cache lines it touches depends on the key
+        correct: true
+        explanation: Another process on the same CPU can prime or flush the cache and time its own accesses to learn which lines were used.
+      - text: The tables are stored in the cache in plaintext, so another process can read the key from them directly
+        explanation: The tables are public constants. The leak is which entries are accessed, measured through timing, not their contents.
+      - text: Its lookup tables make each round take longer, so the total time reveals the key length
+        explanation: The key length is public anyway (128, 192 or 256 bits). The leak is per key byte, through cache-line access patterns.
+      - text: Lookup tables force AES into ECB mode, whose repeated blocks are visible in the cache
+        explanation: The mode is unrelated. Even AES-GCM leaks if the underlying block cipher uses secret-indexed tables.
+
+  - question: A smart card signs with RSA using the CRT speed-up. A glitch makes one half of the computation wrong, and the card outputs the faulty signature s′. What can an attacker do with s′, the message m and the public key (n, e)?
+    kind: Application
+    options:
+      - text: Nothing useful; a wrong signature fails verification and is simply discarded
+        explanation: It fails verification, but s′ is still right modulo one prime and wrong modulo the other, and that difference is the leak.
+      - text: "Factor n: gcd(s′ᵉ − m, n) is one of the secret primes"
+        correct: true
+        explanation: "s′ᵉ − m is divisible by p but not by q, so the gcd with n gives p, and the whole private key follows. The defence is to verify before output."
+      - text: Forge signatures on new messages without factoring n, by multiplying s′ by other signatures
+        explanation: The fault attack goes further than that; one faulty signature reveals a prime factor of n, and so the whole key.
+      - text: Learn only the hash function the card uses, which narrows down later attacks
+        explanation: The hash is public. The attack recovers a prime factor of n.
+
+  - question: Which attacker can most realistically carry out differential power analysis?
+    kind: Application
+    options:
+      - text: Someone on the internet sending many requests to a public HTTPS API
+        explanation: That attacker can time responses, but can't measure the server CPU's power draw.
+      - text: A passive eavesdropper recording TLS traffic on the network
+        explanation: Traffic shows sizes and timings of packets, not the power consumed by the computation.
+      - text: Another tenant's virtual machine on a different physical host in the same cloud region
+        explanation: A different host shares no CPU, cache or power supply with the victim.
+      - text: Someone holding the device, such as a stolen smart card or hardware wallet, with a probe on its power supply
+        correct: true
+        explanation: DPA (Kocher, Jaffe and Jun, 1999) needs power traces of many operations, so it targets devices the attacker can physically measure.
+
+  - question: "True or false: Java's `BigInteger.modPow` runs in constant time, so a private-key RSA operation written with it doesn't leak through timing."
     kind: True / False
     options:
-      - text: True, because the token is no longer in the latest version of the code
-        explanation: Every earlier commit is still in the history and in every clone and fork.
-      - text: True, if the second commit was pushed within a few minutes
-        explanation: Automated scanners look for secrets in public repositories quickly. A short window isn't safety.
-      - text: False, because it's still in Git history, so it must be revoked
+      - text: True, because `BigInteger` methods are intrinsics that the JIT compiles to fixed-time machine code
+        explanation: Some methods have intrinsics for speed, not for constant time. Their running time still depends on the values.
+      - text: True, because the exponent's bit length is fixed for a given key size
+        explanation: Even with a fixed length, the work per bit and the size of intermediate values depend on the secret data.
+      - text: False, because `BigInteger` arithmetic takes time that depends on the values and their bit lengths
         correct: true
-        explanation: Anyone with a clone, a fork or a CI cache has it. The fix is to rotate the token (revoke the old one, issue a new one, inject it at runtime), then optionally clean the history.
-      - text: False, because Git encrypts tokens and the encryption key is also in the repo
-        explanation: Git doesn't encrypt file contents. The token sits in history in plain text.
+        explanation: "`BigInteger` isn't designed to be constant-time. Use `Signature` or `Cipher` from a vetted provider, which applies countermeasures such as blinding."
+      - text: False, because `modPow` is only slow for exponents above 2048 bits
+        explanation: The problem isn't overall speed; it's that the time varies with secret values at any size.
 
-  - question: What is crypto agility?
+  - question: What does RSA blinding do?
     kind: Definition
     options:
-      - text: Using the fastest available algorithm on each CPU
-        explanation: Picking by speed is a performance choice. Agility is about being able to change.
-      - text: Encrypting each record with a different algorithm, chosen at random per write
-        explanation: Random algorithm choice adds complexity without adding security.
-      - text: Rotating keys every day
-        explanation: Rotation changes the key. Agility is about changing the algorithm.
-      - text: Designing so an algorithm can be swapped without breaking data or callers
+      - text: Multiplies the input by rᵉ for a fresh random r before the private-key step, then removes r from the result
         correct: true
-        explanation: For example, a format byte that names the algorithm, readers that accept old and new formats during a migration, and algorithm choices kept in one place. MD5, SHA-1, DES and RC4 all had to be replaced.
+        explanation: The private-key operation then works on a random-looking value, so its timing and power trace don't correlate with the real input.
+      - text: Encrypts the private key with AES while it sits in memory, so a memory dump can't read it
+        explanation: That protects the key at rest. Blinding randomises the value being exponentiated.
+      - text: Adds a random sleep after each signature so response times look uniform
+        explanation: A random delay is noise that averages out. Blinding removes the correlation instead.
+      - text: Hides which RSA key size the server uses by padding every response to 4096 bits
+        explanation: The key size is public. Blinding randomises the input to each private-key operation.
 
-  - question: A SaaS company gives each customer their own KEK in its KMS, and wraps every data key for that customer's data with it. A customer leaves and asks for their data to be erased, including from backups. What does destroying their KEK achieve?
-    kind: Application
-    options:
-      - text: Nothing, because the data keys are stored in plaintext next to the data
-        explanation: In envelope encryption the data keys are stored wrapped, not in plaintext.
-      - text: All their wrapped data keys, and so all their data, become permanently unreadable, even in old backups
-        correct: true
-        explanation: That's crypto-shredding. The ciphertext may still exist in backups, but no one can unwrap the DEKs without the destroyed KEK. It only works if the KEK really has no other copies.
-      - text: It deletes the customer's rows from the database
-        explanation: Destroying a key doesn't delete any rows. It makes the encrypted data unreadable.
-      - text: It re-encrypts their data under a new key
-        explanation: Destruction is the opposite of re-encryption; nothing will be able to decrypt the data again.
-
-  - question: Using the course's cheat sheet, which pairing is correct?
-    kind: Application
-    options:
-      - text: "Storing user passwords: AES-GCM"
-        explanation: Passwords are hashed with a slow, salted function (Lecture 10), never stored encrypted.
-      - text: "Proving who signed a release: HMAC-SHA256"
-        explanation: An HMAC needs a shared key, so every verifier could forge. Signing needs a private key, such as Ed25519 (Lecture 13).
-      - text: "Storing user passwords: Argon2id, bcrypt or PBKDF2"
-        correct: true
-        explanation: Slow, salted password hashes (Lecture 10). Argon2id is OWASP's first choice; PBKDF2 is the FIPS-friendly option that's built into the JDK.
-      - text: "Generating a session token: SHA-256 of the current time"
-        explanation: The time is guessable. Session tokens come from SecureRandom (Lecture 2).
-
-  - question: A customer contract requires "FIPS 140-3 validated cryptography". What does "validated" mean?
+  - question: What did the Spectre attacks (2018) show?
     kind: Definition
     options:
-      - text: A specific version of the crypto module was tested by an accredited lab and listed by NIST's validation program
+      - text: That RSA keys below 2048 bits can be factored on ordinary laptops
+        explanation: Spectre has nothing to do with factoring; it's about how CPUs execute code.
+      - text: That AES has a mathematical weakness when the same key encrypts too many blocks
+        explanation: Spectre isn't an attack on AES. It leaks memory through CPU behaviour.
+      - text: That browser timers are accurate enough to break TLS 1.3 handshakes remotely
+        explanation: Browsers coarsened their timers in response, but Spectre isn't an attack on TLS.
+      - text: That a CPU's speculative execution of code it later discards still leaves traces in the cache, which can leak secrets
         correct: true
-        explanation: The listing names the module, its version and its approved mode; using an unlisted build, or running outside the approved mode, doesn't count.
-      - text: The code uses AES and SHA-256, which are FIPS algorithms
-        explanation: Approved algorithms are necessary but not enough; the module that implements them must itself be tested and listed.
-      - text: The library is open source, so anyone can review its code
-        explanation: Public code helps review, but validation is a formal test of a specific module by an accredited lab.
-      - text: Your security team has reviewed how the library is called
-        explanation: An internal review is useful, but it isn't the formal validation that the contract asks for.
+        explanation: Even code that checks bounds correctly can leak, because the speculated work changes the cache, and cache timing reads it.

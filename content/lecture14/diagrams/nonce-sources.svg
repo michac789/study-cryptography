@@ -1,0 +1,25 @@
+<svg viewBox="0 0 640 210">
+  <text x="10" y="20" class="h">Where the nonce comes from</text>
+  <rect class="z" x="6" y="32" width="300" height="170" rx="8"/>
+  <rect class="z" x="334" y="32" width="300" height="170" rx="8"/>
+  <text x="156" y="52" text-anchor="middle" class="h">ECDSA: random</text>
+  <text x="484" y="52" text-anchor="middle" class="h">Ed25519: derived</text>
+  <rect class="y" x="20" y="66" width="130" height="28" rx="5"/><text x="85" y="85" text-anchor="middle" class="s">random generator</text>
+  <path class="ln" d="M 152 80 L 190 80" marker-end="url(#ar)"/>
+  <rect class="a" x="194" y="66" width="100" height="28" rx="5"/><text x="244" y="85" text-anchor="middle" class="s">nonce k</text>
+  <text x="20" y="118" class="s">weak or repeating generator:</text>
+  <rect class="r" x="20" y="126" width="274" height="28" rx="5"/><text x="157" y="145" text-anchor="middle" class="s">same k twice: same r, key recovered</text>
+  <text x="20" y="176" class="s">PlayStation 3: one fixed k</text>
+  <text x="20" y="192" class="s">fix: RFC 6979 derives k with HMAC</text>
+  <rect class="b" x="348" y="66" width="120" height="28" rx="5"/><text x="408" y="85" text-anchor="middle" class="s">secret prefix</text>
+  <text x="476" y="85" text-anchor="middle" class="h">+</text>
+  <rect class="b" x="486" y="66" width="134" height="28" rx="5"/><text x="553" y="85" text-anchor="middle" class="s">message</text>
+  <path class="ln" d="M 484 96 L 484 112" marker-end="url(#ar)"/>
+  <rect class="b" x="444" y="116" width="80" height="26" rx="5"/><text x="484" y="134" text-anchor="middle" class="s">SHA-512</text>
+  <path class="ln" d="M 484 144 L 484 156" marker-end="url(#ar)"/>
+  <rect class="g" x="444" y="160" width="80" height="26" rx="5"/><text x="484" y="178" text-anchor="middle" class="s">nonce</text>
+  <text x="620" y="134" text-anchor="end" class="s">same message,</text>
+  <text x="620" y="150" text-anchor="end" class="s">same nonce</text>
+  <text x="362" y="134" class="s gd">no RNG</text>
+  <text x="362" y="150" class="s gd">to fail</text>
+</svg>

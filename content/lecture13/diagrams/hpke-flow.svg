@@ -1,0 +1,23 @@
+<svg viewBox="0 0 640 330">
+  <text x="10" y="18" class="h">HPKE base mode (RFC 9180) with X25519, HKDF-SHA256 and an AEAD</text>
+  <text x="10" y="40" class="s ac">SENDER (knows Bob's public key pkR)</text>
+  <rect class="b" x="10" y="50" width="380" height="30" rx="4"/><text x="20" y="69" class="s"><tspan class="h">1</tspan>  fresh ephemeral X25519 key pair: skE, pkE</text>
+  <rect class="b" x="10" y="86" width="380" height="30" rx="4"/><text x="20" y="105" class="s"><tspan class="h">2</tspan>  dh = X25519(skE, pkR): 32 bytes</text>
+  <rect class="b" x="10" y="122" width="380" height="30" rx="4"/><text x="20" y="141" class="s"><tspan class="h">3</tspan>  shared secret = HKDF(dh, pkE ‖ pkR)</text>
+  <rect class="b" x="10" y="158" width="380" height="30" rx="4"/><text x="20" y="177" class="s"><tspan class="h">4</tspan>  key, nonce = HKDF(shared secret, info)</text>
+  <rect class="a" x="10" y="194" width="380" height="30" rx="4"/><text x="20" y="213" class="s"><tspan class="h">5</tspan>  ciphertext ‖ tag = AEAD(key, nonce, aad, message)</text>
+  <text x="404" y="69" class="s">the KEM (DHKEM)</text>
+  <text x="404" y="105" class="s">the KEM</text>
+  <text x="404" y="141" class="s">the KEM: binds both keys</text>
+  <text x="404" y="177" class="s">the key schedule; info =</text>
+  <text x="404" y="191" class="s">your app's label</text>
+  <text x="404" y="213" class="s">the DEM</text>
+  <path class="ln" d="M 200 224 V 246" marker-end="url(#ar)"/>
+  <text x="10" y="262" class="s ac">SENT</text>
+  <rect class="y" x="60" y="250" width="110" height="26" rx="4"/><text x="115" y="267" text-anchor="middle" class="s">pkE: 32 bytes</text>
+  <rect class="b" x="174" y="250" width="200" height="26" rx="4"/><text x="274" y="267" text-anchor="middle" class="s">ciphertext (message length)</text>
+  <rect class="g" x="378" y="250" width="90" height="26" rx="4"/><text x="423" y="267" text-anchor="middle" class="s">tag: 16</text>
+  <text x="480" y="267" class="s gd">overhead 48 bytes</text>
+  <text x="10" y="300" class="s">BOB: dh = X25519(skR, pkE) is the same 32 bytes, so steps 3 and 4 give the same key and nonce;</text>
+  <text x="10" y="316" class="s">the AEAD then opens the message, or fails if anything was changed</text>
+</svg>

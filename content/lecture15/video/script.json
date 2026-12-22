@@ -1,31 +1,37 @@
 {
-  "title": "Certificates, PKI & TLS",
+  "title": "Inside Elliptic Curves",
   "chapters": [
     {
       "id": "intro",
-      "title": "Whose key is this?",
+      "title": "A curve you can do by hand",
       "color": "#5cc8e0"
     },
     {
-      "id": "certs",
-      "title": "Certificates and chains",
+      "id": "arith",
+      "title": "Adding points",
       "color": "#f08a4b"
     },
     {
-      "id": "trust",
-      "title": "Revocation and transparency",
-      "color": "#f0b349",
+      "id": "curves",
+      "title": "Real curves and X25519",
+      "color": "#f0b349"
+    },
+    {
+      "id": "ecdsa",
+      "title": "ECDSA",
+      "color": "#ee86b4",
       "music": "fault"
     },
     {
-      "id": "tls",
-      "title": "The TLS 1.3 handshake",
+      "id": "eddsa",
+      "title": "Ed25519 and Schnorr",
       "color": "#a99bf5"
     },
     {
-      "id": "java",
-      "title": "TLS in Java, and its classic bugs",
-      "color": "#ee86b4"
+      "id": "attacks",
+      "title": "Invalid points",
+      "color": "#7aa7f5",
+      "music": "fault"
     },
     {
       "id": "wrap",
@@ -41,271 +47,326 @@
       "title": "Title",
       "beats": [
         {
-          "text": "Whose public key is this? Every HTTPS connection asks. Today: certificates, PKI and TLS.",
-          "tts": "Whose public key is this? Every H T T P S connection asks. Today: certificates, P K I and T L S."
+          "text": "In Lecture 11, a curve was a black box: multiplying a point by a number is easy, undoing it is hard."
+        },
+        {
+          "text": "Lecture 14 signed with it. Now we open the box, on a curve small enough to do by hand."
         }
       ]
     },
     {
-      "id": "problem",
+      "id": "curve",
       "chapter": "intro",
-      "title": "A name for a key",
+      "title": "The toy curve",
       "beats": [
         {
-          "text": "Lecture 11 left a gap: Diffie–Hellman needs authentication, or Mallory sits in the middle.",
-          "tts": "Lecture 11 left a gap: Diffie Hellman needs authentication, or Mallory sits in the middle."
+          "text": "Our curve: y² = x³ + 2x + 2. Over the real numbers, a smooth curve.",
+          "tts": "Our curve: y squared equals x cubed, plus 2 x, plus 2. Over the real numbers, a smooth curve."
         },
         {
-          "text": "And a signature, from Lecture 13, proves who holds a private key, but not whose name goes with it."
+          "text": "Mod the prime 17, it becomes 18 points, in mirror pairs like (5, 1) and (5, 16).",
+          "tts": "Mod the prime 17, it becomes 18 points, in mirror pairs like 5 1, and 5 16."
         },
         {
-          "text": "A certificate closes the gap: a signed statement that this public key belongs to api.example.com, from someone you already trust.",
-          "tts": "A certificate closes the gap: a signed statement that this public key belongs to A P I dot example dot com, from someone you already trust."
+          "text": "Check (5, 1): 5³ + 10 + 2 = 137, which is 1 mod 17, and 1² is 1.",
+          "tts": "Check 5 1: 5 cubed plus 10 plus 2 is 137, which is 1 mod 17, and 1 squared is 1."
+        },
+        {
+          "text": "Plus one extra point, O, the point at infinity, which acts as zero: 19 points in all."
         }
       ]
     },
     {
-      "id": "x509",
-      "chapter": "certs",
-      "title": "Inside an X.509 certificate",
+      "id": "add",
+      "chapter": "arith",
+      "title": "Point addition",
       "beats": [
         {
-          "text": "Certificates use the X.509 format. The subject names the owner; the subject alternative names, or SAN, list every host name it covers.",
-          "tts": "Certificates use the X five oh nine format. The subject names the owner; the subject alternative names, or san, list every host name it covers."
+          "text": "To add two points, draw the line through them, find the third point it hits, and flip it."
         },
         {
-          "text": "Then the public key, the issuer, and a validity window: not before, not after."
+          "text": "G = (5, 1) plus (6, 3): the slope is (3 − 1) / (6 − 5) = 2.",
+          "tts": "G, 5 1, plus 6 3: the slope is 3 minus 1, over 6 minus 5: 2."
         },
         {
-          "text": "Extensions say whether it may act as a CA. Last comes the issuer's signature over all of it.",
-          "tts": "Extensions say whether it may act as a C A. Last comes the issuer's signature over all of it."
+          "text": "x = 4 − 5 − 6 = 10 and y = 2 × (5 − 10) − 1 = 6, mod 17. The sum is (10, 6).",
+          "tts": "x is 4 minus 5 minus 6: 10. y is 2 times 5 minus 10, minus 1: 6. The sum is 10 6."
         }
       ]
     },
     {
-      "id": "chain",
-      "chapter": "certs",
-      "title": "A chain to a root",
+      "id": "double",
+      "chapter": "arith",
+      "title": "Point doubling",
       "beats": [
         {
-          "text": "Your client can't know every server. Instead, it ships with a trust store: the root certificates it trusts."
+          "text": "To double a point, use the tangent instead. Its slope is (3x² + a) / 2y: for G, 77 / 2.",
+          "tts": "To double a point, use the tangent instead. Its slope is 3 x squared plus a, over 2 y: for G, 77 over 2."
         },
         {
-          "text": "Roots sign intermediate CAs, and an intermediate signs the server's leaf certificate.",
-          "tts": "Roots sign intermediate C As, and an intermediate signs the server's leaf certificate."
+          "text": "As in Lecture 12, dividing means multiplying by the inverse: 2 × 9 = 18 = 1, so 2⁻¹ = 9.",
+          "tts": "As in Lecture 12, dividing means multiplying by the inverse: 2 times 9 is 18, which is 1, so the inverse of 2 is 9."
         },
         {
-          "text": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the CA flags and the host name. One bad link, and the connection fails.",
-          "tts": "The server sends its leaf and the intermediates. The client checks every signature up to a root it holds, plus the dates, the C A flags and the host name. One bad link, and the connection fails."
+          "text": "The slope is 9 × 9 = 13, so 2G = (6, 3). A point plus its mirror gives O.",
+          "tts": "The slope is 9 times 9: 13, so 2 G is 6 3. A point plus its mirror gives O."
         }
       ]
     },
     {
-      "id": "ca",
-      "chapter": "certs",
-      "title": "What a CA checks",
+      "id": "cycle",
+      "chapter": "arith",
+      "title": "Every multiple of G",
       "beats": [
         {
-          "text": "A public CA first checks that you control the domain, say with a token over HTTP or a DNS record. The ACME protocol automates it.",
-          "tts": "A public C A first checks that you control the domain, say with a token over H T T P or a D N S record. The acme protocol automates it."
+          "text": "Keep adding G: the points jump around with no visible pattern."
         },
         {
-          "text": "The weak point: any trusted CA can issue for any name. One careless CA can mint a valid certificate for your domain.",
-          "tts": "The weak point: any trusted C A can issue for any name. One careless C A can mint a valid certificate for your domain."
+          "text": "After 18 steps, 19G is O: G has order n = 19, and multiples work mod 19.",
+          "tts": "After 18 steps, 19 G is O: G has order n, 19, and multiples work mod 19."
         }
       ]
     },
     {
-      "id": "revoke",
-      "chapter": "trust",
-      "title": "Revocation",
+      "id": "dbladd",
+      "chapter": "arith",
+      "title": "Double-and-add",
       "beats": [
         {
-          "text": "If a server's key leaks, its certificate must die early. That's revocation."
+          "text": "A real key d has 256 bits. Lecture 11's square-and-multiply trick handles it: squaring becomes doubling, multiplying becomes adding G."
         },
         {
-          "text": "A CRL is a signed list of revoked serial numbers. OCSP asks the CA about one certificate; with stapling, the server attaches the answer.",
-          "tts": "A C R L is a signed list of revoked serial numbers. O C S P asks the C A about one certificate; with stapling, the server attaches the answer."
+          "text": "13 is 1101 in binary. For each bit, double; for a 1, also add G: G, 2G, 3G, 6G, 12G, 13G.",
+          "tts": "13 is 1 1 0 1 in binary. For each bit, double; for a 1, also add G: G, 2 G, 3 G, 6 G, 12 G, 13 G."
         },
         {
-          "text": "But many clients soft-fail when no answer arrives, so short lifetimes matter more."
+          "text": "A 256-bit d takes about 384 steps, not 2²⁵⁶.",
+          "tts": "A 256-bit d takes about 384 steps, not two to the two fifty-six."
         }
       ]
     },
     {
-      "id": "ct",
-      "chapter": "trust",
-      "title": "Certificate Transparency",
+      "id": "ecdlp",
+      "chapter": "arith",
+      "title": "The discrete log",
       "beats": [
         {
-          "text": "Certificate Transparency makes issuing public: certificates go into append-only logs, and browsers require proof of logging."
+          "text": "The hard direction: given Q = (0, 6), find d. Here, try them all: d = 7.",
+          "tts": "The hard direction: given Q, 0 6, find d. Here, try them all: d is 7."
         },
         {
-          "text": "Domain owners watch the logs, and spot certificates they never asked for."
+          "text": "Smarter attacks mix random multiples of G and Q until two land on the same point."
+        },
+        {
+          "text": "2G + 3Q and 16G + Q both give (3, 1), so 2 + 3d = 16 + d, and d = 7.",
+          "tts": "2 G plus 3 Q, and 16 G plus Q, both give 3 1. So 2 plus 3 d equals 16 plus d, and d is 7."
+        },
+        {
+          "text": "That's Lecture 3's birthday bound: about √n tries, so 2¹²⁸ on a 256-bit curve.",
+          "tts": "That's Lecture 3's birthday bound: about the square root of n tries, so two to the one twenty-eight on a 256-bit curve."
         }
       ]
     },
     {
-      "id": "hello",
-      "chapter": "tls",
-      "title": "Hello and key shares",
+      "id": "named",
+      "chapter": "curves",
+      "title": "The named curves",
       "beats": [
         {
-          "text": "Now the TLS 1.3 handshake. ClientHello carries a random value, cipher suites, the server name, and a key share.",
-          "tts": "Now the T L S one point three handshake. Client Hello carries a random value, cipher suites, the server name, and a key share."
-        },
-        {
-          "text": "The key share is an ephemeral X25519 public key: the key exchange from Lecture 11.",
-          "tts": "The key share is an ephemeral X twenty-five five nineteen public key: the key exchange from Lecture 11."
-        },
-        {
-          "text": "ServerHello returns the server's key share. Both sides compute the shared secret, and HKDF derives handshake keys. From here on, everything is encrypted with an AEAD, from Lecture 9.",
-          "tts": "Server Hello returns the server's key share. Both sides compute the shared secret, and H K D F derives handshake keys. From here on, everything is encrypted with an A E A D, from Lecture 9."
+          "text": "Real systems use a few named curves: P-256, secp256k1 for Bitcoin, and Curve25519 for X25519 and Ed25519.",
+          "tts": "Real systems use a few named curves: P two fifty-six, sec P two fifty-six K one for Bitcoin, and Curve twenty-five five nineteen, for X twenty-five five nineteen and Ed twenty-five five nineteen."
         }
       ]
     },
     {
-      "id": "proof",
-      "chapter": "tls",
-      "title": "Certificate, CertificateVerify, Finished",
+      "id": "ladder",
+      "chapter": "curves",
+      "title": "The Montgomery ladder",
       "beats": [
         {
-          "text": "Next, the server sends its Certificate chain, which the client validates."
+          "text": "Double-and-add only adds on 1 bits, so its timing can leak the key."
         },
         {
-          "text": "Then CertificateVerify: a signature, as in Lecture 13, over a hash of the handshake so far, made with the certificate's private key.",
-          "tts": "Then Certificate Verify: a signature, as in Lecture 13, over a hash of the handshake so far, made with the certificate's private key."
+          "text": "X25519's Montgomery ladder keeps two points, R0 and R1, always G apart, and for every bit does one add and one double.",
+          "tts": "X twenty-five five nineteen's Montgomery ladder keeps two points, R 0 and R 1, always G apart, and for every bit does one add and one double."
         },
         {
-          "text": "It proves the server holds that key and signed these key shares. Mallory can't swap hers in."
+          "text": "The bit just decides which point is doubled, so the points are swapped by an XOR mask, not an if.",
+          "tts": "The bit just decides which point is doubled, so the points are swapped by an X OR mask, not an if."
         },
         {
-          "text": "Finished is an HMAC over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data.",
-          "tts": "Finished is an H mack over the transcript. Once both Finished messages check out, nothing was altered. One round trip, then application data."
+          "text": "BigInteger isn't constant-time either, so leave this to a vetted library."
         }
       ]
     },
     {
-      "id": "removed",
-      "chapter": "tls",
-      "title": "What TLS 1.3 removed",
+      "id": "clamp",
+      "chapter": "curves",
+      "title": "Clamping",
       "beats": [
         {
-          "text": "TLS 1.3 also dropped RSA key transport, so every full handshake has forward secrecy, plus CBC and RC4. Three AEAD suites are in common use, and newer key exchanges are coming.",
-          "tts": "T L S one point three also dropped R S A key transport, so every full handshake has forward secrecy, plus C B C and R C 4. Three A E A D suites are in common use, and newer key exchanges are coming."
+          "text": "An X25519 key is 32 random bytes, then clamped.",
+          "tts": "An X twenty-five five nineteen key is 32 random bytes, then clamped."
+        },
+        {
+          "text": "Curve25519 has 8 × a prime number of points (a cofactor of 8), so it has tiny subgroups. Clearing the low three bits makes the key a multiple of 8, which wipes them out.",
+          "tts": "Curve twenty-five five nineteen has 8 times a prime number of points, a cofactor of 8, so it has tiny subgroups. Clearing the low three bits makes the key a multiple of 8, which wipes them out."
+        },
+        {
+          "text": "A fixed top bit gives every key the same number of ladder steps."
+        },
+        {
+          "text": "With clamping and a curve designed for it, any 32 bytes are safe to process. Low-order inputs give an all-zero secret, which the JDK rejects.",
+          "tts": "With clamping and a curve designed for it, any 32 bytes are safe to process. Low-order inputs give an all-zero secret, which the J D K rejects."
         }
       ]
     },
     {
-      "id": "mtls",
-      "chapter": "tls",
-      "title": "Mutual TLS",
+      "id": "ecsign",
+      "chapter": "ecdsa",
+      "title": "ECDSA signing",
       "beats": [
         {
-          "text": "In mutual TLS, the server also sends a CertificateRequest, and the client answers with its own Certificate and CertificateVerify.",
-          "tts": "In mutual T L S, the server also sends a Certificate Request, and the client answers with its own Certificate and Certificate Verify."
+          "text": "ECDSA on the toy curve, mod n = 19: private d = 7, public Q = 7G = (0, 6).",
+          "tts": "E C D S A on the toy curve, mod n, 19: private d is 7, public Q is 7 G, 0 6."
         },
         {
-          "text": "Now the payments service knows the caller really is the orders service. A private CA issues these certificates.",
-          "tts": "Now the payments service knows the caller really is the orders service. A private C A issues these certificates."
+          "text": "Pick a secret nonce k = 3: 3G = (10, 6), so r = 10.",
+          "tts": "Pick a secret nonce, k is 3: 3 G is 10 6, so r is 10."
+        },
+        {
+          "text": "s = (z + r·d) / k. Toy hash z = 4 gives 74, which is 17 mod 19. Dividing by 3 means multiplying by its inverse, 13: 17 × 13 ≡ 12. The signature is (10, 12).",
+          "tts": "s equals z plus r d, over k. Toy hash z is 4, giving 74, which is 17 mod 19. Dividing by 3 means multiplying by its inverse, 13: 17 times 13 is 12. The signature is 10 12."
         }
       ]
     },
     {
-      "id": "javacert",
-      "chapter": "java",
-      "title": "Reading a certificate",
+      "id": "ecverify",
+      "chapter": "ecdsa",
+      "title": "ECDSA verifying",
       "beats": [
         {
-          "text": "In Java, CertificateFactory parses a PEM file into an X509Certificate.",
-          "tts": "In Java, Certificate Factory parses a pem file into an X five oh nine Certificate."
+          "text": "To verify: w = 1/s = 8, u1 = z·w = 13, u2 = r·w = 4.",
+          "tts": "To verify: w is 1 over s: 8. u 1 is z w: 13. u 2 is r w: 4."
         },
         {
-          "text": "Getters return the subject, issuer, SAN list and dates. checkValidity throws if it has expired.",
-          "tts": "Getters return the subject, issuer, san list and dates. check Validity throws if it has expired."
+          "text": "13G + 4Q: since Q = 7G, 4Q is 28G, so the sum is 41G = 3G, whose x is 10 = r: valid. It works because that sum is exactly kG.",
+          "tts": "13 G plus 4 Q: since Q is 7 G, 4 Q is 28 G, so the sum is 41 G, which is 3 G, whose x is 10, equal to r: valid. It works because that sum is exactly k G."
+        },
+        {
+          "text": "Quirk: (10, 7), with n − s, verifies too. Never use signature bytes as an ID.",
+          "tts": "Quirk: 10 7, with n minus s, verifies too. Never use signature bytes as an I D."
         }
       ]
     },
     {
-      "id": "javatls",
-      "chapter": "java",
-      "title": "HttpClient with TLS 1.3",
+      "id": "recover",
+      "chapter": "ecdsa",
+      "title": "Recovering the key",
       "beats": [
         {
-          "text": "For public sites, a plain HttpClient already checks chains and host names against the JDK's trust store.",
-          "tts": "For public sites, a plain H T T P Client already checks chains and host names against the J D K's trust store."
+          "text": "Sign z = 11 with the same k: r is again 10, and s = 8.",
+          "tts": "Sign z equals 11 with the same k: r is again 10, and s is 8."
         },
         {
-          "text": "For a private CA, import its root with keytool, load it into a TrustManagerFactory, and give HttpClient a TLS 1.3 SSLContext.",
-          "tts": "For a private C A, import its root with key tool, load it into a Trust Manager Factory, and give H T T P Client a T L S one point three S S L Context."
+          "text": "Same r, same k: subtract, and k = (z1 − z2) / (s1 − s2) = −7 / 4. −7 ≡ 12, times 4's inverse 5, is 3.",
+          "tts": "Same r, same k: subtract, and k equals z 1 minus z 2, over s 1 minus s 2: minus 7 over 4. Minus 7 is 12, times 4's inverse, 5, is 3."
         },
         {
-          "text": "For mutual TLS, add a KeyManagerFactory holding your own certificate and key.",
-          "tts": "For mutual T L S, add a Key Manager Factory holding your own certificate and key."
+          "text": "Then d = (s1·k − z1) / r = 32 / 10. 32 ≡ 13, times 10's inverse 2, is 7: the private key.",
+          "tts": "Then d equals s 1 k minus z 1, over r: 32 over 10. 32 is 13, times 10's inverse, 2, is 7: the private key."
+        },
+        {
+          "text": "That's Lecture 14's game-console failure, in two lines of BigInteger."
         }
       ]
     },
     {
-      "id": "trustall",
-      "chapter": "java",
-      "title": "The trust-all TrustManager",
+      "id": "eddsa",
+      "chapter": "eddsa",
+      "title": "Schnorr signatures",
       "beats": [
         {
-          "text": "Now code to reject in review: a TrustManager with empty check methods accepts any certificate.",
-          "tts": "Now code to reject in review: a Trust Manager with empty check methods accepts any certificate."
+          "text": "Ed25519 is a Schnorr signature, with no division. Toy key a = 7, A = (0, 6).",
+          "tts": "Ed twenty-five five nineteen is a Schnorr signature, with no division. Toy key a is 7, A is 0 6."
         },
         {
-          "text": "Mallory presents a self-signed certificate, and the handshake succeeds. Encrypted, yes, but to her.",
-          "hold": 0.3
+          "text": "Nonce r = 5 gives R = 5G = (9, 16). Hash R, A and the message: toy h = 6.",
+          "tts": "Nonce r is 5, giving R, 5 G, 9 16. Hash R, A and the message: toy h is 6."
         },
         {
-          "text": "Never switch the checks off. Add the private CA to a trust store instead.",
-          "tts": "Never switch the checks off. Add the private C A to a trust store instead."
+          "text": "S = r + h·a = 47 = 9 mod 19. Verify: S·G = 9G, and R + h·A = 5G + 42G = 9G. Match.",
+          "tts": "S equals r plus h a: 47, which is 9 mod 19. Verify: S G is 9 G, and R plus h A is 5 G plus 42 G, also 9 G. Match."
         }
       ]
     },
     {
-      "id": "hostname",
-      "chapter": "java",
-      "title": "Host name verification",
+      "id": "ednonce",
+      "chapter": "eddsa",
+      "title": "Where the nonce comes from",
       "beats": [
         {
-          "text": "A valid chain isn't enough: it must name your host. Mallory can get a valid certificate for her own domain."
+          "text": "The nonce must stay secret: a known r gives a = (S − r) / h.",
+          "tts": "The nonce must stay secret: a known r gives a, equals S minus r, over h."
         },
         {
-          "text": "A verifier that always returns true accepts it. And a raw SSLSocket checks no name unless you set the endpoint identification algorithm to HTTPS.",
-          "tts": "A verifier that always returns true accepts it. And a raw S S L Socket checks no name unless you set the endpoint identification algorithm to H T T P S."
+          "text": "A reused r cancels out: a = (S1 − S2) / (h1 − h2).",
+          "tts": "A reused r cancels out: a equals S 1 minus S 2, over h 1 minus h 2."
+        },
+        {
+          "text": "So Ed25519 derives r, as in Lecture 14: only the key holder can compute it.",
+          "tts": "So Ed twenty-five five nineteen derives r, as in Lecture 14: only the key holder can compute it."
         }
       ]
     },
     {
-      "id": "pinning",
-      "chapter": "java",
-      "title": "Pinning",
+      "id": "invalid",
+      "chapter": "attacks",
+      "title": "Invalid-curve attacks",
       "beats": [
         {
-          "text": "Pinning goes further: accept only a known public key, by its SHA-256 hash, whoever signed the certificate.",
-          "tts": "Pinning goes further: accept only a known public key, by its S H A two fifty-six hash, whoever signed the certificate."
+          "text": "The formulas use a, but never b, so they work on points from other curves too."
         },
         {
-          "text": "The cost: change that key without a new pin, and every client is locked out."
+          "text": "Mallory sends Bob (8, 1). It's off our curve, but on y² = x³ + 2x it has order 5.",
+          "tts": "Mallory sends Bob 8 1. It's off our curve, but on y squared equals x cubed plus 2 x, it has order 5."
         },
         {
-          "text": "Browsers dropped website pinning for that reason. If you do pin, keep a backup pin."
+          "text": "Bob's 7 times it lands on (9, 4), which is 2P.",
+          "tts": "Bob's 7 times it lands on 9 4, which is 2 P."
         }
       ]
     },
     {
-      "id": "expired",
-      "chapter": "wrap",
-      "title": "Certificate expired",
+      "id": "oracle",
+      "chapter": "attacks",
+      "title": "The oracle step",
       "beats": [
         {
-          "text": "Many TLS outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder.",
-          "tts": "Many T L S outages aren't attacks. A certificate simply expired, because renewal was a calendar reminder."
+          "text": "Bob never shows that point. He hashes it into a key and sends a reply with a MAC.",
+          "tts": "Bob never shows that point. He hashes it into a key and sends a reply with a mack."
         },
         {
-          "text": "Automate renewal, and alert on every not-after date weeks ahead, internal certificates included."
+          "text": "Mallory tries all five candidates against that MAC. Only 2P fits: d mod 5 = 2.",
+          "tts": "Mallory tries all five candidates against that mack. Only 2 P fits: d mod 5 is 2."
+        },
+        {
+          "text": "A point of order 3 gives d mod 3 = 1, and the Chinese remainder theorem gives d = 7.",
+          "tts": "A point of order 3 gives d mod 3 is 1, and the Chinese remainder theorem gives d is 7."
+        },
+        {
+          "text": "Real attacks repeat this with many small orders until they cover the whole key."
+        }
+      ]
+    },
+    {
+      "id": "defence",
+      "chapter": "attacks",
+      "title": "The defence",
+      "beats": [
+        {
+          "text": "The defence: check every received point is on the curve and isn't O. The JDK's ECDH does; hand-written code doesn't.",
+          "tts": "The defence: check every received point is on the curve and isn't O. The J D K's E C D H does; hand-written code doesn't."
         }
       ]
     },
@@ -315,8 +376,11 @@
       "title": "In practice",
       "beats": [
         {
-          "text": "You'll meet this in HTTPS everywhere, in service-to-service mutual TLS, and in Java trust stores and keytool whenever a private CA appears.",
-          "tts": "You'll meet this in H T T P S everywhere, in service-to-service mutual T L S, and in Java trust stores and key tool whenever a private C A appears."
+          "text": "Compressed points: a P-256 key can be 33 bytes, x plus one bit for y. Decompress it, then validate it.",
+          "tts": "Compressed points: a P two fifty-six key can be 33 bytes, x plus one bit for y. Decompress it, then validate it."
+        },
+        {
+          "text": "In review, flag repeated r values, hand-written curve maths and unvalidated points."
         }
       ]
     },
@@ -326,9 +390,11 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "A certificate binds a name to a key, chained to a root you trust. TLS 1.3 adds ephemeral key exchange, a signature and an AEAD. Never trust all; always check the host name.",
-          "tts": "A certificate binds a name to a key, chained to a root you trust. T L S one point three adds ephemeral key exchange, a signature and an A E A D. Never trust all; always check the host name.",
-          "hold": 1.0
+          "text": "Chords and tangents mod a prime; double-and-add is fast, undoing it costs √n.",
+          "tts": "Chords and tangents mod a prime; double-and-add is fast, undoing it costs the square root of n."
+        },
+        {
+          "text": "Keep nonces secret and unique, and check every point. That's elliptic curves, from the inside."
         }
       ]
     }

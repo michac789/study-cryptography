@@ -15,7 +15,7 @@ const partAt = (n) => PARTS.find((p) => p.from === n);
 const PRACTICE = [
   // Tests tab: seven shorter tests (one after each part); the lecture of each question stays hidden behind "Show lecture"
   { key: "exams", tag: "TE", label: "Tests", back: "All Tests", time: "about 45 minutes",
-    title: "Tests", desc: "Seven shorter tests, one per part of the course: **Test 1** covers Lectures 1–5, **Test 2** Lectures 6–10, **Test 3** Lectures 11–14, **Test 4** Lectures 15–18, **Test 5** Lectures 19–22, **Test 6** Lectures 23–25 and **Test 7** Lectures 26–28. Scenarios, Java code reviews, small calculations and \"which primitive?\" design questions, with an explanation for every answer. Aim for 70% or more." },
+    title: "Tests", desc: "Seven shorter tests, one per part of the course: **Test 1** covers Lectures 1–5, **Test 2** Lectures 6–10, **Test 3** Lectures 11–15, **Test 4** Lectures 16–19, **Test 5** Lectures 20–23, **Test 6** Lectures 24–26 and **Test 7** Lectures 27–29. Scenarios, Java code reviews, small calculations and \"which primitive?\" design questions, with an explanation for every answer. Aim for 70% or more." },
 ];
 const PRACTICE_DATA = {}; // key -> loaded collection (missing if it failed to load)
 

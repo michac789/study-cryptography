@@ -1,294 +1,306 @@
 {
-  "title": "Block Ciphers",
+  "title": "Stream Ciphers",
   "chapters": [
     {
-      "id": "kinds",
-      "title": "Block ciphers",
+      "id": "pad",
+      "title": "From pad to stream",
       "color": "#5cc8e0"
     },
     {
-      "id": "ciphers",
-      "title": "DES to AES",
+      "id": "rc4",
+      "title": "RC4: rise and fall",
       "color": "#f08a4b"
     },
     {
-      "id": "modes",
-      "title": "ECB and CBC",
+      "id": "chacha",
+      "title": "Inside ChaCha20",
       "color": "#f0b349",
       "music": "fault"
     },
     {
-      "id": "attacks",
-      "title": "Padding oracle",
+      "id": "variants",
+      "title": "Variants",
       "color": "#ee86b4"
     },
     {
-      "id": "ctr",
-      "title": "CTR mode",
-      "color": "#a99bf5"
-    },
-    {
       "id": "wrap",
-      "title": "In practice",
+      "title": "Java & where you'll meet it",
       "color": "#5fd08a"
     }
   ],
   "scenes": [
     {
       "id": "title",
-      "chapter": "kinds",
+      "chapter": "pad",
       "title": "Title",
       "beats": [
         {
-          "text": "Block ciphers, the modes that use them, and an attack that reads data byte by byte."
+          "text": "A stream cipher grows a short key into a long one-time pad. Today: RC4, ChaCha20, and XChaCha20.",
+          "tts": "A stream cipher grows a short key into a long one-time pad. Today: R C 4, ChaCha twenty, and X ChaCha twenty."
+        },
+        {
+          "text": "This part is symmetric crypto: both sides share one secret key, and the same key encrypts and decrypts.",
+          "hold": 0.6
         }
       ]
     },
     {
-      "id": "blockcipher",
-      "chapter": "kinds",
-      "title": "What a block cipher is",
+      "id": "otp",
+      "chapter": "pad",
+      "title": "From one-time pad to stream cipher",
       "beats": [
         {
-          "text": "Symmetric encryption uses one key both ways. Its workhorse, the block cipher, scrambles 16 bytes at a time. Flip one input bit, and every output byte changes.",
-          "tts": "Symmetric encryption uses one key both ways. Its workhorse, the block cipher, scrambles sixteen bytes at a time. Flip one input bit, and every output byte changes."
+          "text": "Lecture 1's one-time pad XORs the message with random bytes, but the pad is as long as the message.",
+          "tts": "Lecture 1's one-time pad X ORs the message with random bytes, but the pad is as long as the message."
         },
         {
-          "text": "For each key, it's a fixed scrambling table: every input has its own output."
+          "text": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext = plaintext XOR keystream.",
+          "tts": "A stream cipher grows a short key and a nonce into as much keystream as you need. Ciphertext equals plaintext X OR keystream."
         },
         {
-          "text": "So the table can be read backwards. That's decryption, D."
-        },
-        {
-          "text": "A stream cipher, which XORs a keystream instead, is a different design.",
-          "tts": "A stream cipher, which ex-ors a keystream instead, is a different design."
+          "text": "XOR again, and it cancels. Without the key, nobody can predict the keystream.",
+          "tts": "X OR again, and it cancels. Without the key, nobody can predict the keystream."
         }
       ]
     },
     {
-      "id": "des",
-      "chapter": "ciphers",
-      "title": "DES to AES",
+      "id": "twotime",
+      "chapter": "pad",
+      "title": "The two-time pad",
       "beats": [
         {
-          "text": "DES, from the 1970s, had a 56-bit key: 2⁵⁶ guesses take about 20 hours at a trillion a second.",
-          "tts": "D E S, from the nineteen seventies, had a fifty-six bit key: two to the fifty-six guesses take about twenty hours at a trillion a second."
+          "text": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve XORs the ciphertexts.",
+          "tts": "Lecture 1 said never reuse a pad. Here that's a repeated nonce: attack and defend get one keystream, and Eve X ORs the ciphertexts."
         },
         {
-          "text": "Triple DES runs DES three times. It's slow, and by the birthday bound (Lecture 3) its 64-bit blocks repeat after about 32 gigabytes.",
-          "tts": "Triple D E S runs D E S three times. It's slow, and by the birthday bound of Lecture 3, its sixty-four bit blocks repeat after about thirty-two gigabytes."
+          "text": "First byte: 5d ⊕ 58 = 05, which is 'a' ⊕ 'd'. The keystream cancels: C1 ⊕ C2 = P1 ⊕ P2.",
+          "tts": "First byte: 5 d X OR 5 8 is zero 5, which is a X OR d. The keystream cancels: C one X OR C two equals P one X OR P two.",
+          "hold": 0.4
         },
         {
-          "text": "AES replaced both: 128-bit blocks, and keys of 128, 192 or 256 bits. It's today's default.",
-          "tts": "A E S replaced both: one twenty-eight bit blocks, and keys of one twenty-eight, one ninety-two or two fifty-six bits. It's today's default."
+          "text": "Guess one message, and one more XOR reveals the other.",
+          "tts": "Guess one message, and one more X OR reveals the other."
         }
       ]
     },
     {
-      "id": "mitm",
-      "chapter": "ciphers",
-      "title": "Meet in the middle",
+      "id": "crib",
+      "chapter": "pad",
+      "title": "Crib-dragging",
       "beats": [
         {
-          "text": "Why not encrypt twice, with two DES keys? Encrypt a known plaintext under every first key, and store the middle values.",
-          "tts": "Why not encrypt twice, with two D E S keys? Encrypt a known plaintext under every first key, and store the middle values."
+          "text": "Now two longer messages, 'meet me at noon' and 'send the money!', share a keystream. Eve knows neither.",
+          "tts": "Now two longer messages, meet me at noon, and send the money, share a keystream. Eve knows neither."
         },
         {
-          "text": "Then decrypt the ciphertext under every second key, and look each result up. Where they meet, you have both keys."
+          "text": "She slides a guessed word, a crib like ' the ', along P1 ⊕ P2.",
+          "tts": "She slides a guessed word, a crib like the, along P one X OR P two.",
+          "hold": 0.8
         },
         {
-          "text": "About 2⁵⁷ steps, not 2¹¹². The same trick leaves triple DES at 112 bits.",
-          "tts": "About two to the fifty-seven steps, not two to the one twelve. The same trick leaves triple D E S at a hundred and twelve bits."
-        }
-      ]
-    },
-    {
-      "id": "ecb",
-      "chapter": "modes",
-      "title": "ECB",
-      "beats": [
-        {
-          "text": "AES handles 16 bytes. The naive mode for longer data, ECB, encrypts each block on its own.",
-          "tts": "A E S handles sixteen bytes. The naive mode for longer data, E C B, encrypts each block on its own."
+          "text": "Most positions give junk. At position 4, ' me a' appears: both messages leak.",
+          "tts": "Most positions give junk. At position 4, me a appears: both messages leak."
         },
         {
-          "text": "So equal plaintext blocks give equal ciphertext blocks. Encrypt a picture of a penguin, and you can still see the penguin."
-        },
-        {
-          "text": "Never use ECB. In Java, plain AES gives you ECB.",
-          "tts": "Never use E C B. In Java, plain A E S gives you E C B."
-        }
-      ]
-    },
-    {
-      "id": "cbc",
-      "chapter": "modes",
-      "title": "CBC",
-      "beats": [
-        {
-          "text": "CBC chains the blocks. Each plaintext block is XORed with the previous ciphertext block, then encrypted.",
-          "tts": "C B C chains the blocks. Each plaintext block is ex-ord with the previous ciphertext block, then encrypted."
-        },
-        {
-          "text": "The first block uses an IV instead: 16 random bytes, new per message, sent with the ciphertext.",
-          "tts": "The first block uses an I V instead: sixteen random bytes, new per message, sent with the ciphertext."
-        },
-        {
-          "text": "Now the penguin is gone: equal blocks no longer look equal."
-        }
-      ]
-    },
-    {
-      "id": "cbcdec",
-      "chapter": "modes",
-      "title": "CBC decryption",
-      "beats": [
-        {
-          "text": "To decrypt, run it backwards: Pᵢ = D(K, Cᵢ) ⊕ Cᵢ₋₁. Undo the block cipher, then the XOR.",
-          "tts": "To decrypt, run it backwards: P i equals D of C i, ex-or C i minus one. Undo the block cipher, then the ex-or."
-        },
-        {
-          "text": "Now flip bits in C₁. The same bits flip in P₂: pay bob $100 becomes $700, and P₁ turns to garbage.",
-          "tts": "Now flip bits in C one. The same bits flip in P two: pay bob a hundred dollars becomes seven hundred, and P one turns to garbage."
-        }
-      ]
-    },
-    {
-      "id": "iv",
-      "chapter": "modes",
-      "title": "The CBC IV",
-      "beats": [
-        {
-          "text": "Without an IV, the same message always encrypts the same way. A CBC IV must also be unpredictable.",
-          "tts": "Without an I V, the same message always encrypts the same way. A C B C I V must also be unpredictable."
-        },
-        {
-          "text": "Say Mallory knows the next IV, and wants to guess the secret block P₅. The block before it is C₄.",
-          "tts": "Say Mallory knows the next I V, and wants to guess the secret block P five. The block before it is C four."
-        },
-        {
-          "text": "She sends her guess XOR C₄ XOR that next IV. CBC's XOR cancels the IV, so if her guess is right, the output equals C₅.",
-          "tts": "She sends her guess, ex-or C four, ex-or that next I V. C B C's ex-or cancels the I V, so if her guess is right, the output equals C five."
-        },
-        {
-          "text": "That was BEAST, against TLS 1.0. So use fresh SecureRandom bytes, never a counter.",
-          "tts": "That was beast, against T L S one point oh. So use fresh Secure Random bytes, never a counter."
-        }
-      ]
-    },
-    {
-      "id": "padding",
-      "chapter": "attacks",
-      "title": "Padding",
-      "beats": [
-        {
-          "text": "CBC needs whole blocks, so it pads: PKCS 7 adds n bytes, each of value n.",
-          "tts": "C B C needs whole blocks, so it pads: P K C S seven adds n bytes, each of value n."
-        },
-        {
-          "text": "13 bytes get 03 03 03. 20 bytes get twelve 0c bytes. Exactly 16 bytes get a whole block of 0x10.",
-          "tts": "Thirteen bytes get three bytes of three. Twenty bytes get twelve bytes of twelve. Exactly sixteen bytes get a whole block of sixteens."
-        },
-        {
-          "text": "The receiver checks it: 01, 02 02, 03 03 03 are valid; anything else is bad padding.",
-          "tts": "The receiver checks it: one, two twos, three threes are valid; anything else is bad padding."
-        }
-      ]
-    },
-    {
-      "id": "oracle",
-      "chapter": "attacks",
-      "title": "Padding oracle",
-      "beats": [
-        {
-          "text": "A server that answers bad padding differently from bad data is an oracle.",
-          "tts": "A server that answers bad padding differently from bad data is an oracle."
-        },
-        {
-          "text": "She sends the target block after a fake previous block, and tries every value of its last byte.",
-          "tts": "She sends the target block after a fake block, and tries every value of its last byte."
-        },
-        {
-          "text": "Her 117th try, g = 0x74, gives valid padding, so the server saw 01. D's last byte is 0x74 XOR 01: 0x75.",
-          "tts": "Her hundred and seventeenth try, g equals seven four, gives valid padding, so the server saw one. D's last byte is seven four ex-or one: seven five."
-        },
-        {
-          "text": "XOR the real IV byte, 0x0f, and out comes 0x7a: the letter z.",
-          "tts": "Ex-or the real I V byte, zero F, and out comes seven A: the letter z."
-        },
-        {
-          "text": "Then she makes the last byte decrypt to 02, and searches the byte before it until the end reads 02 02. That's a 7.",
-          "tts": "Then she makes the last byte decrypt to two, and searches the byte before it until the end reads two two. That's a seven."
-        },
-        {
-          "text": "At most 256 tries per byte, no key. POODLE used this against SSL 3.0. The fix: reject tampered data before decrypting, with a MAC.",
-          "tts": "At most two hundred and fifty-six tries per byte, no key. Poodle used this against S S L three. The fix: reject tampered data before decrypting, with a mack."
-        }
-      ]
-    },
-    {
-      "id": "ctr",
-      "chapter": "ctr",
-      "title": "CTR",
-      "beats": [
-        {
-          "text": "Counter mode encrypts a counter block, not the data: here, a 12-byte nonce and a 4-byte counter.",
-          "tts": "Counter mode encrypts a counter block, not the data: here, a twelve-byte nonce and a four-byte counter."
-        },
-        {
-          "text": "That makes keystream: XOR it with the data. Decrypting is the same XOR, so CTR never needs D.",
-          "tts": "That makes keystream: ex-or it with the data. Decrypting is the same ex-or, so C T R never needs D."
-        },
-        {
-          "text": "No padding, every block in parallel, and block 5000 decrypts on its own.",
-          "tts": "No padding, every block in parallel, and block five thousand decrypts on its own."
-        },
-        {
-          "text": "The nonce must never repeat under one key, but it may be predictable: her data never enters the block cipher."
+          "text": "So under one key, a nonce must never repeat."
         }
       ]
     },
     {
       "id": "malleable",
-      "chapter": "ctr",
-      "title": "Malleability",
+      "chapter": "pad",
+      "title": "Flipping bits",
       "beats": [
         {
-          "text": "CTR is malleable. Mallory XORs one byte of pay 100 with the difference between 1 and 9: 0x08.",
-          "tts": "C T R is malleable. Mallory ex-ors one byte of pay 100 with the difference between one and nine: hex zero eight."
+          "text": "A stream cipher is also malleable: flip one ciphertext bit, and the same plaintext bit flips, with no error."
         },
         {
-          "text": "Bob decrypts pay 900, without any error."
+          "text": "Mallory knows the message says pay 100. She XORs the fifth ciphertext byte with 08, which is '1' ⊕ '9'.",
+          "tts": "Mallory knows the message says pay 100. She X ORs the fifth ciphertext byte with zero 8, which is 1 X OR 9.",
+          "hold": 0.4
         },
         {
-          "text": "Encryption doesn't prove integrity. That needs a MAC, as in Lecture 5.",
-          "tts": "Encryption doesn't prove integrity. That needs a mack, as in Lecture 5."
+          "text": "Bob decrypts pay 900, and nothing complains. Encryption hides data but doesn't prove it's unchanged: check a MAC, as in Lecture 5, before trusting it.",
+          "tts": "Bob decrypts pay 900, and nothing complains. Encryption hides data but doesn't prove it's unchanged: check a mack, as in Lecture 5, before trusting it."
+        }
+      ]
+    },
+    {
+      "id": "rc4how",
+      "chapter": "rc4",
+      "title": "How RC4 works",
+      "beats": [
+        {
+          "text": "RC4, tiny and fast, was once in Wi-Fi and early TLS. Its state is a shuffled list of 0 to 255, set up by key-driven swaps.",
+          "tts": "R C 4, tiny and fast, was once in Wi-Fi and early T L S. Its state is a shuffled list of 0 to 255, set up by key-driven swaps."
+        },
+        {
+          "text": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S[i] + S[j], mod 256. Here with 8 cells, so mod 8.",
+          "tts": "Each step moves two pointers, i and j, swaps their entries, and outputs the entry at position S of i plus S of j, mod 256. Here with 8 cells, so mod 8.",
+          "hold": 1.2
+        }
+      ]
+    },
+    {
+      "id": "rc4bias",
+      "chapter": "rc4",
+      "title": "RC4's biases",
+      "beats": [
+        {
+          "text": "But it's biased: the second output byte is zero about 2 times in 256, twice the fair rate.",
+          "hold": 0.4
+        },
+        {
+          "text": "So a secret sent many times, like a cookie, leaks by counting. WEP Wi-Fi and RC4 in TLS fell, and RFC 7465 banned it.",
+          "tts": "So a secret sent many times, like a cookie, leaks by counting. W E P Wi-Fi and R C 4 in T L S fell, and R F C seventy-four sixty-five banned it.",
+          "hold": 0.6
+        }
+      ]
+    },
+    {
+      "id": "chstate",
+      "chapter": "chacha",
+      "title": "The ChaCha20 state",
+      "beats": [
+        {
+          "text": "ChaCha20 starts each 64-byte block from a 4 by 4 grid of 32-bit words.",
+          "tts": "ChaCha twenty starts each 64-byte block from a 4 by 4 grid of 32-bit words."
+        },
+        {
+          "text": "The top row is the constant 'expand 32-byte k'. Little-endian means the first byte goes into the lowest 8 bits, so 'expa' makes the word 61707865.",
+          "tts": "The top row is the constant text, expand 32-byte k. Little-endian means the first byte goes into the lowest 8 bits, so e x p a makes the word 6 1 7 0 7 8 6 5.",
+          "hold": 0.4
+        },
+        {
+          "text": "Then 8 key words, a 32-bit block counter, and 3 nonce words: 96 bits."
+        }
+      ]
+    },
+    {
+      "id": "quarter",
+      "chapter": "chacha",
+      "title": "The quarter-round",
+      "beats": [
+        {
+          "text": "The quarter-round mixes four words with only add, rotate and XOR: ARX.",
+          "tts": "The quarter-round mixes four words with only add, rotate, and X OR. A R X."
+        },
+        {
+          "text": "a += b, d ^= a, rotate d by 16. Then c and b, by 12. Then again, by 8 and by 7.",
+          "tts": "A plus equals B, D X OR equals A, rotate D by 16. Then C and B, by 12. Then again, by 8 and by 7."
+        },
+        {
+          "text": "On RFC 8439's test input, twelve steps give ea2a92f4 and three more words, as printed.",
+          "tts": "On R F C eighty-four thirty-nine's test input, twelve steps give e a 2 a 9 2 f 4, and three more words, as printed.",
+          "hold": 1.2
+        },
+        {
+          "text": "Why ARX? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data.",
+          "tts": "Why A R X? Addition's carries make the mixing non-linear. All three are fast on every CPU and need no tables, so the timing never depends on secret data."
+        }
+      ]
+    },
+    {
+      "id": "rounds",
+      "chapter": "chacha",
+      "title": "Columns, then diagonals",
+      "beats": [
+        {
+          "text": "A column round applies it to each column. A diagonal round applies it to each diagonal.",
+          "hold": 1.0
+        },
+        {
+          "text": "That's a double round. Ten double rounds make the 20 rounds, and every word depends on every other."
+        }
+      ]
+    },
+    {
+      "id": "addback",
+      "chapter": "chacha",
+      "title": "The add-back",
+      "beats": [
+        {
+          "text": "Then the input state is added back, word by word."
+        },
+        {
+          "text": "Every step can be undone, and the key sits in the state: without the add-back, one keystream block runs backwards to the key.",
+          "hold": 0.4
+        },
+        {
+          "text": "With it, undoing needs the input, which holds the key: like SHA-256's feed-forward in Lecture 4.",
+          "tts": "With it, undoing needs the input, which holds the key: like S H A two fifty-six's feed-forward, in Lecture 4."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "chapter": "chacha",
+      "title": "From state to keystream",
+      "beats": [
+        {
+          "text": "Written out little-endian, that's 64 keystream bytes; then the counter goes up by one."
+        },
+        {
+          "text": "A 32-bit counter: 2³² blocks × 64 bytes = 256 gigabytes per nonce.",
+          "tts": "A 32-bit counter: 2 to the 32 blocks, times 64 bytes, is 256 gigabytes per nonce."
+        },
+        {
+          "text": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2⁴⁸ messages.",
+          "tts": "The nonce must be unique per key: a counter is safest, since random 96-bit nonces risk a repeat near 2 to the 48 messages."
+        }
+      ]
+    },
+    {
+      "id": "variants",
+      "chapter": "variants",
+      "title": "Salsa20 and XChaCha20",
+      "beats": [
+        {
+          "text": "Salsa20 is ChaCha's parent. XChaCha20 stretches the nonce to 192 bits, via a subkey from the key and part of the nonce.",
+          "tts": "Salsa twenty is ChaCha's parent. X ChaCha twenty stretches the nonce to 192 bits, via a subkey from the key and part of the nonce."
+        },
+        {
+          "text": "Then random nonces are safe: a repeat needs around 2⁹⁶ messages.",
+          "tts": "Then random nonces are safe: a repeat needs around 2 to the 96 messages."
         }
       ]
     },
     {
       "id": "java",
-      "chapter": "ctr",
-      "title": "Java",
+      "chapter": "wrap",
+      "title": "ChaCha20 in Java",
       "beats": [
         {
-          "text": "In Java: a random key, a fresh SecureRandom IV, and always name the mode: plain AES means ECB.",
-          "tts": "In Java: a random key, a fresh Secure Random I V, and always name the mode: plain A E S means E C B."
+          "text": "Since JDK 11: Cipher.getInstance(\"ChaCha20\") with a ChaCha20ParameterSpec: a fresh 12-byte nonce and the starting counter.",
+          "tts": "Since J D K 11: Cipher dot get instance ChaCha twenty, with a ChaCha twenty parameter spec: a fresh 12-byte nonce and the starting counter."
         },
         {
-          "text": "For CTR, the IV is the first counter block: a unique nonce, then a zero counter.",
-          "tts": "For C T R, the I V is the first counter block: a unique nonce, then a zero counter."
+          "text": "Plain ChaCha20 has no integrity: add a MAC, as in Lecture 5, and check it before decrypting.",
+          "tts": "Plain ChaCha twenty has no integrity: add a mack, as in Lecture 5, and check it before decrypting."
+        }
+      ]
+    },
+    {
+      "id": "toy",
+      "chapter": "wrap",
+      "title": "A toy ChaCha20, checked",
+      "beats": [
+        {
+          "text": "Our 25-line toy and the JDK both encrypt the RFC's sample sentence to 6e2e359a and onwards: identical. In real code, call Cipher.",
+          "tts": "Our 25-line toy and the J D K both encrypt the R F C's sample sentence to 6 e 2 e 3 5 9 a, and onwards: identical. In real code, call Cipher.",
+          "hold": 0.3
         }
       ]
     },
     {
       "id": "meet",
       "chapter": "wrap",
-      "title": "In practice",
+      "title": "Where you'll meet it",
       "beats": [
         {
-          "text": "You'll meet this in disk and backup encryption, and in legacy CBC code: plain AES, a fixed IV, no integrity check.",
-          "tts": "You'll meet this in disk and backup encryption, and in legacy C B C code: plain A E S, a fixed I V, no integrity check."
+          "text": "You'll meet it on phones without hardware crypto instructions, in the Linux kernel's random number generator, and in code review: RC4, or a reused nonce.",
+          "tts": "You'll meet it on phones without hardware crypto instructions, in the Linux kernel's random number generator, and in code review: R C 4, or a reused nonce.",
+          "hold": 0.6
         }
       ]
     },
@@ -298,12 +310,9 @@
       "title": "Recap",
       "beats": [
         {
-          "text": "Recap: a block cipher is a keyed table with an inverse. Never ECB; CBC needs an unpredictable IV; CTR, a unique nonce.",
-          "tts": "Recap: a block cipher is a keyed table with an inverse. Never E C B; C B C needs an unpredictable I V; C T R, a unique nonce."
-        },
-        {
-          "text": "That's block ciphers and modes.",
-          "hold": 2.6
+          "text": "Recap. Keystream XOR data; never reuse a nonce, and check a MAC. RC4 is banned. ChaCha20 is ARX rounds plus an add-back; XChaCha20 makes random nonces safe.",
+          "tts": "Recap. Keystream X OR data; never reuse a nonce, and check a mack. R C 4 is banned. ChaCha twenty is A R X rounds plus an add-back. X ChaCha twenty makes random nonces safe.",
+          "hold": 1.2
         }
       ]
     }

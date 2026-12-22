@@ -1,155 +1,163 @@
 title: Mastery 1
 level: mastery
-description: Reasoning about file, email and disk encryption, with Java reviews of chunked AES-GCM, threat-model scenarios, picking the right tool, plus 2 open-ended questions.
+description: Reviewing JOSE verification, JWKS and OAuth callback code, rotation, bound tokens, passkey phishing resistance and token formats, plus 2 open-ended questions.
 questions:
   - question: |
-      A backup tool encrypts large files in 64 KiB chunks. `key` is a fresh random AES-256 key per file and `RNG` is a `SecureRandom`. The reader rebuilds the same AAD for each chunk. What is the weakness?
+      A service verifies ES256 ID tokens from its identity provider. `issuerKey` is the provider's P-256 public key from its JWKS. Every valid token is rejected. Why?
 
       ```java
-      for (int i = 0; i < n; i++) {
-          byte[] nonce = new byte[12];
-          RNG.nextBytes(nonce);
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
-          c.updateAAD(ByteBuffer.allocate(8).putLong(i).array());
-          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
-          out.write(nonce);
-          out.write(c.doFinal(data, from, len));
+      static boolean verifyEs256(String jws, PublicKey issuerKey) throws Exception {
+          String[] p = jws.split("\\.");
+          byte[] input = (p[0] + "." + p[1]).getBytes(StandardCharsets.US_ASCII);
+          byte[] sig = B64URL.decode(p[2]);          // 64 bytes from the token
+          Signature v = Signature.getInstance("SHA256withECDSA");
+          v.initVerify(issuerKey);
+          v.update(input);
+          return v.verify(sig);
       }
       ```
     kind: Code review
     options:
-      - text: Chunks can be reordered, because the index isn't authenticated
-        explanation: The index is in the AAD, so a chunk moved to another position fails its tag check.
-      - text: The nonces repeat, because each chunk gets only 12 random bytes
-        explanation: Random 12-byte nonces are fine far beyond the number of chunks in a file (Lecture 9).
-      - text: Chunks cut off the end go unnoticed, because nothing marks the last chunk
+      - text: The signing input must be the decoded JSON of header and payload, not the base64url text
+        explanation: The JWS signing input is the base64url text exactly as received, joined by a dot. This line is right.
+      - text: JOSE's ES256 signature is raw r ‖ s, but `SHA256withECDSA` expects DER
         correct: true
-        explanation: A file shortened by whole chunks still decrypts, chunk by chunk, as if it were complete. Add a final-chunk flag to the AAD (as age does in its nonce), so the chunk that ends up last fails.
-      - text: Writing the nonce into the output leaks the key
-        explanation: Nonces are public and must be stored for decryption.
+        explanation: It throws a `SignatureException`; use `SHA256withECDSAinP1363Format`. JWS (RFC 7518) defines the ES256 signature as the two 32-byte integers side by side. Java's default ECDSA format is ASN.1 DER, about 70–72 bytes.
+      - text: ES256 needs an RSA key, so `issuerKey` is the wrong type
+        explanation: ES256 is ECDSA on P-256 with SHA-256; an EC public key is correct. RS256 is the RSA one.
+      - text: "`split(\"\\\\.\")` drops the signature part, so `p[2]` is always empty"
+        explanation: The regex `\\.` splits on literal dots, giving three parts for a JWS.
 
   - question: |
-      A colleague "fixes" the per-chunk randomness to make files smaller. `key` is the same long-lived AES key for every file, and `aad(...)` returns the file ID, the chunk index and a final flag. What is the most serious problem?
+      A gateway selects the verification key for incoming JWTs with this helper. `header` is the token's decoded header. What is wrong?
 
       ```java
-      byte[] nonce = new byte[12];
-      RNG.nextBytes(nonce);                          // fresh for each file
-      out.write(nonce);
-      for (int i = 0; i < n; i++) {
-          Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-          c.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
-          c.updateAAD(aad(fileId, i, i == n - 1));
-          int from = i * CHUNK, len = Math.min(CHUNK, data.length - from);
-          out.write(c.doFinal(data, from, len));
+      static PublicKey keyFor(Map<String, String> header) {
+          URI jwksUrl = URI.create(header.get("jku"));
+          Jwks jwks = Jwks.fetch(jwksUrl);           // download the key set
+          return jwks.byKid(header.get("kid"));
       }
       ```
     kind: Code review
     options:
-      - text: Every chunk of a file reuses one (key, nonce) pair, so secrecy and integrity both break
+      - text: Nothing, as long as the download uses HTTPS
+        explanation: HTTPS only proves the attacker's server is the attacker's server. The problem is whose keys they are.
+      - text: "`kid` should be parsed as an integer and range-checked before the lookup"
+        explanation: "`kid` is an arbitrary string; the format isn't the issue."
+      - text: The token picks where keys come from; `jku` can point to the attacker's JWKS
         correct: true
-        explanation: XORing two chunks' ciphertexts gives the XOR of their plaintexts, and two tags under one nonce let an attacker forge GCM tags (Lecture 9). The JDK's same-object check never fires because each chunk gets a new `Cipher`. Use a fresh nonce per chunk, or derive per-chunk nonces from a counter under a per-file key, as age does.
-      - text: The AAD makes the tag too long for 64 KiB chunks
-        explanation: The tag is always 16 bytes; AAD length doesn't change it.
-      - text: The final flag should be in the nonce, not the AAD, or truncation goes undetected
-        explanation: Either place works; both are authenticated. age uses the nonce, this code uses AAD.
-      - text: The nonce should be secret, so it must not be written to the file
-        explanation: Nonces are public. Writing it is correct; reusing it is not.
+        explanation: The attacker signs with their own key and publishes it. Fetch the JWKS from the issuer URL in your configuration (or its discovery document), and use `kid` only to select a key from it.
+      - text: Fetching on every request is slow, but it's secure
+        explanation: Caching is worth doing, but the real flaw is trusting a key location chosen by the token.
 
-  - question: Your team stores customer exports in a cloud storage bucket with the provider's encryption at rest turned on. A developer's access key leaks on a public code site, and someone downloads the exports. Which statement is right?
+  - question: |
+      An app's OAuth callback handler is below. It stored a random `state` and a PKCE verifier in the session before redirecting. What is missing?
+
+      ```java
+      static Map<String, String> onCallback(Map<String, String> query, Session session, TokenClient idp) {
+          String code = query.get("code");
+          String verifier = session.get("pkce_verifier");
+          session.remove("pkce_verifier");
+          Map<String, String> tokens = idp.exchange(code, verifier);
+          return tokens;      // then verify the ID token and log the user in
+      }
+      ```
+    kind: Code review
+    options:
+      - text: It never checks the returned `state` against the session (login CSRF)
+        correct: true
+        explanation: Without comparing `query.get("state")` with the stored value, an attacker can send a victim to the callback with the attacker's own code (login CSRF). Compare, reject on mismatch, and then delete the stored state.
+      - text: The verifier must be hashed with SHA-256 before it is sent to the token endpoint
+        explanation: The app sends the raw verifier at the token step; the provider does the hashing and compares it with the challenge.
+      - text: The authorization code should be verified as a JWS before it is exchanged
+        explanation: The code is opaque. The provider checks it when the app exchanges it.
+      - text: Removing the verifier from the session breaks PKCE for the next login
+        explanation: The verifier is single-use; each login makes a fresh one. Removing it is correct.
+
+  - question: An identity provider rotates its signing key. At 10:00 it starts signing with new key `k2`, and adds `k2` to its JWKS in the same deployment. Its ID tokens live for 1 hour, and relying parties cache the JWKS for 6 hours and don't refetch on an unknown `kid`. What happens?
     kind: Application
     options:
-      - text: The attacker gets only ciphertext, because the bucket is encrypted at rest
-        explanation: The service decrypts for any authorised request, and the leaked key is authorised.
-      - text: The attacker gets ciphertext unless they also steal the provider's disks
-        explanation: Physical disks are what at-rest encryption protects; API access bypasses that entirely.
-      - text: Encryption at rest prevents downloads from unknown IP addresses
-        explanation: Encryption doesn't control access; network policy might, but that's a different control.
-      - text: "They get plaintext: at-rest encryption guards drives, not service access"
+      - text: Nothing breaks, because every token carries its own public key
+        explanation: Tokens don't (and mustn't) carry the key that verifies them.
+      - text: Old `k1` tokens stop verifying at 10:00, but new ones work
+        explanation: "`k1` is still in the cached JWKS, so old tokens keep verifying. The failure is the other way round."
+      - text: Relying parties start accepting tokens signed by any key
+        explanation: An unknown `kid` makes a correct verifier reject the token, not accept it.
+      - text: New `k2` tokens fail for up to 6 hours where the old JWKS is cached
         correct: true
-        explanation: To keep exports secret from anyone with bucket access, encrypt client-side before upload (for example with age to an offline recipient key) and rotate the leaked credential.
+        explanation: Publish `k2` first, wait out the cache, then switch signing. Rotation order is publish, then sign, then retire the old key after its last tokens expire. Refetching on an unknown `kid` (rate-limited) also helps.
 
-  - question: Your mail server sends to a partner's server, which advertises STARTTLS. An attacker on the network path edits the partner's reply to remove the STARTTLS line. What happens with a default, opportunistic configuration?
+  - question: Your company's admin API uses 30-minute bearer access tokens. A security review finds that tokens sometimes appear in a proxy's debug logs. Which change makes a leaked token useless by itself?
     kind: Application
     options:
-      - text: The sender refuses to deliver and retries later
-        explanation: That is what a policy such as MTA-STS or DANE enforces; plain opportunistic TLS falls back instead.
-      - text: The sender delivers in plaintext, and the attacker reads the message
+      - text: Encrypt the access tokens as JWE
+        explanation: An encrypted token is still a bearer token. Whoever copies it can present it.
+      - text: Sender-constrained tokens (DPoP or mTLS-bound)
         correct: true
-        explanation: This is a STARTTLS stripping attack. Publishing an MTA-STS policy (RFC 8461) or DANE records tells senders that TLS is required.
-      - text: The message is still safe, because SMTP encrypts the body by default
-        explanation: SMTP without TLS sends everything in the clear.
-      - text: The sender switches to S/MIME automatically
-        explanation: S/MIME is end-to-end and needs certificates set up by the users; servers don't switch to it.
+        explanation: Each request must also prove possession of the client's key. With DPoP (RFC 9449) or mTLS binding (RFC 8705), the token names a key; without the private key, a copied token fails.
+      - text: Sign the tokens with RS256 instead of ES256
+        explanation: The signature algorithm proves who issued the token. It does nothing about who presents it.
+      - text: Add a `nonce` claim to every access token
+        explanation: "`nonce` binds an ID token to a login. It doesn't stop a stolen access token from being reused."
+      - text: Make the tokens longer, 64 random bytes instead of a JWT
+        explanation: Longer tokens are harder to guess, but this one wasn't guessed; it was copied.
 
-  - question: An attacker can copy a laptop's encrypted XTS disk image twice, a week apart, without knowing the key. What can they learn or do?
-    kind: Application
-    options:
-      - text: See which blocks changed, and put back old or garbled blocks undetected
-        correct: true
-        explanation: XTS is deterministic per position and has no integrity, so unchanged data gives unchanged ciphertext, and modified or replayed blocks aren't detected on read (they decrypt to garbage or old data).
-      - text: Nothing at all, because XTS is authenticated like AES-GCM
-        explanation: XTS has no tag; there is no room for one in a sector.
-      - text: Recover the plaintext of any sector that changed, by XORing the two copies
-        explanation: XTS isn't a stream cipher; XORing two ciphertexts of a block doesn't give the plaintext XOR.
-      - text: Recover the disk key from the sector numbers, which are used as tweaks
-        explanation: The tweak is public by design; knowing it reveals nothing about the key.
-
-  - question: You must send a 40 GB database export to a partner every week. The partner gives you a public key and keeps the matching private key offline. Which approach fits best?
-    kind: Application
-    options:
-      - text: Encrypt the export with RSA-OAEP using the partner's public key
-        explanation: RSA-OAEP takes only a few hundred bytes (Lecture 12); it is meant to wrap a key, not encrypt 40 GB.
-      - text: A ZIP file with a password sent in the same email
-        explanation: A password sent alongside the file protects nothing, and legacy ZIP encryption is weak.
-      - text: "age to the partner's X25519 key: a wrapped file key plus chunked AEAD"
-        correct: true
-        explanation: Hybrid encryption with authenticated, truncation-safe chunks, and no shared secret to exchange. Signing the export as well proves it came from you.
-      - text: Upload it to a bucket with encryption at rest and share a download link
-        explanation: Anyone with the link, or with access to the bucket, gets plaintext.
-
-  - question: An employee leaves an encrypted, powered-off laptop in a hotel room for a day, and finds it untouched. The disk unlocks with a password typed at boot, and the boot code is not verified. What is the risk?
-    kind: Application
-    options:
-      - text: None; the disk was encrypted and the laptop was off
-        explanation: That protects data against theft, but not against tampering followed by the owner typing the password.
-      - text: "An evil maid: altered boot code captures the password next time"
-        correct: true
-        explanation: The boot code isn't encrypted, so it can be changed. Verified boot and a key held in a TPM that is released only to an unmodified boot defend against it.
-      - text: The hotel Wi-Fi can read the disk because the laptop was in range
-        explanation: A powered-off laptop isn't on any network.
-      - text: XTS keys expire after a day, so the disk must be re-encrypted
-        explanation: Disk keys don't expire on a timer.
-
-  - question: "True or false: once an S/MIME email is sent, the receiving mail server can read it, just as with STARTTLS."
+  - question: "True or false: a passkey user who is tricked into visiting `examp1e.com`, a perfect copy of `example.com`, can still be phished if the fake site relays the real site's challenge to them."
     kind: True / False
     options:
-      - text: True, because the mail server terminates TLS and sees the plaintext
-        explanation: That is true of STARTTLS, which protects each hop. S/MIME is encrypted to the recipient.
-      - text: True, because S/MIME encrypts with the mail server's certificate
-        explanation: S/MIME encrypts to the recipient's own certificate, not the server's.
-      - text: False, because mail servers delete S/MIME messages they cannot read
-        explanation: Servers store and forward S/MIME messages normally; they just can't read the body.
-      - text: "False, because S/MIME is end to end: servers carry only ciphertext"
+      - text: True, because the authenticator signs whatever challenge the page gives it
+        explanation: It signs the challenge together with data the attacker can't control, which is the point.
+      - text: False, because the passkey is scoped to `example.com` and signatures cover the true origin
         correct: true
-        explanation: Only the holder of the recipient certificate's private key can decrypt the body. Headers such as the subject usually stay readable.
+        explanation: The browser won't offer the `example.com` passkey on `examp1e.com`. WebAuthn binds the credential to the RP ID and puts the origin in `clientDataJSON`. The real server checks both, so a relayed signature fails.
+      - text: True, because the user types the passkey's PIN on the fake site
+        explanation: A local PIN or biometric only unlocks the authenticator on the device; nothing is typed into the website.
+      - text: False, because passkeys are only used on sites with an EV certificate
+        explanation: Certificate type doesn't matter. Origin binding is what stops phishing.
 
-  - question: You are writing an internal guide on encrypting the nightly database backups that a service uploads to cloud storage. The storage already has the provider's encryption at rest. Describe what you would add and why. Cover which tool or primitive, how keys are handled, how large files are protected against tampering and truncation, and what the provider's encryption at rest does and doesn't already give you.
-    kind: Open-ended
-    answer: "The provider's encryption at rest only protects the physical media (stolen or discarded drives); anyone the service lets in, such as a leaked access key, a too-broad bucket policy or an insider with API access, gets plaintext. So add client-side encryption before upload. Use a well-tested tool such as age, encrypting to an X25519 recipient public key whose private key is kept offline or in a separate, tightly controlled place, so the backup service can encrypt but cannot decrypt. age wraps a fresh random file key per file for the recipient (hybrid encryption) and encrypts the payload with ChaCha20-Poly1305 in 64 KiB chunks. If you write it yourself, use a fresh key or file ID per file, an AEAD per chunk with a unique nonce, and bind the chunk index and a final-chunk flag (in the AAD or nonce), so reordering, splicing and truncation all fail the tag check; never release a restored backup as good unless the final chunk verified. Avoid a single AEAD call over the whole dump, which needs everything in memory. Test restores regularly, protect and back up the private key (losing it loses every backup), and consider signing the backups so a restore can prove where they came from."
-    points:
-      - Encryption at rest covers lost or stolen media only; access through the service still sees plaintext
-      - Client-side encryption before upload, e.g. age to a recipient public key held offline
-      - Hybrid encryption, a fresh file key per file; the uploader can encrypt but not decrypt
-      - Chunked AEAD with the chunk index and a final flag bound in, so truncation and reordering fail
-      - Key safekeeping and regular test restores (and optionally signatures)
+  - question: An app makes its PKCE `code_verifier` from 32 bytes of `SecureRandom` encoded as base64url without padding. How long is the verifier, and does it meet RFC 7636's 43–128 character rule?
+    kind: Calculation
+    options:
+      - text: 32 characters; too short
+        explanation: Base64 turns every 3 bytes into 4 characters, so 32 bytes become more than 32 characters.
+      - text: 44 characters, including one `=`; it fits, padding included
+        explanation: With padding it would be 44 characters, but the verifier is unpadded, and `=` isn't allowed in a verifier.
+      - text: 43 characters; it fits exactly, with 256 bits of randomness
+        correct: true
+        explanation: 32 bytes = 256 bits; 256 / 6 ≈ 42.7, so 43 base64url characters. This is the RFC's own recommended construction.
+      - text: 64 characters; it fits
+        explanation: 64 characters would be hex encoding (2 characters per byte), not base64url.
 
-  - question: A law firm wants to email sensitive contracts to clients. One partner says "our mail provider uses TLS, so it's encrypted". Another wants everyone to use PGP. Compare the options (TLS in transit, S/MIME and PGP), say what each protects against and what it costs in usability, and recommend an approach.
+  - question: A service must hand a partner a token carrying a customer's account number. The partner must be sure the service issued it, and the account number mustn't be readable by the browser that carries the token. Which format fits?
+    kind: Integrative
+    options:
+      - text: A JWS signed with the service's Ed25519 key
+        explanation: A JWS proves who issued it, but its payload is only base64url, so the browser can read the account number.
+      - text: A JWT with `alg` set to `none`, sent over TLS
+        explanation: Unsigned, so anyone could forge it, and still readable. TLS doesn't protect it from the browser carrying it.
+      - text: A JWE encrypted to the partner, wrapping a JWS
+        correct: true
+        explanation: The inner JWS gives authenticity; the outer JWE (wrapped key + AEAD) hides the claims from everyone except the partner.
+      - text: A `v4.public` PASETO
+        explanation: "`public` PASETOs are signed and readable. They prove the issuer but don't hide the account number."
+
+  - question: A team is adding "Sign in with our identity provider" to a single-page web app using OpenID Connect. List what the app should generate, send and check, from the redirect to trusting the user's identity, and say which attack each step stops.
     kind: Open-ended
-    answer: "TLS in transit (STARTTLS between servers, TLS to the client) encrypts each hop, so eavesdroppers on the network can't read the mail, but every mail server on the way, and both providers' storage, see the plaintext. Plain STARTTLS is opportunistic and can be stripped by an active attacker unless the domains publish MTA-STS or DANE policies. End-to-end encryption protects the content from the mail servers too. PGP is hybrid encryption (a session key per message wrapped for each recipient's public key) with a web of trust: users must create and protect keys, check fingerprints and handle expiry, which is known to be hard for non-experts; it also gives no forward secrecy, and subject lines usually stay readable. S/MIME does the same job with X.509 certificates from a CA, so trust follows certificate chains and it is built into many corporate mail clients, but every client needs a certificate too. A reasonable recommendation: require TLS for all mail (MTA-STS) as the baseline; for the contracts themselves, use S/MIME where clients can get certificates, or avoid email for the content and share an encrypted file (for example with age) or a secure portal, sending only a notification by email. Whatever is chosen, never call TLS-only mail end-to-end."
+    answer: "(1) Before redirecting, generate three random values with a CSPRNG: state, nonce and a PKCE code_verifier (e.g. 32 bytes, base64url, 43 characters); store them with the user's session. (2) Redirect to the provider with response_type=code, client_id, redirect_uri, state, nonce and code_challenge = base64url(SHA-256(verifier)) with method S256 (not plain). (3) On the callback, compare the returned state with the stored one and reject on mismatch; this stops login CSRF (an attacker's code injected into the victim's session). (4) Exchange the code at the token endpoint over TLS, sending the code_verifier; a code stolen on the way back is useless without it. (5) Verify the ID token: algorithm pinned to what the provider uses, key chosen by kid from the provider's JWKS (fetched from the configured issuer, never from the token), signature over the received header.payload bytes. (6) Then check iss (the provider), aud (this client ID), exp, and nonce equal to the stored nonce, which stops replay or injection of an old ID token. (7) Delete the single-use values. Only then treat sub as the user's identity."
     points:
-      - TLS/STARTTLS protects each hop only; servers see plaintext, and opportunistic TLS can be stripped (MTA-STS/DANE fix that)
-      - PGP is end to end with hybrid encryption and a web of trust, but key management is hard for users
-      - S/MIME is end to end with X.509 certificates from a CA; easier in managed clients, still needs certificates
-      - Headers and subjects usually stay unencrypted; PGP has no forward secrecy
-      - A clear recommendation, e.g. required TLS plus S/MIME, or an encrypted file or portal instead of mail
+      - Random state, nonce and PKCE verifier from a CSPRNG, stored per login
+      - Authorize with code_challenge = base64url(SHA-256(verifier)), method S256
+      - Check state on the callback (stops CSRF / code injection)
+      - Send the verifier at the token step (a stolen code is useless)
+      - Verify the ID token signature with a pinned alg and a JWKS key by kid
+      - "Then check iss, aud, exp and nonce (stops replay)"
+
+  - question: Compare a password with a passkey for signing in to a website. Explain what the site stores, what an attacker gains from a database breach and from a convincing phishing site in each case, and what role the browser plays.
+    kind: Open-ended
+    answer: "Password: the site stores a slow, salted hash (Lecture 10). A breach gives offline guessing at the hashes; weak or reused passwords fall. A phishing site simply asks for the password, and the user types it; the attacker can then replay it on the real site, because a password works from any origin. Passkey: at registration the authenticator creates a key pair for that one site (the RP ID); the site stores only a credential ID and the public key. A breach gives public keys, which can't be used to sign in. At sign-in, the server sends a random challenge; the browser builds clientDataJSON with the challenge and the real origin, and the authenticator signs it together with authenticatorData (containing a hash of the RP ID). The server checks challenge, origin, RP ID hash and signature. On a phishing site the browser won't offer the real site's passkey, and a signature relayed from it would name the wrong origin, so the real server rejects it. Nothing secret is typed, so there's nothing to steal. The browser is the trusted party that reports the true origin and enforces the RP ID; that's what makes the scheme phishing-resistant."
+    points:
+      - "Password: site stores a salted slow hash; a breach allows offline guessing"
+      - "Password: a phishing site collects it and it replays anywhere"
+      - "Passkey: per-site key pair; site stores only the public key, so a breach gives nothing usable"
+      - Sign-in signs a fresh challenge plus the origin and RP ID hash
+      - The browser reports the true origin and enforces the RP ID, so a relayed signature fails

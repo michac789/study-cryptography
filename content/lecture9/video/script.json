@@ -47,7 +47,7 @@
       "title": "Encryption alone is malleable",
       "beats": [
         {
-          "text": "As Lectures 6 and 8 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
+          "text": "As Lectures 7 and 6 showed, flipped ciphertext bits pass straight through, undetected: Mallory turns pay 100 into pay 900.",
           "hold": 0.6
         }
       ]
@@ -62,8 +62,8 @@
           "tts": "Mack then encrypt hides the mack inside the encryption, so the receiver must decrypt and unpad before it can check the mack."
         },
         {
-          "text": "Padding errors then leak: Lecture 6's padding oracle. Lucky 13 even used timing: the MAC check takes slightly more or less time depending on how much padding was removed.",
-          "tts": "Padding errors then leak: Lecture 6's padding oracle. Lucky thirteen even used timing: the mack check takes slightly more or less time depending on how much padding was removed."
+          "text": "Padding errors then leak: Lecture 7's padding oracle. Lucky 13 even used timing: the MAC check takes slightly more or less time depending on how much padding was removed.",
+          "tts": "Padding errors then leak: Lecture 7's padding oracle. Lucky thirteen even used timing: the mack check takes slightly more or less time depending on how much padding was removed."
         },
         {
           "text": "Encrypt-and-MAC sends a MAC of the plaintext in the clear. Same plaintext, same tag: an eavesdropper sees which messages repeat.",
@@ -149,8 +149,8 @@
           "hold": 0.4
         },
         {
-          "text": "Plus is XOR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: XOR in a block, multiply by H.",
-          "tts": "Plus is X OR; times multiplies 128-bit blocks, like Lecture 7's bytes. It runs as a chain: X OR in a block, multiply by H.",
+          "text": "Plus is XOR; times multiplies 128-bit blocks, like Lecture 8's bytes. It runs as a chain: XOR in a block, multiply by H.",
+          "tts": "Plus is X OR; times multiplies 128-bit blocks, like Lecture 8's bytes. It runs as a chain: X OR in a block, multiply by H.",
           "hold": 0.6
         },
         {
@@ -187,8 +187,8 @@
       "title": "Unique per key",
       "beats": [
         {
-          "text": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for CTR.",
-          "tts": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 6 showed for C T R."
+          "text": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 7 showed for CTR.",
+          "tts": "Never reuse a nonce with a key. It must be unique, not unpredictable, as Lecture 7 showed for C T R."
         },
         {
           "text": "With n random 96-bit nonces, the birthday bound puts the chance of a repeat at about n squared over 2 to the 97.",
@@ -203,8 +203,8 @@
           "tts": "At two to the 48, a repeat is likely. A busy service hits two to the 32 in days: random nonces are borderline at scale."
         },
         {
-          "text": "So use a persistent counter, rotate keys, or XChaCha20-Poly1305's 192-bit nonce from Lecture 8.",
-          "tts": "So use a persistent counter, rotate keys, or X Cha Cha twenty Poly thirteen oh five's 192-bit nonce from Lecture 8."
+          "text": "So use a persistent counter, rotate keys, or XChaCha20-Poly1305's 192-bit nonce from Lecture 6.",
+          "tts": "So use a persistent counter, rotate keys, or X Cha Cha twenty Poly thirteen oh five's 192-bit nonce from Lecture 6."
         }
       ]
     },
@@ -214,8 +214,8 @@
       "title": "What nonce reuse breaks",
       "beats": [
         {
-          "text": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In GCM the mask repeats too: XOR the two tags, and the mask cancels.",
-          "tts": "Reuse a nonce, and the keystream repeats: Lecture 8's two-time pad. In G C M the mask repeats too: X OR the two tags, and the mask cancels."
+          "text": "Reuse a nonce, and the keystream repeats: Lecture 6's two-time pad. In GCM the mask repeats too: XOR the two tags, and the mask cancels.",
+          "tts": "Reuse a nonce, and the keystream repeats: Lecture 6's two-time pad. In G C M the mask repeats too: X OR the two tags, and the mask cancels."
         },
         {
           "text": "What's left is an equation in H with public coefficients. Solve it, and forge any tag.",
