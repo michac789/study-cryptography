@@ -4,7 +4,7 @@
 - A **VPN** carries private network traffic across an untrusted network (the internet): each inner IP packet is **encrypted, authenticated and wrapped** inside an outer packet
 - **Encapsulation:** the outer packet goes between the two tunnel endpoints; the far end checks it, unwraps it and forwards the inner packet as if it had arrived locally
 - The OS shows the tunnel as a **virtual network interface** (such as `wg0` or a `tun` device) with its own addresses; routes decide which traffic goes into it
-- The crypto is from earlier lectures: an authenticated key exchange (Lectures 11 and 16), then an **AEAD** (Lecture 9) on every packet
+- The crypto is from earlier lectures: an authenticated key exchange (Lectures 14 and 16), then an **AEAD** (Lecture 9) on every packet
 | | Site-to-site | Remote access |
 |---|---|---|
 | Connects | Two networks (an office and a cloud network) | One device to a network |

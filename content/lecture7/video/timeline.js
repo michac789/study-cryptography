@@ -42,14 +42,14 @@
    "color": "#a99bf5",
    "style": "spark",
    "start": 277.813,
-   "end": 348.985
+   "end": 332.285
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 349.885,
+   "start": 333.185,
    "end": 381.98
   }
  ],
@@ -377,21 +377,21 @@
   },
   {
    "id": "java",
-   "chapter": "ctr",
+   "chapter": "wrap",
    "title": "Java",
-   "start": 332.285,
-   "end": 348.985,
+   "start": 333.185,
+   "end": 349.885,
    "beats": [
     {
      "text": "In Java: a random key, a fresh SecureRandom IV, and always name the mode: plain AES means ECB.",
      "tts": "In Java: a random key, a fresh Secure Random I V, and always name the mode: plain A E S means E C B.",
-     "start": 333.285,
+     "start": 334.185,
      "dur": 7.82
     },
     {
      "text": "For CTR, the IV is the first counter block: a unique nonce, then a zero counter.",
      "tts": "For C T R, the I V is the first counter block: a unique nonce, then a zero counter.",
-     "start": 341.705,
+     "start": 342.605,
      "dur": 6.18
     }
    ]

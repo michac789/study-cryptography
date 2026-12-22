@@ -2,7 +2,7 @@ title: Mastery 1
 level: mastery
 description: Reasoning about post-quantum migration, with a long-lived archive scenario, a size calculation, Java code reviews of ML-KEM encapsulation and tamper handling, migration priorities, true/false on bigger RSA keys and forward secrecy, hybrid design, plus 2 open-ended questions.
 questions:
-  - question: A hospital archives patient records for 30 years. Each record is encrypted with AES-128-GCM under a fresh data key, and the data key is wrapped with RSA-OAEP-3072 (as in Lecture 12). The archive travels to an off-site backup over TLS with an X25519 key exchange. Which weakness matters most against a future quantum computer?
+  - question: A hospital archives patient records for 30 years. Each record is encrypted with AES-128-GCM under a fresh data key, and the data key is wrapped with RSA-OAEP-3072 (as in Lecture 13). The archive travels to an off-site backup over TLS with an X25519 key exchange. Which weakness matters most against a future quantum computer?
     kind: Integrative
     options:
       - text: AES-GCM is broken by Shor, so every record must be re-encrypted with ChaCha20-Poly1305 instead
@@ -52,7 +52,7 @@ questions:
         correct: true
         explanation: ML-KEM protects the key establishment against Shor, but the data key is the weak link against Grover. A 32-byte key keeps about 128-bit security.
       - text: ML-KEM can't be used for stored data, only inside TLS
-        explanation: A KEM works for any "encrypt to a recipient" design; this is Lecture 12's hybrid encryption with ML-KEM as the KEM.
+        explanation: A KEM works for any "encrypt to a recipient" design; this is Lecture 13's hybrid encryption with ML-KEM as the KEM.
       - text: The encapsulation must be kept secret, so storing it next to the ciphertext leaks the key
         explanation: The encapsulation is a ciphertext meant to be sent or stored in the open; only the private key can decapsulate it.
 

@@ -96,15 +96,15 @@ questions:
   - question: "True or false: if a message decrypts with your HPKE private key and the tag checks out, it must have come from the person it says it's from."
     kind: True / False
     options:
-      - text: True, because only the claimed sender knows your public key
+      - text: True, because only the claimed sender knows your public key, and nobody else could have encrypted to it
         explanation: A public key is meant to be public; anyone may have it.
-      - text: True, because the AEAD tag can only be made by the sender you expect
+      - text: True, because the AEAD tag can only be made by the sender you expect, using a key that only the two of you share
         explanation: The tag key comes from an ephemeral key anyone can generate. It proves the ciphertext wasn't changed, not who made it.
       - text: False, because HPKE messages can only be opened by their sender
         explanation: It's the other way round. Only the recipient's private key opens them.
-      - text: False, because anyone with your public key can make a message that decrypts correctly
+      - text: False, because anyone with your public key can make a valid message
         correct: true
-        explanation: Hybrid encryption gives no sender authentication. The sender must also sign, or use HPKE's auth mode, which mixes in the sender's own key.
+        explanation: Hybrid encryption gives no sender authentication. The sender must also add a digital signature (a tool that proves who sent it), or use HPKE's auth mode, which mixes in the sender's own key.
 
   - question: A PEM file starts with `-----BEGIN PRIVATE KEY-----`. What does it contain?
     kind: Definition
@@ -119,15 +119,15 @@ questions:
       - text: The private key in plain hexadecimal, with no structure
         explanation: PEM is Base64 of DER, and the DER names the algorithm before the key bytes.
 
-  - question: Which RSA modulus size gives about the same security as an AES-128 key?
+  - question: You want a public-key part that matches AES-128's 128-bit security level with the smallest keys. Which do you pick?
     kind: Application
     options:
-      - text: 128 bits
-        explanation: A 128-bit RSA modulus can be factored almost instantly. RSA needs far bigger numbers.
-      - text: 2048 bits
-        explanation: RSA-2048 is rated at about 112-bit security (NIST SP 800-57).
-      - text: 3072 bits
+      - text: RSA with a 256-bit modulus, the same size as an X25519 key
+        explanation: An RSA modulus that small is factored almost instantly; RSA needs about 3072 bits for 128-bit security.
+      - text: RSA-2048, the minimum key size still allowed today
+        explanation: RSA-2048 reaches only about 112 bits (NIST SP 800-57), and its keys are far larger than a curve's.
+      - text: X25519, whose 32-byte keys reach about 128-bit security
         correct: true
-        explanation: RSA-3072 matches about 128-bit security, as do a 256-bit curve such as X25519 and SHA-256's collision resistance.
-      - text: 256 bits, the same as an X25519 key
-        explanation: A curve key of 256 bits reaches 128-bit security; an RSA modulus of 256 bits is trivial to factor.
+        explanation: A good curve needs only about twice as many bits as its security level (256 for 128), while RSA needs 3072. That's why the X25519 encapsulation is just 32 bytes.
+      - text: Mod-p Diffie–Hellman with a 256-bit prime, to match the curve
+        explanation: Mod-p groups have special attacks like factoring; they need about 3072 bits for 128-bit security.

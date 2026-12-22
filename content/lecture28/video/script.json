@@ -170,8 +170,8 @@
       "title": "A KEM, not Diffie–Hellman",
       "beats": [
         {
-          "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 12. Bob publishes a public key.",
-          "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 12. Bob publishes a public key."
+          "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 13. Bob publishes a public key.",
+          "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 13. Bob publishes a public key."
         },
         {
           "text": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob."

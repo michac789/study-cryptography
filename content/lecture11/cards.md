@@ -75,7 +75,7 @@
 
 ## X25519 in Java
 - **X25519** is Diffie–Hellman on **Curve25519** (RFC 7748): 32-byte private and public keys, fast, and designed to be **hard to implement wrongly**: constant-time code comes naturally, and any 32-byte string is safe to process
-- **The one catch:** a few special **low-order** public keys make the shared secret all zeros; the JDK's `KeyAgreement` rejects them with `InvalidKeyException`, so don't catch and ignore it
+- **The one catch:** a few special public keys give an **all-zero shared secret**; the JDK's `KeyAgreement` rejects them with `InvalidKeyException`, so don't catch and ignore it
 - Java 21: `KeyPairGenerator.getInstance("X25519").generateKeyPair()`, send `getPublic().getEncoded()` (44 bytes: a 12-byte X.509 header + the 32-byte key), and rebuild the peer's key with `KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(bytes))`
 - `KeyAgreement ka = KeyAgreement.getInstance("X25519"); ka.init(myPrivate); ka.doPhase(theirPublic, true); byte[] shared = ka.generateSecret();` gives 32 bytes, the same on both sides
 - **Never use the raw shared secret as a key:** run it through **HKDF** (Lecture 10) with an `info` label per key (one per direction, e.g. "chat v1 c2s" and "chat v1 s2c"), then use AES-GCM
@@ -85,7 +85,7 @@
 - A **static** key pair is reused for months or years; an **ephemeral** key pair is generated **fresh for one session** and deleted afterwards
 - With a static key, an attacker who **records traffic today** and steals the key **later** decrypts every recorded session
 - **Forward secrecy:** with ephemeral keys, a later leak of the long-term key reveals **no past session**; the long-term key is only used to **authenticate**
-- TLS 1.3 dropped static key exchange: its certificate-based handshakes always use **ephemeral (EC)DH**
+- TLS 1.3 dropped static key exchange: it always uses **ephemeral (EC)DH** for its key exchange
 | | Static key exchange | Ephemeral key exchange |
 |---|---|---|
 | Key pair lifetime | Months or years | One session |

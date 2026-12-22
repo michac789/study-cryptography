@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[26] = {
  "lecture": 26,
  "title": "Crypto in Production: Keys & Secrets",
- "duration": 400.488,
+ "duration": 400.778,
  "chapters": [
   {
    "id": "keys",
@@ -18,39 +18,39 @@
    "color": "#f0b349",
    "style": "spark",
    "start": 68.371,
-   "end": 148.171
+   "end": 148.461
   },
   {
    "id": "rot",
    "title": "Rotation and agility",
    "color": "#ee86b4",
    "style": "time",
-   "start": 149.071,
-   "end": 227.362
+   "start": 149.361,
+   "end": 227.652
   },
   {
    "id": "sec",
    "title": "Secrets out of code",
    "color": "#a99bf5",
    "style": "fault",
-   "start": 228.262,
-   "end": 283.913
+   "start": 228.552,
+   "end": 284.203
   },
   {
    "id": "tools",
    "title": "Choosing the tools",
    "color": "#7aa7f5",
    "style": "spark",
-   "start": 284.813,
-   "end": 367.251
+   "start": 285.103,
+   "end": 367.541
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 368.151,
-   "end": 400.488
+   "start": 368.441,
+   "end": 400.778
   }
  ],
  "scenes": [
@@ -134,31 +134,31 @@
    "chapter": "env",
    "title": "Envelope encryption",
    "start": 68.371,
-   "end": 101.511,
+   "end": 101.801,
    "beats": [
     {
      "text": "The answer is envelope encryption. Generate a fresh data key, a DEK, locally, and seal the data with AES-GCM from Lecture 9.",
      "tts": "The answer is envelope encryption. Generate a fresh data key, a dek, locally, and seal the data with A E S G C M from Lecture 9.",
      "start": 69.371,
-     "dur": 9.364
+     "dur": 9.33
     },
     {
      "text": "Send only that 32-byte key to the KMS. It wraps it under a key-encryption key, the KEK, which never leaves.",
      "tts": "Send only that 32 byte key to the K M S. It wraps it under a key-encryption key, the kek, which never leaves.",
-     "start": 79.336,
+     "start": 79.301,
      "dur": 7.562
     },
     {
      "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key.",
      "tts": "Store the wrapped key next to the ciphertext, and forget the plaintext key.",
-     "start": 87.498,
+     "start": 87.463,
      "dur": 4.825
     },
     {
-     "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 12, with a KMS key in place of RSA.",
-     "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 12, with a K M S key in place of R S A.",
-     "start": 92.923,
-     "dur": 7.488
+     "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 13, with a KMS key in place of RSA.",
+     "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 13, with a K M S key in place of R S A.",
+     "start": 92.888,
+     "dur": 7.813
     }
    ]
   },
@@ -166,25 +166,25 @@
    "id": "javaenv",
    "chapter": "env",
    "title": "Envelope encryption in Java",
-   "start": 101.511,
-   "end": 125.833,
+   "start": 101.801,
+   "end": 126.124,
    "beats": [
     {
      "text": "In Java, hide the KMS behind a small interface: wrap and unwrap, with a key ID.",
      "tts": "In Java, hide the K M S behind a small interface: wrap and unwrap, with a key I D.",
-     "start": 102.511,
+     "start": 102.801,
      "dur": 5.916
     },
     {
      "text": "Seal makes a 256-bit AES key and a nonce, and encrypts with GCM, binding the record ID as associated data.",
      "tts": "Seal makes a 256 bit A E S key and a nonce, and encrypts with G C M, binding the record I D as associated data.",
-     "start": 109.027,
+     "start": 109.318,
      "dur": 8.714
     },
     {
      "text": "Only the key goes to the KMS. A test stand-in can wrap it with AES key wrap, in 40 bytes.",
      "tts": "Only the key goes to the K M S. A test stand-in can wrap it with A E S key wrap, in 40 bytes.",
-     "start": 118.342,
+     "start": 118.632,
      "dur": 6.392
     }
    ]
@@ -193,25 +193,25 @@
    "id": "shred",
    "chapter": "env",
    "title": "Why envelopes win",
-   "start": 125.833,
-   "end": 148.171,
+   "start": 126.124,
+   "end": 148.461,
    "beats": [
     {
      "text": "Three wins. Bulk data never crosses the network; only small keys do.",
      "tts": "Three wins. Bulk data never crosses the network; only small keys do.",
-     "start": 126.833,
+     "start": 127.124,
      "dur": 4.941
     },
     {
      "text": "Each object has its own data key, so one leaked key exposes one object, not the database.",
      "tts": "Each object has its own data key, so one leaked key exposes one object, not the database.",
-     "start": 132.374,
+     "start": 132.664,
      "dur": 5.858
     },
     {
      "text": "And deleting a key deletes data: destroy one customer's KEK, and their data is unreadable, even in backups. That's crypto-shredding.",
      "tts": "And deleting a key deletes data: destroy one customer's kek, and their data is unreadable, even in backups. That's crypto shredding.",
-     "start": 138.832,
+     "start": 139.123,
      "dur": 8.238
     }
    ]
@@ -220,31 +220,31 @@
    "id": "rotate",
    "chapter": "rot",
    "title": "Rotation",
-   "start": 149.071,
-   "end": 180.943,
+   "start": 149.361,
+   "end": 181.233,
    "beats": [
     {
      "text": "Rotate keys on a schedule, after a suspected leak, or before a limit like GCM's 2^32 random nonces.",
      "tts": "Rotate keys on a schedule, after a suspected leak, or before a limit like G C M's two to the thirty-two random nonces.",
-     "start": 150.071,
+     "start": 150.361,
      "dur": 7.937
     },
     {
      "text": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts.",
      "tts": "Rotation adds version 2, the new primary, for writes. Old ciphertexts name version 1, which still decrypts.",
-     "start": 158.607,
+     "start": 158.897,
      "dur": 7.82
     },
     {
      "text": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed.",
      "tts": "A background job re-encrypts old records. When none are left, version 1 is retired, then destroyed.",
-     "start": 167.028,
+     "start": 167.318,
      "dur": 6.636
     },
     {
      "text": "Rotating a KEK just rewraps data keys. A leaked data key means re-encrypting its data.",
      "tts": "Rotating a kek just rewraps data keys. A leaked data key means re-encrypting its data.",
-     "start": 174.263,
+     "start": 174.554,
      "dur": 5.58
     }
    ]
@@ -253,25 +253,25 @@
    "id": "javarot",
    "chapter": "rot",
    "title": "A key ID in every ciphertext",
-   "start": 180.943,
-   "end": 202.2,
+   "start": 181.233,
+   "end": 202.491,
    "beats": [
     {
      "text": "So every ciphertext must say which key made it: a format byte, then a four-byte key ID.",
      "tts": "So every ciphertext must say which key made it: a format byte, then a four-byte key I D.",
-     "start": 181.943,
+     "start": 182.233,
      "dur": 6.16
     },
     {
      "text": "Encrypt uses the primary key. Decrypt reads the ID and looks that key up.",
      "tts": "Encrypt uses the primary key. Decrypt reads the I D and looks that key up.",
-     "start": 188.703,
+     "start": 188.993,
      "dur": 5.045
     },
     {
      "text": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix.",
      "tts": "5 bytes of header, 33 with the nonce and tag. Google's Tink uses the same 5-byte prefix.",
-     "start": 194.348,
+     "start": 194.639,
      "dur": 6.752
     }
    ]
@@ -280,25 +280,25 @@
    "id": "agility",
    "chapter": "rot",
    "title": "Crypto agility",
-   "start": 202.2,
-   "end": 227.362,
+   "start": 202.491,
+   "end": 227.652,
    "beats": [
     {
      "text": "That format byte buys crypto agility: changing algorithms without breaking stored data.",
      "tts": "That format byte buys crypto agility: changing algorithms without breaking stored data.",
-     "start": 203.2,
+     "start": 203.491,
      "dur": 5.746
     },
     {
      "text": "Format 1 means AES-GCM. Format 2 can mean something new, and readers accept both while data migrates.",
      "tts": "Format 1 means A E S G C M. Format 2 can mean something new, and readers accept both while data migrates.",
-     "start": 209.546,
+     "start": 209.836,
      "dur": 7.668
     },
     {
      "text": "Algorithms age: MD5, SHA-1, DES and RC4 all had to go, and today's algorithms won't be the last.",
      "tts": "Algorithms age: M D 5, Shah 1, D E S and R C 4 all had to go, and today's algorithms won't be the last.",
-     "start": 217.814,
+     "start": 218.104,
      "dur": 8.447
     }
    ]
@@ -307,31 +307,31 @@
    "id": "secrets",
    "chapter": "sec",
    "title": "Where secrets leak",
-   "start": 228.262,
-   "end": 255.404,
+   "start": 228.552,
+   "end": 255.694,
    "beats": [
     {
      "text": "Passwords and API tokens are secrets too, and they leak in the same places.",
      "tts": "Passwords and A P I tokens are secrets too, and they leak in the same places.",
-     "start": 229.262,
+     "start": 229.552,
      "dur": 5.138
     },
     {
      "text": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header.",
      "tts": "Code: a committed secret stays in git history after you delete it. Logs: a request dumped with its authorization header.",
-     "start": 235.0,
+     "start": 235.29,
      "dur": 7.534
     },
     {
      "text": "Images: a file deleted in a later layer is still in the earlier one. And CI output and crash dumps.",
      "tts": "Images: a file deleted in a later layer is still in the earlier one. And C I output and crash dumps.",
-     "start": 243.134,
+     "start": 243.424,
      "dur": 6.496
     },
     {
      "text": "If a secret leaks, rotate it. Deleting the commit isn't enough.",
      "tts": "If a secret leaks, rotate it. Deleting the commit isn't enough.",
-     "start": 250.23,
+     "start": 250.52,
      "dur": 4.074
     }
    ]
@@ -340,31 +340,31 @@
    "id": "keystore",
    "chapter": "sec",
    "title": "Load keys at runtime",
-   "start": 255.404,
-   "end": 283.913,
+   "start": 255.694,
+   "end": 284.203,
    "beats": [
     {
      "text": "Instead, inject secrets at runtime, from a secret manager or a mounted file.",
      "tts": "Instead, inject secrets at runtime, from a secret manager or a mounted file.",
-     "start": 256.404,
+     "start": 256.694,
      "dur": 5.368
     },
     {
      "text": "In Java, a KeyStore holds keys in a password-protected PKCS 12 file, made by keytool outside the repository.",
      "tts": "In Java, a Key Store holds keys in a password-protected P K C S 12 file, made by key tool outside the repository.",
-     "start": 262.372,
+     "start": 262.662,
      "dur": 8.598
     },
     {
      "text": "The code reads the password from the environment, and the key by its alias. No key in the source.",
      "tts": "The code reads the password from the environment, and the key by its alias. No key in the source.",
-     "start": 271.57,
+     "start": 271.861,
      "dur": 5.771
     },
     {
      "text": "An HSM plugs in the same way, as a PKCS 11 KeyStore.",
      "tts": "An H S M plugs in the same way, as a P K C S 11 Key Store.",
-     "start": 277.942,
+     "start": 278.232,
      "dur": 4.872
     }
    ]
@@ -373,19 +373,19 @@
    "id": "rollown",
    "chapter": "tools",
    "title": "Don't roll your own",
-   "start": 284.813,
-   "end": 303.012,
+   "start": 285.103,
+   "end": 303.302,
    "beats": [
     {
      "text": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols.",
      "tts": "The biggest rule: don't roll your own crypto, neither ciphers nor protocols.",
-     "start": 285.813,
+     "start": 286.103,
      "dur": 5.136
     },
     {
      "text": "This course was a list of traps: ECB, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
      "tts": "This course was a list of traps: E C B, reused nonces, padding oracles, timing leaks, alg none. Each passed its author's tests.",
-     "start": 291.549,
+     "start": 291.839,
      "dur": 10.363
     }
    ]
@@ -394,31 +394,31 @@
    "id": "library",
    "chapter": "tools",
    "title": "Choosing a library",
-   "start": 303.012,
-   "end": 327.195,
+   "start": 303.302,
+   "end": 327.485,
    "beats": [
     {
      "text": "Use a high-level library. Google's Tink hands you an Aead with just encrypt and decrypt.",
      "tts": "Use a high-level library. Google's Tink hands you an A E A D with just encrypt and decrypt.",
-     "start": 304.012,
+     "start": 304.302,
      "dur": 6.171
     },
     {
      "text": "It picks nonces, adds key IDs, and keeps a KeysetHandle: keys with one primary, ready to rotate.",
      "tts": "It picks nonces, adds key I Ds, and keeps a Keyset Handle: keys with one primary, ready to rotate.",
-     "start": 310.783,
+     "start": 311.073,
      "dur": 6.764
     },
     {
      "text": "libsodium does the same for C and many languages.",
      "tts": "lib sodium does the same for C and many languages.",
-     "start": 318.147,
+     "start": 318.437,
      "dur": 3.093
     },
     {
      "text": "With plain JCA, keep the safe choices in one small class.",
      "tts": "With plain J C A, keep the safe choices in one small class.",
-     "start": 321.84,
+     "start": 322.13,
      "dur": 4.255
     }
    ]
@@ -427,31 +427,31 @@
    "id": "cheat",
    "chapter": "tools",
    "title": "Which primitive?",
-   "start": 327.195,
-   "end": 367.251,
+   "start": 327.485,
+   "end": 367.541,
    "beats": [
     {
      "text": "The course as a cheat sheet. Tokens: SecureRandom. Fingerprints: SHA-256. Shared-key tags: HMAC.",
      "tts": "The course as a cheat sheet. Tokens: Secure Random. Fingerprints: Shah 256. Shared-key tags: H mack.",
-     "start": 328.195,
+     "start": 328.485,
      "dur": 8.841
     },
     {
      "text": "Data: AES-GCM or ChaCha20-Poly1305. Passwords: Argon2id, bcrypt or PBKDF2.",
      "tts": "Data: A E S G C M, or Cha Cha 20 Poly 1305. Passwords: Argon 2 I D, B crypt, or P B K D F 2.",
-     "start": 337.636,
+     "start": 337.926,
      "dur": 10.219
     },
     {
      "text": "Agreeing a key: X25519, then HKDF. To a recipient: RSA-OAEP hybrid. Signing: Ed25519.",
      "tts": "Agreeing a key: X twenty-five five nineteen, then H K D F. To a recipient: R S A O A E P hybrid. Signing: Ed twenty-five five nineteen.",
-     "start": 348.455,
+     "start": 348.745,
      "dur": 10.955
     },
     {
      "text": "Connections: TLS 1.3. Lots of data under a KMS key: envelopes.",
      "tts": "Connections: T L S one point three. Lots of data under a K M S key: envelopes.",
-     "start": 360.009,
+     "start": 360.3,
      "dur": 6.141
     }
    ]
@@ -460,25 +460,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 368.151,
-   "end": 383.616,
+   "start": 368.441,
+   "end": 383.906,
    "beats": [
     {
      "text": "You'll meet this in cloud KMSs and secret managers.",
      "tts": "You'll meet this in cloud K M Ss and secret managers.",
-     "start": 369.151,
+     "start": 369.441,
      "dur": 3.248
     },
     {
      "text": "In CI pipelines, where secrets should be masked, scoped and short-lived.",
      "tts": "In C I pipelines, where secrets should be masked, scoped and short-lived.",
-     "start": 372.999,
+     "start": 373.289,
      "dur": 4.976
     },
     {
      "text": "And in encrypted config files that only the KMS can open.",
      "tts": "And in encrypted config files that only the K M S can open.",
-     "start": 378.575,
+     "start": 378.865,
      "dur": 3.941
     }
    ]
@@ -487,13 +487,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 383.616,
-   "end": 400.488,
+   "start": 383.906,
+   "end": 400.778,
    "beats": [
     {
      "text": "Keep the KEK in a KMS, seal data with local data keys, put a key ID in every ciphertext, keep secrets out of code, and don't roll your own.",
      "tts": "Keep the kek in a K M S, seal data with local data keys, put a key I D in every ciphertext, keep secrets out of code, and don't roll your own.",
-     "start": 384.616,
+     "start": 384.906,
      "dur": 9.772
     }
    ]

@@ -111,7 +111,7 @@ questions:
         correct: true
         explanation: Grover takes about 2⁶⁴ rounds against AES-128 and about 2¹²⁸ against AES-256, which leaves a comfortable margin for 25 years.
       - text: Encrypt the data with RSA-4096 instead, which Grover can't attack
-        explanation: Grover isn't the threat to RSA, Shor is, and it breaks RSA at any practical size. RSA is also far too slow for bulk data (Lecture 12).
+        explanation: Grover isn't the threat to RSA, Shor is, and it breaks RSA at any practical size. RSA is also far too slow for bulk data (Lectures 12–13).
       - text: Nothing; Grover has to run 2¹²⁸ rounds against any 128-bit key
         explanation: √(2¹²⁸) = 2⁶⁴, so Grover halves the bits, leaving AES-128 with about 64-bit security.
       - text: Encrypt each record twice with two different AES-128 keys

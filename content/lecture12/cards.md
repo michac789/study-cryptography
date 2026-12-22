@@ -45,7 +45,7 @@
 - **Primality test:** each candidate is checked with **Miller–Rabin**, a fast random test: a non-prime passes one round with chance at most 1/4, so 64 rounds leave at most 2⁻¹²⁸
 - **p ≠ q:** if p = q then n = p², and √n gives p at once. Also check that e shares no factor with p − 1 and q − 1, or pick another prime
 - **e = 65537** (2¹⁶ + 1): it's prime, and in binary it's 1 followed by 15 zeros and a 1, so mᵉ needs only **16 squarings and 1 multiply**. Never pick a tiny e such as 3 for real keys
-- `KeyPairGenerator.getInstance("RSA")` with `initialize(3072)` does all of this (in a fraction of a second). The JDK computes d modulo λ(n) = lcm(p − 1, q − 1), a divisor of φ(n) that works the same way
+- `KeyPairGenerator.getInstance("RSA")` with `initialize(3072)` does all of this (in a fraction of a second). The JDK computes d modulo λ(n), the least common multiple of p − 1 and q − 1: a divisor of φ(n) that works the same way
 ![Key generation: SecureRandom gives a random odd 1536-bit candidate, Miller–Rabin rejects non-primes and keeps a prime; twice, for p and q with p ≠ q; then n = p × q (3072 bits), e = 65537 and d = e⁻¹ mod φ(n)](diagrams/keygen.svg)
 ## Factoring and Key Sizes
 - Everyone sees n. Computing d needs φ(n), which needs **p and q**: RSA's security rests on **factoring n** being hard

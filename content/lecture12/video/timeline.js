@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[12] = {
  "lecture": 12,
  "title": "RSA",
- "duration": 510.086,
+ "duration": 509.285,
  "chapters": [
   {
    "id": "intro",
@@ -26,31 +26,31 @@
    "color": "#f0b349",
    "style": "time",
    "start": 184.336,
-   "end": 279.915
+   "end": 279.578
   },
   {
    "id": "broken",
    "title": "Textbook RSA is broken",
    "color": "#ee86b4",
    "style": "fault",
-   "start": 280.815,
-   "end": 346.158
+   "start": 280.478,
+   "end": 346.437
   },
   {
    "id": "oaep",
    "title": "OAEP",
    "color": "#a99bf5",
    "style": "spark",
-   "start": 347.058,
-   "end": 459.393
+   "start": 347.337,
+   "end": 458.592
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 460.293,
-   "end": 510.086
+   "start": 459.492,
+   "end": 509.285
   }
  ],
  "scenes": [
@@ -239,7 +239,7 @@
    "chapter": "real",
    "title": "Generating real primes",
    "start": 184.336,
-   "end": 221.067,
+   "end": 220.8,
    "beats": [
     {
      "text": "Real keys need huge random primes. For a 3072-bit key, SecureRandom picks a random odd 1536-bit number.",
@@ -260,10 +260,10 @@
      "dur": 9.016
     },
     {
-     "text": "Then n is p times q, and d is the modular inverse, just like the toy.",
-     "tts": "Then n is p times q, and d is the modular inverse, just like the toy.",
+     "text": "Then n is p times q, and d is the modular inverse, as in the toy.",
+     "tts": "Then n is p times q, and d is the modular inverse, as in the toy.",
      "start": 215.456,
-     "dur": 4.511
+     "dur": 4.244
     }
    ]
   },
@@ -271,19 +271,19 @@
    "id": "e65537",
    "chapter": "real",
    "title": "Why e is 65537",
-   "start": 221.067,
-   "end": 242.853,
+   "start": 220.8,
+   "end": 242.586,
    "beats": [
     {
      "text": "The public exponent is almost always 65537: 2 to the 16, plus 1, and prime.",
      "tts": "The public exponent is almost always six five five three seven: 2 to the 16, plus 1, and prime.",
-     "start": 222.067,
+     "start": 221.8,
      "dur": 7.204
     },
     {
      "text": "In binary it's a 1, fifteen zeros and a 1, so square-and-multiply needs just 16 squarings and one multiply. In Java, KeyPairGenerator does all of this.",
      "tts": "In binary it's a 1, fifteen zeros and a 1, so square-and-multiply needs just 16 squarings and one multiply. In Java, Key Pair Generator does all of this.",
-     "start": 229.87,
+     "start": 229.603,
      "dur": 11.883
     }
    ]
@@ -292,25 +292,25 @@
    "id": "factoring",
    "chapter": "real",
    "title": "Factoring and key sizes",
-   "start": 242.853,
-   "end": 279.915,
+   "start": 242.586,
+   "end": 279.578,
    "beats": [
     {
-     "text": "Everyone sees n. Finding d needs phi of n, which needs p and q. So RSA's security rests on factoring n.",
-     "tts": "Everyone sees n. Finding d needs fye of n, which needs p and q. So R S A's security rests on factoring n.",
-     "start": 243.853,
-     "dur": 7.611
+     "text": "Everyone sees n, but d needs phi of n, and phi needs p and q. So RSA's security rests on factoring n.",
+     "tts": "Everyone sees n, but d needs fye of n, and fye needs p and q. So R S A's security rests on factoring n.",
+     "start": 243.586,
+     "dur": 7.542
     },
     {
      "text": "Factoring 55 is instant. A 3072-bit n has 925 digits, and the best known methods are hopeless at that size.",
      "tts": "Factoring 55 is instant. A 3072-bit n has 925 digits, and the best known methods are hopeless at that size.",
-     "start": 252.064,
+     "start": 251.728,
      "dur": 9.572
     },
     {
      "text": "2048 bits is today's minimum, about 112-bit security; 3072 gives 128. 1024 is retired. And size costs speed: one RSA-3072 decryption takes a millisecond or two.",
      "tts": "2048 bits is today's minimum, about 112-bit security; 3072 gives 128. 1024 is retired. And size costs speed: one R S A thirty seventy-two decryption takes a millisecond or two.",
-     "start": 262.237,
+     "start": 261.9,
      "dur": 16.578
     }
    ]
@@ -319,19 +319,19 @@
    "id": "textbook",
    "chapter": "broken",
    "title": "Deterministic",
-   "start": 280.815,
-   "end": 299.67,
+   "start": 280.478,
+   "end": 299.334,
    "beats": [
     {
      "text": "What we did by hand is textbook RSA. Never use it as it is, at any key size. Problem one: it's deterministic.",
      "tts": "What we did by hand is textbook R S A. Never use it as it is, at any key size. Problem one: it's deterministic.",
-     "start": 281.815,
+     "start": 281.478,
      "dur": 7.414
     },
     {
      "text": "The same message always gives the same ciphertext. If the answer is yes or no, an attacker encrypts both with the public key and compares.",
      "tts": "The same message always gives the same ciphertext. If the answer is yes or no, an attacker encrypts both with the public key and compares.",
-     "start": 289.829,
+     "start": 289.492,
      "dur": 8.342
     }
    ]
@@ -340,26 +340,26 @@
    "id": "malleable",
    "chapter": "broken",
    "title": "Malleable",
-   "start": 299.67,
-   "end": 327.066,
+   "start": 299.334,
+   "end": 326.706,
    "beats": [
     {
      "text": "Problem two: it's malleable. Mallory takes our ciphertext, 13, and multiplies it by 2 cubed, which is 8, mod 55.",
      "tts": "Problem two: it's malleable. Mallory takes our ciphertext, 13, and multiplies it by 2 cubed, which is 8, mod 55.",
-     "start": 300.67,
+     "start": 300.334,
      "dur": 9.387
     },
     {
      "text": "She gets 49, without knowing any key. And 49 decrypts to 14: exactly twice the original message.",
      "tts": "She gets 49, without knowing any key. And 49 decrypts to 14: exactly twice the original message.",
-     "start": 310.657,
+     "start": 310.32,
      "dur": 7.959
     },
     {
      "text": "She changed the plaintext predictably, and nothing noticed, just like CTR bit flips in Lecture 7.",
      "tts": "She changed the plaintext predictably, and nothing noticed, just like C T R bit flips in Lecture 7.",
-     "start": 319.516,
-     "dur": 6.45
+     "start": 319.179,
+     "dur": 6.427
     }
    ]
   },
@@ -367,20 +367,20 @@
    "id": "smallm",
    "chapter": "broken",
    "title": "Small messages",
-   "start": 327.066,
-   "end": 346.158,
+   "start": 326.706,
+   "end": 346.437,
    "beats": [
     {
      "text": "Problem three: small messages. With e of 3, the message 3 gives 27. That's below 55, so the mod never wraps.",
      "tts": "Problem three: small messages. With e of 3, the message 3 gives 27. That's below 55, so the mod never wraps.",
-     "start": 328.066,
+     "start": 327.706,
      "dur": 8.934
     },
     {
-     "text": "A plain cube root of 27 gives back 3, no key needed. That's why real keys never use a tiny e.",
-     "tts": "A plain cube root of 27 gives back 3, no key needed. That's why real keys never use a tiny e.",
-     "start": 337.6,
-     "dur": 7.159
+     "text": "A plain cube root of 27 gives back 3, no key needed. That's one more reason textbook RSA needs padding.",
+     "tts": "A plain cube root of 27 gives back 3, no key needed. That's one more reason textbook R S A needs padding.",
+     "start": 337.24,
+     "dur": 7.797
     }
    ]
   },
@@ -388,37 +388,37 @@
    "id": "oaep",
    "chapter": "oaep",
    "title": "OAEP in three steps",
-   "start": 347.058,
-   "end": 385.858,
+   "start": 347.337,
+   "end": 386.137,
    "beats": [
     {
      "text": "The fix is padding. OAEP turns every message into a full-size block that looks random, using masks.",
      "tts": "The fix is padding. O A E P turns every message into a full-size block that looks random, using masks.",
-     "start": 348.058,
+     "start": 348.337,
      "dur": 7.157
     },
     {
      "text": "A mask is pseudo-random bytes, XORed on, like the one-time pad. MGF1 makes them by hashing its input with a counter.",
      "tts": "A mask is pseudo-random bytes, X ORed on, like the one-time pad. M G F one makes them by hashing its input with a counter.",
-     "start": 355.815,
+     "start": 356.094,
      "dur": 8.808
     },
     {
      "text": "Step one: a fresh random seed, and a data block: a hash, zeros, a 01 byte, then the message.",
      "tts": "Step one: a fresh random seed, and a data block: a hash, zeros, a 01 byte, then the message.",
-     "start": 365.223,
+     "start": 365.501,
      "dur": 7.251
     },
     {
      "text": "Step two: mask the data block with MGF1 of the seed.",
      "tts": "Step two: mask the data block with M G F one of the seed.",
-     "start": 373.074,
+     "start": 373.352,
      "dur": 4.07
     },
     {
      "text": "Step three: mask the seed with MGF1 of the masked block. Then the whole block goes through RSA.",
      "tts": "Step three: mask the seed with M G F one of the masked block. Then the whole block goes through R S A.",
-     "start": 377.744,
+     "start": 378.022,
      "dur": 6.715
     }
    ]
@@ -427,31 +427,31 @@
    "id": "oaepcheck",
    "chapter": "oaep",
    "title": "What OAEP buys",
-   "start": 385.858,
-   "end": 419.514,
+   "start": 386.137,
+   "end": 419.793,
    "beats": [
     {
      "text": "Decryption undoes RSA, then the masks in reverse, and checks the hash, the zeros and the 01.",
      "tts": "Decryption undoes R S A, then the masks in reverse, and checks the hash, the zeros and the 01.",
-     "start": 386.858,
+     "start": 387.137,
      "dur": 6.357
     },
     {
      "text": "A fresh seed means yes encrypts differently every time. A changed ciphertext decrypts to garbage that fails the check.",
      "tts": "A fresh seed means yes encrypts differently every time. A changed ciphertext decrypts to garbage that fails the check.",
-     "start": 393.816,
+     "start": 394.094,
      "dur": 7.461
     },
     {
      "text": "But OAEP isn't sender authentication: anyone with the public key can make a valid ciphertext.",
      "tts": "But O A E P isn't sender authentication: anyone with the public key can make a valid ciphertext.",
-     "start": 401.876,
+     "start": 402.155,
      "dur": 6.044
     },
     {
      "text": "The older PKCS 1 version 1.5 padding leaked whether it was valid, and Bleichenbacher's attack used that to decrypt. Use OAEP.",
      "tts": "The older P K C S one, version one point five padding leaked whether it was valid, and Bleichenbacher's attack used that to decrypt. Use O A E P.",
-     "start": 408.52,
+     "start": 408.799,
      "dur": 9.894
     }
    ]
@@ -460,25 +460,25 @@
    "id": "javaoaep",
    "chapter": "oaep",
    "title": "RSA-OAEP in Java",
-   "start": 419.514,
-   "end": 459.393,
+   "start": 419.793,
+   "end": 458.592,
    "beats": [
     {
-     "text": "In Java: KeyPairGenerator for RSA, at 3072 bits. The cipher is RSA, ECB, OAEP with SHA-256 and MGF1; the ECB is just a historical label.",
-     "tts": "In Java: Key Pair Generator for R S A, at 3072 bits. The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one; the E C B is just a historical label.",
-     "start": 420.514,
-     "dur": 15.576
+     "text": "In Java, ask for a 3072-bit RSA key. The cipher is RSA, ECB, OAEP with SHA-256 and MGF1; the ECB is just a historical label.",
+     "tts": "In Java, ask for a 3072-bit R S A key. The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one; the E C B is just a historical label.",
+     "start": 420.793,
+     "dur": 14.496
     },
     {
      "text": "Always pass an explicit OAEPParameterSpec: the JDK's default uses SHA-1 inside MGF1, others use SHA-256, and the two sides can't decrypt each other.",
      "tts": "Always pass an explicit O A E P Parameter Spec: the J D K's default uses S H A one inside M G F one, others use S H A two fifty-six, and the two sides can't decrypt each other.",
-     "start": 436.69,
+     "start": 435.889,
      "dur": 13.451
     },
     {
      "text": "With a 3072-bit key, at most 318 bytes go in. One more, and doFinal throws.",
      "tts": "With a 3072-bit key, at most 318 bytes go in. One more, and do final throws.",
-     "start": 450.741,
+     "start": 449.94,
      "dur": 7.552
     }
    ]
@@ -487,25 +487,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 460.293,
-   "end": 490.164,
+   "start": 459.492,
+   "end": 489.363,
    "beats": [
     {
      "text": "Use RSA-OAEP for a small secret: a token, a password, a symmetric key. It encrypts only a few hundred bytes.",
      "tts": "Use R S A O A E P for a small secret: a token, a password, a symmetric key. It encrypts only a few hundred bytes.",
-     "start": 461.293,
+     "start": 460.492,
      "dur": 8.54
     },
     {
      "text": "In code review, flag plain RSA in getInstance, OAEP without explicit parameters, and keys under 2048 bits.",
      "tts": "In code review, flag plain R S A in get instance, O A E P without explicit parameters, and keys under 2048 bits.",
-     "start": 470.432,
+     "start": 469.631,
      "dur": 9.062
     },
     {
      "text": "Older TLS encrypted the session secret to the server's RSA key. TLS 1.3 dropped that: no forward secrecy.",
      "tts": "Older T L S encrypted the session secret to the server's R S A key. T L S one point three dropped that: no forward secrecy.",
-     "start": 480.094,
+     "start": 479.293,
      "dur": 8.97
     }
    ]
@@ -514,13 +514,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 490.164,
-   "end": 510.086,
+   "start": 489.363,
+   "end": 509.285,
    "beats": [
     {
      "text": "RSA: n is p times q, and d is the inverse of e. Use 3072-bit keys from KeyPairGenerator, never textbook RSA, and OAEP with explicit parameters.",
      "tts": "R S A: n is p times q, and d is the inverse of e. Use 3072-bit keys from Key Pair Generator, never textbook R S A, and O A E P with explicit parameters.",
-     "start": 491.164,
+     "start": 490.363,
      "dur": 12.322
     }
    ]

@@ -99,7 +99,7 @@ questions:
     kind: Application
     options:
       - text: Encrypt the export with RSA-OAEP using the partner's public key
-        explanation: RSA-OAEP takes only a few hundred bytes (Lecture 12); it is meant to wrap a key, not encrypt 40 GB.
+        explanation: RSA-OAEP takes only a few hundred bytes (Lectures 12–13); it is meant to wrap a key, not encrypt 40 GB.
       - text: A ZIP file with a password sent in the same email
         explanation: A password sent alongside the file protects nothing, and legacy ZIP encryption is weak.
       - text: "age to the partner's X25519 key: a wrapped file key plus chunked AEAD"

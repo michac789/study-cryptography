@@ -130,4 +130,4 @@ questions:
         correct: true
         explanation: Once SHA-1 collisions became practical (Lecture 3), signatures over SHA-1 couldn't be trusted. RSA keys keep working with `rsa-sha2-256` or `rsa-sha2-512`.
       - text: No hash; it signs the raw message
-        explanation: Every practical signature scheme signs a hash of the message (Lecture 14).
+        explanation: RSA and ECDSA sign a hash of the message (Lecture 14).

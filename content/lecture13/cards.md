@@ -67,7 +67,7 @@
 - **Several recipients:** encrypt the data **once** with one DEK, then add one encapsulated copy of the DEK per recipient
 - Per recipient: 384 bytes with RSA-3072; with an X25519 KEM, 32 (ephemeral key) + 32 (the encrypted DEK) + 16 (tag) = **80 bytes**
 - **No sender authentication:** the recipient's public key is public, so **anyone** can make a message that decrypts perfectly; a valid tag only proves nobody changed the ciphertext after someone made it
-- Mallory can replace a whole message with her own, encrypted to the same key. You also need to know who sent it: the sender **signs** it with their own private key, or uses **HPKE's auth mode**, which mixes the sender's static X25519 key into the DH
+- Mallory can replace a whole message with her own, encrypted to the same key. You also need to know who sent it: the sender adds a **digital signature** (a tool that proves who sent it, made with their own private key), or uses **HPKE's auth mode**, which mixes the sender's static X25519 key into the DH
 | Recipients | RSA-3072 key copies | X25519 KEM key copies |
 |---|---|---|
 | 1 | 384 bytes | 80 bytes |
@@ -91,7 +91,7 @@
 ## Security Levels Compared
 - A security level of n bits means the best known attack costs about **2ⁿ** operations (Lecture 2); **128 bits** is today's usual target
 - **Symmetric key:** level = key length (try every key). **Hash collisions:** half the output, by the birthday bound (Lecture 3)
-- **RSA and mod-p DH** need huge numbers, because factoring and discrete logs mod p have special attacks; good curves have only generic ~√n attacks, so an **EC key is about twice the level** (Lecture 11)
+- **RSA and mod-p DH** need huge numbers, because factoring and discrete logs mod p have special attacks; good curves have only generic ~√n attacks, so an **EC key needs about twice as many bits as its security level** (Lecture 11)
 - A hybrid scheme is only as strong as its **weakest** part: an AES-256 data key wrapped with RSA-2048 gives **112-bit** security
 | Security bits | Symmetric | RSA / DH modulus | Elliptic curve | Hash (collisions) |
 |---|---|---|---|---|
@@ -104,6 +104,6 @@
 ## In Practice
 - **Encrypting for one recipient:** a file for a colleague, a secret only one backend service can open, an app encrypting a form field for its server
 - **Cloud storage and databases:** envelope encryption, with per-object data keys wrapped by a KMS master key
-- **Email and files:** PGP and S/MIME wrap one session key per recipient; older TLS also did RSA key transport, which TLS 1.3 removed for lack of forward secrecy
+- **Email and files:** PGP and S/MIME wrap one session key per recipient
 - **HPKE inside protocols:** MLS group messaging (RFC 9420), Oblivious HTTP (RFC 9458) and TLS Encrypted Client Hello
-- **Code review:** RSA-encrypting whole payloads, a raw DH secret used directly as a key, `Cipher.getInstance("RSA")` (PKCS #1 v1.5 padding), a reused "ephemeral" key, and "it decrypted, so it came from Alice"
+- **Code review:** RSA-encrypting whole payloads, a raw DH secret used directly as a key, a reused "ephemeral" key, and "it decrypted, so it came from Alice"

@@ -48,5 +48,5 @@
   <text x="320" y="110" text-anchor="middle" class="s">the leaked key recomputes every recorded session's key: <tspan class="bd">no forward secrecy</tspan></text>
   <text x="320" y="204" text-anchor="middle" class="s">the session keys are gone; the long-term key only authenticated: <tspan class="gd">forward secrecy</tspan></text>
   <rect class="za" x="10" y="218" width="620" height="26" rx="6"/>
-  <text x="320" y="235" text-anchor="middle" class="s">TLS 1.3: certificate handshakes always use ephemeral (EC)DH</text>
+  <text x="320" y="235" text-anchor="middle" class="s">TLS 1.3 always uses ephemeral (EC)DH for its key exchange</text>
 </svg>

@@ -15,6 +15,8 @@ script.json:
     "scenes": [{ "id", "chapter", "title", "tail"?: s,
                  "beats": [{ "text": subtitle, "tts"?: how to say it, "hold"?: extra seconds after }] }] }
 """
+import utils.transport
+import utils.session
 import hashlib, json, os, subprocess, sys
 import numpy as np
 import soundfile as sf

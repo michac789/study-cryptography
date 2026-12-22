@@ -172,7 +172,7 @@
       const pa = S.at(0, 0.6);
       const dA = k === 2 ? 0.5 : 1;
       E.panel(c, 100, 220, 540, 470, { tint: C.cyan, glow: k === 0 ? C.cyan : null, glowA: 0.4, a: pa * dA, r: 22 });
-      E.txt(c, 'LECTURE 16: KEY EXCHANGE', 130, 258, { size: 19, w: 800, col: C.cyan, ls: 3, a: pa * dA });
+      E.txt(c, 'LECTURE 11: KEY EXCHANGE', 130, 258, { size: 19, w: 800, col: C.cyan, ls: 3, a: pa * dA });
       actor(c, 180, 380, '👩', 'Alice', C.ink, pa * dA);
       actor(c, 560, 380, '👨', 'Bob', C.ink, pa * dA);
       const pm = S.pw(0, 'Mallory', 0.6, 0, back);
@@ -189,7 +189,7 @@
       const pb = S.p(1, 0.6);
       const dB = k === 2 ? 0.5 : 1;
       E.panel(c, 690, 220, 540, 470, { tint: C.violet, glow: k === 1 ? C.violet : null, glowA: 0.4, a: pb * dB, r: 22 });
-      E.txt(c, 'LECTURE 16: SIGNATURE', 720, 258, { size: 19, w: 800, col: C.violet, ls: 3, a: pb * dB });
+      E.txt(c, 'LECTURE 14: SIGNATURE', 720, 258, { size: 19, w: 800, col: C.violet, ls: 3, a: pb * dB });
       E.chip(c, 960, 340, 'verify(pub, msg, sig) → true', { col: C.violet, size: 22, mono: true, a: pb * dB });
       E.check(c, 960, 420, 30, C.mint, S.p(1, 0.6, 0.5), pb * dB);
       E.txt(c, 'the holder of this key signed it', 960, 480, { size: 21, w: 600, al: 'center', col: C.dim, a: pb * dB });

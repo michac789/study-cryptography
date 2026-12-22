@@ -1,6 +1,6 @@
 title: "Test 2: Symmetric Crypto"
 level: exam
-description: "Lectures 6–10 in one sitting (about 45 minutes): block ciphers and their modes, inside AES, stream ciphers (RC4, ChaCha20 and AES-CTR), authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 6–10 in one sitting (about 45 minutes): stream ciphers (RC4 and ChaCha20), block ciphers and their modes (CBC, padding oracles and CTR), inside AES, authenticated encryption, and passwords and key derivation. 15 multiple-choice and true/false questions, 2 Java code reviews, a CTR tampering puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: A service runs one HKDF-SHA256 Expand step (one PRK, one info label) and asks it for 10,000 bytes of key material, to cut into many subkeys. What happens?
     lecture: 10
@@ -123,7 +123,7 @@ questions:
       - text: The IV must stay secret, and a sequence number is public
         explanation: IVs and nonces are public by design; they're stored next to the ciphertext.
 
-  - question: "True or false: AES-256 in CTR mode is a one-time pad whose pad is generated, so it has perfect secrecy as long as the nonce never repeats."
+  - question: "True or false: ChaCha20 is a one-time pad whose pad is generated, so it has perfect secrecy as long as the nonce never repeats."
     lecture: 6
     kind: True / False
     options:
@@ -131,11 +131,11 @@ questions:
         explanation: The XOR step is the same, but perfect secrecy comes from the pad being truly random and as long as the message.
       - text: True, because a 256-bit key can't be found by brute force
         explanation: Being out of reach in practice is computational security, not perfect secrecy.
-      - text: False, because CTR mode shows equal plaintext blocks as equal ciphertext blocks
-        explanation: That's ECB. In CTR, each block uses a different counter, so equal blocks encrypt differently.
+      - text: False, because ChaCha20's keystream repeats every 64 bytes
+        explanation: Each 64-byte block is made with the next counter value, so the blocks differ. Under one nonce the keystream doesn't repeat until the 32-bit counter runs out, after 256 GB.
       - text: "False: the keystream comes from a 256-bit key, so security is only computational"
         correct: true
-        explanation: "Perfect secrecy (Shannon) needs as much truly random key as message. CTR is secure because trying 2^256 keys is infeasible, not impossible. It does share the one-time pad's weaknesses, though: a repeated keystream leaks p₁ XOR p₂, and it's malleable."
+        explanation: "Perfect secrecy (Shannon, Lecture 1) needs as much truly random key as message. ChaCha20 is secure because trying 2^256 keys is infeasible, not impossible. It does share the one-time pad's weaknesses, though: a repeated keystream leaks p₁ XOR p₂, and it's malleable."
 
   - question: |
       A multi-tenant service stores each tenant's third-party API token in `integrations.token_enc`, encrypted with one AES-256 key for all tenants. Tenant admins can rotate their token at any time.
@@ -195,8 +195,8 @@ questions:
     options:
       - text: "None: ChaCha20's block counter is 64 bits wide, so one nonce covers far more than any real file"
         explanation: A 64-bit counter with a 64-bit nonce was the original ChaCha layout. RFC 8439, which the JDK implements, has a 32-bit counter and a 96-bit nonce.
-      - text: The 64 GB per-nonce limit is passed; switch to AES-GCM, which has no such limit
-        explanation: 64 GB is the limit of AES with a 4-byte counter (16-byte blocks), and one AES-GCM message is also capped at about 64 GB, so the switch makes things worse.
+      - text: The 96-bit nonce is too short for 400 GB; switch to XChaCha20 and its 24-byte nonce
+        explanation: A longer nonce makes random nonces safe across many messages, but XChaCha20 still has a 32-bit block counter, so one nonce still covers only 256 GB.
       - text: The 32-bit counter allows only 256 GB per nonce; split archives into chunks with fresh nonces
         correct: true
         explanation: "2³² blocks × 64 bytes = 2³⁸ bytes = 256 GB (binary gigabytes, about 275 × 10⁹ bytes). Going further would wrap the counter and reuse keystream, a two-time pad, so a correct library refuses. Chunks of, say, 1 GB, each with its own nonce, stay far below the limit."

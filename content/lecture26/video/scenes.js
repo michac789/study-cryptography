@@ -193,7 +193,7 @@
       const a0 = S.at(0, 0.6);
       const dimL = k >= 1 ? 0.55 : 1;
       E.panel(c, 100, 230, 620, 520, { tint: S.col, glow: k === 0 ? S.col : null, glowA: 0.35, a: a0 * dimL, r: 22 });
-      kick(c, "KERCKHOFFS'S PRINCIPLE (LECTURE 26)", 130, 268, S.col, a0 * dimL);
+      kick(c, "KERCKHOFFS'S PRINCIPLE (LECTURE 1)", 130, 268, S.col, a0 * dimL);
       const pa = S.pw(0, 'algorithm is public', 0.6, 0, back);
       cell(c, 140, 320, 540, 110, '', C.cyan, clamp(pa) * dimL, { fillA: 0.1 });
       E.emoji(c, '📖', 200, 375, 48, clamp(pa) * dimL);
@@ -389,7 +389,7 @@
         E.arrow(c, [[310, 720], [310, 660], [1300, 660], [1330, 620]], rd, { col: C.mint, lw: 3, a: rd });
         E.txt(c, 'unwrap', 820, 640, { size: 19, w: 700, al: 'center', col: C.mint, a: rd });
       }
-      pop(c, 960, 850, '= hybrid encryption (Lecture 12), KMS key instead of RSA', C.mint, S.pw(3, 'hybrid encryption', 0.5, 0, back), { size: 20 });
+      pop(c, 960, 850, '= hybrid encryption (Lecture 13), KMS key instead of RSA', C.mint, S.pw(3, 'hybrid encryption', 0.5, 0, back), { size: 20 });
     },
   };
 
@@ -831,7 +831,7 @@
         ['Encrypt data', 'AES-GCM, ChaCha20-Poly1305', 'Lecture 9', 1, 'A E S G C M'],
         ['Store passwords', 'Argon2id, bcrypt, PBKDF2', 'Lecture 10', 1, 'Argon'],
         ['Agree a key', 'X25519, then HKDF', 'Lectures 10–11', 2, 'X twenty'],
-        ['Encrypt to a recipient', 'RSA-OAEP hybrid', 'Lecture 12', 2, 'R S A O A E P'],
+        ['Encrypt to a recipient', 'RSA-OAEP hybrid', 'Lecture 13', 2, 'R S A O A E P'],
         ['Prove who signed', 'Ed25519', 'Lecture 14', 2, 'Signing'],
         ['Secure a connection', 'TLS 1.3', 'Lecture 16', 3, 'T L S'],
         ['Lots of data, KMS key', 'Envelope encryption', 'Lecture 26', 3, 'envelopes'],

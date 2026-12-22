@@ -50,7 +50,7 @@ questions:
         explanation: That would be symmetric-only, password-based encryption, not public-key PGP.
       - text: A random session key encrypts the body once; that key is encrypted to each recipient
         correct: true
-        explanation: This is hybrid encryption (Lecture 12). Each recipient decrypts their copy of the session key, then the body.
+        explanation: This is hybrid encryption (Lecture 13). Each recipient decrypts their copy of the session key, then the body.
       - text: The sender signs the body three times, once for each recipient
         explanation: Signing proves who sent it; it doesn't hide the content.
 

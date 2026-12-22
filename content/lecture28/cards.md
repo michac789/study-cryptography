@@ -38,7 +38,7 @@
 | FIPS 205 | **SLH-DSA** | SPHINCS+ | Signatures: the conservative backup | Hash functions only |
 
 ## A KEM, and Bigger Sizes
-- ML-KEM is a **KEM**, the key half of KEM/DEM (Lecture 12), not a Diffie–Hellman: Bob publishes a public key; Alice **encapsulates** to it and gets a fresh 32-byte shared secret plus a ciphertext; Bob **decapsulates** the ciphertext with his private key and gets the same secret
+- ML-KEM is a **KEM**, the key half of KEM/DEM (Lecture 13), not a Diffie–Hellman: Bob publishes a public key; Alice **encapsulates** to it and gets a fresh 32-byte shared secret plus a ciphertext; Bob **decapsulates** the ciphertext with his private key and gets the same secret
 - The secret then keys an AEAD such as AES-GCM (Lecture 9), or HKDF (Lecture 10)
 - A tampered ML-KEM ciphertext doesn't throw: decapsulation returns a **different** key (implicit rejection), so the AEAD tag check fails next
 - **Speed is fine; size is the cost:** keys and signatures grow from tens of bytes to kilobytes

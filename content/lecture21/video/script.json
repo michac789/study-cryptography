@@ -71,7 +71,7 @@
       "title": "age",
       "beats": [
         {
-          "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 12: a fresh random file key for every file."
+          "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 13: a fresh random file key for every file."
         },
         {
           "text": "For each recipient, the header wraps the file key with an X25519 exchange, using the recipient's public key.",

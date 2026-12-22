@@ -298,7 +298,7 @@
       const d1 = k >= 2 ? 0.45 : 1;
       pop(c, 300, 520, p1, (q) => {
         E.panel(c, 100, 380, 400, 320, { tint: C.blue, a: q * d1, r: 20 });
-        E.txt(c, 'TLS (LECTURE 17)', 130, 415, { size: 18, w: 800, col: C.blue, ls: 2, a: q * d1 });
+        E.txt(c, 'TLS (LECTURE 16)', 130, 415, { size: 18, w: 800, col: C.blue, ls: 2, a: q * d1 });
         ['root CA', 'intermediate', 'leaf: api.example.com'].forEach((l, i) => {
           cell(c, 140, 450 + i * 78, 320, 50, l, C.blue, q * d1, { size: 18 });
           if (i) E.arrow(c, [[300, 450 + i * 78 - 28], [300, 450 + i * 78 - 2]], 1, { col: C.blue, lw: 2, a: q * d1 });
