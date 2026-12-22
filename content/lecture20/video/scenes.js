@@ -203,7 +203,7 @@
         E.node(c, 430, 445, 230, 90, 'RSA-OAEP', { col: C.pink, sub: "recipient's public key", a: S.pw(1, 'wrapped', 0.5) * a });
         E.arrow(c, [[662, 490], [740, 490]], S.pw(1, 'RSA-OAEP', 0.5), { col: C.pink, lw: 2.5, a });
         E.chip(c, 820, 490, 'enc. key', { col: C.pink, size: 20, a: S.pw(1, 'RSA-OAEP', 0.5) * a });
-        E.para(c, 'Lecture 12: public-key crypto only for a short random key', 140, 600, 760, { size: 19, w: 500, col: C.dim, a: S.pw(1, 'hybrid encryption', 0.5) * a });
+        E.para(c, 'Lecture 13: public-key crypto only for a short random key', 140, 600, 760, { size: 19, w: 500, col: C.dim, a: S.pw(1, 'hybrid encryption', 0.5) * a });
       }
       // beat 2: AEAD
       const p2 = S.p(2, 0.6);

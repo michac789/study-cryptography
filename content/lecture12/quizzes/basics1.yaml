@@ -72,9 +72,9 @@ questions:
     options:
       - text: It is the largest prime that fits in 16 bits, which maximizes security
         explanation: 65537 doesn't even fit in 16 bits (it is 2¹⁶ + 1), and e's size isn't what makes RSA secure.
-      - text: It is prime, and its binary form 1 0000 0000 0000 0001 makes mᵉ cost only 16 squarings and 1 multiply
+      - text: It is prime and has only two 1 bits, so mᵉ is fast to compute
         correct: true
-        explanation: Square-and-multiply (Lecture 11) does one squaring per bit after the first and one multiply per extra 1 bit, so encryption is fast. It also avoids the problems of a tiny e such as 3.
+        explanation: In binary it is 1 0000 0000 0000 0001. Square-and-multiply (Lecture 11) does one squaring per bit after the first and one multiply per extra 1 bit, so encryption is fast. It also avoids the problems of a tiny e such as 3.
       - text: The private key d must be equal to e, and 65537 makes that work
         explanation: d is the inverse of e mod φ(n), a huge number that is never equal to e in a real key.
       - text: Smaller exponents can't be inverted mod φ(n)
@@ -98,9 +98,9 @@ questions:
     options:
       - text: A MAC tag, computed with a key only the sender holds, that proves who sent the message
         explanation: OAEP has no sender key. Anyone with the public key can produce a valid OAEP ciphertext.
-      - text: A fresh random seed, mixed with the message through hash-based masks, giving a full-size block with a format checked on decryption
+      - text: A fresh random seed, mixed in through hash-based masks
         correct: true
-        explanation: The same message now encrypts differently each time, and a tampered ciphertext decrypts to garbage that fails the format check (RFC 8017).
+        explanation: The result is a full-size, random-looking block with a format that is checked on decryption. The same message now encrypts differently each time, and a tampered ciphertext decrypts to garbage that fails the format check (RFC 8017).
       - text: Compression, so longer messages fit in one RSA block
         explanation: OAEP takes space (66 bytes with SHA-256); it doesn't compress.
       - text: A second, larger modulus for extra security

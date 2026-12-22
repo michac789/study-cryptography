@@ -716,7 +716,7 @@
       const pk = S.pw(1, 'no key needed', 0.6, 0, back);
       E.chip(c, RX + 465, 600, 'no key needed: an ordinary cube root', { col: C.red, size: 22, a: clamp(pk), s: 0.7 + 0.3 * pk });
       const p3 = S.pw(1, 'no key needed', 0.6, 1.2, back);
-      card(c, RX + 465, 790, 930, 150, 'REAL KEYS', 'e = 65537, and padding fills the block', C.mint, p3, { size: 28, glow: true, line2: 'a 32-byte secret with e = 3 would be just as exposed' });
+      card(c, RX + 465, 790, 930, 150, 'THE FIX: PADDING', 'fill the whole block, so nothing is small', C.mint, p3, { size: 28, glow: true, line2: 'a 32-byte secret with e = 3 would be just as exposed' });
       void t;
     },
   };
@@ -906,7 +906,7 @@
       E.codeCard(c, CODE, 90, 215, 1180, { size: 20, title: 'Oaep.java', hl, hlW: 1140, col: S.col, glow: true, a: a0, reveal });
       const RX = 1555;
       const notes = [
-        [0, 'RSA, 3072 bits', '128-bit security; 2048 at minimum', 'Key Pair Generator', C.cyan],
+        [0, 'RSA, 3072 bits', '128-bit security; 2048 at minimum', 'In Java', C.cyan],
         [0, '"ECB" is just a label', 'one RSA block; not ECB mode', 'historical label', C.gold],
         [2, '318 bytes at most', '319 → IllegalBlockSizeException', '318 bytes', C.mint],
       ];

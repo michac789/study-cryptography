@@ -225,7 +225,7 @@ questions:
         explanation: Whoever breaks into the server reads the config file and can decrypt every backup with the passphrase.
       - text: An X25519 recipient public key on the server, with the private key kept offline
         correct: true
-        explanation: "Hybrid encryption (Lecture 12): each backup gets a fresh file key wrapped to the public key, which can only encrypt. A break-in reveals new data from then on, but no past backup, because the decrypting key was never there."
+        explanation: "Hybrid encryption (Lecture 13): each backup gets a fresh file key wrapped to the public key, which can only encrypt. A break-in reveals new data from then on, but no past backup, because the decrypting key was never there."
       - text: A passphrase recipient, because scrypt makes the passphrase too slow to guess
         explanation: scrypt slows guessing, but an attacker on the server doesn't need to guess; the passphrase has to be stored there for the job to run.
       - text: An X25519 recipient whose public and private keys are both kept on the server for test restores

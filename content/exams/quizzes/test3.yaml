@@ -1,6 +1,6 @@
 title: "Test 3: Asymmetric Crypto"
 level: exam
-description: "Lectures 11–15 in one sitting (about 45 minutes): key exchange, RSA and hybrid encryption, digital signatures, and elliptic curves for real. 15 multiple-choice and true/false questions, 2 Java code reviews, an ECDSA nonce-reuse puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
+description: "Lectures 11–15 in one sitting (about 45 minutes): key exchange, RSA, hybrid encryption, digital signatures, and inside elliptic curves. 15 multiple-choice and true/false questions, 2 Java code reviews, an ECDSA nonce-reuse puzzle and a three-part design case. The questions mix the lectures; tap \"Show lecture\" if you want a hint."
 questions:
   - question: A toy Diffie–Hellman exchange uses p = 11 and g = 2. Eve records Alice's A = 5 and Bob's B = 7. With a prime this small, she simply searches for Alice's exponent. What shared secret does she compute?
     lecture: 11
@@ -16,50 +16,50 @@ questions:
       - text: None, because nobody can compute a discrete logarithm
         explanation: It's infeasible for large primes. For p = 11 there are at most 10 exponents to try.
 
-  - question: A compliance table says P-256 (a 256-bit curve) and RSA-3072 both give about 128-bit security. Why can the curve key be so much shorter?
-    lecture: 15
+  - question: A compliance table says X25519 (32-byte keys) and Diffie–Hellman modulo a 3072-bit prime both give about 128-bit security. Why can the curve key be so much shorter?
+    lecture: 11
     kind: Why not?
     options:
-      - text: Because a curve key is stored compressed, so 256 bits on the wire hold about 3072 bits of key
-        explanation: Compression only drops y (it can be recomputed from x); the private key is still a 256-bit number.
-      - text: Because the best attack on the curve's discrete log takes about √n ≈ 2^128 steps, while factoring has far faster methods
+      - text: Because an X25519 key is used for only one session, so it needs a smaller safety margin than a long-lived prime
+        explanation: Ephemeral or not, the key must withstand the best discrete-log attack. The key sizes come from those attacks, not from how long a key lives.
+      - text: "A good curve has only generic attacks, about √n ≈ 2^128 steps; mod p has shortcuts"
         correct: true
-        explanation: "For a well-chosen curve no attack beats generic search of about √n steps, so 256 bits give about 128. Factoring a modulus (and discrete logs mod p, Lecture 11) has sub-exponential algorithms, so RSA needs 3072 bits for the same margin."
-      - text: Because elliptic-curve operations are slower, so each guess costs an attacker more
-        explanation: Speed isn't what sets the key size (at equal security, curve private-key operations are in fact faster than RSA's). The difference is in the best known attacks.
-      - text: Because curves are newer and fewer people have studied attacks on them
+        explanation: "For a well-chosen curve the best known attack is a generic collision search costing about √(group size) steps, like the birthday bound (Lecture 3): about 2^128 for 256 bits. Ordinary numbers split into small prime factors, and the best mod-p attacks exploit that structure, so p must be about 3072 bits for the same margin."
+      - text: Because curve operations are slower, so each guess costs an attacker far more than a guess mod p
+        explanation: Speed isn't what sets the key size (X25519 is in fact much faster than 3072-bit Diffie–Hellman). The difference is in the best known attacks.
+      - text: Because curves are newer and fewer people have studied attacks on them, so a smaller margin is accepted
         explanation: Elliptic-curve crypto has been studied for decades. The security estimate rests on the best known attacks, which for good curves are generic.
 
-  - question: "Smart locks install updates described by a manifest such as `{\"version\": \"4.2.0\", \"sha256\": \"…\"}`, signed with Ed25519. Each lock verifies the signature with a public key built into its firmware, then checks the image's SHA-256 against the manifest. An attacker who controls the download mirror serves the genuine, signed manifest and image of version 3.9, which has a known lock-bypass bug. What happens, and what's the fix?"
-    lecture: 14
-    kind: Application
+  - question: Almost every RSA key you'll meet has the public exponent e = 65537. Why that number?
+    lecture: 12
+    kind: Why not?
     options:
-      - text: The lock installs 3.9; it should refuse any signed version lower than the installed one
+      - text: "Its two 1 bits make mᵉ cost only 16 squarings and 1 multiply"
         correct: true
-        explanation: "The signature proves the vendor signed these exact bytes, not that they're current: an old signed release replays fine. The lock should store its installed version and reject a signed `version` below it (anti-rollback)."
-      - text: The signature check fails, because an Ed25519 signature is tied to the time it was made
-        explanation: Nothing in an Ed25519 signature records time. A time or version only counts if it's inside the signed data and the verifier checks it.
-      - text: Nothing happens without the vendor's private key, so nothing needs fixing
-        explanation: The attacker doesn't need the private key; they reuse a signature the vendor made. Replay is exactly what a signature on its own doesn't stop.
-      - text: Switch to ECDSA, whose random nonce makes every signature unique
-        explanation: A random nonce makes the signature bytes differ, but the old signature still verifies. The fix is in what's signed and checked, not in the scheme.
+        explanation: "65537 = 2¹⁶ + 1 is 1, then 15 zeros, then 1 in binary, so square-and-multiply (Lecture 11) needs 16 squarings and one multiply. It's also prime, so it rarely shares a factor with φ(n), and it's large enough to avoid the small-e problems of e = 3."
+      - text: Because a small e such as 3 would let anyone compute d from the public key
+        explanation: Computing d needs φ(n), that is, the factors p and q, whatever e is. A small e is risky for other reasons (small messages with textbook RSA), not because it reveals d.
+      - text: Because e = 3 is broken, and 65537 is simply the next prime after 3 that works
+        explanation: Plenty of primes lie between 3 and 65537 (5, 7, 11, …). 65537 is chosen for its binary form, which makes the public-key operation cheap.
+      - text: Because it makes decrypting as fast as encrypting, since d then comes out small as well
+        explanation: d is still about as long as n (3072 bits for RSA-3072), so the private-key operation stays about 30 times slower than the public one.
 
-  - question: "A toy ECDH exchange runs on Lecture 15's curve y² = x³ + 2x + 2 mod 17, with G = (5, 1) of order 19. Alice's private key is 3, so she sends 3G = (10, 6); Bob's is 7, so he sends 7G = (0, 6). Which point do they both compute as the shared secret?"
+  - question: "A Schnorr-style (Ed25519-like) signer on Lecture 15's toy curve (G = (5, 1), n = 19) has public key A = (0, 6). A bug leaks the nonce of one signature: r = 4, with toy hash h = 5 and S = 1. What is the secret scalar a?"
     lecture: 15
-    kind: Integrative
+    kind: Calculation
     options:
-      - text: 10G = (7, 11), because the two private keys add up to 10
-        explanation: "Adding the public points gives 3G + 7G = 10G, which anyone can compute from the two public values, so it can't be a secret. Diffie–Hellman multiplies: each side scales the other's point by its own key."
-      - text: 4G = (3, 1), because 21 mod 17 = 4
-        explanation: Coordinates are reduced mod p = 17, but scalars are reduced mod the order n = 19 of G.
-      - text: There is none, because 3 × 7 = 21 is larger than the number of points
-        explanation: Scalars simply wrap around mod n, since 19G = O; 21G is the same point as 2G.
-      - text: 2G = (6, 3), because 3 × 7 = 21 ≡ 2 (mod 19)
+      - text: "1, from a = (S + r) / h mod 19"
+        explanation: "S = r + h·a, so a = (S − r)/h: subtract r, don't add it. (1 + 4) × 5⁻¹ = 5 × 4 = 20 ≡ 1 is a wrong key: 1G = (5, 1) isn't A."
+      - text: "4, from a = (S − r) × h mod 19"
+        explanation: "Dividing by h means multiplying by h⁻¹ = 4 (5 × 4 = 20 ≡ 1), not by h. (1 − 4) × 5 = −15 ≡ 4 gives 4G = (3, 1), which isn't A."
+      - text: None, because Ed25519 uses no modular inverse, so there's no equation to solve
+        explanation: "S = r + h·a is one linear equation mod n. Once r is known, the only unknown is a, and one division mod 19 gives it."
+      - text: "7, from a = (S − r) / h mod 19"
         correct: true
-        explanation: "Alice computes 3 × (0, 6) = 21G and Bob 7 × (10, 6) = 21G, and 21 ≡ 2 (mod 19), so both get 2G = (6, 3). This is Lecture 11's g^(ab) with points instead of powers; an eavesdropper sees only 3G and 7G and must solve a discrete log."
+        explanation: "S − r = 1 − 4 = −3, and h⁻¹ = 5⁻¹ = 4 (5 × 4 = 20 ≡ 1), so a = −3 × 4 = −12 ≡ 7. Check: 7G = (0, 6) = A. That's why Ed25519 derives r from a secret prefix and the message: a known (or reused) nonce gives away the key."
 
   - question: A release tool encrypts a 10 MB file for 3 recipients with hybrid encryption. One AES-256-GCM data key seals the file (12-byte nonce, 16-byte tag), and that data key is wrapped with RSA-OAEP once for each recipient's 2048-bit RSA public key. How many bytes does this add to the 10 MB?
-    lecture: 12
+    lecture: 13
     kind: Calculation
     options:
       - text: "412"
@@ -106,13 +106,13 @@ questions:
     options:
       - text: Use a 512-bit HMAC key, so the tags are too strong to forge
         explanation: The key length isn't the problem. Every insurer holds the key, so any of them can make a valid tag.
-      - text: Give each insurer its own HMAC key
+      - text: Give each insurer its own HMAC key, so no insurer can forge another's reports
         explanation: That stops insurers forging reports for each other, but each insurer can still make a valid tag under its own key, so a tag still proves nothing to a third party.
       - text: Encrypt each report with AES-GCM under the shared key, whose tag proves who sent it
         explanation: A GCM tag is a MAC under a shared key too; everyone who can decrypt can also create.
-      - text: Sign each report with the lab's private key (for example Ed25519), so insurers verify but can't forge
+      - text: Sign each report with the lab's private key, so insurers can verify but not forge
         correct: true
-        explanation: Only the lab holds the private key, and anyone can check the signature with the public key. That gives non-repudiation (Lecture 2), which a shared-key MAC never can.
+        explanation: Only the lab holds the private key (for example an Ed25519 key), and anyone can check the signature with the public key. That gives non-repudiation (Lecture 2), which a shared-key MAC never can.
 
   - question: A sensor vendor ships a "tiny RSA key for speed" with the public key (n, e) = (77, 7). An attacker sees at once that n = 7 × 11. What private exponent d does that give them?
     lecture: 12
@@ -175,7 +175,7 @@ questions:
       ```
 
       List the problems you can find, explain why each matters, and give the fix.
-    lecture: 12
+    lecture: 13
     kind: Code review
     answer: |
       **1. The key is too small.** RSA-1024 gives about 80-bit security and is retired. **Fix:** at least 2048 bits, and 3072 for new keys (128-bit security, NIST SP 800-57).
@@ -191,50 +191,50 @@ questions:
       - Encrypting the data in RSA pieces is slow and the pieces can be dropped or reordered undetected; use hybrid encryption (AES-GCM data key wrapped with RSA-OAEP)
       - Encryption doesn't authenticate the sender; sign if the partner needs to know who sent it
 
-  - question: A device maker must sign each unit's configuration at the factory. The factory machine's random generator is known to be weak just after boot, and signing starts within seconds of power-on. Which signature scheme fits best, and why?
-    lecture: 14
-    kind: Application
-    options:
-      - text: ECDSA P-256, because a random nonce makes every signature unique
-        explanation: Unique-looking signatures don't help. With a weak generator, two signatures can share a nonce, and two signatures with one nonce give away the private key.
-      - text: Ed25519, because its nonce is derived from a secret and the message, not drawn at signing time
-        correct: true
-        explanation: Ed25519 hashes a secret prefix of the key with the message to get the nonce, so a weak generator at signing time can't repeat or bias it (RFC 8032). The key itself must still be generated with good randomness, once.
-      - text: Ed25519, because its signatures are encrypted and can't be read by an attacker
-        explanation: Signatures aren't encrypted; anyone can read them and verify them with the public key.
-      - text: Either one, because the nonce only affects the size of the signature
-        explanation: The nonce is critical to ECDSA's security, not to its size. A repeated or predictable nonce reveals the key.
-
-  - question: A standard you must follow requires at least 128-bit security for key exchange. Your service uses classic Diffie–Hellman modulo a 2048-bit prime. What should you do?
-    lecture: 11
-    kind: Application
-    options:
-      - text: Move to X25519, or to a 3072-bit group if you must keep mod-p Diffie–Hellman
-        correct: true
-        explanation: A 2048-bit prime gives about 112-bit security (NIST SP 800-57 puts it level with RSA-2048); about 3072 bits are needed for 128. X25519 reaches about 128 bits with 32-byte keys, and is much faster.
-      - text: Nothing, because a 2048-bit prime is far longer than a 128-bit key
-        explanation: Different kinds of keys can't be compared by length. Discrete logs mod p have attacks far better than brute force, so 2048 bits give only about 112-bit security.
-      - text: Move to ECDH on a 3072-bit elliptic curve
-        explanation: Elliptic curves need only about 256 bits for 128-bit security; 3072 is the mod-p figure. Standard curves such as P-256 and Curve25519 are 256-bit.
-      - text: Run 2048-bit Diffie–Hellman twice and XOR the two secrets, to double the security
-        explanation: An attacker just solves two discrete logs, about twice the work. That's one extra bit, not 128 in total.
-
-  - question: "On Lecture 15's toy curve (n = 19), (r, s) = (10, 8) is a valid ECDSA signature on hash z = 11 under the public key Q = (0, 6). An attacker without the private key wants a second, different signature that also verifies for the same message. What can they send?"
-    lecture: 15
+  - question: Your service wraps secrets with `RSA/ECB/OAEPWithSHA-256AndMGF1Padding` (with an explicit SHA-256 `OAEPParameterSpec`) under a 2048-bit RSA key. A new feature passes a 245-byte secret to `doFinal`. What happens?
+    lecture: 12
     kind: Calculation
     options:
-      - text: Nothing, because any change to (r, s) fails verification
-        explanation: Changing r or s at random does fail, but one specific change always works.
-      - text: "(10, 9), since s + 1 still matches the same nonce"
-        explanation: "s = k⁻¹(z + r·d) mod n. For this r, only s and n − s verify; s + 1 isn't one of them."
-      - text: "(11, 8), changing r to a neighbouring value"
-        explanation: "r must equal the x-coordinate of u₁G + u₂Q mod n, and that point changes with r; for (11, 8) it doesn't match, so verification fails."
-      - text: "(10, 11), since n − s = 19 − 8 = 11 also verifies"
+      - text: It's encrypted into one 256-byte ciphertext
+        explanation: "245 = 256 − 11 is the limit for the old PKCS #1 v1.5 padding. OAEP's seed and hash take more room."
+      - text: "`IllegalBlockSizeException`: the limit is 190 bytes"
         correct: true
-        explanation: "Negating s negates the point u₁G + u₂Q, and −P has the same x-coordinate, so r still matches. That's ECDSA malleability: never use signature bytes as a unique ID (for replay checks or transaction IDs); Bitcoin insists on the low-s form."
+        explanation: "OAEP with SHA-256 takes up to k − 2 × 32 − 2 bytes, and k = 256 bytes for RSA-2048, so 256 − 66 = 190. 191 bytes or more throw. RSA is for small secrets such as keys, not for data of any size."
+      - text: The `Cipher` splits it into two RSA blocks and returns two 256-byte ciphertexts
+        explanation: An RSA `Cipher` handles exactly one block. Despite the `ECB` in its name, it never chains or splits input.
+      - text: It works, but only the first 190 bytes are encrypted and the rest is dropped silently
+        explanation: A correct library never drops data silently; the JDK refuses the whole input with an exception.
+
+  - question: "Compute 5^13 mod 23 with square-and-multiply, using the squares 5^1 = 5, 5^2 = 2, 5^4 = 4 and 5^8 = 16 (mod 23)."
+    lecture: 11
+    kind: Calculation
+    options:
+      - text: "21, since 13 = 8 + 4 + 1 gives 16 × 4 × 5"
+        correct: true
+        explanation: "16 × 4 = 64 ≡ 18, then 18 × 5 = 90 = 3 × 23 + 21, so 21. Check one step past the table: 5^11 = 22, 5^12 = 110 ≡ 18, 5^13 = 90 ≡ 21. Three multiplies instead of twelve; a 2048-bit exponent takes a few thousand steps instead of about 2^2048."
+      - text: "2, adding the matching squares: 16 + 4 + 5 = 25"
+        explanation: Exponents add (8 + 4 + 1 = 13), so the matching powers multiply, not add.
+      - text: "19, multiplying base and exponent: 5 × 13 = 65 ≡ 19"
+        explanation: That's 5 × 13, not 5 to the power 13. (19 happens to be 5^15 mod 23.)
+      - text: "18, multiplying the squares for 8 and 4: 16 × 4 = 64"
+        explanation: That's 5^12. Since 13 = 8 + 4 + 1, the factor 5^1 = 5 is still missing.
+
+  - question: "The toy textbook-RSA key (n, e) = (55, 3), with d = 27, encrypts an amount m with no padding, and Mallory sees c = 9. Without the key, she replaces it with c′ = 9 × 3³ mod 55 = 23. What does Bob's decryption give?"
+    lecture: 12
+    kind: Calculation
+    options:
+      - text: An error, because 23 isn't a ciphertext the key ever produced
+        explanation: Textbook RSA has no format to check. Every number below n decrypts to something, and nothing flags it.
+      - text: Random garbage, which Bob would notice and reject at once
+        explanation: "That's what OAEP gives: a changed ciphertext turns into garbage that fails the format check. Textbook RSA has no such check."
+      - text: "7, since multiplying by 3³ adds 3 to the amount, giving 4 + 3, with no error"
+        explanation: "Multiplying ciphertexts multiplies plaintexts: 3³ × m³ = (3m)³. Nothing is added."
+      - text: "12, three times the amount, with no error"
+        correct: true
+        explanation: "m = 4, since 4³ = 64 ≡ 9. Then c′ = 3³ × 4³ = (3 × 4)³ mod 55, so 23²⁷ mod 55 = 12. Textbook RSA is malleable; OAEP's random, checked format stops it."
 
   - question: Alice sends Bob a contract with hybrid encryption. A fresh AES-256-GCM data key seals the file, and the data key is wrapped with RSA-OAEP under Bob's public key. Mallory blocks it and sends Bob a different contract, sealed the same way. Bob's unwrap succeeds and the GCM tag checks out. What does that prove?
-    lecture: 12
+    lecture: 13
     kind: Application
     options:
       - text: That Alice sent it, because only she knew the data key
@@ -284,19 +284,19 @@ questions:
       - The client key pair is reused, so a later theft of it decrypts recorded sessions (no forward secrecy); make a fresh pair per connection
       - The raw X25519 output is used as one AES key for both directions; derive per-direction keys with HKDF bound to both public keys
 
-  - question: "A hand-written toy ECDH server on y² = x³ + 2x + 2 mod 17 receives four client points. Which one must it reject before multiplying by its private key?"
+  - question: "Mallory attacks a hand-written toy ECDH server that never checks received points (the private key d is between 1 and 18). A point of order 5 on another curve shows her, through the server's MAC, that d ≡ 3 (mod 5); a point of order 3 shows that d ≡ 2 (mod 3). What is d?"
     lecture: 15
     kind: Calculation
     options:
-      - text: (5, 16)
-        explanation: "16² = 256 ≡ 1 and 5³ + 2·5 + 2 = 137 ≡ 1 (mod 17), so it's on the curve. It's −G, the mirror of (5, 1)."
-      - text: (0, 11)
-        explanation: "11² = 121 ≡ 2 and 0 + 0 + 2 = 2 (mod 17): on the curve (it's 12G)."
-      - text: (4, 2)
+      - text: 3, the remainder mod 5 itself
+        explanation: "3 fits mod 5, but 3 mod 3 = 0, not 2."
+      - text: "13, since 13 = 2 × 5 + 3"
+        explanation: "13 fits mod 5, but 13 = 4 × 3 + 1, so 13 mod 3 = 1, not 2."
+      - text: 8, the only one that fits both
         correct: true
-        explanation: "2² = 4, but 4³ + 2·4 + 2 = 74 ≡ 6 (mod 17), so it isn't on the curve. The formulas never use b, so unvalidated code would compute with it on another curve, possibly of small order, leaking the key mod that order (an invalid-curve attack)."
-      - text: (10, 11)
-        explanation: "11² ≡ 2 and 10³ + 20 + 2 = 1022 ≡ 2 (mod 17): on the curve (it's 16G)."
+        explanation: "d ≡ 3 (mod 5) leaves 3, 8, 13, 18; of those only 8 = 2 × 3 + 2 leaves 2 mod 3. The Chinese remainder theorem gives d ≡ 8 (mod 15), and 23 is already too big. The fix is to validate every received point (y² ≡ x³ + ax + b, not O, in the right subgroup) before using it."
+      - text: Any of 3, 8, 13 or 18, because the point of order 3 tells her nothing new
+        explanation: Each small-order point gives d modulo that order, and the remainders combine; that's what makes the attack work against a server that skips validation.
 
   - question: |
       A wallet signs with ECDSA on Lecture 15's toy curve (G = (5, 1), n = 19), and its nonce generator is broken. A scanner of public signatures finds these two:
@@ -334,7 +334,7 @@ questions:
     questions:
       - question: |
           (a) Design how the app and the hub set up keys for each connection: the key exchange, how the app knows it's talking to the right hub, what gets derived from the shared secret, and what an attacker who later steals the hub's identity key can and can't do.
-        lecture: 11
+        lecture: 14
         kind: Integrative
         answer: |
           - **Key exchange:** a fresh **ephemeral X25519** key pair on each side for every connection (`KeyPairGenerator.getInstance("X25519")`, `KeyAgreement`), deleted afterwards.
@@ -349,7 +349,7 @@ questions:
 
       - question: |
           (b) Design the nightly backup encryption so that your cloud stores it but can't read it, and the owner can restore it onto a new hub. Which keys exist and who holds each one, what is stored, and why not simply encrypt the backup with RSA?
-        lecture: 12
+        lecture: 13
         kind: Integrative
         answer: |
           - **Keys:** at setup, the **owner's app** generates a **recovery key pair** (RSA-3072, or X25519 for an ECDH-based wrap) and keeps the private key on the phone, plus an offline copy the owner can print or save. Only the **public** key goes to the hub. Your cloud holds no key at all.

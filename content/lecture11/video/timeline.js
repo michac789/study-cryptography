@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[11] = {
  "lecture": 11,
  "title": "Key Exchange",
- "duration": 497.625,
+ "duration": 492.776,
  "chapters": [
   {
    "id": "intro",
@@ -18,47 +18,47 @@
    "color": "#f08a4b",
    "style": "fault",
    "start": 51.331,
-   "end": 168.739
+   "end": 167.257
   },
   {
    "id": "dh",
    "title": "Diffie\u2013Hellman",
    "color": "#f0b349",
    "style": "time",
-   "start": 169.639,
-   "end": 270.547
+   "start": 168.157,
+   "end": 269.065
   },
   {
    "id": "mitm",
    "title": "Man in the middle",
    "color": "#ee86b4",
    "style": "flink",
-   "start": 271.447,
-   "end": 333.445
+   "start": 269.965,
+   "end": 328.445
   },
   {
    "id": "ec",
    "title": "Elliptic curves and X25519",
    "color": "#a99bf5",
    "style": "fault",
-   "start": 334.345,
-   "end": 426.013
+   "start": 329.345,
+   "end": 421.001
   },
   {
    "id": "fs",
    "title": "Forward secrecy",
    "color": "#7aa7f5",
    "style": "time",
-   "start": 426.913,
-   "end": 456.227
+   "start": 421.901,
+   "end": 451.378
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 457.127,
-   "end": 497.625
+   "start": 452.278,
+   "end": 492.776
   }
  ],
  "scenes": [
@@ -148,7 +148,7 @@
    "chapter": "mod",
    "title": "Square-and-multiply",
    "start": 87.862,
-   "end": 136.278,
+   "end": 134.796,
    "beats": [
     {
      "text": "Key exchange needs powers like 5^6 mod 23. With 2048-bit exponents, multiplying by 5 again and again would never finish.",
@@ -169,10 +169,10 @@
      "dur": 14.425
     },
     {
-     "text": "That's square-and-multiply: a 2048-bit exponent takes a few thousand steps, not 2^2048. Forward is fast.",
-     "tts": "That's square and multiply: a 2048 bit exponent takes a few thousand steps, not two to the 2048. Forward is fast.",
+     "text": "That's square-and-multiply: a 2048-bit exponent takes a few thousand steps, not 2^2048.",
+     "tts": "That's square and multiply: a 2048 bit exponent takes a few thousand steps, not two to the 2048.",
      "start": 125.609,
-     "dur": 9.57
+     "dur": 8.087
     }
    ]
   },
@@ -180,25 +180,25 @@
    "id": "generator",
    "chapter": "mod",
    "title": "Generators",
-   "start": 136.278,
-   "end": 168.739,
+   "start": 134.796,
+   "end": 167.257,
    "beats": [
     {
      "text": "Now the powers of 5 mod 23: 5, 2, 10, 4, 20, 8, and on. They visit all 22 values, scrambled, then repeat. So 5 is a generator.",
      "tts": "Now the powers of 5, mod 23: 5, 2, 10, 4, 20, 8, and on. They visit all 22 values, scrambled, then repeat. So 5 is a generator.",
-     "start": 137.278,
+     "start": 135.796,
      "dur": 13.161
     },
     {
      "text": "Not every number is: the powers of 2 visit only 11 values. And p is prime on purpose; mod 15, no number visits them all.",
      "tts": "Not every number is: the powers of 2 visit only 11 values. And p is prime on purpose; mod 15, no number visits them all.",
-     "start": 151.039,
+     "start": 149.557,
      "dur": 8.633
     },
     {
      "text": "Forward, from x to 5^x, is fast. Going back, from 8 to the power that made it, is the discrete logarithm.",
      "tts": "Forward, from x to 5 to the x, is fast. Going back, from 8 to the power that made it, is the discrete logarithm.",
-     "start": 160.272,
+     "start": 158.79,
      "dur": 7.367
     }
    ]
@@ -207,31 +207,31 @@
    "id": "paint",
    "chapter": "dh",
    "title": "Mixing paint",
-   "start": 169.639,
-   "end": 198.216,
+   "start": 168.157,
+   "end": 196.733,
    "beats": [
     {
      "text": "In 1976, Diffie and Hellman showed how. The classic picture uses paint.",
      "tts": "In nineteen seventy-six, Diffie and Hellman showed how. The classic picture uses paint.",
-     "start": 170.639,
+     "start": 169.157,
      "dur": 5.486
     },
     {
      "text": "Alice and Bob agree on a common colour in public. Each mixes in a secret colour of their own, and sends the mixture.",
      "tts": "Alice and Bob agree on a common colour in public. Each mixes in a secret colour of their own, and sends the mixture.",
-     "start": 176.725,
+     "start": 175.243,
      "dur": 6.891
     },
     {
      "text": "Each then adds their own secret to the other's mixture. Both end up with the same final colour.",
      "tts": "Each then adds their own secret to the other's mixture. Both end up with the same final colour.",
-     "start": 184.216,
+     "start": 182.734,
      "dur": 5.369
     },
     {
      "text": "Eve saw the common colour and both mixtures. But un-mixing paint is hard, so she can't make the final colour.",
      "tts": "Eve saw the common colour and both mixtures. But un-mixing paint is hard, so she can't make the final colour.",
-     "start": 190.185,
+     "start": 188.702,
      "dur": 6.531
     }
    ]
@@ -240,37 +240,37 @@
    "id": "numbers",
    "chapter": "dh",
    "title": "With numbers",
-   "start": 198.216,
-   "end": 241.152,
+   "start": 196.733,
+   "end": 239.669,
    "beats": [
     {
      "text": "Now with numbers. The public values are a prime, p = 23, and a generator, g = 5.",
      "tts": "Now with numbers. The public values are a prime, p equals 23, and a generator, g equals 5.",
-     "start": 199.216,
+     "start": 197.733,
      "dur": 7.368
     },
     {
      "text": "Alice picks the secret a = 6, and sends A = 5^6 mod 23, which is 8.",
      "tts": "Alice picks the secret, a equals 6, and sends big A, 5 to the 6, mod 23, which is 8.",
-     "start": 207.183,
+     "start": 205.701,
      "dur": 6.922
     },
     {
      "text": "Bob picks b = 15, and sends B = 5^15 mod 23, which is 19.",
      "tts": "Bob picks b equals 15, and sends big B, 5 to the 15, mod 23, which is 19.",
-     "start": 214.705,
+     "start": 213.223,
      "dur": 7.832
     },
     {
      "text": "Alice computes 19^6 mod 23. Bob computes 8^15 mod 23. Both get 2: the shared secret.",
      "tts": "Alice computes 19 to the 6, mod 23. Bob computes 8 to the 15, mod 23. Both get 2: the shared secret.",
-     "start": 223.137,
+     "start": 221.654,
      "dur": 9.317
     },
     {
      "text": "It works because both equal 5 to the 6 \u00d7 15, mod 23. The 2 was never sent.",
      "tts": "It works because both equal 5 to the 6 times 15, mod 23. The 2 was never sent.",
-     "start": 233.054,
+     "start": 231.572,
      "dur": 6.598
     }
    ]
@@ -279,25 +279,25 @@
    "id": "dlog",
    "chapter": "dh",
    "title": "Eve's problem",
-   "start": 241.152,
-   "end": 270.547,
+   "start": 239.669,
+   "end": 269.065,
    "beats": [
     {
      "text": "Eve sees 23, 5, 8 and 19. To get the secret, she needs the discrete log of 8: which power of 5 gives 8?",
      "tts": "Eve sees 23, 5, 8 and 19. To get the secret, she needs the discrete log of 8: which power of 5 gives 8?",
-     "start": 242.152,
+     "start": 240.669,
      "dur": 8.377
     },
     {
      "text": "Mod 23 she just tries powers, and finds a = 6 on the sixth try.",
      "tts": "Mod 23 she just tries powers, and finds a equals 6 on the sixth try.",
-     "start": 251.129,
+     "start": 249.646,
      "dur": 5.175
     },
     {
      "text": "Real groups use standard primes of 2048 or 3072 bits, such as RFC 7919's. No known method finds the exponent in practical time.",
      "tts": "Real groups use standard primes of 2048 or 3072 bits, such as R F C 7919's. No known method finds the exponent in practical time.",
-     "start": 256.903,
+     "start": 255.421,
      "dur": 12.544
     }
    ]
@@ -306,31 +306,31 @@
    "id": "mitm",
    "chapter": "mitm",
    "title": "Man in the middle",
-   "start": 271.447,
-   "end": 302.489,
+   "start": 269.965,
+   "end": 301.007,
    "beats": [
     {
      "text": "But Diffie\u2013Hellman has a blind spot: it doesn't tell you who is on the other end.",
      "tts": "But Diffie Hellman has a blind spot: it doesn't tell you who is on the other end.",
-     "start": 272.447,
+     "start": 270.965,
      "dur": 4.436
     },
     {
      "text": "Mallory sits in the middle, picks her own secret, 3, and swaps her public value, 10, into both directions.",
      "tts": "Mallory sits in the middle, picks her own secret, 3, and swaps her public value, 10, into both directions.",
-     "start": 277.483,
+     "start": 276.001,
      "dur": 7.66
     },
     {
      "text": "Now Alice shares the key 6 with Mallory, and Bob shares the key 5 with Mallory. Neither shares a key with the other.",
      "tts": "Now Alice shares the key 6 with Mallory, and Bob shares the key 5 with Mallory. Neither shares a key with the other.",
-     "start": 285.744,
+     "start": 284.261,
      "dur": 7.019
     },
     {
      "text": "Mallory decrypts, reads, re-encrypts and forwards every message. A passive eavesdropper is beaten; an active attacker is not.",
      "tts": "Mallory decrypts, reads, re-encrypts and forwards every message. A passive eavesdropper is beaten; an active attacker is not.",
-     "start": 293.362,
+     "start": 291.88,
      "dur": 8.027
     }
    ]
@@ -339,32 +339,32 @@
    "id": "auth",
    "chapter": "mitm",
    "title": "Authenticate the exchange",
-   "start": 302.489,
-   "end": 333.445,
+   "start": 301.007,
+   "end": 328.445,
    "beats": [
     {
      "text": "So the exchange must be authenticated. A public value alone proves nothing: anyone can send one.",
      "tts": "So the exchange must be authenticated. A public value alone proves nothing: anyone can send one.",
-     "start": 303.489,
+     "start": 302.007,
      "dur": 6.695
     },
     {
      "text": "The server must prove it holds the private key for a public key the client already trusts.",
      "tts": "The server must prove it holds the private key for a public key the client already trusts.",
-     "start": 310.784,
+     "start": 309.302,
      "dur": 5.33
     },
     {
      "text": "SSH remembers a server's key on first connect, and warns loudly if it changes.",
      "tts": "S S H remembers a server's key on first connect, and warns loudly if it changes.",
-     "start": 316.714,
+     "start": 315.231,
      "dur": 5.37
     },
     {
-     "text": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie\u2013Hellman only stops eavesdroppers.",
-     "tts": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie Hellman only stops eavesdroppers.",
-     "start": 322.684,
-     "dur": 9.661
+     "text": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key.",
+     "tts": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key.",
+     "start": 321.202,
+     "dur": 6.143
     }
    ]
   },
@@ -372,31 +372,31 @@
    "id": "curves",
    "chapter": "ec",
    "title": "Elliptic curves",
-   "start": 334.345,
-   "end": 372.167,
+   "start": 329.345,
+   "end": 367.167,
    "beats": [
     {
      "text": "Elliptic curves play the same game with points on a curve; for today, a black box. From a point P, computing n times P is fast. Getting n back is hard.",
      "tts": "Elliptic curves play the same game with points on a curve; for today, a black box. From a point P, computing n times P is fast. Getting n back is hard.",
-     "start": 335.345,
+     "start": 330.345,
      "dur": 10.29
     },
     {
      "text": "Mod-p Diffie\u2013Hellman needs about 3072 bits for 128-bit security; a good curve needs only 256.",
      "tts": "Mod p Diffie Hellman needs about 3072 bits for one twenty-eight bit security; a good curve needs only 256.",
-     "start": 346.235,
+     "start": 341.235,
      "dur": 8.609
     },
     {
      "text": "Ordinary numbers split into small prime factors, and the best mod-p attacks exploit that structure.",
      "tts": "Ordinary numbers split into small prime factors, and the best mod-p attacks exploit that structure.",
-     "start": 355.444,
+     "start": 350.444,
      "dur": 6.299
     },
     {
      "text": "A good curve has no shortcut: the best attack is a generic search of about the square root of the group size, like Lecture 3's birthday bound.",
      "tts": "A good curve has no shortcut: the best attack is a generic search of about the square root of the group size, like Lecture 3's birthday bound.",
-     "start": 362.344,
+     "start": 357.343,
      "dur": 8.723
     }
    ]
@@ -405,26 +405,26 @@
    "id": "x25519",
    "chapter": "ec",
    "title": "X25519",
-   "start": 372.167,
-   "end": 399.699,
+   "start": 367.167,
+   "end": 394.687,
    "beats": [
     {
      "text": "Today's default is X25519: Diffie\u2013Hellman on Curve25519, from RFC 7748, with 32-byte keys.",
      "tts": "Today's default is X twenty-five five nineteen: Diffie Hellman on Curve twenty-five five nineteen, from R F C 7748, with 32-byte keys.",
-     "start": 373.167,
+     "start": 368.167,
      "dur": 11.032
     },
     {
      "text": "It's hard to get wrong: constant-time code comes naturally, and any 32-byte string is safe to process.",
      "tts": "It's hard to get wrong: constant-time code comes naturally, and any 32-byte string is safe to process.",
-     "start": 384.799,
+     "start": 379.798,
      "dur": 6.843
     },
     {
-     "text": "A few low-order inputs make the secret all zeros; Java rejects those with an InvalidKeyException.",
-     "tts": "A few low-order inputs make the secret all zeros; Java rejects those with an Invalid Key Exception.",
-     "start": 392.241,
-     "dur": 6.358
+     "text": "A few special public keys give an all-zero secret; Java rejects those with an InvalidKeyException.",
+     "tts": "A few special public keys give an all-zero secret; Java rejects those with an Invalid Key Exception.",
+     "start": 387.241,
+     "dur": 6.346
     }
    ]
   },
@@ -432,25 +432,25 @@
    "id": "java",
    "chapter": "ec",
    "title": "X25519 in Java",
-   "start": 399.699,
-   "end": 426.013,
+   "start": 394.687,
+   "end": 421.001,
    "beats": [
     {
      "text": "In Java 21, KeyPairGenerator makes an X25519 key pair. Each side sends only its public key.",
      "tts": "In Java 21, Key Pair Generator makes an X twenty-five five nineteen key pair. Each side sends only its public key.",
-     "start": 400.699,
+     "start": 395.687,
      "dur": 8.134
     },
     {
      "text": "KeyAgreement takes your private key and their public key, and generateSecret returns 32 shared bytes.",
      "tts": "Key Agreement takes your private key and their public key, and generate Secret returns 32 shared bytes.",
-     "start": 409.433,
+     "start": 404.421,
      "dur": 6.558
     },
     {
      "text": "Don't use those bytes directly as an AES key. Run them through HKDF, from Lecture 10, with a label for each key.",
      "tts": "Don't use those bytes directly as an A E S key. Run them through H K D F, from Lecture 10, with a label for each key.",
-     "start": 416.591,
+     "start": 411.579,
      "dur": 8.322
     }
    ]
@@ -459,26 +459,26 @@
    "id": "forward",
    "chapter": "fs",
    "title": "Forward secrecy",
-   "start": 426.913,
-   "end": 456.227,
+   "start": 421.901,
+   "end": 451.378,
    "beats": [
     {
      "text": "One more choice: how long a key pair lives. An attacker records traffic today; years later a static key leaks, and every recorded session opens.",
      "tts": "One more choice: how long a key pair lives. An attacker records traffic today; years later a static key leaks, and every recorded session opens.",
-     "start": 427.913,
+     "start": 422.901,
      "dur": 9.515
     },
     {
      "text": "With ephemeral keys, each session uses a fresh key pair, deleted afterwards. A later leak reveals nothing. That's forward secrecy.",
      "tts": "With ephemeral keys, each session uses a fresh key pair, deleted afterwards. A later leak reveals nothing. That's forward secrecy.",
-     "start": 438.028,
+     "start": 433.017,
      "dur": 8.9
     },
     {
-     "text": "The long-term key only authenticates. TLS 1.3's certificate handshakes always use ephemeral Diffie\u2013Hellman.",
-     "tts": "The long-term key only authenticates. T L S one point three's certificate handshakes always use ephemeral Diffie Hellman.",
-     "start": 447.528,
-     "dur": 7.6
+     "text": "The long-term key only authenticates. TLS 1.3 always uses ephemeral Diffie\u2013Hellman for its key exchange.",
+     "tts": "The long-term key only authenticates. T L S one point three always uses ephemeral Diffie Hellman for its key exchange.",
+     "start": 442.516,
+     "dur": 7.762
     }
    ]
   },
@@ -486,19 +486,19 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 457.127,
-   "end": 474.783,
+   "start": 452.278,
+   "end": 469.934,
    "beats": [
     {
      "text": "You'll meet key exchange in every TLS handshake, as X25519 key shares, in SSH, and in WireGuard VPNs.",
      "tts": "You'll meet key exchange in every T L S handshake, as X twenty-five five nineteen key shares, in S S H, and in Wire Guard V P Ns.",
-     "start": 458.127,
+     "start": 453.278,
      "dur": 9.9
     },
     {
      "text": "And in end-to-end encrypted messengers, which keep running fresh exchanges as you chat.",
      "tts": "And in end-to-end encrypted messengers, which keep running fresh exchanges as you chat.",
-     "start": 468.628,
+     "start": 463.779,
      "dur": 5.056
     }
    ]
@@ -507,19 +507,19 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 474.783,
-   "end": 497.625,
+   "start": 469.934,
+   "end": 492.776,
    "beats": [
     {
      "text": "Square-and-multiply makes powers fast; the discrete log keeps them one-way. Diffie\u2013Hellman agrees a key in public.",
      "tts": "Square and multiply makes powers fast; the discrete log keeps them one-way. Diffie Hellman agrees a key in public.",
-     "start": 475.783,
+     "start": 470.934,
      "dur": 7.378
     },
     {
      "text": "Authenticate it, use X25519, derive keys with HKDF, and keep keys ephemeral.",
      "tts": "Authenticate it, use X twenty-five five nineteen, derive keys with H K D F, and keep keys ephemeral.",
-     "start": 483.762,
+     "start": 478.913,
      "dur": 7.263
     }
    ]

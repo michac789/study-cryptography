@@ -100,8 +100,8 @@
           "text": "Store the wrapped key next to the ciphertext, and forget the plaintext key."
         },
         {
-          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 12, with a KMS key in place of RSA.",
-          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 12, with a K M S key in place of R S A."
+          "text": "To read, the KMS unwraps it. It's hybrid encryption from Lecture 13, with a KMS key in place of RSA.",
+          "tts": "To read, the K M S unwraps it. It's hybrid encryption from Lecture 13, with a K M S key in place of R S A."
         }
       ]
     },

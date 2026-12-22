@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[21] = {
  "lecture": 21,
  "title": "File, Disk & Email Encryption",
- "duration": 354.79,
+ "duration": 355.15,
  "chapters": [
   {
    "id": "intro",
@@ -18,39 +18,39 @@
    "color": "#f08a4b",
    "style": "spark",
    "start": 27.851,
-   "end": 112.418
+   "end": 112.638
   },
   {
    "id": "email",
    "title": "Email",
    "color": "#f0b349",
    "style": "time",
-   "start": 113.318,
-   "end": 194.376
+   "start": 113.538,
+   "end": 194.735
   },
   {
    "id": "disk",
    "title": "Disks & storage",
    "color": "#ee86b4",
    "style": "fault",
-   "start": 195.276,
-   "end": 285.548
+   "start": 195.635,
+   "end": 285.908
   },
   {
    "id": "java",
    "title": "Chunked AEAD in Java",
    "color": "#a99bf5",
    "style": "flink",
-   "start": 286.448,
-   "end": 310.83
+   "start": 286.808,
+   "end": 311.19
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 311.73,
-   "end": 354.79
+   "start": 312.09,
+   "end": 355.15
   }
  ],
  "scenes": [
@@ -101,30 +101,30 @@
    "chapter": "files",
    "title": "age",
    "start": 27.851,
-   "end": 60.431,
+   "end": 60.652,
    "beats": [
     {
-     "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 12: a fresh random file key for every file.",
-     "tts": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 12: a fresh random file key for every file.",
+     "text": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 13: a fresh random file key for every file.",
+     "tts": "A good modern file tool is age. It uses hybrid encryption, as in Lecture 13: a fresh random file key for every file.",
      "start": 28.851,
-     "dur": 8.363
+     "dur": 8.549
     },
     {
      "text": "For each recipient, the header wraps the file key with an X25519 exchange, using the recipient's public key.",
      "tts": "For each recipient, the header wraps the file key with an X twenty-five five nineteen exchange, using the recipient's public key.",
-     "start": 37.814,
+     "start": 38.0,
      "dur": 8.004
     },
     {
      "text": "Or, for a passphrase, with a key from scrypt, the slow password KDF from Lecture 10.",
      "tts": "Or, for a passphrase, with a key from S crypt, the slow password K D F from Lecture 10.",
-     "start": 46.418,
-     "dur": 6.311
+     "start": 46.604,
+     "dur": 6.346
     },
     {
      "text": "The body is then sealed with ChaCha20-Poly1305, in chunks of 64 kibibytes.",
      "tts": "The body is then sealed with Cha Cha twenty Poly thirteen oh five, in chunks of 64 kibibytes.",
-     "start": 53.329,
+     "start": 53.55,
      "dur": 6.002
     }
    ]
@@ -133,25 +133,25 @@
    "id": "chunks",
    "chapter": "files",
    "title": "Why chunks, and the danger",
-   "start": 60.431,
-   "end": 86.965,
+   "start": 60.652,
+   "end": 87.185,
    "beats": [
     {
      "text": "Why chunks? One AEAD call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out.",
      "tts": "Why chunks? One A E A D call over ten gigabytes needs it all in memory, and nothing can be trusted until the single tag at the end checks out.",
-     "start": 61.431,
+     "start": 61.652,
      "dur": 8.964
     },
     {
      "text": "So seal each chunk on its own. But independent chunks can be swapped around, and each one still decrypts.",
      "tts": "So seal each chunk on its own. But independent chunks can be swapped around, and each one still decrypts.",
-     "start": 70.996,
+     "start": 71.216,
      "dur": 6.589
     },
     {
      "text": "Worse, an attacker can cut the last chunk off. Every remaining chunk is valid, and the short file looks complete.",
      "tts": "Worse, an attacker can cut the last chunk off. Every remaining chunk is valid, and the short file looks complete.",
-     "start": 78.585,
+     "start": 78.805,
      "dur": 6.88
     }
    ]
@@ -160,25 +160,25 @@
    "id": "stream",
    "chapter": "files",
    "title": "Index and final flag",
-   "start": 86.965,
-   "end": 112.418,
+   "start": 87.185,
+   "end": 112.638,
    "beats": [
     {
      "text": "The fix: bind each chunk to its position. The chunk index goes into the authenticated data, or into the nonce, as age does.",
      "tts": "The fix: bind each chunk to its position. The chunk index goes into the authenticated data, or into the nonce, as age does.",
-     "start": 87.965,
+     "start": 88.185,
      "dur": 8.115
     },
     {
      "text": "And the last chunk carries a final flag. Now swap two chunks, and their tags fail.",
      "tts": "And the last chunk carries a final flag. Now swap two chunks, and their tags fail.",
-     "start": 96.68,
+     "start": 96.901,
      "dur": 5.417
     },
     {
      "text": "Drop the last chunk, and the new last one was sealed as not final. Its tag fails too, and truncation is caught.",
      "tts": "Drop the last chunk, and the new last one was sealed as not final. Its tag fails too, and truncation is caught.",
-     "start": 103.097,
+     "start": 103.318,
      "dur": 7.621
     }
    ]
@@ -187,31 +187,31 @@
    "id": "pgp",
    "chapter": "email",
    "title": "PGP",
-   "start": 113.318,
-   "end": 147.431,
+   "start": 113.538,
+   "end": 147.651,
    "beats": [
     {
      "text": "For email, the classic tool is PGP, with GnuPG as its common implementation.",
      "tts": "For email, the classic tool is P G P, with G N U P G as its common implementation.",
-     "start": 114.318,
+     "start": 114.538,
      "dur": 6.158
     },
     {
      "text": "It's hybrid too: a random session key encrypts the message once, and that key is encrypted to each recipient's public key.",
      "tts": "It's hybrid too: a random session key encrypts the message once, and that key is encrypted to each recipient's public key.",
-     "start": 121.076,
+     "start": 121.296,
      "dur": 7.656
     },
     {
      "text": "Instead of certificate authorities, PGP has a web of trust: users sign each other's keys after checking fingerprints.",
      "tts": "Instead of certificate authorities, P G P has a web of trust: users sign each other's keys after checking fingerprints.",
-     "start": 129.332,
+     "start": 129.552,
      "dur": 7.859
     },
     {
      "text": "It's famously hard to use. Users manage keys by hand, there's no forward secrecy, and subject lines usually aren't encrypted.",
      "tts": "It's famously hard to use. Users manage keys by hand, there's no forward secrecy, and subject lines usually aren't encrypted.",
-     "start": 137.79,
+     "start": 138.011,
      "dur": 8.54
     }
    ]
@@ -220,20 +220,20 @@
    "id": "smime",
    "chapter": "email",
    "title": "Signing and S/MIME",
-   "start": 147.431,
-   "end": 167.43,
+   "start": 147.651,
+   "end": 167.79,
    "beats": [
     {
      "text": "Where PGP signatures are still everywhere is software: Linux package repositories and signed Git tags and commits.",
      "tts": "Where P G P signatures are still everywhere is software: Linux package repositories and signed Git tags and commits.",
-     "start": 148.431,
+     "start": 148.651,
      "dur": 7.948
     },
     {
      "text": "S/MIME does the same job as PGP, but with X.509 certificates from a CA, the same trust model as TLS in Lecture 16.",
      "tts": "S MIME does the same job as P G P, but with X 509 certificates from a C A, the same trust model as T L S in Lecture 16.",
-     "start": 156.979,
-     "dur": 9.351
+     "start": 157.199,
+     "dur": 9.49
     }
    ]
   },
@@ -241,25 +241,25 @@
    "id": "transit",
    "chapter": "email",
    "title": "In transit vs end to end",
-   "start": 167.43,
-   "end": 194.376,
+   "start": 167.79,
+   "end": 194.735,
    "beats": [
     {
      "text": "Most email is protected only in transit. Mail servers upgrade each hop with STARTTLS.",
      "tts": "Most email is protected only in transit. Mail servers upgrade each hop with start T L S.",
-     "start": 168.43,
+     "start": 168.79,
      "dur": 6.191
     },
     {
      "text": "But it's opportunistic: an attacker who deletes the STARTTLS offer gets plaintext. Policies like MTA-STS make TLS required.",
      "tts": "But it's opportunistic: an attacker who deletes the start T L S offer gets plaintext. Policies like M T A S T S make T L S required.",
-     "start": 175.221,
+     "start": 175.581,
      "dur": 9.602
     },
     {
      "text": "And every server on the way still sees the message. Only end-to-end encryption, PGP or S/MIME, hides it from the servers.",
      "tts": "And every server on the way still sees the message. Only end-to-end encryption, P G P or S MIME, hides it from the servers.",
-     "start": 185.422,
+     "start": 185.782,
      "dur": 7.853
     }
    ]
@@ -268,31 +268,31 @@
    "id": "xts",
    "chapter": "disk",
    "title": "XTS",
-   "start": 195.276,
-   "end": 229.699,
+   "start": 195.635,
+   "end": 230.059,
    "beats": [
     {
      "text": "A disk reads and writes fixed sectors, say 4096 bytes. An encrypted sector must be exactly 4096 bytes too.",
      "tts": "A disk reads and writes fixed sectors, say 4096 bytes. An encrypted sector must be exactly 4096 bytes too.",
-     "start": 196.276,
+     "start": 196.635,
      "dur": 9.41
     },
     {
      "text": "There's no room for a nonce, and no room for a tag. So disks use XTS, a tweakable mode.",
      "tts": "There's no room for a nonce, and no room for a tag. So disks use X T S, a tweakable mode.",
-     "start": 206.286,
+     "start": 206.646,
      "dur": 6.624
     },
     {
      "text": "The tweak is the sector number. The same data in two different sectors encrypts differently.",
      "tts": "The tweak is the sector number. The same data in two different sectors encrypts differently.",
-     "start": 213.51,
+     "start": 213.87,
      "dur": 5.486
     },
     {
      "text": "The price: no integrity. A changed block decrypts to garbage with no error, and the same data in the same sector always looks the same.",
      "tts": "The price: no integrity. A changed block decrypts to garbage with no error, and the same data in the same sector always looks the same.",
-     "start": 219.597,
+     "start": 219.956,
      "dur": 8.602
     }
    ]
@@ -301,31 +301,31 @@
    "id": "unlock",
    "chapter": "disk",
    "title": "Unlocking and the evil maid",
-   "start": 229.699,
-   "end": 264.532,
+   "start": 230.059,
+   "end": 264.892,
    "beats": [
     {
      "text": "The disk key is random. A password, through a slow KDF, or a key held in hardware, like a TPM, unlocks it.",
      "tts": "The disk key is random. A password, through a slow K D F, or a key held in hardware, like a T P M, unlocks it.",
-     "start": 230.699,
+     "start": 231.059,
      "dur": 8.257
     },
     {
      "text": "The hardware can release the key only to an unmodified boot, and limit password guesses.",
      "tts": "The hardware can release the key only to an unmodified boot, and limit password guesses.",
-     "start": 239.556,
+     "start": 239.915,
      "dur": 5.495
     },
     {
      "text": "Why that matters: the evil maid. Someone with an hour alone with your laptop alters the unencrypted boot code to record your password.",
      "tts": "Why that matters: the evil maid. Someone with an hour alone with your laptop alters the unencrypted boot code to record your password.",
-     "start": 245.651,
+     "start": 246.01,
      "dur": 8.364
     },
     {
      "text": "Verified boot and hardware-held keys defend against it. And remember: a running, unlocked laptop shows plaintext to any malware.",
      "tts": "Verified boot and hardware-held keys defend against it. And remember: a running, unlocked laptop shows plaintext to any malware.",
-     "start": 254.915,
+     "start": 255.275,
      "dur": 8.517
     }
    ]
@@ -334,25 +334,25 @@
    "id": "cloud",
    "chapter": "disk",
    "title": "Encryption at rest",
-   "start": 264.532,
-   "end": 285.548,
+   "start": 264.892,
+   "end": 285.908,
    "beats": [
     {
      "text": "Cloud storage offers encryption at rest: the provider encrypts its disks with keys it manages.",
      "tts": "Cloud storage offers encryption at rest: the provider encrypts its disks with keys it manages.",
-     "start": 265.532,
+     "start": 265.892,
      "dur": 5.669
     },
     {
      "text": "That protects against stolen or discarded drives.",
      "tts": "That protects against stolen or discarded drives.",
-     "start": 271.801,
+     "start": 272.161,
      "dur": 2.951
     },
     {
      "text": "But the service decrypts for every authorised request. A leaked access key gets plaintext. For more, encrypt on the client before you upload.",
      "tts": "But the service decrypts for every authorised request. A leaked access key gets plaintext. For more, encrypt on the client before you upload.",
-     "start": 275.352,
+     "start": 275.712,
      "dur": 9.097
     }
    ]
@@ -361,25 +361,25 @@
    "id": "java",
    "chapter": "java",
    "title": "Chunked AES-GCM in Java",
-   "start": 286.448,
-   "end": 310.83,
+   "start": 286.808,
+   "end": 311.19,
    "beats": [
     {
      "text": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own AES-GCM call.",
      "tts": "In Java, loop over the chunks. Each one gets a fresh 12-byte nonce and its own A E S G C M call.",
-     "start": 287.448,
+     "start": 287.808,
      "dur": 7.274
     },
     {
      "text": "The AAD is the file ID, the chunk index, and a final flag that's set only on the last chunk.",
      "tts": "The A A D is the file I D, the chunk index, and a final flag that's set only on the last chunk.",
-     "start": 295.322,
+     "start": 295.682,
      "dur": 6.359
     },
     {
      "text": "The reader rebuilds the same AAD. Drop the last chunk, and decrypt throws AEADBadTagException.",
      "tts": "The reader rebuilds the same A A D. Drop the last chunk, and decrypt throws an A E A D Bad Tag Exception.",
-     "start": 302.281,
+     "start": 302.641,
      "dur": 6.949
     }
    ]
@@ -388,25 +388,25 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 311.73,
-   "end": 331.801,
+   "start": 312.09,
+   "end": 332.161,
    "beats": [
     {
      "text": "You'll meet this when encrypting backups and exports, ideally to a recipient key kept offline.",
      "tts": "You'll meet this when encrypting backups and exports, ideally to a recipient key kept offline.",
-     "start": 312.73,
+     "start": 313.09,
      "dur": 5.79
     },
     {
      "text": "In laptop encryption policy: full-disk encryption, hardware keys, and locked screens.",
      "tts": "In laptop encryption policy: full-disk encryption, hardware keys, and locked screens.",
-     "start": 319.12,
+     "start": 319.48,
      "dur": 6.284
     },
     {
      "text": "And in signed releases, when you check a package or a Git tag before trusting it.",
      "tts": "And in signed releases, when you check a package or a Git tag before trusting it.",
-     "start": 326.004,
+     "start": 326.364,
      "dur": 4.697
     }
    ]
@@ -415,19 +415,19 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 331.801,
-   "end": 354.79,
+   "start": 332.161,
+   "end": 355.15,
    "beats": [
     {
      "text": "Chunk big files, and bind the index and a final flag. Email TLS is hop by hop; PGP and S/MIME are end to end.",
      "tts": "Chunk big files, and bind the index and a final flag. Email T L S is hop by hop; P G P and S MIME are end to end.",
-     "start": 332.801,
+     "start": 333.161,
      "dur": 8.34
     },
     {
      "text": "XTS fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
      "tts": "X T S fits disk sectors but has no integrity. And encryption at rest only covers lost disks.",
-     "start": 341.741,
+     "start": 342.101,
      "dur": 6.449
     }
    ]

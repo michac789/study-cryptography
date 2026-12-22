@@ -103,7 +103,7 @@
 
 # In Practice
 ## In Practice
-- **Choosing a curve:** Ed25519 for signatures and X25519 for key exchange in new designs; P-256 when a standard, partner or compliance rule requires it; secp256k1 only for blockchain work
-- **Key formats:** a P-256 point is 65 bytes uncompressed (`04 ‖ x ‖ y`) or 33 compressed (`02`/`03` ‖ x), and 91 bytes as Java's `getEncoded()`; X25519 and Ed25519 raw keys are 32 bytes (44 with Java's X.509 header)
+- **Choosing a curve:** as in Lecture 14; secp256k1 only for blockchain work, and never a curve of your own
+- **Key formats:** a P-256 point is 65 bytes uncompressed (`04 ‖ x ‖ y`) or 33 compressed (`02`/`03` ‖ x), where y is recomputed from x; decompress, then validate the point before use
 - **Wallet and signing bugs:** a repeated r across signatures, a nonce from `Random` or a counter, or a biased nonce gives away the key
 - **Code review:** flag hand-written elliptic-curve maths (secret-dependent branches, `BigInteger` timing), points decoded from untrusted bytes without an on-curve check, and "is the signature unique?" assumptions that ignore malleability

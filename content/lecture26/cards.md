@@ -27,7 +27,7 @@
 ## Envelope Encryption: DEK and KEK
 - Generate a fresh **data encryption key (DEK)** locally for each object, and seal the data with **AES-GCM** (Lecture 9), with the record's ID as AAD
 - Send only the 32-byte DEK to the KMS, which **wraps** it under a **key-encryption key (KEK)** that never leaves; store the **wrapped DEK** next to the ciphertext and drop the plaintext DEK
-- To read: the KMS unwraps the DEK, then you decrypt locally; it's the **hybrid encryption** pattern from Lecture 12, with a symmetric KMS key in the RSA key's place
+- To read: the KMS unwraps the DEK, then you decrypt locally; it's the **hybrid encryption** pattern from Lecture 13, with a symmetric KMS key in the RSA key's place
 - Java: hide the KMS behind a small interface (`wrap` / `unwrap` with a key ID); a test stand-in can use AES key wrap (RFC 3394): `Cipher.getInstance("AES/KW/NoPadding")`, `init(Cipher.WRAP_MODE, kek)`, `wrap(dek)` gives 40 bytes
 - **Wins:** bulk data never crosses the network; one leaked DEK exposes one object; **crypto-shredding**: destroy a customer's KEK and all their wrapped DEKs, even in old backups, become unreadable
 | Stored record | Size |

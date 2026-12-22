@@ -2,7 +2,7 @@
 (window.LV = window.LV || { timelines: {}, scenes: {} }).timelines[28] = {
  "lecture": 28,
  "title": "Post-Quantum Cryptography",
- "duration": 404.368,
+ "duration": 404.804,
  "chapters": [
   {
    "id": "intro",
@@ -26,31 +26,31 @@
    "color": "#f0b349",
    "style": "time",
    "start": 129.946,
-   "end": 229.018
+   "end": 229.216
   },
   {
    "id": "java",
    "title": "Post-quantum in Java",
    "color": "#a99bf5",
    "style": "flink",
-   "start": 229.918,
-   "end": 286.986
+   "start": 230.116,
+   "end": 287.346
   },
   {
    "id": "migrate",
    "title": "Hybrid TLS and migration",
    "color": "#ee86b4",
    "style": "spark",
-   "start": 287.886,
-   "end": 343.997
+   "start": 288.246,
+   "end": 344.433
   },
   {
    "id": "wrap",
    "title": "In practice",
    "color": "#5fd08a",
    "style": "wrap",
-   "start": 344.897,
-   "end": 404.368
+   "start": 345.333,
+   "end": 404.804
   }
  ],
  "scenes": [
@@ -251,24 +251,24 @@
    "chapter": "nist",
    "title": "A KEM, not Diffie\u2013Hellman",
    "start": 176.57,
-   "end": 199.426,
+   "end": 199.623,
    "beats": [
     {
-     "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 12. Bob publishes a public key.",
-     "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 12. Bob publishes a public key.",
+     "text": "ML-KEM is a KEM, the key half of hybrid encryption from Lecture 13. Bob publishes a public key.",
+     "tts": "M L KEM is a kem, the key half of hybrid encryption from Lecture 13. Bob publishes a public key.",
      "start": 177.57,
-     "dur": 6.424
+     "dur": 6.622
     },
     {
      "text": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob.",
      "tts": "Alice encapsulates: she gets a fresh 32-byte shared secret, plus a ciphertext that she sends to Bob.",
-     "start": 184.594,
+     "start": 184.791,
      "dur": 6.868
     },
     {
      "text": "Bob decapsulates with his private key and gets the same secret. Then AES-GCM takes over.",
      "tts": "Bob decapsulates with his private key and gets the same secret. Then A E S G C M takes over.",
-     "start": 192.062,
+     "start": 192.259,
      "dur": 6.264
     }
    ]
@@ -277,25 +277,25 @@
    "id": "sizes",
    "chapter": "nist",
    "title": "Bigger keys and signatures",
-   "start": 199.426,
-   "end": 229.018,
+   "start": 199.623,
+   "end": 229.216,
    "beats": [
     {
      "text": "The catch is size. An X25519 public key is 32 bytes; ML-KEM-768's is 1184, plus a 1088-byte ciphertext.",
      "tts": "The catch is size. An X twenty-five five nineteen public key is 32 bytes; M L KEM seven sixty-eight's is eleven eighty-four, plus a ten eighty-eight byte ciphertext.",
-     "start": 200.426,
+     "start": 200.623,
      "dur": 11.465
     },
     {
      "text": "An Ed25519 signature is 64 bytes; an ML-DSA-65 signature is 3309.",
      "tts": "An Ed twenty-five five nineteen signature is 64 bytes; an M L D S A sixty-five signature is thirty-three oh nine.",
-     "start": 212.491,
+     "start": 212.688,
      "dur": 7.797
     },
     {
      "text": "SLH-DSA signatures start at about 7.8 kilobytes. Speed is fine; bytes are the cost.",
      "tts": "S L H D S A signatures start at about seven point eight kilobytes. Speed is fine; bytes are the cost.",
-     "start": 220.888,
+     "start": 221.085,
      "dur": 7.03
     }
    ]
@@ -304,25 +304,25 @@
    "id": "javakem",
    "chapter": "java",
    "title": "ML-KEM in Java",
-   "start": 229.918,
-   "end": 262.783,
+   "start": 230.116,
+   "end": 262.981,
    "beats": [
     {
      "text": "Java 21 has the KEM API, but you can't count on ML-KEM inside. So register Bouncy Castle, ask for it by name, and generate an ML-KEM-768 key pair.",
      "tts": "Java 21 has the KEM API, but you can't count on M L KEM inside. So register Bouncy Castle, ask for it by name, and generate an M L KEM seven sixty-eight key pair.",
-     "start": 230.918,
+     "start": 231.116,
      "dur": 12.136
     },
     {
      "text": "Alice's encapsulator returns the key and the 1088-byte encapsulation. Bob's decapsulator recovers the same 32-byte AES key.",
      "tts": "Alice's encapsulator returns the key and the ten eighty-eight byte encapsulation. Bob's decapsulator recovers the same 32-byte A E S key.",
-     "start": 243.654,
+     "start": 243.851,
      "dur": 9.666
     },
     {
      "text": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the AEAD check fails next.",
      "tts": "Tamper with the ciphertext, and there's no exception: Bob just gets a different key, so the A E A D check fails next.",
-     "start": 253.92,
+     "start": 254.117,
      "dur": 7.764
     }
    ]
@@ -331,19 +331,19 @@
    "id": "javadsa",
    "chapter": "java",
    "title": "ML-DSA in Java",
-   "start": 262.783,
-   "end": 286.986,
+   "start": 262.981,
+   "end": 287.346,
    "beats": [
     {
      "text": "Signing uses the Signature class from Lecture 14. Only the names change: ML-DSA, with the ML-DSA-65 parameter set.",
      "tts": "Signing uses the Signature class from Lecture 14. Only the names change: M L D S A, with the M L D S A sixty-five parameter set.",
-     "start": 263.783,
-     "dur": 9.678
+     "start": 263.981,
+     "dur": 9.84
     },
     {
      "text": "Sign, verify, check the boolean: 3309 bytes instead of 64. Newer JDKs build in ML-KEM and ML-DSA behind these same APIs.",
      "tts": "Sign, verify, check the boolean: thirty-three oh nine bytes instead of 64. Newer J D Ks build in M L KEM and M L D S A behind these same APIs.",
-     "start": 274.061,
+     "start": 274.421,
      "dur": 11.824
     }
    ]
@@ -352,25 +352,25 @@
    "id": "hybrid",
    "chapter": "migrate",
    "title": "Hybrid key exchange",
-   "start": 287.886,
-   "end": 311.614,
+   "start": 288.246,
+   "end": 311.974,
    "beats": [
     {
      "text": "The new schemes are young, so TLS hedges with a hybrid: X25519 plus ML-KEM-768, in one key share.",
      "tts": "The new schemes are young, so T L S hedges with a hybrid: X twenty-five five nineteen plus M L KEM seven sixty-eight, in one key share.",
-     "start": 288.886,
+     "start": 289.246,
      "dur": 9.317
     },
     {
      "text": "Both shared secrets feed the key schedule, so an attacker would have to break both.",
      "tts": "Both shared secrets feed the key schedule, so an attacker would have to break both.",
-     "start": 298.803,
+     "start": 299.163,
      "dur": 4.707
     },
     {
      "text": "It adds about a kilobyte in each direction, and major browsers and TLS libraries already use it.",
      "tts": "It adds about a kilobyte in each direction, and major browsers and T L S libraries already use it.",
-     "start": 304.109,
+     "start": 304.469,
      "dur": 6.405
     }
    ]
@@ -379,31 +379,31 @@
    "id": "migrate",
    "chapter": "migrate",
    "title": "Migrating",
-   "start": 311.614,
-   "end": 343.997,
+   "start": 311.974,
+   "end": 344.433,
    "beats": [
     {
      "text": "Migration starts with an inventory: where do you use RSA and elliptic curves, in code, certificates and stored data?",
      "tts": "Migration starts with an inventory: where do you use R S A and elliptic curves, in code, certificates and stored data?",
-     "start": 312.614,
+     "start": 312.974,
      "dur": 7.61
     },
     {
      "text": "Then crypto agility, from Lecture 26, so you can swap algorithms without a rewrite.",
      "tts": "Then crypto agility, from Lecture 26, so you can swap algorithms without a rewrite.",
-     "start": 320.823,
-     "dur": 5.779
+     "start": 321.183,
+     "dur": 5.855
     },
     {
      "text": "Start with key exchange, since harvested traffic is today's risk: upgrade TLS libraries and turn hybrid on.",
      "tts": "Start with key exchange, since harvested traffic is today's risk: upgrade T L S libraries and turn hybrid on.",
-     "start": 327.202,
+     "start": 327.638,
      "dur": 7.693
     },
     {
      "text": "Signatures and certificates follow as tools mature. And use 256-bit symmetric keys for long-lived data.",
      "tts": "Signatures and certificates follow as tools mature. And use 256-bit symmetric keys for long-lived data.",
-     "start": 335.495,
+     "start": 335.931,
      "dur": 7.402
     }
    ]
@@ -412,19 +412,19 @@
    "id": "meet",
    "chapter": "wrap",
    "title": "In practice",
-   "start": 344.897,
-   "end": 363.946,
+   "start": 345.333,
+   "end": 364.382,
    "beats": [
     {
      "text": "You'll meet this in TLS libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups.",
      "tts": "You'll meet this in T L S libraries and browsers, where hybrid key exchange is already on, and in long-lived secrets, like medical records and backups.",
-     "start": 345.897,
+     "start": 346.333,
      "dur": 9.68
     },
     {
      "text": "And in migration planning: inventories, library upgrades, and room for bigger keys and signatures.",
      "tts": "And in migration planning: inventories, library upgrades, and room for bigger keys and signatures.",
-     "start": 356.177,
+     "start": 356.612,
      "dur": 6.67
     }
    ]
@@ -433,13 +433,13 @@
    "id": "recap",
    "chapter": "wrap",
    "title": "Recap",
-   "start": 363.946,
-   "end": 381.031,
+   "start": 364.382,
+   "end": 381.467,
    "beats": [
     {
      "text": "Shor breaks RSA, Diffie\u2013Hellman and elliptic curves; Grover halves symmetric strength, so use AES-256. Deploy ML-KEM in hybrid now; ML-DSA and SLH-DSA follow.",
      "tts": "Shor breaks R S A, Diffie Hellman and elliptic curves; Grover halves symmetric strength, so use A E S two fifty-six. Deploy M L KEM in hybrid now; M L D S A and S L H D S A follow.",
-     "start": 364.946,
+     "start": 365.382,
      "dur": 13.985
     }
    ]
@@ -448,19 +448,19 @@
    "id": "farewell",
    "chapter": "wrap",
    "title": "Course wrap-up",
-   "start": 381.031,
-   "end": 404.368,
+   "start": 381.467,
+   "end": 404.804,
    "beats": [
     {
      "text": "That's the journey: from Caesar's shift, through hashes, MACs, AEADs and public keys, to post-quantum.",
      "tts": "That's the journey: from Caesar's shift, through hashes, MACs, A E A Ds and public keys, to post-quantum.",
-     "start": 382.031,
+     "start": 382.467,
      "dur": 7.178
     },
     {
      "text": "The lesson held throughout: a vetted primitive, from a good library, with the right parameters, ready to change. Thanks for watching.",
      "tts": "The lesson held throughout: a vetted primitive, from a good library, with the right parameters, ready to change. Thanks for watching.",
-     "start": 389.81,
+     "start": 390.245,
      "dur": 7.959
     }
    ]

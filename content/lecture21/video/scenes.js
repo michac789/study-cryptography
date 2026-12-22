@@ -174,7 +174,7 @@
       E.emoji(c, '🔑', -195, 0, 42, clamp(p0));
       E.txt(c, 'file key: random, per file', 20, 0, { size: 26, w: 800, col: C.gold, al: 'center', a: clamp(p0) });
       c.restore();
-      E.chip(c, 1560, 270, 'hybrid, as in Lecture 12', { col: S.col, size: 20, a: S.pw(0, 'hybrid', 0.6) });
+      E.chip(c, 1560, 270, 'hybrid, as in Lecture 13', { col: S.col, size: 20, a: S.pw(0, 'hybrid', 0.6) });
       // header
       const ph = S.p(1, 0.6);
       E.panel(c, 110, 380, 800, 470, { tint: S.col, a: Math.max(ph, S.p(2, 0.6)), r: 20 });

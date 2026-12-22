@@ -58,6 +58,6 @@
 
 ## In Practice
 - **Reading "quantum breaks RSA" headlines:** ask whether the count is physical or logical qubits, what the error rates are, and what was actually factored
-- **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–16) takes, with resource estimates that keep falling
+- **Planning migration timelines:** compare how long your data must stay secret, plus how long replacing RSA, DH and ECC (Lectures 11–15) takes, with resource estimates that keep falling
 - **Choosing key sizes:** Grover is why long-lived data gets AES-256 and SHA-256 or better, not a new symmetric algorithm
 - **Reviewing vendor claims:** "quantum-safe" must mean new algorithms built on problems Shor doesn't solve, not bigger RSA or curve keys

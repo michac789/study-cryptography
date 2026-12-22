@@ -784,7 +784,6 @@
         }
         c.restore();
       });
-      pop(c, 960, 875, 'unauthenticated Diffie–Hellman only stops eavesdroppers', C.red, S.pw(3, 'Without this', 0.6, 0, back), { size: 24 });
     },
   };
 
@@ -896,7 +895,7 @@
       const facts = [
         [1, 'constant-time', '⏱️', 'constant time', 'no secret-dependent branches', S.col],
         [1, 'any 32-byte string', '✅', 'any 32 bytes', 'are safe to process', S.col],
-        [2, 'low-order', '🚫', 'low-order input', 'all-zero secret: Java throws', C.pink],
+        [2, 'special public keys', '🚫', 'a few special keys', 'all-zero secret: Java throws', C.pink],
       ];
       facts.forEach((f, i) => {
         const q = S.pw(f[0], f[1], 0.5, 0, back);
@@ -941,7 +940,7 @@
       const rv = reveal(S, JV, [3, 10, 14], k, 2.6);
       E.codeCard(c, JV, 90, 212, 1170, { size: 19, title: 'KeyExchange.java', hl, hlW: 1130, col: S.col, glow: true, a: a0, reveal: rv });
       note(c, 1300, 215, 530, 'only public keys travel', 'the private key never leaves', C.cyan, S.pw(0, 'only its public key', 0.5, 0, back), k === 0);
-      note(c, 1300, 370, 530, 'low-order public key?', 'JDK throws InvalidKeyException', C.pink, S.pw(1, 'generate Secret', 0.5, 0, back), k === 1);
+      note(c, 1300, 370, 530, 'all-zero secret?', 'JDK throws InvalidKeyException', C.pink, S.pw(1, 'generate Secret', 0.5, 0, back), k === 1);
       note(c, 1300, 525, 530, 'raw secret ≠ key', 'HKDF it (Lecture 10)', C.mint, S.pw(2, 'Run them through', 0.5, 0, back), k === 2);
       note(c, 1300, 680, 530, 'one label per key', '"… c2s", "… s2c": one per direction', C.gold, S.pw(2, 'label for each key', 0.5, 0, back), k === 2);
     },
@@ -999,7 +998,7 @@
       E.emoji(c, '💥', 240, 620, 36 * clamp(leakB), leakB);
       E.txt(c, 'a later leak opens nothing: the session keys are gone', 960, 790, { size: 22, w: 700, col: C.mint, al: 'center', a: leakB });
       pop(c, 1660, 670, 'forward secrecy', S.col, S.pw(1, 'forward secrecy', 0.5, 0, back), { size: 24 });
-      pop(c, 960, 870, 'TLS 1.3: certificate handshakes always use ephemeral Diffie–Hellman', C.gold, S.pw(2, 'T L S', 0.5, 0, back), { size: 22 });
+      pop(c, 960, 870, 'TLS 1.3 always uses ephemeral Diffie–Hellman for its key exchange', C.gold, S.pw(2, 'T L S', 0.5, 0, back), { size: 22 });
     },
   };
 

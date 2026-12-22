@@ -110,8 +110,8 @@
           "tts": "6 is 4 plus 2, so 5 to the 6 is 4 times 2: 8. And 15 is 8 plus 4 plus 2 plus 1, so 5 to the 15 is 16 times 4 times 2 times 5: 19."
         },
         {
-          "text": "That's square-and-multiply: a 2048-bit exponent takes a few thousand steps, not 2^2048. Forward is fast.",
-          "tts": "That's square and multiply: a 2048 bit exponent takes a few thousand steps, not two to the 2048. Forward is fast."
+          "text": "That's square-and-multiply: a 2048-bit exponent takes a few thousand steps, not 2^2048.",
+          "tts": "That's square and multiply: a 2048 bit exponent takes a few thousand steps, not two to the 2048."
         }
       ]
     },
@@ -236,8 +236,7 @@
           "tts": "S S H remembers a server's key on first connect, and warns loudly if it changes."
         },
         {
-          "text": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie–Hellman only stops eavesdroppers.",
-          "tts": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key. Without this, Diffie Hellman only stops eavesdroppers."
+          "text": "Messengers compare safety numbers. On the web, a trusted third party vouches for the server's key."
         }
       ]
     },
@@ -275,8 +274,8 @@
           "text": "It's hard to get wrong: constant-time code comes naturally, and any 32-byte string is safe to process."
         },
         {
-          "text": "A few low-order inputs make the secret all zeros; Java rejects those with an InvalidKeyException.",
-          "tts": "A few low-order inputs make the secret all zeros; Java rejects those with an Invalid Key Exception."
+          "text": "A few special public keys give an all-zero secret; Java rejects those with an InvalidKeyException.",
+          "tts": "A few special public keys give an all-zero secret; Java rejects those with an Invalid Key Exception."
         }
       ]
     },
@@ -311,8 +310,8 @@
           "text": "With ephemeral keys, each session uses a fresh key pair, deleted afterwards. A later leak reveals nothing. That's forward secrecy."
         },
         {
-          "text": "The long-term key only authenticates. TLS 1.3's certificate handshakes always use ephemeral Diffie–Hellman.",
-          "tts": "The long-term key only authenticates. T L S one point three's certificate handshakes always use ephemeral Diffie Hellman."
+          "text": "The long-term key only authenticates. TLS 1.3 always uses ephemeral Diffie–Hellman for its key exchange.",
+          "tts": "The long-term key only authenticates. T L S one point three always uses ephemeral Diffie Hellman for its key exchange."
         }
       ]
     },

@@ -11,7 +11,7 @@ questions:
         correct: true
         explanation: RFC 7516. A random content key is wrapped for the recipient (`alg`), and it encrypts the claims with an AEAD (`enc`), with the header as associated data.
       - text: Two parts, the RSA-encrypted claims and a signature over them
-        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 12).
+        explanation: JWE doesn't put the claims through RSA. Public-key crypto only wraps a short random key; an AEAD encrypts the claims (hybrid encryption, Lecture 13).
       - text: Four parts, a header, the claims, a password-derived salt and a MAC
         explanation: JWE usually doesn't use a password. Its fifth part is the AEAD tag, and there's also a wrapped key and an IV.
 

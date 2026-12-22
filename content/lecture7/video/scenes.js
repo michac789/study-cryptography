@@ -788,7 +788,7 @@
       const p4 = S.p(3, 0.6, 0, back);
       c.save(); c.translate(960, 820); c.scale(0.75 + 0.25 * p4, 0.75 + 0.25 * p4);
       E.panel(c, -760, -68, 1520, 136, { tint: C.pink, glow: C.pink, glowA: 0.6, a: clamp(p4), r: 22 });
-      E.txt(c, 'a nonce must NEVER repeat under one key', 0, -24, { size: 32, w: 800, col: C.pink, al: 'center', a: clamp(p4) });
+      E.txt(c, "Lecture 6's rule: a nonce must NEVER repeat under one key", 0, -24, { size: 32, w: 800, col: C.pink, al: 'center', a: clamp(p4) });
       E.txt(c, 'unique is enough: her data never enters E, so a predictable nonce lets her test nothing', 0, 26, { size: 23, w: 600, al: 'center', col: C.ink, a: clamp(p4) * S.pw(3, 'may be predictable', 0.5) });
       c.restore();
       c.restore();

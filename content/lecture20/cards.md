@@ -3,7 +3,7 @@
 # JOSE and PASETO
 ## JWS and JWE
 - **JWS** (RFC 7515) is the signed form behind the JWT of Lecture 14: `base64url(header).base64url(payload).base64url(signature)`, signed over the first two parts **exactly as received**. Its pitfalls (`alg: none`, RS/HS confusion, claims before verify) are in Lecture 14
-- **JWE** (RFC 7516) encrypts the claims: five parts, `header.encryptedKey.iv.ciphertext.tag`. It's hybrid encryption (Lecture 12): a random content key is **wrapped** for the recipient (`alg`, e.g. `RSA-OAEP-256`, `ECDH-ES`), then encrypts the claims with an **AEAD** (`enc`, e.g. `A256GCM`, Lecture 9) with the header as associated data
+- **JWE** (RFC 7516) encrypts the claims: five parts, `header.encryptedKey.iv.ciphertext.tag`. It's hybrid encryption (Lecture 13): a random content key is **wrapped** for the recipient (`alg`, e.g. `RSA-OAEP-256`, `ECDH-ES`), then encrypts the claims with an **AEAD** (`enc`, e.g. `A256GCM`, Lecture 9) with the header as associated data
 - **Allowlist** `alg` (and for JWE `enc`) in config; reject everything else, whatever the header says
 - **ES256 gotcha:** JOSE sends the ECDSA signature as raw **r ‖ s** (64 bytes). Java's `SHA256withECDSA` wants DER (about 70–72 bytes) and throws on raw input; verify with `Signature.getInstance("SHA256withECDSAinP1363Format")`
 | | JWS | JWE |

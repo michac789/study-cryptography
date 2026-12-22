@@ -14,7 +14,7 @@ lectures:
   - { lecture: 3, ready: true, title: "Hash Functions", summary: "What a hash promises: preimage and collision resistance, the birthday bound, broken and current hashes, Java, and Merkle trees." }
   - { lecture: 4, ready: true, title: "Inside SHA-256", summary: "How a hash is built: padding into 512-bit blocks, the compression function and the Merkle–Damgård chain, length extension, and the SHA-3 sponge." }
   - { lecture: 5, ready: true, title: "MACs", summary: "Why a hash isn't a MAC, HMAC and Poly1305, constant-time comparison, and webhook and request signing." }
-  - { lecture: 6, ready: true, title: "Stream Ciphers", summary: "Keystreams and the two-time pad, why RC4 died, ChaCha20 inside out, XChaCha20, and AES in counter mode as a stream cipher." }
+  - { lecture: 6, ready: true, title: "Stream Ciphers", summary: "Keystreams and the two-time pad, why RC4 died, ChaCha20 inside out, and XChaCha20." }
   - { lecture: 7, ready: true, title: "Block Ciphers", summary: "What a block cipher is, DES to AES, the modes ECB, CBC and CTR, IVs and padding, and the padding-oracle attack step by step." }
   - { lecture: 8, ready: true, title: "Inside AES", summary: "Deep dive: bytes as polynomials, SubBytes, ShiftRows, MixColumns and AddRoundKey, the key schedule, decryption, and a toy AES checked against the JDK." }
   - { lecture: 9, ready: true, title: "Authenticated Encryption", summary: "AES-GCM and ChaCha20-Poly1305, associated data, and the nonce rules that keep them safe." }

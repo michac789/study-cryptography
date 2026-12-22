@@ -525,7 +525,7 @@
       E.arrow(c, [[AX + 350, 760], [770, 760]], pg, { col: rgba(C.violet, 0.7), lw: 2, dash: [8, 8], head: 0 });
       E.arrow(c, [[BX - 350, 760], [1150, 760]], pg, { col: rgba(C.violet, 0.7), lw: 2, dash: [8, 8], head: 0 });
       // the Lecture 12 link
-      E.chip(c, 960, 345, 'the key half of KEM/DEM (Lecture 12)', { col: S.col, size: 20, a: S.pw(0, 'key half', 0.5) * (1 - S.p(1, 0.5) * 0.5), hollow: true });
+      E.chip(c, 960, 345, 'the key half of KEM/DEM (Lecture 13)', { col: S.col, size: 20, a: S.pw(0, 'key half', 0.5) * (1 - S.p(1, 0.5) * 0.5), hollow: true });
       void t;
     },
   };

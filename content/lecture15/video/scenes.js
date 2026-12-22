@@ -568,7 +568,7 @@
         step(c, [['s = (', C.ink, 700], ['z', C.cyan, 800], [' + ', C.ink, 700], ['r', C.gold, 800], ['·', C.ink, 700], ['d', C.red, 800], [') / ', C.ink, 700], ['k', C.pink, 800], ['  mod 19', C.dim, 600]], 800, 330, p2, 36);
         step(c, [['z = 4:  ', C.cyan, 800], ['(4 + 10·7) / 3 = 74 / 3', C.ink, 600]], 800, 420, S.pw(2, 'Toy hash', 0.5), 30);
         step(c, [['74 ≡ 17,  3⁻¹ = 13,  17 · 13 = 221 ≡ ', C.ink, 600], ['12', C.gold, 800]], 800, 490, S.pw(2, '17 times 13', 0.5), 30);
-        E.txt(c, '3⁻¹ = 13 because 3 · 13 = 39 ≡ 1 (mod 19)', 830, 540, { size: 20, w: 500, col: C.dim, mono: true, a: S.pw(2, '17 times 13', 0.5) });
+        E.txt(c, '÷ 3 = × 3⁻¹ = × 13, because 3 · 13 = 39 ≡ 1 (mod 19)', 830, 540, { size: 20, w: 500, col: C.dim, mono: true, a: S.pw(2, '17 times 13', 0.5) });
         const ps = S.pw(2, 'The signature is', 0.6, 0, back);
         pop(c, 1290, 660, ps, (a) => E.chip(c, 1290, 660, 'signature (r, s) = (10, 12)', { col: C.gold, size: 34, mono: true, a, glow: true }));
         E.txt(c, 'real ECDSA: z = SHA-256(message) as a number; every value about 256 bits', 1290, 780, { size: 19, w: 600, al: 'center', col: C.faint, a: ps });
@@ -592,7 +592,7 @@
       const p1 = S.p(1, 0.6);
       if (p1 > 0) {
         E.panel(c, 100, 450, 1720, 220, { tint: C.mint, a: p1, r: 22 });
-        step(c, [['u₁G + u₂Q = 13G + 4·(7G) = 41G ≡ ', C.ink, 700], ['3G = (10, 6)', C.mint, 800]], 140, 505, S.pw(1, '41 G', 0.5), 32);
+        step(c, [['u₁G + u₂Q = 13G + 4Q = 13G + 28G = 41G ≡ ', C.ink, 700], ['3G = (10, 6)', C.mint, 800]], 140, 505, S.pw(1, '28 G', 0.5), 30);
         const pv = S.pw(1, 'equal to r', 0.5);
         step(c, [['x = 10 = r', C.mint, 800], ['   valid', C.mint, 700]], 140, 565, pv, 32);
         E.check(c, 520, 565, 26, C.mint, pv, 1);
@@ -622,20 +622,20 @@
       if (p1 > 0) {
         E.panel(c, 100, 360, 1720, 170, { tint: C.pink, a: p1, r: 22 });
         step(c, [['k', C.pink, 800], [' = (z₁ − z₂) / (s₁ − s₂) = (4 − 11) / (12 − 8) = ', C.ink, 600], ['−7 / 4', C.ink, 800]], 140, 410, S.pw(1, 'subtract', 0.5), 30);
-        step(c, [['−7 ≡ 12,   4⁻¹ = 5 (4·5 = 20 ≡ 1),   12 · 5 = 60 ≡ ', C.dim, 600], ['3', C.pink, 800]], 140, 475, S.pw(1, 'which is 3', 0.5), 28);
-        const pk = S.pw(1, 'which is 3', 0.5, 0.3, back);
+        step(c, [['÷ 4 = × 4⁻¹:   −7 ≡ 12,   4⁻¹ = 5 (4·5 = 20 ≡ 1),   12 · 5 = 60 ≡ ', C.dim, 600], ['3', C.pink, 800]], 140, 475, S.pw(1, "times 4's", 0.5), 28);
+        const pk = S.pw(1, 'is 3', 0.5, 0.3, back);
         pop(c, 1660, 445, pk, (a) => E.chip(c, 1660, 445, 'k = 3', { col: C.pink, size: 34, mono: true, a, glow: true }));
       }
       const p2 = S.p(2, 0.6);
       if (p2 > 0) {
         E.panel(c, 100, 555, 1720, 170, { tint: C.red, a: p2, r: 22 });
         step(c, [['d', C.red, 800], [' = (s₁·k − z₁) / r = (36 − 4) / 10 = ', C.ink, 600], ['32 / 10', C.ink, 800]], 140, 605, p2, 30);
-        step(c, [['32 ≡ 13,   10⁻¹ = 2 (10·2 = 20 ≡ 1),   13 · 2 = 26 ≡ ', C.dim, 600], ['7', C.red, 800], ['    7G = (0, 6) = Q', C.mint, 700]], 140, 670, S.pw(2, 'which is 7', 0.5), 28);
+        step(c, [['÷ 10 = × 10⁻¹:   32 ≡ 13,   10⁻¹ = 2,   13 · 2 = 26 ≡ ', C.dim, 600], ['7', C.red, 800], ['    7G = (0, 6) = Q', C.mint, 700]], 140, 670, S.pw(2, "times 10's", 0.5), 28);
         const pd = S.pw(2, 'the private key', 0.5, 0, back);
         pop(c, 1660, 625, pd, (a) => E.chip(c, 1660, 625, 'd = 7', { col: C.red, size: 34, mono: true, a, glow: true }));
       }
       const p3 = S.p(3, 0.6);
-      lesson(c, 100, 760, 1720, 'LECTURE 14', 'the game-console failure, in two BigInteger lines; RFC 6979 derives k', C.mint, p3, 26);
+      lesson(c, 100, 760, 1720, 'LECTURE 14', 'the game-console failure, in two lines of BigInteger', C.mint, p3, 26);
     },
   };
 
@@ -693,7 +693,7 @@
       }
       const p2 = S.p(2, 0.6);
       if (p2 > 0) {
-        const pm = S.pw(2, 'with the message', 0.5);
+        const pm = S.pw(2, 'derives r', 0.5);
         E.panel(c, 100, 500, 1720, 375, { tint: C.mint, glow: C.mint, glowA: 0.3 * p2, a: p2, r: 22 });
         E.txt(c, 'Ed25519:  r = SHA-512(prefix ‖ message) mod n', 130, 540, { size: 22, w: 800, col: C.mint, a: p2 });
         E.node(c, 150, 590, 330, 100, 'secret prefix', { col: C.gold, a: p2, sub: 'from SHA-512(private key)' });
@@ -701,11 +701,10 @@
         E.node(c, 640, 650, 260, 120, 'SHA-512', { col: C.mint, a: pm, mono: true });
         E.arrow(c, [[480, 640], [636, 690]], pm, { col: C.gold, lw: 3 });
         E.arrow(c, [[480, 780], [636, 730]], pm, { col: C.cyan, lw: 3 });
-        E.arrow(c, [[900, 710], [970, 710]], S.pw(2, 'with the message', 0.6, 0.3), { col: C.mint, lw: 3 });
-        E.chip(c, 1010, 710, 'r', { col: C.mint, size: 34, mono: true, a: S.pw(2, 'with the message', 0.5, 0.4) });
-        E.rich(c, [['same message  →  ', C.dim, 600], ['same r, same signature: nothing new', C.ink, 700]], 1080, 650, { size: 24, a: S.pw(2, 'same signature', 0.5) });
-        E.rich(c, [['new message  →  ', C.dim, 600], ['a fresh r only the key holder knows', C.ink, 700]], 1080, 730, { size: 24, a: S.pw(2, 'fresh r', 0.5) });
-        E.txt(c, 'no random generator to get wrong', 1080, 810, { size: 22, w: 600, col: C.mint, a: S.pw(2, 'fresh r', 0.5, 0.6) });
+        E.arrow(c, [[900, 710], [970, 710]], S.pw(2, 'derives r', 0.6, 0.3), { col: C.mint, lw: 3 });
+        E.chip(c, 1010, 710, 'r', { col: C.mint, size: 34, mono: true, a: S.pw(2, 'derives r', 0.5, 0.4) });
+        E.rich(c, [['as in Lecture 14:  ', C.dim, 600], ['only the key holder can compute r', C.ink, 700]], 1080, 690, { size: 26, a: S.pw(2, 'key holder', 0.5) });
+        E.txt(c, 'so neither attack above is possible', 1080, 750, { size: 22, w: 600, col: C.mint, a: S.pw(2, 'key holder', 0.5, 0.6) });
       }
     },
   };
@@ -827,7 +826,7 @@
     head: 'Where you’ll {meet it}',
     draw(c, S) {
       const cards = [
-        ['🧭', 'Choosing a curve', 'Ed25519 / X25519 for new designs, P-256 when a standard asks, secp256k1 for blockchains', 0, 'Pick'],
+        ['🗜️', 'Compressed points', 'a 33-byte P-256 key is 02/03 plus x; decompress it, then validate it', 0, 'Compressed points'],
         ['🎲', 'Nonces', 'a repeated r, or k from Random or a counter, gives away the key', 1, 'repeated r'],
         ['🧮', 'Hand-written curve maths', 'branches on secret bits, BigInteger timing, missed special cases', 1, 'hand-written'],
         ['🔍', 'Unvalidated points', 'points decoded from untrusted bytes with no on-curve check', 1, 'unvalidated'],

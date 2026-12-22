@@ -45,30 +45,18 @@ questions:
       - text: An X25519 key agreement must be run by both parties at the same time, so an offline Bob can't decrypt
         explanation: Bob only needs the ephemeral public key, which travels with the ciphertext. That's what makes this a KEM.
 
-  - question: |
-      What is wrong with how this code turns the X25519 result into an AES key?
-
-      ```java
-      KeyAgreement ka = KeyAgreement.getInstance("X25519");
-      ka.init(ephemeral.getPrivate());
-      ka.doPhase(recipientPub, true);
-      SecretKeySpec key = new SecretKeySpec(ka.generateSecret(), "AES");   // 32 bytes
-      byte[] nonce = new byte[12];
-      RNG.nextBytes(nonce);
-      Cipher aes = Cipher.getInstance("AES/GCM/NoPadding");
-      aes.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, nonce));
-      ```
-    kind: Code review
+  - question: HPKE derives the AEAD nonce with HKDF, instead of sending a fresh random nonce with each message as Lecture 9 recommends for AES-GCM. Why is that safe?
+    kind: Why not?
     options:
-      - text: AES-GCM can't use a 32-byte key; it needs exactly 16 bytes
-        explanation: AES-GCM accepts 16-, 24- or 32-byte keys; AES-256 uses 32.
-      - text: The raw DH output is used directly as a key; run it through HKDF with a label and both public keys first
+      - text: Because HKDF output is secret, and a secret nonce can be reused safely
+        explanation: Secrecy doesn't help. Reusing a (key, nonce) pair breaks GCM whether or not the nonce is known.
+      - text: Each message has a fresh ephemeral key, so its derived AEAD key is new and is used with that one nonce only
         correct: true
-        explanation: A raw shared secret isn't a uniformly random key and isn't tied to the context (Lectures 10 and 11). HPKE derives the key with HKDF over the DH output, both public keys and an info label.
-      - text: The nonce must be derived from the DH secret too, because random nonces are never allowed with GCM
-        explanation: Random 12-byte nonces are fine with GCM within the birthday limits of Lecture 9. Deriving the nonce is an option, not a requirement.
-      - text: "`generateSecret()` returns the recipient's private key, which is now exposed in memory"
-        explanation: It returns the shared DH secret. The recipient's private key never reaches the sender.
+        explanation: The nonce rule is "never twice under the same key". A key that seals one message can't repeat a nonce. HPKE also XORs a counter into the base nonce if one context seals several messages.
+      - text: Because AES-GCM ignores the nonce when the key comes from HKDF
+        explanation: GCM always uses the nonce to build its counter blocks and the tag mask.
+      - text: It isn't safe; HPKE messages can be forged unless the sender also adds a random nonce of their own
+        explanation: The derived nonce is safe for the reason above; HPKE doesn't need an extra nonce.
 
   - question: A company encrypts customer messages to its server's long-term X25519 public key with HPKE (a fresh ephemeral key per message). An attacker records every message for a year, then steals the server's private key. What can the attacker read?
     kind: Integrative
@@ -135,30 +123,30 @@ questions:
     options:
       - text: 256 bits, because the data is protected by AES-256
         explanation: An attacker can attack the weakest part. Breaking the RSA-2048 wrap gives the data key, and the data with it.
-      - text: 128 bits already, because 256 and 112 average to about 184
+      - text: 128 bits already, because 256 and 112 average out to about 184, which is above the 128-bit target
         explanation: Security levels don't average; the weakest part sets the level.
       - text: About 112 bits, set by RSA-2048; use RSA-3072 or an X25519 KEM for the key
         correct: true
         explanation: RSA-2048 is rated at 112-bit security (NIST SP 800-57), so recovering the data key costs about 2¹¹². RSA-3072 or X25519 reaches 128.
-      - text: About 80 bits, because RSA-2048 has been retired
+      - text: About 80 bits, because RSA-2048 has been retired along with all other keys below 3072 bits
         explanation: 1024-bit RSA (about 80 bits) is retired. 2048 bits is still the minimum, at 112-bit security.
 
   - question: A mobile app must encrypt a user's tax ID in a form so that only one backend service can read it, even though the request passes through several proxies and queues. Design the scheme. Say which primitives you'd use, what the app holds, what is sent, what the backend does, what the scheme does not give you, and how you'd handle that.
     kind: Open-ended
-    answer: "Use hybrid encryption, ideally HPKE (RFC 9180) from a library such as Tink, with the suite DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-128-GCM or AES-256-GCM. The backend has a long-term X25519 key pair; the private key stays in an HSM or KMS (or at least only on that service). The app ships with, or securely fetches, the backend's public key (as SPKI/PEM) plus a key ID. For each field, the app runs HPKE base mode: a fresh ephemeral key pair, X25519 with the backend's public key, HKDF over the DH output and both public keys, then the key schedule with an info label such as \"taxid-v1\" to get the AEAD key and nonce, and seals the tax ID with associated data such as the user ID and field name. It sends key ID ‖ the 32-byte ephemeral public key ‖ ciphertext ‖ 16-byte tag (48 bytes of overhead). Proxies and queues see only that blob. The backend looks up its private key by key ID, recomputes the same DH output, derives the same key and nonce, and opens the field; any change to the blob or the AAD makes the tag check fail. What it doesn't give: sender authentication (anyone with the public key can send a valid blob), so the request must also be authenticated, for example by the user's session over TLS or by HPKE's auth mode or a signature; and no forward secrecy towards the backend key, so if that private key leaks, every recorded field opens, which is why it lives in an HSM and is rotated (key IDs allow overlap). Don't hand-roll the format, don't reuse ephemeral keys, and don't use the raw DH output as a key."
+    answer: "Use hybrid encryption, ideally HPKE (RFC 9180) from a library such as Tink, with the suite DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and AES-128-GCM or AES-256-GCM. The backend has a long-term X25519 key pair; the private key stays in an HSM or KMS (or at least only on that service). The app ships with, or securely fetches, the backend's public key (as SPKI/PEM) plus a key ID. For each field, the app runs HPKE base mode: a fresh ephemeral key pair, X25519 with the backend's public key, HKDF over the DH output and both public keys, then the key schedule with an info label such as \"taxid-v1\" to get the AEAD key and nonce, and seals the tax ID with associated data such as the user ID and field name. It sends key ID ‖ the 32-byte ephemeral public key ‖ ciphertext ‖ 16-byte tag (48 bytes of overhead). Proxies and queues see only that blob. The backend looks up its private key by key ID, recomputes the same DH output, derives the same key and nonce, and opens the field; any change to the blob or the AAD makes the tag check fail. What it doesn't give: sender authentication (anyone with the public key can send a valid blob), so the request must also be authenticated, for example by the user's session over TLS, by HPKE's auth mode, or by a digital signature (a tool that proves who sent it); and no forward secrecy towards the backend key, so if that private key leaks, every recorded field opens, which is why it lives in an HSM and is rotated (key IDs allow overlap). Don't hand-roll the format, don't reuse ephemeral keys, and don't use the raw DH output as a key."
     points:
       - HPKE (X25519 KEM + HKDF + AEAD) from a library, with the backend's X25519 key pair and the private key in an HSM/KMS
       - The app holds only the backend's public key (and a key ID); a fresh ephemeral key per field, an info label and AAD such as user ID and field name
       - Sent is key ID, the 32-byte ephemeral public key, the ciphertext and the 16-byte tag; the backend recomputes DH, runs the same HKDF steps and checks the tag
-      - No sender authentication, so authenticate the request separately (session over TLS, a signature or HPKE auth mode)
+      - No sender authentication, so authenticate the request separately (session over TLS, a digital signature or HPKE auth mode)
       - No forward secrecy towards the backend key, so protect and rotate it; never reuse ephemeral keys or use the raw DH output directly
 
   - question: "A colleague proposes: \"For large files we'll split the data into 318-byte chunks and RSA-OAEP-encrypt each chunk with the partner's 3072-bit public key. And because only the partner can decrypt, every file they open is guaranteed to come from us.\" Explain both problems and what you'd do instead."
     kind: Open-ended
-    answer: "First, chunked RSA is the wrong tool. Each RSA-OAEP operation takes at most 318 bytes (RSA-3072, SHA-256) and produces 384, so the file grows by about 20%, and each chunk costs a private-key operation (around a millisecond or more) on the partner's side, which is tens of thousands of times slower than AES-GCM. Worse, nothing ties the chunks together: an attacker can drop, repeat or reorder chunks, and each one still decrypts. Use hybrid encryption instead: a fresh random 256-bit data key, AES-GCM (an AEAD) over the file (chunked AEAD with chunk numbers in the AAD for very large files), and the data key wrapped once with RSA-OAEP with an explicit OAEPParameterSpec, or better, HPKE with X25519 from a library; the overhead is a few hundred bytes for RSA-3072 (48 with HPKE), whatever the file size. Second, encryption doesn't prove the sender. The partner's public key is public, so anyone can encrypt a file that decrypts perfectly; a valid padding check or tag only means nobody changed the ciphertext after it was made. To show the file came from us, we must also sign it with our own private key (the partner checks it with our public key, which they trust), or use HPKE's auth mode, which mixes our static key into the DH."
+    answer: "First, chunked RSA is the wrong tool. Each RSA-OAEP operation takes at most 318 bytes (RSA-3072, SHA-256) and produces 384, so the file grows by about 20%, and each chunk costs a private-key operation (around a millisecond or more) on the partner's side, which is tens of thousands of times slower than AES-GCM. Worse, nothing ties the chunks together: an attacker can drop, repeat or reorder chunks, and each one still decrypts. Use hybrid encryption instead: a fresh random 256-bit data key, AES-GCM (an AEAD) over the file (chunked AEAD with chunk numbers in the AAD for very large files), and the data key wrapped once with RSA-OAEP with an explicit OAEPParameterSpec, or better, HPKE with X25519 from a library; the overhead is a few hundred bytes for RSA-3072 (48 with HPKE), whatever the file size. Second, encryption doesn't prove the sender. The partner's public key is public, so anyone can encrypt a file that decrypts perfectly; a valid padding check or tag only means nobody changed the ciphertext after it was made. To show the file came from us, we must also add a digital signature, a tool that proves who sent it, made with our own private key (the partner checks it with our public key, which they trust), or use HPKE's auth mode, which mixes our static key into the DH."
     points:
       - Chunked RSA-OAEP is slow and bloated (318 bytes in, 384 out per chunk, a private-key operation each)
       - Independent chunks can be dropped, repeated or reordered without detection
       - "Fix: hybrid encryption with a fresh data key, AES-GCM (chunked with indices in the AAD if needed) and one RSA-OAEP or HPKE key encapsulation"
       - Anyone with the partner's public key can make a valid ciphertext, so decryption doesn't prove the sender
-      - Authenticate the sender with a signature over the file, or with HPKE's auth mode
+      - Authenticate the sender with a digital signature (a tool that proves who sent it) over the file, or with HPKE's auth mode

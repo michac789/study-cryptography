@@ -102,8 +102,8 @@
           "tts": "A signed token is readable. When claims must stay secret, use J W E: five parts, not three."
         },
         {
-          "text": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with RSA-OAEP.",
-          "tts": "It's hybrid encryption from Lecture 12: a fresh content key, wrapped for the recipient, here with R S A O A E P."
+          "text": "It's hybrid encryption from Lecture 13: a fresh content key, wrapped for the recipient, here with RSA-OAEP.",
+          "tts": "It's hybrid encryption from Lecture 13: a fresh content key, wrapped for the recipient, here with R S A O A E P."
         },
         {
           "text": "The content key encrypts the claims with an AEAD such as AES-GCM, with the header as associated data.",

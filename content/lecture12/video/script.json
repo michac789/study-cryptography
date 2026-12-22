@@ -168,7 +168,7 @@
           "text": "Do it twice, for p and q, and make sure they differ: if p equals q, n is p squared, and a square root gives p away."
         },
         {
-          "text": "Then n is p times q, and d is the modular inverse, just like the toy."
+          "text": "Then n is p times q, and d is the modular inverse, as in the toy."
         }
       ]
     },
@@ -193,8 +193,8 @@
       "title": "Factoring and key sizes",
       "beats": [
         {
-          "text": "Everyone sees n. Finding d needs phi of n, which needs p and q. So RSA's security rests on factoring n.",
-          "tts": "Everyone sees n. Finding d needs fye of n, which needs p and q. So R S A's security rests on factoring n."
+          "text": "Everyone sees n, but d needs phi of n, and phi needs p and q. So RSA's security rests on factoring n.",
+          "tts": "Everyone sees n, but d needs fye of n, and fye needs p and q. So R S A's security rests on factoring n."
         },
         {
           "text": "Factoring 55 is instant. A 3072-bit n has 925 digits, and the best known methods are hopeless at that size."
@@ -247,7 +247,8 @@
           "text": "Problem three: small messages. With e of 3, the message 3 gives 27. That's below 55, so the mod never wraps."
         },
         {
-          "text": "A plain cube root of 27 gives back 3, no key needed. That's why real keys never use a tiny e.",
+          "text": "A plain cube root of 27 gives back 3, no key needed. That's one more reason textbook RSA needs padding.",
+          "tts": "A plain cube root of 27 gives back 3, no key needed. That's one more reason textbook R S A needs padding.",
           "hold": 0.3
         }
       ]
@@ -307,8 +308,8 @@
       "title": "RSA-OAEP in Java",
       "beats": [
         {
-          "text": "In Java: KeyPairGenerator for RSA, at 3072 bits. The cipher is RSA, ECB, OAEP with SHA-256 and MGF1; the ECB is just a historical label.",
-          "tts": "In Java: Key Pair Generator for R S A, at 3072 bits. The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one; the E C B is just a historical label."
+          "text": "In Java, ask for a 3072-bit RSA key. The cipher is RSA, ECB, OAEP with SHA-256 and MGF1; the ECB is just a historical label.",
+          "tts": "In Java, ask for a 3072-bit R S A key. The cipher is R S A, E C B, O A E P with S H A two fifty-six and M G F one; the E C B is just a historical label."
         },
         {
           "text": "Always pass an explicit OAEPParameterSpec: the JDK's default uses SHA-1 inside MGF1, others use SHA-256, and the two sides can't decrypt each other.",

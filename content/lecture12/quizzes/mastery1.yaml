@@ -92,7 +92,7 @@ questions:
         explanation: They don't need it. The public key is enough to encrypt guesses.
       - text: Factor n quickly, because the messages are short
         explanation: Factoring difficulty depends on n, not on the message.
-      - text: Encrypt "yes" and "no" with the public key and compare, which reveals every answer
+      - text: Encrypt "yes" and "no" with the public key and compare
         correct: true
         explanation: Textbook RSA is deterministic, so equal plaintexts give equal ciphertexts. OAEP's random seed makes each encryption different and stops this.
       - text: Read the answers only if the key is smaller than 3072 bits
@@ -103,9 +103,9 @@ questions:
     options:
       - text: They factor n, because e = 3 makes n easy to factor
         explanation: The size of e doesn't make n easier to factor. The attack doesn't touch n at all.
-      - text: A 16-byte m has 128 bits, so m³ has at most 384 bits, far below n; c = m³ exactly, and an ordinary cube root gives m
+      - text: m³ has at most 384 bits, so it never wraps mod n; a cube root gives m
         correct: true
-        explanation: The mod never wraps, just as m = 3 gives c = 27 < 55 with the toy key. OAEP prevents this by filling the whole block with random-looking bytes, and real keys use e = 65537.
+        explanation: A 16-byte m has 128 bits, so c = m³ exactly. The mod never wraps, just as m = 3 gives c = 27 < 55 with the toy key. OAEP prevents this by filling the whole block with random-looking bytes, and real keys use e = 65537.
       - text: They compare the ciphertext against a table of every possible 16-byte token
         explanation: There are 2¹²⁸ possible tokens; no table could hold them. Determinism only helps when there are few possible messages.
       - text: They multiply the ciphertext by 2³, which reveals the plaintext

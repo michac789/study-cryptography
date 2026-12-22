@@ -311,11 +311,11 @@ questions:
       - **Finished:** an HMAC (Lecture 5) over the transcript, under a key from the key schedule. It confirms that both sides derived the same keys and saw the same messages, so tampering with the handshake (such as deleting the strongest cipher suites from ClientHello to force a weaker one) makes the connection fail.
       - **Application data:** an AEAD (Lecture 9), AES-GCM or ChaCha20-Poly1305, with a per-record nonce that never repeats within the connection. Without the tag, an attacker could flip bits undetected (as with CTR, Lecture 7); the CBC and RC4 suites that TLS 1.3 removed are where padding-oracle and keystream attacks used to live.
     points:
-      - Randomness from a CSPRNG (L2); the key share is ephemeral X25519 (L9), so it gives forward secrecy and no static key to steal
-      - The key schedule is HKDF (L8) over the shared secret and transcript hash, with separate keys per stage and direction
-      - The Certificate binds name and key via a CA signature, checked for chain, dates and SAN (L11, L13); without it, man in the middle
-      - CertificateVerify is a signature over the transcript (L11), so a swapped key share is caught
-      - Finished is an HMAC over the transcript (L4), and records use an AEAD (L7), so tampering and bit flips fail
+      - Randomness from a CSPRNG (L2); the key share is ephemeral X25519 (L11), so it gives forward secrecy and no static key to steal
+      - The key schedule is HKDF (L10) over the shared secret and transcript hash, with separate keys per stage and direction
+      - The Certificate binds name and key via a CA signature, checked for chain, dates and SAN (L14, L16); without it, man in the middle
+      - CertificateVerify is a signature over the transcript (L14), so a swapped key share is caught
+      - Finished is an HMAC over the transcript (L5), and records use an AEAD (L9), so tampering and bit flips fail
 
   - scenario: |
       **Design case: a remote-first company.** A software company has about 60 engineers, almost all working from home, plus one small office.

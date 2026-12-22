@@ -87,7 +87,7 @@ questions:
         explanation: Private keys never travel. Bob keeps his private key and uses it to decapsulate.
       - text: A fresh 32-byte shared secret, plus a ciphertext to send to Bob
         correct: true
-        explanation: That is the KEM pattern from Lecture 12's KEM/DEM. The shared secret then keys an AEAD such as AES-GCM.
+        explanation: That is the KEM pattern from Lecture 13's KEM/DEM. The shared secret then keys an AEAD such as AES-GCM.
       - text: A signature over her message
         explanation: Signing is ML-DSA's job. A KEM establishes a shared key; it doesn't sign.
       - text: Her own public key, which Bob combines with his, as in Diffie–Hellman
